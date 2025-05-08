@@ -1,0 +1,81 @@
+Create a web-based Character Creator module for a CMS for the game Fantasy Fantasy. This application should be built with a modern full-stack framework (such as React + Express or similar stack) and provide a user-friendly interface for entering, editing, and saving Character data. Do not skip any of the following input requirements. Here are the detailed specifications for each field and how the input should work:
+🧝 Identity & Profile
+Portrait/Thumbnail:
+Allow the user to upload an image file.
+The image should be displayed as a square portrait (auto-crop or preview as a square).
+Name:
+Text input field.
+Limit input to 30 characters.
+Race:
+Dropdown menu with the following options:
+Human
+Dwarf
+Elf
+Shapeshifter
+Everling
+Age:
+Numeric input field.
+Class:
+Dropdown menu with the following options:
+Wizard
+Cleric
+Knight
+Barbarian
+Engineer
+Ranger
+Gunslinger
+Rogue
+Shadow
+Bard
+Druid
+Paladin
+Sorcerer
+Fighter
+Monk
+Faction:
+Dropdown menu with the following options:
+House Profit
+House Vengeance
+House Resolve
+House Majesty
+House Secrecy
+House Sacrifice
+House Chaos
+Level:
+Numeric input field (max 3 digits).
+XP (total earned):
+Display-only field (not editable by user).
+For now, leave blank or with placeholder text indicating it will be calculated from Level in a future update.
+HP (current / max):
+Two numeric input fields (current and max HP).
+💪 Stats
+Each stat below should be a separate numeric input field:
+Strength
+Intelligence
+Awareness
+Speed
+Charisma
+Accuracy
+XFactor
+Constitution
+🧠 Abilities (max 3)
+Ability 1, 2, 3:
+Each is a dropdown menu.
+The list of options can be placeholder values for now (e.g., "Ability A", "Ability B", etc.), as the actual Abilities list will be defined in a future feature.
+User can leave unused slots blank.
+🌟 Traits (max 3)
+Trait 1, 2, 3:
+Each is a dropdown menu.
+The list of options can be placeholder values for now (e.g., "Trait X", "Trait Y", etc.), as the actual Traits list will be defined in a future feature.
+User can leave unused slots blank.
+Additional Requirements
+All fields should have clear labels and validation as appropriate (e.g., required fields, numeric limits).
+The UI should be clean, accessible, and optimized for both desktop and mobile.
+Data should be saved to a backend (Use PostgreSQL for all persistent data).
+Include buttons for "Save Character", "Edit Character", and "Clear Form".
+Display a summary/preview of the entered character data, including the portrait thumbnail.
+Code should be organized and commented for maintainability.
+Beyond the input of Characters, include a “Characters” page that is searchable and sortable that lists all the Characters in the database
+If you need any further details (such as placeholder lists for abilities/traits, backend technology preference, or design guidelines), please ask before starting.
+Prompt Summary:
+Build a web-based Character Creator module for the Fantasy Fantasy CMS, following the above specifications for each input field and feature. Ensure the UI is user-friendly, has a fantasy fiction color scheme and fonts, data is validated, and all required fields are included. Ask for clarification if any requirements are unclear.
