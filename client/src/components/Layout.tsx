@@ -1,0 +1,57 @@
+import { Link, useLocation } from "wouter";
+import { ReactNode } from "react";
+
+interface LayoutProps {
+  children: ReactNode;
+}
+
+export function Layout({ children }: LayoutProps) {
+  const [location] = useLocation();
+
+  return (
+    <div className="flex flex-col min-h-screen">
+      {/* Header */}
+      <header className="bg-background border-b border-primary/40 shadow-lg">
+        <div className="container mx-auto px-4 py-3 flex justify-between items-center">
+          <div className="flex items-center space-x-2">
+            <i className="fas fa-dice-d20 text-secondary text-3xl"></i>
+            <h1 className="text-2xl md:text-3xl font-medieval text-primary">Fantasy Fantasy</h1>
+          </div>
+          <nav>
+            <ul className="flex space-x-6 font-ui">
+              <li>
+                <Link href="/">
+                  <a className={`text-foreground hover:text-secondary transition ${location === '/' ? 'text-primary font-bold' : ''}`}>
+                    Dashboard
+                  </a>
+                </Link>
+              </li>
+              <li>
+                <Link href="/characters">
+                  <a className={`text-foreground hover:text-secondary transition ${location.startsWith('/characters') ? 'text-primary font-bold' : ''}`}>
+                    Characters
+                  </a>
+                </Link>
+              </li>
+              <li>
+                <a href="#" className="text-foreground hover:text-secondary transition">
+                  Campaigns
+                </a>
+              </li>
+              <li>
+                <a href="#" className="text-foreground hover:text-secondary transition">
+                  Settings
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-grow container mx-auto px-4 py-6">
+        {children}
+      </main>
+    </div>
+  );
+}

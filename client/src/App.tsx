@@ -1,0 +1,37 @@
+import { Switch, Route } from "wouter";
+import { queryClient } from "./lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { Toaster } from "@/components/ui/toaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Layout } from "@/components/Layout";
+import NotFound from "@/pages/not-found";
+import HomePage from "@/pages/home";
+import CharactersPage from "@/pages/characters";
+import CharacterEditorPage from "@/pages/character-editor";
+
+function Router() {
+  return (
+    <Layout>
+      <Switch>
+        <Route path="/" component={HomePage} />
+        <Route path="/characters" component={CharactersPage} />
+        <Route path="/characters/new" component={CharacterEditorPage} />
+        <Route path="/characters/:id" component={CharacterEditorPage} />
+        <Route component={NotFound} />
+      </Switch>
+    </Layout>
+  );
+}
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Router />
+      </TooltipProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

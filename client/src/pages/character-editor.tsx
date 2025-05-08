@@ -1,0 +1,57 @@
+import { useParams, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { CharacterForm } from "@/components/character/CharacterForm";
+import { Character } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
+
+export default function CharacterEditorPage() {
+  const params = useParams<{ id: string }>();
+  const isEditing = Boolean(params?.id);
+  const [location] = useLocation();
+  
+  const { data: character, isLoading, isError } = useQuery<Character>({
+    queryKey: [isEditing ? `/api/characters/${params.id}` : null],
+    enabled: isEditing,
+  });
+
+  const title = isEditing ? "Edit Character" : "Create New Character";
+
+  if (isEditing && isLoading) {
+    return (
+      <div className="p-8 text-center">
+        <div className="animate-pulse text-xl text-foreground/60 font-medieval">Loading character data...</div>
+      </div>
+    );
+  }
+
+  if (isEditing && isError) {
+    return (
+      <div className="p-8 text-center">
+        <div className="text-xl text-destructive font-medieval mb-4">Error loading character</div>
+        <p className="text-foreground/60 mb-6">This character may not exist or there was an error fetching the data.</p>
+        <Link href="/characters">
+          <Button>Return to Characters</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="flex items-center gap-4 mb-6">
+        <Link href="/characters">
+          <Button variant="outline" className="border-secondary text-secondary hover:bg-secondary/10">
+            <i className="fas fa-arrow-left mr-2"></i> Back to Characters
+          </Button>
+        </Link>
+        <h1 className="text-3xl font-medieval text-secondary">{title}</h1>
+      </div>
+      
+      <CharacterForm 
+        defaultValues={character} 
+        isEditing={isEditing} 
+      />
+    </div>
+  );
+}
