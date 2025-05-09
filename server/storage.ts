@@ -79,11 +79,32 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateCharacter(id: number, characterUpdate: Partial<InsertCharacter>): Promise<Character | undefined> {
+    // Make sure we handle abilities properly
+    const updatedData = {
+      ...characterUpdate,
+      // Ensure abilities is an array if present
+      abilities: characterUpdate.abilities !== undefined
+        ? Array.isArray(characterUpdate.abilities) 
+          ? characterUpdate.abilities 
+          : []
+        : undefined, // don't update if not provided
+      // Ensure traits is an array if present
+      traits: characterUpdate.traits !== undefined
+        ? Array.isArray(characterUpdate.traits) 
+          ? characterUpdate.traits 
+          : []
+        : undefined // don't update if not provided
+    };
+    
+    console.log("Updating character with data:", JSON.stringify(updatedData));
+    
     const [updatedCharacter] = await db
       .update(characters)
-      .set(characterUpdate)
+      .set(updatedData)
       .where(eq(characters.id, id))
       .returning();
+    
+    console.log("Character after update:", JSON.stringify(updatedCharacter));
     
     return updatedCharacter;
   }

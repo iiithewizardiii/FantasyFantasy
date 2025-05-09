@@ -46,12 +46,20 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
         classValue = String(characterClass);
       }
       
-      setClassFilter(classValue);
-      
-      // Reset the abilities ready state when class changes
-      setIsAbilitiesReady(false);
+      // If the class has changed...
+      if (classFilter !== classValue) {
+        // Update our class filter
+        setClassFilter(classValue);
+        
+        // Reset the abilities ready state when class changes
+        setIsAbilitiesReady(false);
+        
+        // Clear abilities if the class changes
+        console.log("Class changed, clearing all abilities");
+        form.setValue('abilities', []);
+      }
     }
-  }, [characterClass]);
+  }, [characterClass, classFilter]);
 
   // Fetch abilities from the API based on character class
   const { data: dbAbilities, isLoading } = useQuery<Ability[]>({
@@ -78,8 +86,27 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
     if (dbAbilities && dbAbilities.length > 0) {
       console.log('Abilities loaded successfully:', dbAbilities);
       setIsAbilitiesReady(true);
+      
+      // Validate existing abilities against available ones
+      if (abilities.length > 0) {
+        // Get the IDs of available abilities as strings
+        const availableIds = dbAbilities.map(a => a.id.toString());
+        
+        // Filter out any abilities that aren't available for this class
+        const validAbilities = abilities.filter(abilityId => 
+          availableIds.includes(abilityId)
+        );
+        
+        // Update if we filtered anything out
+        if (validAbilities.length !== abilities.length) {
+          console.log("Removing abilities not available to this class");
+          console.log("Before:", abilities);
+          console.log("After:", validAbilities);
+          form.setValue('abilities', validAbilities);
+        }
+      }
     }
-  }, [dbAbilities]);
+  }, [dbAbilities, abilities]);
 
   // Update available ability points based on level (1 point per 5 levels)
   useEffect(() => {

@@ -70,8 +70,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid character ID" });
       }
 
-      // Partial validation on update
-      const updates = req.body;
+      // Log the incoming data to debug
+      console.log("Character update request body:", JSON.stringify(req.body));
+      
+      // Make sure abilities is an array if present
+      const updates = {
+        ...req.body,
+        abilities: Array.isArray(req.body.abilities) ? req.body.abilities : []
+      };
+      
+      console.log("Processed character update:", JSON.stringify(updates));
+      
       const character = await storage.updateCharacter(id, updates);
       
       if (!character) {
