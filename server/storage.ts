@@ -190,12 +190,16 @@ export class DatabaseStorage implements IStorage {
   
   async getAbilitiesByClass(characterClass: string): Promise<Ability[]> {
     // Find abilities that include the given class in their allowedClasses JSON array
-    return await db
-      .select()
-      .from(abilities)
-      .where(
-        sql`${abilities.allowedClasses} @> ${JSON.stringify([characterClass])}`
-      );
+    try {
+      const jsonArray = JSON.stringify([characterClass]);
+      return await db
+        .select()
+        .from(abilities)
+        .where(sql`${abilities.allowedClasses}::jsonb @> ${jsonArray}::jsonb`);
+    } catch (error) {
+      console.error("Error fetching abilities by class:", error);
+      return [];
+    }
   }
   
   // Ability Effects methods
