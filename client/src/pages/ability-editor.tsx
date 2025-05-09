@@ -63,6 +63,7 @@ export default function AbilityEditorPage() {
       name: "",
       description: "",
       type: "melee",
+      duration: 1,
       allowedClasses: [],
       effects: [],
     },
@@ -114,6 +115,7 @@ export default function AbilityEditorPage() {
         name: abilityData.name || '',
         description: abilityData.description || '',
         type: abilityData.type || 'melee',
+        duration: abilityData.duration || 1,
         allowedClasses: abilityData.allowedClasses || [],
         effects: abilityEffects.map((effect: any) => ({
           id: effect.id,
@@ -401,6 +403,35 @@ export default function AbilityEditorPage() {
                           <SelectItem value="ranged">Ranged</SelectItem>
                         </SelectContent>
                       </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="duration"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Duration (rounds)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="99"
+                          placeholder="1"
+                          {...field}
+                          onChange={(e) => {
+                            const value = parseInt(e.target.value, 10);
+                            if (value >= 1 && value <= 99) {
+                              field.onChange(value);
+                            }
+                          }}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Number of battle rounds this ability's effects persist (1-99)
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

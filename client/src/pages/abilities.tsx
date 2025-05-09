@@ -71,7 +71,8 @@ export default function AbilitiesPage() {
     return (
       ability.name.toLowerCase().includes(query) ||
       ability.description.toLowerCase().includes(query) ||
-      ability.type.toLowerCase().includes(query)
+      ability.type.toLowerCase().includes(query) ||
+      String(ability.duration).includes(query)
     );
   });
 
@@ -134,6 +135,7 @@ export default function AbilitiesPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Type</TableHead>
+                    <TableHead>Duration</TableHead>
                     <TableHead>Classes</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -154,6 +156,11 @@ export default function AbilitiesPage() {
                           }
                         >
                           {ability.type}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline">
+                          {ability.duration || 1} {ability.duration === 1 ? "round" : "rounds"}
                         </Badge>
                       </TableCell>
                       <TableCell>
