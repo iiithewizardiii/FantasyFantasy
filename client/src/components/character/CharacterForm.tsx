@@ -54,10 +54,11 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
 
   const onSubmit = async (data: CharacterFormValues) => {
     try {
-      // Ensure abilities is always an array (even if empty)
+      // Ensure abilities and traits are always arrays (even if empty)
       const formattedData = {
         ...data,
-        abilities: data.abilities || []
+        abilities: data.abilities || [],
+        traits: data.traits || []
       };
       
       console.log('Submitting character data:', formattedData);

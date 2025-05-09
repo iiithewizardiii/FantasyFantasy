@@ -55,29 +55,31 @@ export function TraitsTab({ form }: TraitsTabProps) {
   // Handle adding a trait to character
   const handleAddTrait = (traitId: number) => {
     const currentTraits = form.getValues("traits") || [];
-    if (!currentTraits.includes(traitId)) {
-      form.setValue("traits", [...currentTraits, traitId]);
+    const traitIdStr = traitId.toString();
+    if (!currentTraits.includes(traitIdStr)) {
+      form.setValue("traits", [...currentTraits, traitIdStr]);
     }
   };
 
   // Handle removing a trait from character
   const handleRemoveTrait = (traitId: number) => {
     const currentTraits = form.getValues("traits") || [];
+    const traitIdStr = traitId.toString();
     form.setValue(
       "traits",
-      currentTraits.filter((id) => id !== traitId)
+      currentTraits.filter((id) => id !== traitIdStr)
     );
   };
 
   // Get trait name by ID
-  const getTraitName = (traitId: number): string => {
-    const trait = dbTraits.find((a) => a.id === traitId);
+  const getTraitName = (traitId: string): string => {
+    const trait = dbTraits.find((a) => a.id.toString() === traitId);
     return trait ? trait.name : `Trait #${traitId}`;
   };
 
   // Get selected traits details
   const selectedTraits = dbTraits.filter((trait) => 
-    traits.includes(trait.id)
+    traits.includes(trait.id.toString())
   );
 
   return (
@@ -111,7 +113,7 @@ export function TraitsTab({ form }: TraitsTabProps) {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => handleRemoveTrait(trait.id)}
+                    onClick={() => handleRemoveTrait(parseInt(trait.id.toString()))}
                     className="text-destructive hover:text-destructive"
                   >
                     <X className="h-4 w-4" />
@@ -161,31 +163,36 @@ export function TraitsTab({ form }: TraitsTabProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredTraits.map((trait) => (
-                    <TableRow key={trait.id}>
-                      <TableCell className="font-medium">{trait.name}</TableCell>
-                      <TableCell>
-                        {truncateText(trait.description, 50)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleAddTrait(trait.id)}
-                          disabled={traits.includes(trait.id)}
-                        >
-                          {traits.includes(trait.id) ? (
-                            <Badge variant="outline" className="ml-2">
-                              Added
-                            </Badge>
-                          ) : (
-                            <Plus className="h-4 w-4" />
-                          )}
-                          <span className="sr-only">Add</span>
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                  {filteredTraits.map((trait) => {
+                    const traitIdStr = trait.id.toString();
+                    const isSelected = traits.includes(traitIdStr);
+                    
+                    return (
+                      <TableRow key={trait.id}>
+                        <TableCell className="font-medium">{trait.name}</TableCell>
+                        <TableCell>
+                          {truncateText(trait.description, 50)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleAddTrait(parseInt(trait.id.toString()))}
+                            disabled={isSelected}
+                          >
+                            {isSelected ? (
+                              <Badge variant="outline" className="ml-2">
+                                Added
+                              </Badge>
+                            ) : (
+                              <Plus className="h-4 w-4" />
+                            )}
+                            <span className="sr-only">Add</span>
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
