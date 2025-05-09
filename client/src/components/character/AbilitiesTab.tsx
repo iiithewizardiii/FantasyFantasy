@@ -47,6 +47,17 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
   // Fetch abilities from the API based on character class
   const { data: dbAbilities, isLoading } = useQuery<Ability[]>({
     queryKey: ['/api/abilities/class', classFilter],
+    queryFn: async () => {
+      if (!classFilter) {
+        return [];
+      }
+      console.log(`Fetching abilities for class: ${classFilter}`);
+      const response = await fetch(`/api/abilities/class/${classFilter}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch abilities for class ${classFilter}`);
+      }
+      return response.json();
+    },
     enabled: !!classFilter,
   });
 
