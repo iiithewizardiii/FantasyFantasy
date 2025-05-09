@@ -13,14 +13,29 @@ export default function CharacterEditorPage() {
   const { data: character, isLoading, isError } = useQuery<Character>({
     queryKey: [isEditing ? `/api/characters/${params.id}` : null],
     enabled: isEditing,
+    // Add logging and data preprocessing
+    select: (data) => {
+      console.log('Character loaded from API:', data);
+      console.log('Abilities in loaded character:', data.abilities);
+      
+      // Ensure abilities is an array of strings
+      const processedData = {
+        ...data,
+        abilities: Array.isArray(data.abilities) 
+          ? data.abilities.map(String) 
+          : [],
+        traits: Array.isArray(data.traits) 
+          ? data.traits.map(String) 
+          : []
+      };
+      
+      console.log('Processed character abilities:', processedData.abilities);
+      return processedData;
+    }
   });
 
-  // Process character data to ensure correct typing
-  const processedCharacter = character ? {
-    ...character,
-    abilities: Array.isArray(character.abilities) ? character.abilities.map(String) : [] as string[],
-    traits: Array.isArray(character.traits) ? character.traits.map(String) : [] as string[]
-  } : undefined;
+  // Character is already processed in the query select function
+  const processedCharacter = character;
 
   const title = isEditing ? "Edit Character" : "Create New Character";
 

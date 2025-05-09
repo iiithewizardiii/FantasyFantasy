@@ -46,20 +46,30 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
         classValue = String(characterClass);
       }
       
-      // If the class has changed...
+      // If the class has changed AND this is the initial component mount...
       if (classFilter !== classValue) {
+        console.log(`Class filter changed from ${classFilter} to ${classValue}`);
+        
         // Update our class filter
         setClassFilter(classValue);
         
         // Reset the abilities ready state when class changes
         setIsAbilitiesReady(false);
         
-        // Clear abilities if the class changes
-        console.log("Class changed, clearing all abilities");
-        form.setValue('abilities', []);
+        // Only clear abilities if this is a new character or if explicitly changing class
+        // Don't clear when editing an existing character - abilities should be preserved
+        const isNewCharacter = form.formState.isSubmitted === false && 
+                             !form.getValues('id');
+        
+        if (isNewCharacter && classFilter !== null) {
+          console.log("New character or class change, clearing abilities");
+          form.setValue('abilities', []);
+        } else {
+          console.log("Preserving existing abilities for character edit");
+        }
       }
     }
-  }, [characterClass, classFilter]);
+  }, [characterClass, classFilter, form]);
 
   // Fetch abilities from the API based on character class
   const { data: dbAbilities, isLoading } = useQuery<Ability[]>({
