@@ -15,6 +15,13 @@ export default function CharacterEditorPage() {
     enabled: isEditing,
   });
 
+  // Process character data to ensure correct typing
+  const processedCharacter = character ? {
+    ...character,
+    abilities: Array.isArray(character.abilities) ? character.abilities.map(String) : [] as string[],
+    traits: Array.isArray(character.traits) ? character.traits.map(String) : [] as string[]
+  } : undefined;
+
   const title = isEditing ? "Edit Character" : "Create New Character";
 
   if (isEditing && isLoading) {
@@ -49,7 +56,7 @@ export default function CharacterEditorPage() {
       </div>
       
       <CharacterForm 
-        defaultValues={character} 
+        defaultValues={processedCharacter as any} 
         isEditing={isEditing} 
       />
     </div>

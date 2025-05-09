@@ -55,16 +55,24 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
 
   const onSubmit = async (data: CharacterFormValues) => {
     try {
+      // Ensure abilities is always an array (even if empty)
+      const formattedData = {
+        ...data,
+        abilities: data.abilities || []
+      };
+      
+      console.log('Submitting character data:', formattedData);
+      
       if (isEditing && defaultValues?.id) {
         // Update existing character
-        await apiRequest("PATCH", `/api/characters/${defaultValues.id}`, data);
+        await apiRequest("PATCH", `/api/characters/${defaultValues.id}`, formattedData);
         toast({
           title: "Character Updated",
           description: "Character has been successfully updated!",
         });
       } else {
         // Create new character
-        await apiRequest("POST", "/api/characters", data as InsertCharacter);
+        await apiRequest("POST", "/api/characters", formattedData as InsertCharacter);
         toast({
           title: "Character Created",
           description: "Character has been successfully created!",

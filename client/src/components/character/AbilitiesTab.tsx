@@ -89,38 +89,49 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
   }, [form.watch('level')]);
 
   const updateAbilityAtIndex = (index: number, value: string) => {
+    console.log(`Updating ability at index ${index} to ${value}`);
+    console.log('Current abilities before update:', abilities);
+    
+    // Create a fresh copy of the abilities array
     const newAbilities = [...abilities];
     
-    // If value is "none" and we're removing an ability
-    if (value === "none" && newAbilities[index]) {
-      newAbilities.splice(index, 1);
-      form.setValue('abilities', newAbilities);
+    // If value is "none" we're removing an ability
+    if (value === "none") {
+      // Check if we have an ability at this index
+      if (index < newAbilities.length) {
+        // Remove the ability at this index
+        console.log(`Removing ability at index ${index}`);
+        newAbilities.splice(index, 1);
+        console.log('Abilities after removal:', newAbilities);
+        form.setValue('abilities', newAbilities);
+      }
       return;
     }
     
     // If we're adding a new ability
-    if (value !== "none" && !newAbilities[index]) {
+    if (value !== "none") {
       // Check if we already have this ability
       if (newAbilities.includes(value)) {
+        console.log(`Ability ${value} already exists in list, not adding duplicate`);
         return; // Don't add duplicate abilities
       }
       
       // Check if we have available slots
       if (newAbilities.length < 3) {
-        newAbilities[index] = value;
+        // If the index exists, update it
+        if (index < newAbilities.length) {
+          newAbilities[index] = value;
+        } 
+        // Otherwise add to the end
+        else {
+          newAbilities.push(value);
+        }
+        
+        console.log('Abilities after addition:', newAbilities);
         form.setValue('abilities', newAbilities);
+      } else {
+        console.log('Maximum abilities reached, cannot add more');
       }
-    }
-    
-    // If we're changing an existing ability
-    if (value !== "none" && newAbilities[index]) {
-      // Check if we already have this ability
-      if (newAbilities.includes(value)) {
-        return; // Don't add duplicate abilities
-      }
-      
-      newAbilities[index] = value;
-      form.setValue('abilities', newAbilities);
     }
   };
 
