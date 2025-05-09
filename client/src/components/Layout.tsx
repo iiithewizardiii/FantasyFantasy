@@ -20,17 +20,13 @@ export function Layout({ children }: LayoutProps) {
           <nav>
             <ul className="flex space-x-6 font-ui">
               <li>
-                <Link href="/">
-                  <a className={`text-foreground hover:text-secondary transition ${location === '/' ? 'text-primary font-bold' : ''}`}>
-                    Dashboard
-                  </a>
+                <Link href="/" className={`text-foreground hover:text-secondary transition ${location === '/' ? 'text-primary font-bold' : ''}`}>
+                  Dashboard
                 </Link>
               </li>
               <li>
-                <Link href="/characters">
-                  <a className={`text-foreground hover:text-secondary transition ${location.startsWith('/characters') ? 'text-primary font-bold' : ''}`}>
-                    Characters
-                  </a>
+                <Link href="/characters" className={`text-foreground hover:text-secondary transition ${location.startsWith('/characters') ? 'text-primary font-bold' : ''}`}>
+                  Characters
                 </Link>
               </li>
               <li>

@@ -2,6 +2,8 @@ import {
   users, type User, type InsertUser, 
   characters, type Character, type InsertCharacter
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, or, like } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -20,80 +22,82 @@ export interface IStorage {
   searchCharacters(query: string): Promise<Character[]>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<number, User>;
-  private characters: Map<number, Character>;
-  currentUserId: number;
-  currentCharacterId: number;
-
-  constructor() {
-    this.users = new Map();
-    this.characters = new Map();
-    this.currentUserId = 1;
-    this.currentCharacterId = 1;
-  }
-
+export class DatabaseStorage implements IStorage {
   // User methods
   async getUser(id: number): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = this.currentUserId++;
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
     return user;
   }
 
   // Character methods
   async getCharacters(): Promise<Character[]> {
-    return Array.from(this.characters.values());
+    return await db.select().from(characters);
   }
 
   async getCharacter(id: number): Promise<Character | undefined> {
-    return this.characters.get(id);
+    const [character] = await db.select().from(characters).where(eq(characters.id, id));
+    return character;
   }
 
   async createCharacter(character: InsertCharacter): Promise<Character> {
-    const id = this.currentCharacterId++;
-    const newCharacter: Character = { ...character, id };
-    this.characters.set(id, newCharacter);
+    const [newCharacter] = await db
+      .insert(characters)
+      .values(character)
+      .returning();
     return newCharacter;
   }
 
   async updateCharacter(id: number, characterUpdate: Partial<InsertCharacter>): Promise<Character | undefined> {
-    const character = this.characters.get(id);
-    if (!character) return undefined;
-
-    const updatedCharacter: Character = {
-      ...character,
-      ...characterUpdate,
-    };
-
-    this.characters.set(id, updatedCharacter);
+    const [updatedCharacter] = await db
+      .update(characters)
+      .set(characterUpdate)
+      .where(eq(characters.id, id))
+      .returning();
+    
     return updatedCharacter;
   }
 
   async deleteCharacter(id: number): Promise<boolean> {
-    return this.characters.delete(id);
+    const result = await db
+      .delete(characters)
+      .where(eq(characters.id, id))
+      .returning({ id: characters.id });
+    
+    return result.length > 0;
   }
 
   async searchCharacters(query: string): Promise<Character[]> {
-    const lowercaseQuery = query.toLowerCase();
-    return Array.from(this.characters.values()).filter(
-      (character) => 
-        character.name.toLowerCase().includes(lowercaseQuery) ||
-        character.race.toLowerCase().includes(lowercaseQuery) ||
-        character.class.toLowerCase().includes(lowercaseQuery) ||
-        character.faction.toLowerCase().includes(lowercaseQuery)
-    );
+    if (!query) {
+      return await this.getCharacters();
+    }
+    
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    return await db
+      .select()
+      .from(characters)
+      .where(
+        or(
+          like(characters.name, searchPattern),
+          like(characters.race, searchPattern),
+          like(characters.class, searchPattern),
+          like(characters.faction, searchPattern)
+        )
+      );
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
