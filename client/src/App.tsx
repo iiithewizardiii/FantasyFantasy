@@ -8,6 +8,8 @@ import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import CharactersPage from "@/pages/characters";
 import CharacterEditorPage from "@/pages/character-editor";
+import AbilitiesPage from "@/pages/abilities";
+import AbilityEditorPage from "@/pages/ability-editor";
 
 function Router() {
   return (
@@ -17,6 +19,9 @@ function Router() {
         <Route path="/characters" component={CharactersPage} />
         <Route path="/characters/new" component={CharacterEditorPage} />
         <Route path="/characters/:id" component={CharacterEditorPage} />
+        <Route path="/abilities" component={AbilitiesPage} />
+        <Route path="/abilities/new" component={AbilityEditorPage} />
+        <Route path="/abilities/:id" component={AbilityEditorPage} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
