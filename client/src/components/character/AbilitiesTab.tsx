@@ -19,14 +19,28 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
   // Update class filter when character class changes
   useEffect(() => {
     if (characterClass) {
-      // If character class is an object with value property, use that
-      if (typeof characterClass === 'object' && characterClass.value) {
-        setClassFilter(characterClass.value);
-        console.log('Character class selected (object):', characterClass.value);
-      } else {
-        setClassFilter(characterClass);
-        console.log('Character class selected (string):', characterClass);
+      // Handle different formats of class data
+      let classValue = '';
+      
+      try {
+        // If it's a string (already the value we need)
+        if (typeof characterClass === 'string') {
+          classValue = characterClass;
+          console.log('Character class (string):', classValue);
+        } 
+        // If it might be an object with a value property (from UI components)
+        else if (typeof characterClass === 'object') {
+          // @ts-ignore - we're handling type checking dynamically
+          classValue = characterClass.value || characterClass;
+          console.log('Character class (object):', classValue);
+        }
+      } catch (err) {
+        console.error('Error processing character class:', err);
+        // Fallback to string conversion
+        classValue = String(characterClass);
       }
+      
+      setClassFilter(classValue);
     }
   }, [characterClass]);
 
@@ -95,6 +109,10 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
+        </div>
+      ) : !dbAbilities || dbAbilities.length === 0 ? (
+        <div className="p-4 bg-secondary/10 rounded-md border border-secondary/30 mb-4">
+          <p className="text-secondary font-ui">No abilities available for the {classFilter} class. Please check with your Game Master.</p>
         </div>
       ) : (
         <div className="space-y-4">

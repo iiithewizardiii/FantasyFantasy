@@ -232,11 +232,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/abilities/class/:className", async (req: Request, res: Response) => {
     try {
       const className = req.params.className;
+      
+      if (!className || className.trim() === '') {
+        return res.status(400).json({ 
+          message: "Invalid class name provided",
+          success: false
+        });
+      }
+      
+      console.log(`API - Fetching abilities for class: ${className}`);
       const abilities = await storage.getAbilitiesByClass(className);
+      
+      console.log(`API - Found ${abilities.length} abilities for class ${className}`);
       res.json(abilities);
     } catch (error) {
       console.error("Error fetching abilities by class:", error);
-      res.status(500).json({ message: "Failed to fetch abilities by class" });
+      res.status(500).json({ 
+        message: "Failed to fetch abilities by class", 
+        error: error instanceof Error ? error.message : "Unknown error",
+        success: false
+      });
     }
   });
 
