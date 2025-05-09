@@ -38,7 +38,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!character) {
         return res.status(404).json({ message: "Character not found" });
       }
-
+      
+      console.log("Retrieved character:", JSON.stringify(character));
+      console.log("Character abilities type:", typeof character.abilities);
+      console.log("Character abilities:", JSON.stringify(character.abilities));
+      
+      // Make sure abilities is an array
+      if (character.abilities && !Array.isArray(character.abilities)) {
+        console.log("Converting abilities to array");
+        
+        // Try to parse if it's a string
+        if (typeof character.abilities === 'string') {
+          try {
+            character.abilities = JSON.parse(character.abilities);
+          } catch (e) {
+            console.error("Failed to parse abilities string:", e);
+            character.abilities = [];
+          }
+        } else {
+          // Fallback to empty array if we can't convert it
+          character.abilities = [];
+        }
+      }
+      
+      console.log("Final character abilities:", JSON.stringify(character.abilities));
+      
       res.json(character);
     } catch (error) {
       console.error("Error fetching character:", error);

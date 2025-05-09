@@ -62,11 +62,97 @@ export class DatabaseStorage implements IStorage {
 
   // Character methods
   async getCharacters(): Promise<Character[]> {
-    return await db.select().from(characters);
+    const characterList = await db.select().from(characters);
+    
+    // Process each character to ensure abilities are arrays
+    return characterList.map(character => {
+      // Ensure abilities is an array
+      if (!Array.isArray(character.abilities)) {
+        try {
+          if (typeof character.abilities === 'string') {
+            character.abilities = JSON.parse(character.abilities);
+          } else if (character.abilities === null) {
+            character.abilities = [];
+          } else if (typeof character.abilities === 'object' && !Array.isArray(character.abilities)) {
+            character.abilities = Object.values(character.abilities);
+          }
+        } catch (e) {
+          console.error(`Error processing abilities for character ${character.id}:`, e);
+          character.abilities = [];
+        }
+        
+        // Final check
+        if (!Array.isArray(character.abilities)) {
+          character.abilities = [];
+        }
+      }
+      
+      // Same for traits
+      if (!Array.isArray(character.traits)) {
+        try {
+          if (typeof character.traits === 'string') {
+            character.traits = JSON.parse(character.traits);
+          } else if (character.traits === null) {
+            character.traits = [];
+          } else if (typeof character.traits === 'object' && !Array.isArray(character.traits)) {
+            character.traits = Object.values(character.traits);
+          }
+        } catch (e) {
+          console.error(`Error processing traits for character ${character.id}:`, e);
+          character.traits = [];
+        }
+        
+        // Final check
+        if (!Array.isArray(character.traits)) {
+          character.traits = [];
+        }
+      }
+      
+      return character;
+    });
   }
 
   async getCharacter(id: number): Promise<Character | undefined> {
     const [character] = await db.select().from(characters).where(eq(characters.id, id));
+    
+    if (character) {
+      console.log(`DB retrieved character ${id} with abilities type: ${typeof character.abilities}`);
+      console.log(`Raw abilities data:`, character.abilities);
+      
+      // If it's not an array, try to fix it here
+      if (!Array.isArray(character.abilities)) {
+        console.log(`Converting abilities from ${typeof character.abilities} to array`);
+        
+        try {
+          // Handle different types that might come from the DB
+          if (typeof character.abilities === 'string') {
+            // Try to parse it as JSON if it's a string
+            character.abilities = JSON.parse(character.abilities);
+          } 
+          else if (character.abilities === null) {
+            character.abilities = [];
+          }
+          // Handle PostgreSQL JSON object that might not be an array
+          else if (typeof character.abilities === 'object') {
+            // Convert object keys to array if needed
+            if (!Array.isArray(character.abilities)) {
+              character.abilities = Object.values(character.abilities);
+            }
+          }
+        } catch (e) {
+          console.error("Error processing abilities:", e);
+          character.abilities = [];
+        }
+        
+        // Final check to ensure abilities is an array
+        if (!Array.isArray(character.abilities)) {
+          character.abilities = [];
+        }
+      }
+      
+      console.log(`Final character abilities: ${JSON.stringify(character.abilities)}`);
+    }
+    
     return character;
   }
 
