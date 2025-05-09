@@ -7,7 +7,9 @@ import {
   insertAbilitySchema,
   insertAbilityEffectSchema,
   abilitySchema,
-  abilityEffectSchema
+  abilityEffectSchema,
+  insertTraitSchema,
+  traitSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -365,6 +367,172 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting ability effect:", error);
       res.status(500).json({ message: "Failed to delete ability effect" });
+    }
+  });
+
+  // Trait routes
+  
+  // Get all traits
+  app.get("/api/traits", async (_req: Request, res: Response) => {
+    try {
+      const traits = await storage.getTraits();
+      res.json(traits);
+    } catch (error) {
+      console.error("Error fetching traits:", error);
+      res.status(500).json({ message: "Failed to fetch traits" });
+    }
+  });
+
+  // Get trait by ID
+  app.get("/api/traits/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid trait ID" });
+      }
+
+      const trait = await storage.getTrait(id);
+      if (!trait) {
+        return res.status(404).json({ message: "Trait not found" });
+      }
+
+      res.json(trait);
+    } catch (error) {
+      console.error("Error fetching trait:", error);
+      res.status(500).json({ message: "Failed to fetch trait" });
+    }
+  });
+
+  // Create new trait
+  app.post("/api/traits", async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertTraitSchema.parse(req.body);
+      const trait = await storage.createTrait(validatedData);
+      res.status(201).json(trait);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating trait:", error);
+      res.status(500).json({ message: "Failed to create trait" });
+    }
+  });
+
+  // Update trait
+  app.patch("/api/traits/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid trait ID" });
+      }
+
+      const updates = req.body;
+      const trait = await storage.updateTrait(id, updates);
+      
+      if (!trait) {
+        return res.status(404).json({ message: "Trait not found" });
+      }
+
+      res.json(trait);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating trait:", error);
+      res.status(500).json({ message: "Failed to update trait" });
+    }
+  });
+
+  // Delete trait
+  app.delete("/api/traits/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid trait ID" });
+      }
+
+      const success = await storage.deleteTrait(id);
+      if (!success) {
+        return res.status(404).json({ message: "Trait not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting trait:", error);
+      res.status(500).json({ message: "Failed to delete trait" });
+    }
+  });
+
+  // Search traits
+  app.get("/api/traits/search/:query", async (req: Request, res: Response) => {
+    try {
+      const query = req.params.query || "";
+      const traits = await storage.searchTraits(query);
+      res.json(traits);
+    } catch (error) {
+      console.error("Error searching traits:", error);
+      res.status(500).json({ message: "Failed to search traits" });
+    }
+  });
+
+  // Character Traits routes
+  
+  // Get all traits for a character
+  app.get("/api/characters/:characterId/traits", async (req: Request, res: Response) => {
+    try {
+      const characterId = parseInt(req.params.characterId);
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+      
+      const traits = await storage.getCharacterTraits(characterId);
+      res.json(traits);
+    } catch (error) {
+      console.error("Error fetching character traits:", error);
+      res.status(500).json({ message: "Failed to fetch character traits" });
+    }
+  });
+
+  // Add trait to character
+  app.post("/api/characters/:characterId/traits/:traitId", async (req: Request, res: Response) => {
+    try {
+      const characterId = parseInt(req.params.characterId);
+      const traitId = parseInt(req.params.traitId);
+      
+      if (isNaN(characterId) || isNaN(traitId)) {
+        return res.status(400).json({ message: "Invalid character or trait ID" });
+      }
+      
+      const result = await storage.addTraitToCharacter(characterId, traitId);
+      res.status(201).json(result);
+    } catch (error) {
+      console.error("Error adding trait to character:", error);
+      res.status(500).json({ message: "Failed to add trait to character" });
+    }
+  });
+
+  // Remove trait from character
+  app.delete("/api/characters/:characterId/traits/:traitId", async (req: Request, res: Response) => {
+    try {
+      const characterId = parseInt(req.params.characterId);
+      const traitId = parseInt(req.params.traitId);
+      
+      if (isNaN(characterId) || isNaN(traitId)) {
+        return res.status(400).json({ message: "Invalid character or trait ID" });
+      }
+      
+      const success = await storage.removeTraitFromCharacter(characterId, traitId);
+      
+      if (!success) {
+        return res.status(404).json({ message: "Character trait relationship not found" });
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error removing trait from character:", error);
+      res.status(500).json({ message: "Failed to remove trait from character" });
     }
   });
 

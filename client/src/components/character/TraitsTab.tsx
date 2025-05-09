@@ -1,169 +1,197 @@
+import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { UseFormReturn } from "react-hook-form";
-import { CharacterFormValues } from "@shared/schema";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TRAITS } from "@/lib/constants";
-import { FormLabel } from "@/components/ui/form";
+import { 
+  FormField, 
+  FormItem, 
+  FormLabel, 
+  FormDescription, 
+  FormMessage 
+} from "@/components/ui/form";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Card, 
+  CardContent, 
+  CardDescription, 
+  CardHeader, 
+  CardTitle 
+} from "@/components/ui/card";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Search, Plus, X } from "lucide-react";
+import { CharacterFormValues, Trait } from "@shared/schema";
+import { truncateText } from "@/lib/utils";
 
 interface TraitsTabProps {
   form: UseFormReturn<CharacterFormValues>;
 }
 
 export function TraitsTab({ form }: TraitsTabProps) {
-  const traits = form.watch('traits') || [];
+  const [searchQuery, setSearchQuery] = useState("");
+  const traits = form.watch("traits") || [];
 
-  const updateTraitAtIndex = (index: number, value: string) => {
-    const newTraits = [...traits];
-    
-    // If value is "none" and we're removing a trait
-    if (value === "none" && newTraits[index]) {
-      newTraits.splice(index, 1);
-      form.setValue('traits', newTraits);
-      return;
-    }
-    
-    // If we're adding a new trait
-    if (value !== "none" && !newTraits[index]) {
-      // Check if we already have this trait
-      if (newTraits.includes(value)) {
-        return; // Don't add duplicate traits
-      }
-      
-      // Check if we have available slots
-      if (newTraits.length < 3) {
-        newTraits[index] = value;
-        form.setValue('traits', newTraits);
-      }
-    }
-    
-    // If we're changing an existing trait
-    if (value !== "none" && newTraits[index]) {
-      // Check if we already have this trait
-      if (newTraits.includes(value)) {
-        return; // Don't add duplicate traits
-      }
-      
-      newTraits[index] = value;
-      form.setValue('traits', newTraits);
+  // Fetch all available traits
+  const { data: dbTraits = [], isLoading } = useQuery<Trait[]>({
+    queryKey: ["/api/traits"],
+  });
+
+  // Filter traits based on search
+  const filteredTraits = searchQuery
+    ? dbTraits.filter(
+        (trait) =>
+          trait.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          trait.description.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : dbTraits;
+
+  // Handle adding a trait to character
+  const handleAddTrait = (traitId: number) => {
+    const currentTraits = form.getValues("traits") || [];
+    if (!currentTraits.includes(traitId)) {
+      form.setValue("traits", [...currentTraits, traitId]);
     }
   };
 
+  // Handle removing a trait from character
+  const handleRemoveTrait = (traitId: number) => {
+    const currentTraits = form.getValues("traits") || [];
+    form.setValue(
+      "traits",
+      currentTraits.filter((id) => id !== traitId)
+    );
+  };
+
+  // Get trait name by ID
+  const getTraitName = (traitId: number): string => {
+    const trait = dbTraits.find((a) => a.id === traitId);
+    return trait ? trait.name : `Trait #${traitId}`;
+  };
+
+  // Get selected traits details
+  const selectedTraits = dbTraits.filter((trait) => 
+    traits.includes(trait.id)
+  );
+
   return (
-    <div className="mb-6">
-      <h3 className="text-lg text-primary font-medieval mb-3">Character Traits (Max 3)</h3>
-      <p className="text-foreground/80 font-ui text-sm mb-4">
-        Select up to three traits that define your character's personality and background. Traits provide passive bonuses or special interactions.
-      </p>
-      
-      <div className="space-y-4">
-        {/* Trait 1 */}
-        <div>
-          <FormLabel className="block text-secondary font-ui text-sm mb-1">Trait 1</FormLabel>
-          <div className="fantasy-border p-[2px] rounded-md">
-            <Select 
-              value={traits[0] || "none"} 
-              onValueChange={(value) => updateTraitAtIndex(0, value)}
-            >
-              <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
-                <SelectValue placeholder="None" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {TRAITS.map((trait) => (
-                  <SelectItem key={trait.value} value={trait.value} disabled={traits.includes(trait.value)}>
-                    {trait.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {traits[0] && (
-            <div className="mt-2 p-3 bg-background/50 rounded-md">
-              <h4 className="text-secondary font-medieval">
-                {TRAITS.find(t => t.value === traits[0])?.label}
-              </h4>
-              <p className="text-foreground/80 font-ui text-sm">
-                {TRAITS.find(t => t.value === traits[0])?.description}
-              </p>
+    <div className="space-y-6">
+      {/* Selected Traits */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Character Traits</CardTitle>
+          <CardDescription>
+            Traits added to this character
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {selectedTraits.length === 0 ? (
+            <div className="text-center py-4 text-muted-foreground">
+              No traits selected. Add traits from the list below.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {selectedTraits.map((trait) => (
+                <div
+                  key={trait.id}
+                  className="flex items-center justify-between p-2 border rounded-md"
+                >
+                  <div>
+                    <div className="font-medium">{trait.name}</div>
+                    <div className="text-sm text-muted-foreground">
+                      {truncateText(trait.description, 50)}
+                    </div>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleRemoveTrait(trait.id)}
+                    className="text-destructive hover:text-destructive"
+                  >
+                    <X className="h-4 w-4" />
+                    <span className="sr-only">Remove</span>
+                  </Button>
+                </div>
+              ))}
             </div>
           )}
-        </div>
+        </CardContent>
+      </Card>
 
-        {/* Trait 2 */}
-        <div>
-          <FormLabel className="block text-secondary font-ui text-sm mb-1">Trait 2</FormLabel>
-          <div className="fantasy-border p-[2px] rounded-md">
-            <Select 
-              value={traits[1] || "none"} 
-              onValueChange={(value) => updateTraitAtIndex(1, value)}
-            >
-              <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
-                <SelectValue placeholder="None" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {TRAITS.map((trait) => (
-                  <SelectItem key={trait.value} value={trait.value} disabled={traits.includes(trait.value)}>
-                    {trait.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+      {/* Available Traits */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Available Traits</CardTitle>
+          <CardDescription>
+            Select traits to add to your character
+          </CardDescription>
+          <div className="flex items-center space-x-2">
+            <Search className="h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search traits..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="max-w-sm"
+            />
           </div>
-          {traits[1] && (
-            <div className="mt-2 p-3 bg-background/50 rounded-md">
-              <h4 className="text-secondary font-medieval">
-                {TRAITS.find(t => t.value === traits[1])?.label}
-              </h4>
-              <p className="text-foreground/80 font-ui text-sm">
-                {TRAITS.find(t => t.value === traits[1])?.description}
-              </p>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="text-center py-4">
+              <p className="text-muted-foreground">Loading traits...</p>
+            </div>
+          ) : filteredTraits.length === 0 ? (
+            <div className="text-center py-4">
+              <p className="text-muted-foreground">No traits found</p>
+            </div>
+          ) : (
+            <div className="border rounded-md">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredTraits.map((trait) => (
+                    <TableRow key={trait.id}>
+                      <TableCell className="font-medium">{trait.name}</TableCell>
+                      <TableCell>
+                        {truncateText(trait.description, 50)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleAddTrait(trait.id)}
+                          disabled={traits.includes(trait.id)}
+                        >
+                          {traits.includes(trait.id) ? (
+                            <Badge variant="outline" className="ml-2">
+                              Added
+                            </Badge>
+                          ) : (
+                            <Plus className="h-4 w-4" />
+                          )}
+                          <span className="sr-only">Add</span>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           )}
-        </div>
-
-        {/* Trait 3 */}
-        <div>
-          <FormLabel className="block text-secondary font-ui text-sm mb-1">Trait 3</FormLabel>
-          <div className="fantasy-border p-[2px] rounded-md">
-            <Select 
-              value={traits[2] || "none"} 
-              onValueChange={(value) => updateTraitAtIndex(2, value)}
-            >
-              <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
-                <SelectValue placeholder="None" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {TRAITS.map((trait) => (
-                  <SelectItem key={trait.value} value={trait.value} disabled={traits.includes(trait.value)}>
-                    {trait.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {traits[2] && (
-            <div className="mt-2 p-3 bg-background/50 rounded-md">
-              <h4 className="text-secondary font-medieval">
-                {TRAITS.find(t => t.value === traits[2])?.label}
-              </h4>
-              <p className="text-foreground/80 font-ui text-sm">
-                {TRAITS.find(t => t.value === traits[2])?.description}
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="mt-6 p-4 bg-primary/10 rounded-md border border-primary/30">
-        <h3 className="text-primary font-medieval mb-2">Trait Information</h3>
-        <p className="text-foreground/80 font-ui text-sm">
-          Traits represent your character's background and inherent characteristics. Unlike abilities, traits are always active and help define your character's role-playing identity.
-        </p>
-        <div className="mt-3">
-          <span className="text-foreground font-ui">Traits can influence dialogue options and quest availability.</span>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
