@@ -13,6 +13,7 @@ interface AbilitiesTabProps {
 export function AbilitiesTab({ form }: AbilitiesTabProps) {
   const [availablePoints, setAvailablePoints] = useState(3);
   const [classFilter, setClassFilter] = useState<string | null>(null);
+  const [isAbilitiesReady, setIsAbilitiesReady] = useState(false);
   const abilities = form.watch('abilities') || [];
   const characterClass = form.watch('class');
   
@@ -46,6 +47,9 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
       }
       
       setClassFilter(classValue);
+      
+      // Reset the abilities ready state when class changes
+      setIsAbilitiesReady(false);
     }
   }, [characterClass]);
 
@@ -61,10 +65,21 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
       if (!response.ok) {
         throw new Error(`Failed to fetch abilities for class ${classFilter}`);
       }
-      return response.json();
+      const data = await response.json();
+      console.log('Loaded abilities:', data);
+      return data;
     },
     enabled: !!classFilter,
+    staleTime: 30000, // Cache results for 30 seconds
   });
+  
+  // Effect to track when abilities are successfully loaded
+  useEffect(() => {
+    if (dbAbilities && dbAbilities.length > 0) {
+      console.log('Abilities loaded successfully:', dbAbilities);
+      setIsAbilitiesReady(true);
+    }
+  }, [dbAbilities]);
 
   // Update available ability points based on level (1 point per 5 levels)
   useEffect(() => {
@@ -109,6 +124,57 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
     }
   };
 
+  // Helper function to get ability details
+  const getAbilityDetails = (abilityId: string) => {
+    if (!dbAbilities || !abilityId) return null;
+    
+    const abilityIdString = abilityId.toString();
+    return dbAbilities.find((a) => a.id.toString() === abilityIdString);
+  };
+
+  // UI for loading state when waiting for abilities data
+  const renderLoadingState = () => (
+    <div className="space-y-4">
+      <div className="border rounded p-4 bg-secondary/5">
+        <Skeleton className="h-6 w-1/3 mb-4" />
+        <Skeleton className="h-12 w-full" />
+      </div>
+      <div className="border rounded p-4 bg-secondary/5">
+        <Skeleton className="h-6 w-1/3 mb-4" />
+        <Skeleton className="h-12 w-full" />
+      </div>
+      <div className="border rounded p-4 bg-secondary/5">
+        <Skeleton className="h-6 w-1/3 mb-4" />
+        <Skeleton className="h-12 w-full" />
+      </div>
+    </div>
+  );
+
+  // UI for displaying ability details
+  const renderAbilityDetails = (abilityId: string) => {
+    const ability = getAbilityDetails(abilityId);
+    
+    if (!ability) {
+      return (
+        <div className="mt-2 p-3 bg-background/50 rounded-md border border-muted">
+          <p className="text-muted-foreground italic">Ability details loading...</p>
+        </div>
+      );
+    }
+    
+    return (
+      <div className="mt-2 p-3 bg-background/50 rounded-md border border-primary/20">
+        <h4 className="text-secondary font-medieval">{ability.name}</h4>
+        <p className="text-foreground/80 font-ui text-sm mt-1">{ability.description}</p>
+        <div className="mt-2 text-xs text-foreground/70">
+          <span className="inline-block px-2 py-1 bg-primary/10 rounded mr-2">
+            {ability.type}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="mb-6">
       <h3 className="text-lg text-primary font-medieval mb-3">Character Abilities (Max 3)</h3>
@@ -121,11 +187,7 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
           <p className="text-secondary font-ui">Please select a character class to view available abilities.</p>
         </div>
       ) : isLoading ? (
-        <div className="space-y-4">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-        </div>
+        renderLoadingState()
       ) : !dbAbilities || dbAbilities.length === 0 ? (
         <div className="p-4 bg-secondary/10 rounded-md border border-secondary/30 mb-4">
           <p className="text-secondary font-ui">No abilities available for the {classFilter} class. Please check with your Game Master.</p>
@@ -157,21 +219,7 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
                 </SelectContent>
               </Select>
             </div>
-            {abilities[0] && (
-              <div className="mt-2 p-3 bg-background/50 rounded-md">
-                <h4 className="text-secondary font-medieval">
-                  {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[0])?.name}
-                </h4>
-                <p className="text-foreground/80 font-ui text-sm">
-                  {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[0])?.description}
-                </p>
-                <div className="mt-2 text-xs text-foreground/70">
-                  <span className="inline-block px-2 py-1 bg-primary/10 rounded mr-2">
-                    {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[0])?.type}
-                  </span>
-                </div>
-              </div>
-            )}
+            {abilities[0] && renderAbilityDetails(abilities[0])}
           </div>
 
           {/* Ability 2 */}
@@ -199,21 +247,7 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
                 </SelectContent>
               </Select>
             </div>
-            {abilities[1] && (
-              <div className="mt-2 p-3 bg-background/50 rounded-md">
-                <h4 className="text-secondary font-medieval">
-                  {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[1])?.name}
-                </h4>
-                <p className="text-foreground/80 font-ui text-sm">
-                  {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[1])?.description}
-                </p>
-                <div className="mt-2 text-xs text-foreground/70">
-                  <span className="inline-block px-2 py-1 bg-primary/10 rounded mr-2">
-                    {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[1])?.type}
-                  </span>
-                </div>
-              </div>
-            )}
+            {abilities[1] && renderAbilityDetails(abilities[1])}
           </div>
 
           {/* Ability 3 */}
@@ -241,21 +275,7 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
                 </SelectContent>
               </Select>
             </div>
-            {abilities[2] && (
-              <div className="mt-2 p-3 bg-background/50 rounded-md">
-                <h4 className="text-secondary font-medieval">
-                  {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[2])?.name}
-                </h4>
-                <p className="text-foreground/80 font-ui text-sm">
-                  {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[2])?.description}
-                </p>
-                <div className="mt-2 text-xs text-foreground/70">
-                  <span className="inline-block px-2 py-1 bg-primary/10 rounded mr-2">
-                    {dbAbilities?.find((a: Ability) => a.id.toString() === abilities[2])?.type}
-                  </span>
-                </div>
-              </div>
-            )}
+            {abilities[2] && renderAbilityDetails(abilities[2])}
           </div>
         </div>
       )}
