@@ -14,15 +14,15 @@ export function TraitsTab({ form }: TraitsTabProps) {
   const updateTraitAtIndex = (index: number, value: string) => {
     const newTraits = [...traits];
     
-    // If value is empty and we're removing a trait
-    if (!value && newTraits[index]) {
+    // If value is "none" and we're removing a trait
+    if (value === "none" && newTraits[index]) {
       newTraits.splice(index, 1);
       form.setValue('traits', newTraits);
       return;
     }
     
     // If we're adding a new trait
-    if (value && !newTraits[index]) {
+    if (value !== "none" && !newTraits[index]) {
       // Check if we already have this trait
       if (newTraits.includes(value)) {
         return; // Don't add duplicate traits
@@ -36,7 +36,7 @@ export function TraitsTab({ form }: TraitsTabProps) {
     }
     
     // If we're changing an existing trait
-    if (value && newTraits[index]) {
+    if (value !== "none" && newTraits[index]) {
       // Check if we already have this trait
       if (newTraits.includes(value)) {
         return; // Don't add duplicate traits
@@ -60,14 +60,14 @@ export function TraitsTab({ form }: TraitsTabProps) {
           <FormLabel className="block text-secondary font-ui text-sm mb-1">Trait 1</FormLabel>
           <div className="fantasy-border p-[2px] rounded-md">
             <Select 
-              value={traits[0] || ""} 
+              value={traits[0] || "none"} 
               onValueChange={(value) => updateTraitAtIndex(0, value)}
             >
               <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
                 <SelectValue placeholder="None" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 {TRAITS.map((trait) => (
                   <SelectItem key={trait.value} value={trait.value} disabled={traits.includes(trait.value)}>
                     {trait.label}
@@ -93,14 +93,14 @@ export function TraitsTab({ form }: TraitsTabProps) {
           <FormLabel className="block text-secondary font-ui text-sm mb-1">Trait 2</FormLabel>
           <div className="fantasy-border p-[2px] rounded-md">
             <Select 
-              value={traits[1] || ""} 
+              value={traits[1] || "none"} 
               onValueChange={(value) => updateTraitAtIndex(1, value)}
             >
               <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
                 <SelectValue placeholder="None" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 {TRAITS.map((trait) => (
                   <SelectItem key={trait.value} value={trait.value} disabled={traits.includes(trait.value)}>
                     {trait.label}
@@ -126,14 +126,14 @@ export function TraitsTab({ form }: TraitsTabProps) {
           <FormLabel className="block text-secondary font-ui text-sm mb-1">Trait 3</FormLabel>
           <div className="fantasy-border p-[2px] rounded-md">
             <Select 
-              value={traits[2] || ""} 
+              value={traits[2] || "none"} 
               onValueChange={(value) => updateTraitAtIndex(2, value)}
             >
               <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
                 <SelectValue placeholder="None" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 {TRAITS.map((trait) => (
                   <SelectItem key={trait.value} value={trait.value} disabled={traits.includes(trait.value)}>
                     {trait.label}

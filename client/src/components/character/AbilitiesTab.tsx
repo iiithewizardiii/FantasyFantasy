@@ -23,15 +23,15 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
   const updateAbilityAtIndex = (index: number, value: string) => {
     const newAbilities = [...abilities];
     
-    // If value is empty and we're removing an ability
-    if (!value && newAbilities[index]) {
+    // If value is "none" and we're removing an ability
+    if (value === "none" && newAbilities[index]) {
       newAbilities.splice(index, 1);
       form.setValue('abilities', newAbilities);
       return;
     }
     
     // If we're adding a new ability
-    if (value && !newAbilities[index]) {
+    if (value !== "none" && !newAbilities[index]) {
       // Check if we already have this ability
       if (newAbilities.includes(value)) {
         return; // Don't add duplicate abilities
@@ -45,7 +45,7 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
     }
     
     // If we're changing an existing ability
-    if (value && newAbilities[index]) {
+    if (value !== "none" && newAbilities[index]) {
       // Check if we already have this ability
       if (newAbilities.includes(value)) {
         return; // Don't add duplicate abilities
@@ -69,14 +69,14 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
           <FormLabel className="block text-secondary font-ui text-sm mb-1">Ability 1</FormLabel>
           <div className="fantasy-border p-[2px] rounded-md">
             <Select 
-              value={abilities[0] || ""} 
+              value={abilities[0] || "none"} 
               onValueChange={(value) => updateAbilityAtIndex(0, value)}
             >
               <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
                 <SelectValue placeholder="None" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 {ABILITIES.map((ability) => (
                   <SelectItem key={ability.value} value={ability.value} disabled={abilities.includes(ability.value)}>
                     {ability.label}
@@ -102,14 +102,14 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
           <FormLabel className="block text-secondary font-ui text-sm mb-1">Ability 2</FormLabel>
           <div className="fantasy-border p-[2px] rounded-md">
             <Select 
-              value={abilities[1] || ""} 
+              value={abilities[1] || "none"} 
               onValueChange={(value) => updateAbilityAtIndex(1, value)}
             >
               <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
                 <SelectValue placeholder="None" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 {ABILITIES.map((ability) => (
                   <SelectItem key={ability.value} value={ability.value} disabled={abilities.includes(ability.value)}>
                     {ability.label}
@@ -135,14 +135,14 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
           <FormLabel className="block text-secondary font-ui text-sm mb-1">Ability 3</FormLabel>
           <div className="fantasy-border p-[2px] rounded-md">
             <Select 
-              value={abilities[2] || ""} 
+              value={abilities[2] || "none"} 
               onValueChange={(value) => updateAbilityAtIndex(2, value)}
             >
               <SelectTrigger className="w-full px-3 py-2 rounded-md fantasy-input font-ui">
                 <SelectValue placeholder="None" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">None</SelectItem>
+                <SelectItem value="none">None</SelectItem>
                 {ABILITIES.map((ability) => (
                   <SelectItem key={ability.value} value={ability.value} disabled={abilities.includes(ability.value)}>
                     {ability.label}
