@@ -77,6 +77,15 @@ export default function AbilityEditorPage() {
   // Fetch existing ability if editing
   const { data: existingAbility, isLoading: isLoadingAbility } = useQuery({
     queryKey: ["/api/abilities", params.id],
+    queryFn: async () => {
+      if (!params.id) return null;
+      console.log(`Fetching ability with ID: ${params.id}`);
+      const response = await fetch(`/api/abilities/${params.id}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch ability with ID ${params.id}`);
+      }
+      return response.json();
+    },
     enabled: isEditing,
   });
 
@@ -93,7 +102,10 @@ export default function AbilityEditorPage() {
   // Set form values when editing an existing ability
   useEffect(() => {
     if (isEditing && existingAbility && abilityEffects) {
-      form.reset({
+      console.log('Setting form data for existing ability:', existingAbility);
+      console.log('Setting effects:', abilityEffects);
+      
+      const formData = {
         ...existingAbility,
         effects: abilityEffects.map((effect: any) => ({
           id: effect.id,
@@ -102,7 +114,10 @@ export default function AbilityEditorPage() {
           effectMin: effect.effectMin,
           effectMax: effect.effectMax,
         })),
-      });
+      };
+      
+      console.log('Final form data being set:', formData);
+      form.reset(formData);
     }
   }, [isEditing, existingAbility, abilityEffects, form]);
 
@@ -366,7 +381,7 @@ export default function AbilityEditorPage() {
                       <FormLabel>Type</FormLabel>
                       <Select
                         onValueChange={field.onChange}
-                        defaultValue={field.value}
+                        value={field.value}
                       >
                         <FormControl>
                           <SelectTrigger>
