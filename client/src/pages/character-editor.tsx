@@ -13,6 +13,12 @@ export default function CharacterEditorPage() {
   const { data: character, isLoading, isError } = useQuery<Character>({
     queryKey: [isEditing ? `/api/characters/${params.id}` : null],
     enabled: isEditing,
+    onSuccess: (data) => {
+      console.log('Loaded character data:', data);
+      if (data?.abilities) {
+        console.log('Character abilities loaded:', data.abilities);
+      }
+    }
   });
 
   const title = isEditing ? "Edit Character" : "Create New Character";
