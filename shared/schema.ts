@@ -87,6 +87,8 @@ export const abilities = pgTable("abilities", {
   name: varchar("name", { length: 30 }).notNull(),
   description: varchar("description", { length: 100 }).notNull(),
   type: abilityTypeEnum("type").notNull(),
+  // Duration in battle rounds (1-99)
+  duration: integer("duration").default(1).notNull(),
   // Classes allowed to use this ability (stored as JSON array)
   allowedClasses: json("allowed_classes").default([]).notNull(),
 });
@@ -118,6 +120,7 @@ export const abilitySchema = z.object({
   name: z.string().max(30),
   description: z.string().max(100),
   type: z.enum(['melee', 'ranged']),
+  duration: z.number().int().min(1).max(99).default(1),
   allowedClasses: z.array(z.string()).max(5),
   effects: z.array(z.object({
     id: z.number().optional(),
