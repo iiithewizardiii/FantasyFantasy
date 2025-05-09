@@ -42,8 +42,8 @@ export default function HomePage() {
             <h3 className="text-sm text-foreground/70 font-ui mb-1">Total Characters</h3>
             <div className="flex items-baseline">
               <span className="text-3xl font-medieval text-primary">{isLoading ? "..." : totalCharacters}</span>
-              <Link href="/characters">
-                <a className="ml-2 text-xs text-secondary hover:underline">View All</a>
+              <Link href="/characters" className="ml-2 text-xs text-secondary hover:underline">
+                View All
               </Link>
             </div>
           </div>
@@ -94,27 +94,25 @@ export default function HomePage() {
         ) : characters.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {characters.slice(0, 3).map(character => (
-              <Link key={character.id} href={`/characters/${character.id}`}>
-                <a className="block fantasy-border p-[2px] rounded-lg transition-all duration-300 hover:scale-[1.02]">
-                  <div className="bg-background rounded-lg p-4 flex items-center">
-                    <img 
-                      src={character.portrait || "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200"} 
-                      alt={`${character.name} portrait`}
-                      className="w-16 h-16 rounded-full object-cover border-2 border-secondary"
-                    />
-                    <div className="ml-4">
-                      <h3 className="font-medieval text-lg text-primary">{character.name}</h3>
-                      <div className="text-sm text-foreground/80 font-ui">
-                        {character.race} • {character.class} • Level {character.level}
-                      </div>
-                      <div className="mt-1">
-                        <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded">
-                          {character.faction}
-                        </span>
-                      </div>
+              <Link key={character.id} href={`/characters/${character.id}`} className="block fantasy-border p-[2px] rounded-lg transition-all duration-300 hover:scale-[1.02]">
+                <div className="bg-background rounded-lg p-4 flex items-center">
+                  <img 
+                    src={character.portrait || "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200"} 
+                    alt={`${character.name} portrait`}
+                    className="w-16 h-16 rounded-full object-cover border-2 border-secondary"
+                  />
+                  <div className="ml-4">
+                    <h3 className="font-medieval text-lg text-primary">{character.name}</h3>
+                    <div className="text-sm text-foreground/80 font-ui">
+                      {character.race} • {character.class} • Level {character.level}
+                    </div>
+                    <div className="mt-1">
+                      <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded">
+                        {character.faction}
+                      </span>
                     </div>
                   </div>
-                </a>
+                </div>
               </Link>
             ))}
           </div>
@@ -135,23 +133,19 @@ export default function HomePage() {
         <div className="bg-background rounded-lg p-6">
           <h2 className="text-xl font-medieval text-secondary mb-4">Quick Links</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Link href="/characters">
-              <a className="p-4 bg-primary/10 border border-primary/30 rounded-lg flex items-center hover:bg-primary/20 transition">
-                <i className="fas fa-users text-primary text-2xl mr-3"></i>
-                <div>
-                  <h3 className="font-medieval text-foreground">Character List</h3>
-                  <p className="text-sm text-foreground/60 font-ui">View and manage all characters</p>
-                </div>
-              </a>
+            <Link href="/characters" className="p-4 bg-primary/10 border border-primary/30 rounded-lg flex items-center hover:bg-primary/20 transition">
+              <i className="fas fa-users text-primary text-2xl mr-3"></i>
+              <div>
+                <h3 className="font-medieval text-foreground">Character List</h3>
+                <p className="text-sm text-foreground/60 font-ui">View and manage all characters</p>
+              </div>
             </Link>
-            <Link href="/characters/new">
-              <a className="p-4 bg-secondary/10 border border-secondary/30 rounded-lg flex items-center hover:bg-secondary/20 transition">
-                <i className="fas fa-plus-circle text-secondary text-2xl mr-3"></i>
-                <div>
-                  <h3 className="font-medieval text-foreground">New Character</h3>
-                  <p className="text-sm text-foreground/60 font-ui">Create a new character</p>
-                </div>
-              </a>
+            <Link href="/characters/new" className="p-4 bg-secondary/10 border border-secondary/30 rounded-lg flex items-center hover:bg-secondary/20 transition">
+              <i className="fas fa-plus-circle text-secondary text-2xl mr-3"></i>
+              <div>
+                <h3 className="font-medieval text-foreground">New Character</h3>
+                <p className="text-sm text-foreground/60 font-ui">Create a new character</p>
+              </div>
             </Link>
             <a className="p-4 bg-accent/10 border border-accent/30 rounded-lg flex items-center hover:bg-accent/20 transition">
               <i className="fas fa-dice-d20 text-accent text-2xl mr-3"></i>
