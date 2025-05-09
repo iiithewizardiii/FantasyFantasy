@@ -84,7 +84,7 @@ export default function AbilityEditorPage() {
   const { data: abilityEffects, isLoading: isLoadingEffects } = useQuery({
     queryKey: ["/api/abilities", params.id, "effects"],
     queryFn: async () => {
-      const res = await apiRequest(`/api/abilities/${params.id}/effects`);
+      const res = await fetch(`/api/abilities/${params.id}/effects`);
       return res.json();
     },
     enabled: isEditing,
@@ -112,10 +112,7 @@ export default function AbilityEditorPage() {
       const { effects, ...abilityData } = data;
       
       // Create the ability first
-      const response = await apiRequest("/api/abilities", {
-        method: "POST",
-        body: JSON.stringify(abilityData),
-      });
+      const response = await apiRequest("POST", "/api/abilities", abilityData);
       
       const newAbility = await response.json();
       
@@ -123,12 +120,9 @@ export default function AbilityEditorPage() {
       if (effects && effects.length > 0) {
         await Promise.all(
           effects.map((effect) =>
-            apiRequest("/api/ability-effects", {
-              method: "POST",
-              body: JSON.stringify({
-                ...effect,
-                abilityId: newAbility.id,
-              }),
+            apiRequest("POST", "/api/ability-effects", {
+              ...effect,
+              abilityId: newAbility.id,
             })
           )
         );
@@ -160,10 +154,7 @@ export default function AbilityEditorPage() {
       const { effects, ...abilityData } = data;
       
       // Update the ability
-      await apiRequest(`/api/abilities/${params.id}`, {
-        method: "PATCH",
-        body: JSON.stringify(abilityData),
-      });
+      await apiRequest("PATCH", `/api/abilities/${params.id}`, abilityData);
       
       // Handle effects - this is more complex as we need to add, update, or delete effects
       if (effects) {
@@ -174,26 +165,20 @@ export default function AbilityEditorPage() {
         for (const effect of effects) {
           if (effect.id) {
             // Update existing effect
-            await apiRequest(`/api/ability-effects/${effect.id}`, {
-              method: "PATCH",
-              body: JSON.stringify({
-                effectType: effect.effectType,
-                effectAction: effect.effectAction,
-                effectMin: effect.effectMin,
-                effectMax: effect.effectMax,
-              }),
+            await apiRequest("PATCH", `/api/ability-effects/${effect.id}`, {
+              effectType: effect.effectType,
+              effectAction: effect.effectAction,
+              effectMin: effect.effectMin,
+              effectMax: effect.effectMax,
             });
           } else {
             // Create new effect
-            await apiRequest("/api/ability-effects", {
-              method: "POST",
-              body: JSON.stringify({
-                abilityId: Number(params.id),
-                effectType: effect.effectType,
-                effectAction: effect.effectAction,
-                effectMin: effect.effectMin,
-                effectMax: effect.effectMax,
-              }),
+            await apiRequest("POST", "/api/ability-effects", {
+              abilityId: Number(params.id),
+              effectType: effect.effectType,
+              effectAction: effect.effectAction,
+              effectMin: effect.effectMin,
+              effectMax: effect.effectMax,
             });
           }
         }
@@ -208,9 +193,7 @@ export default function AbilityEditorPage() {
           .map((e: any) => e.id);
         
         for (const effectId of effectsToDelete) {
-          await apiRequest(`/api/ability-effects/${effectId}`, {
-            method: "DELETE",
-          });
+          await apiRequest("DELETE", `/api/ability-effects/${effectId}`);
         }
       }
     },
