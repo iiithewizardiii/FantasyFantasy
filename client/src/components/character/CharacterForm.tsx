@@ -10,8 +10,7 @@ import { AbilitiesTab } from "./AbilitiesTab";
 import { TraitsTab } from "./TraitsTab";
 import CharacterPreview from "./CharacterPreview";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
-import { queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, refreshCharacterData } from "@/lib/queryClient";
 import { useLocation } from "wouter";
 
 type TabType = "identity" | "stats" | "abilities" | "traits";
@@ -70,15 +69,22 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
           title: "Character Updated",
           description: "Character has been successfully updated!",
         });
+        
+        // Use our helper function to properly refresh character data
+        await refreshCharacterData(defaultValues.id);
+        
       } else {
         // Create new character
-        await apiRequest("POST", "/api/characters", formattedData as InsertCharacter);
+        const response = await apiRequest("POST", "/api/characters", formattedData as InsertCharacter);
+        const newCharacter = await response.json();
         toast({
           title: "Character Created",
           description: "Character has been successfully created!",
         });
+        
+        // Refresh all characters data
+        await refreshCharacterData();
       }
-      queryClient.invalidateQueries({ queryKey: ["/api/characters"] });
       navigate("/characters");
     } catch (error) {
       toast({

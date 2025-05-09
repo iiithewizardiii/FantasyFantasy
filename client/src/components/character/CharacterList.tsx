@@ -6,7 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { CLASSES, FACTIONS } from "@/lib/constants";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, refreshCharacterData } from "@/lib/queryClient";
 import { Link, useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 
@@ -35,7 +35,10 @@ export function CharacterList() {
     if (characterToDelete) {
       try {
         await apiRequest("DELETE", `/api/characters/${characterToDelete.id}`, undefined);
-        queryClient.invalidateQueries({ queryKey: ["/api/characters"] });
+        
+        // Use our helper to refresh characters data
+        await refreshCharacterData();
+        
         toast({
           title: "Character Deleted",
           description: `${characterToDelete.name} has been deleted successfully.`,

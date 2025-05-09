@@ -47,7 +47,7 @@ export const queryClient = new QueryClient({
       queryFn: getQueryFn({ on401: "throw" }),
       refetchInterval: false,
       refetchOnWindowFocus: false,
-      staleTime: Infinity,
+      staleTime: 60 * 1000, // 1 minute stale time to avoid overly aggressive caching
       retry: false,
     },
     mutations: {
@@ -55,3 +55,29 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Helper function to properly manage character data cache
+export async function refreshCharacterData(characterId?: number) {
+  console.log(`Refreshing character data for: ${characterId || 'all characters'}`);
+  
+  // Invalidate the characters list
+  await queryClient.invalidateQueries({ queryKey: ['/api/characters'] });
+  
+  // If a specific character ID is provided, invalidate and refetch that character
+  if (characterId) {
+    await queryClient.invalidateQueries({ 
+      queryKey: [`/api/characters/${characterId}`] 
+    });
+    
+    // Force refetch the character data to ensure it's up to date
+    try {
+      await queryClient.fetchQuery({ 
+        queryKey: [`/api/characters/${characterId}`],
+        staleTime: 0
+      });
+      console.log(`Successfully refreshed character ${characterId} data`);
+    } catch (error) {
+      console.error(`Error refreshing character ${characterId} data:`, error);
+    }
+  }
+}
