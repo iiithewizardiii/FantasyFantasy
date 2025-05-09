@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, varchar, json } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -72,3 +72,78 @@ export const insertUserSchema = createInsertSchema(users).pick({
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+// Enums for ability type and effect types
+export const abilityTypeEnum = pgEnum('ability_type', ['melee', 'ranged']);
+export const effectTypeEnum = pgEnum('effect_type', [
+  'strength', 'intelligence', 'awareness', 'speed', 
+  'charisma', 'accuracy', 'xFactor', 'constitution', 'hp'
+]);
+export const effectActionEnum = pgEnum('effect_action', ['heal', 'damage']);
+
+// Abilities table
+export const abilities = pgTable("abilities", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 30 }).notNull(),
+  description: varchar("description", { length: 100 }).notNull(),
+  type: abilityTypeEnum("type").notNull(),
+  // Classes allowed to use this ability (stored as JSON array)
+  allowedClasses: json("allowed_classes").default([]).notNull(),
+});
+
+// Effects table with foreign key reference to abilities
+export const abilityEffects = pgTable("ability_effects", {
+  id: serial("id").primaryKey(),
+  abilityId: integer("ability_id").references(() => abilities.id, { 
+    onDelete: 'cascade' 
+  }).notNull(),
+  effectType: effectTypeEnum("effect_type").notNull(),
+  effectAction: effectActionEnum("effect_action").notNull(),
+  effectMin: integer("effect_min").notNull(),
+  effectMax: integer("effect_max").notNull(),
+});
+
+// Create schemas for insert operations
+export const insertAbilitySchema = createInsertSchema(abilities).omit({
+  id: true,
+});
+
+export const insertAbilityEffectSchema = createInsertSchema(abilityEffects).omit({
+  id: true,
+});
+
+// Create Zod schemas for validation
+export const abilitySchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(30),
+  description: z.string().max(100),
+  type: z.enum(['melee', 'ranged']),
+  allowedClasses: z.array(z.string()).max(5),
+  effects: z.array(z.object({
+    id: z.number().optional(),
+    effectType: z.enum(['strength', 'intelligence', 'awareness', 'speed', 
+                         'charisma', 'accuracy', 'xFactor', 'constitution', 'hp']),
+    effectAction: z.enum(['heal', 'damage']),
+    effectMin: z.number(),
+    effectMax: z.number(),
+  })).max(3).optional(),
+});
+
+export const abilityEffectSchema = z.object({
+  id: z.number().optional(),
+  abilityId: z.number(),
+  effectType: z.enum(['strength', 'intelligence', 'awareness', 'speed', 
+                       'charisma', 'accuracy', 'xFactor', 'constitution', 'hp']),
+  effectAction: z.enum(['heal', 'damage']),
+  effectMin: z.number(),
+  effectMax: z.number(),
+});
+
+// Export types
+export type Ability = typeof abilities.$inferSelect;
+export type InsertAbility = z.infer<typeof insertAbilitySchema>;
+export type AbilityFormValues = z.infer<typeof abilitySchema>;
+
+export type AbilityEffect = typeof abilityEffects.$inferSelect;
+export type InsertAbilityEffect = z.infer<typeof insertAbilityEffectSchema>;
+export type AbilityEffectFormValues = z.infer<typeof abilityEffectSchema>;

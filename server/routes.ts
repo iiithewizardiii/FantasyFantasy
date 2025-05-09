@@ -1,7 +1,14 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { characterSchema, insertCharacterSchema } from "@shared/schema";
+import { 
+  characterSchema, 
+  insertCharacterSchema,
+  insertAbilitySchema,
+  insertAbilityEffectSchema,
+  abilitySchema,
+  abilityEffectSchema
+} from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 

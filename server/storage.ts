@@ -1,9 +1,11 @@
 import { 
   users, type User, type InsertUser, 
-  characters, type Character, type InsertCharacter
+  characters, type Character, type InsertCharacter,
+  abilities, type Ability, type InsertAbility,
+  abilityEffects, type AbilityEffect, type InsertAbilityEffect
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, like } from "drizzle-orm";
+import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -20,6 +22,22 @@ export interface IStorage {
   updateCharacter(id: number, character: Partial<InsertCharacter>): Promise<Character | undefined>;
   deleteCharacter(id: number): Promise<boolean>;
   searchCharacters(query: string): Promise<Character[]>;
+  
+  // Ability methods
+  getAbilities(): Promise<Ability[]>;
+  getAbility(id: number): Promise<Ability | undefined>;
+  getAbilityWithEffects(id: number): Promise<{ ability: Ability, effects: AbilityEffect[] } | undefined>;
+  createAbility(ability: InsertAbility): Promise<Ability>;
+  updateAbility(id: number, ability: Partial<InsertAbility>): Promise<Ability | undefined>;
+  deleteAbility(id: number): Promise<boolean>;
+  searchAbilities(query: string): Promise<Ability[]>;
+  getAbilitiesByClass(characterClass: string): Promise<Ability[]>;
+  
+  // Ability Effects methods
+  getAbilityEffects(abilityId: number): Promise<AbilityEffect[]>;
+  createAbilityEffect(effect: InsertAbilityEffect): Promise<AbilityEffect>;
+  updateAbilityEffect(id: number, effect: Partial<InsertAbilityEffect>): Promise<AbilityEffect | undefined>;
+  deleteAbilityEffect(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -97,6 +115,122 @@ export class DatabaseStorage implements IStorage {
           like(characters.faction, searchPattern)
         )
       );
+  }
+  
+  // Ability methods
+  async getAbilities(): Promise<Ability[]> {
+    return await db.select().from(abilities);
+  }
+
+  async getAbility(id: number): Promise<Ability | undefined> {
+    const [ability] = await db
+      .select()
+      .from(abilities)
+      .where(eq(abilities.id, id));
+    return ability;
+  }
+  
+  async getAbilityWithEffects(id: number): Promise<{ ability: Ability, effects: AbilityEffect[] } | undefined> {
+    const ability = await this.getAbility(id);
+    if (!ability) return undefined;
+    
+    const effects = await this.getAbilityEffects(id);
+    
+    return {
+      ability,
+      effects
+    };
+  }
+  
+  async createAbility(ability: InsertAbility): Promise<Ability> {
+    const [newAbility] = await db
+      .insert(abilities)
+      .values(ability)
+      .returning();
+    return newAbility;
+  }
+  
+  async updateAbility(id: number, abilityUpdate: Partial<InsertAbility>): Promise<Ability | undefined> {
+    const [updatedAbility] = await db
+      .update(abilities)
+      .set(abilityUpdate)
+      .where(eq(abilities.id, id))
+      .returning();
+    
+    return updatedAbility;
+  }
+  
+  async deleteAbility(id: number): Promise<boolean> {
+    // This will cascade delete related effects due to the foreign key constraint
+    const result = await db
+      .delete(abilities)
+      .where(eq(abilities.id, id))
+      .returning({ id: abilities.id });
+    
+    return result.length > 0;
+  }
+  
+  async searchAbilities(query: string): Promise<Ability[]> {
+    if (!query) {
+      return await this.getAbilities();
+    }
+    
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    return await db
+      .select()
+      .from(abilities)
+      .where(
+        or(
+          like(sql`lower(${abilities.name})`, searchPattern),
+          like(sql`lower(${abilities.description})`, searchPattern)
+        )
+      );
+  }
+  
+  async getAbilitiesByClass(characterClass: string): Promise<Ability[]> {
+    // Find abilities that include the given class in their allowedClasses JSON array
+    return await db
+      .select()
+      .from(abilities)
+      .where(
+        sql`${abilities.allowedClasses} @> ${JSON.stringify([characterClass])}`
+      );
+  }
+  
+  // Ability Effects methods
+  async getAbilityEffects(abilityId: number): Promise<AbilityEffect[]> {
+    return await db
+      .select()
+      .from(abilityEffects)
+      .where(eq(abilityEffects.abilityId, abilityId));
+  }
+  
+  async createAbilityEffect(effect: InsertAbilityEffect): Promise<AbilityEffect> {
+    const [newEffect] = await db
+      .insert(abilityEffects)
+      .values(effect)
+      .returning();
+    return newEffect;
+  }
+  
+  async updateAbilityEffect(id: number, effectUpdate: Partial<InsertAbilityEffect>): Promise<AbilityEffect | undefined> {
+    const [updatedEffect] = await db
+      .update(abilityEffects)
+      .set(effectUpdate)
+      .where(eq(abilityEffects.id, id))
+      .returning();
+    
+    return updatedEffect;
+  }
+  
+  async deleteAbilityEffect(id: number): Promise<boolean> {
+    const result = await db
+      .delete(abilityEffects)
+      .where(eq(abilityEffects.id, id))
+      .returning({ id: abilityEffects.id });
+    
+    return result.length > 0;
   }
 }
 
