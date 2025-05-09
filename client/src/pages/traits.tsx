@@ -13,16 +13,24 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
-import { PlusCircle, Search, Trash2, Edit } from "lucide-react";
+import { PlusCircle, Search, Trash2, Edit, ArrowDown, ArrowUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { truncateText } from "@/lib/utils";
 import type { Trait } from "@shared/schema";
 
+// Define sort directions
+type SortDirection = "asc" | "desc";
+type SortField = "name" | "description";
+
 export default function TraitsPage() {
   const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const { toast } = useToast();
+  
+  // Sorting state
+  const [sortField, setSortField] = useState<SortField>("name");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   // Query all traits
   const {
@@ -34,6 +42,18 @@ export default function TraitsPage() {
     queryKey: ["/api/traits"],
     staleTime: 1000 * 60, // 1 minute
   });
+
+  // Handle column header click for sorting
+  const handleSortClick = (field: SortField) => {
+    if (sortField === field) {
+      // If clicking the same field, toggle direction
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      // If clicking a different field, set it as the new sort field and default to ascending
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
 
   // Handle delete trait
   const handleDeleteClick = async (trait: Trait) => {
@@ -70,6 +90,18 @@ export default function TraitsPage() {
       trait.name.toLowerCase().includes(query) ||
       trait.description.toLowerCase().includes(query)
     );
+  });
+  
+  // Sort filtered traits
+  const sortedTraits = [...filteredTraits].sort((a, b) => {
+    const fieldA = a[sortField].toLowerCase();
+    const fieldB = b[sortField].toLowerCase();
+    
+    if (sortDirection === "asc") {
+      return fieldA.localeCompare(fieldB);
+    } else {
+      return fieldB.localeCompare(fieldA);
+    }
   });
 
   if (isError) {
@@ -128,15 +160,39 @@ export default function TraitsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Description</TableHead>
+                    <TableHead 
+                      className="cursor-pointer select-none"
+                      onClick={() => handleSortClick("name")}
+                    >
+                      <div className="flex items-center space-x-1">
+                        <span>Name</span>
+                        {sortField === "name" && (
+                          sortDirection === "asc" ? 
+                            <ArrowUp className="h-4 w-4" /> : 
+                            <ArrowDown className="h-4 w-4" />
+                        )}
+                      </div>
+                    </TableHead>
+                    <TableHead 
+                      className="cursor-pointer select-none"
+                      onClick={() => handleSortClick("description")}
+                    >
+                      <div className="flex items-center space-x-1">
+                        <span>Description</span>
+                        {sortField === "description" && (
+                          sortDirection === "asc" ? 
+                            <ArrowUp className="h-4 w-4" /> : 
+                            <ArrowDown className="h-4 w-4" />
+                        )}
+                      </div>
+                    </TableHead>
                     <TableHead>Rules (Game)</TableHead>
                     <TableHead>Rules (Interact)</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredTraits.map((trait) => (
+                  {sortedTraits.map((trait) => (
                     <TableRow key={trait.id}>
                       <TableCell className="font-medium">
                         {trait.name}
