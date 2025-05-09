@@ -150,3 +150,51 @@ export type AbilityFormValues = z.infer<typeof abilitySchema>;
 export type AbilityEffect = typeof abilityEffects.$inferSelect;
 export type InsertAbilityEffect = z.infer<typeof insertAbilityEffectSchema>;
 export type AbilityEffectFormValues = z.infer<typeof abilityEffectSchema>;
+
+// Traits table
+export const traits = pgTable("traits", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 30 }).notNull(),
+  description: varchar("description", { length: 100 }).notNull(),
+});
+
+// Character Traits junction table
+export const characterTraits = pgTable("character_traits", {
+  id: serial("id").primaryKey(),
+  characterId: integer("character_id").references(() => characters.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  traitId: integer("trait_id").references(() => traits.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+});
+
+// Create schemas for insert operations
+export const insertTraitSchema = createInsertSchema(traits).omit({
+  id: true,
+});
+
+export const insertCharacterTraitSchema = createInsertSchema(characterTraits).omit({
+  id: true,
+});
+
+// Create Zod schemas for validation
+export const traitSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(30),
+  description: z.string().max(100),
+});
+
+export const characterTraitSchema = z.object({
+  id: z.number().optional(),
+  characterId: z.number(),
+  traitId: z.number(),
+});
+
+// Export types
+export type Trait = typeof traits.$inferSelect;
+export type InsertTrait = z.infer<typeof insertTraitSchema>;
+export type TraitFormValues = z.infer<typeof traitSchema>;
+
+export type CharacterTrait = typeof characterTraits.$inferSelect;
+export type InsertCharacterTrait = z.infer<typeof insertCharacterTraitSchema>;

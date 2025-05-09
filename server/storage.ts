@@ -2,7 +2,9 @@ import {
   users, type User, type InsertUser, 
   characters, type Character, type InsertCharacter,
   abilities, type Ability, type InsertAbility,
-  abilityEffects, type AbilityEffect, type InsertAbilityEffect
+  abilityEffects, type AbilityEffect, type InsertAbilityEffect,
+  traits, type Trait, type InsertTrait,
+  characterTraits, type CharacterTrait, type InsertCharacterTrait
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -38,6 +40,19 @@ export interface IStorage {
   createAbilityEffect(effect: InsertAbilityEffect): Promise<AbilityEffect>;
   updateAbilityEffect(id: number, effect: Partial<InsertAbilityEffect>): Promise<AbilityEffect | undefined>;
   deleteAbilityEffect(id: number): Promise<boolean>;
+  
+  // Trait methods
+  getTraits(): Promise<Trait[]>;
+  getTrait(id: number): Promise<Trait | undefined>;
+  createTrait(trait: InsertTrait): Promise<Trait>;
+  updateTrait(id: number, trait: Partial<InsertTrait>): Promise<Trait | undefined>;
+  deleteTrait(id: number): Promise<boolean>;
+  searchTraits(query: string): Promise<Trait[]>;
+  
+  // Character Traits methods
+  getCharacterTraits(characterId: number): Promise<Trait[]>;
+  addTraitToCharacter(characterId: number, traitId: number): Promise<CharacterTrait>;
+  removeTraitFromCharacter(characterId: number, traitId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -348,6 +363,119 @@ export class DatabaseStorage implements IStorage {
       .delete(abilityEffects)
       .where(eq(abilityEffects.id, id))
       .returning({ id: abilityEffects.id });
+    
+    return result.length > 0;
+  }
+  
+  // Trait methods
+  async getTraits(): Promise<Trait[]> {
+    return await db.select().from(traits);
+  }
+
+  async getTrait(id: number): Promise<Trait | undefined> {
+    const [trait] = await db
+      .select()
+      .from(traits)
+      .where(eq(traits.id, id));
+    return trait;
+  }
+
+  async createTrait(trait: InsertTrait): Promise<Trait> {
+    const [newTrait] = await db
+      .insert(traits)
+      .values(trait)
+      .returning();
+    return newTrait;
+  }
+
+  async updateTrait(id: number, traitUpdate: Partial<InsertTrait>): Promise<Trait | undefined> {
+    const [updatedTrait] = await db
+      .update(traits)
+      .set(traitUpdate)
+      .where(eq(traits.id, id))
+      .returning();
+    
+    return updatedTrait;
+  }
+
+  async deleteTrait(id: number): Promise<boolean> {
+    const result = await db
+      .delete(traits)
+      .where(eq(traits.id, id))
+      .returning({ id: traits.id });
+    
+    return result.length > 0;
+  }
+
+  async searchTraits(query: string): Promise<Trait[]> {
+    if (!query) {
+      return await this.getTraits();
+    }
+    
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    return await db
+      .select()
+      .from(traits)
+      .where(
+        or(
+          like(sql`lower(${traits.name})`, searchPattern),
+          like(sql`lower(${traits.description})`, searchPattern)
+        )
+      );
+  }
+  
+  // Character Traits methods
+  async getCharacterTraits(characterId: number): Promise<Trait[]> {
+    const result = await db
+      .select({
+        trait: traits
+      })
+      .from(characterTraits)
+      .innerJoin(traits, eq(characterTraits.traitId, traits.id))
+      .where(eq(characterTraits.characterId, characterId));
+    
+    return result.map(item => item.trait);
+  }
+
+  async addTraitToCharacter(characterId: number, traitId: number): Promise<CharacterTrait> {
+    // Check if the trait is already added to the character
+    const existingTraits = await db
+      .select()
+      .from(characterTraits)
+      .where(
+        and(
+          eq(characterTraits.characterId, characterId),
+          eq(characterTraits.traitId, traitId)
+        )
+      );
+    
+    if (existingTraits.length > 0) {
+      return existingTraits[0];
+    }
+    
+    // Add the trait to the character
+    const [newCharacterTrait] = await db
+      .insert(characterTraits)
+      .values({
+        characterId,
+        traitId
+      })
+      .returning();
+    
+    return newCharacterTrait;
+  }
+
+  async removeTraitFromCharacter(characterId: number, traitId: number): Promise<boolean> {
+    const result = await db
+      .delete(characterTraits)
+      .where(
+        and(
+          eq(characterTraits.characterId, characterId),
+          eq(characterTraits.traitId, traitId)
+        )
+      )
+      .returning({ id: characterTraits.id });
     
     return result.length > 0;
   }
