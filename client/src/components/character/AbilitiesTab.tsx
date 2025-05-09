@@ -15,6 +15,11 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
   const [classFilter, setClassFilter] = useState<string | null>(null);
   const abilities = form.watch('abilities') || [];
   const characterClass = form.watch('class');
+  
+  // Debug - display abilities
+  useEffect(() => {
+    console.log('Current abilities:', abilities);
+  }, [abilities]);
 
   // Update class filter when character class changes
   useEffect(() => {
