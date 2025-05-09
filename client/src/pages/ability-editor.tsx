@@ -105,8 +105,16 @@ export default function AbilityEditorPage() {
       console.log('Setting form data for existing ability:', existingAbility);
       console.log('Setting effects:', abilityEffects);
       
+      // Extract the actual ability data from the nested response
+      // The API returns { ability: { ... } } instead of just { ... }
+      const abilityData = existingAbility.ability || existingAbility;
+      
       const formData = {
-        ...existingAbility,
+        id: abilityData.id,
+        name: abilityData.name || '',
+        description: abilityData.description || '',
+        type: abilityData.type || 'melee',
+        allowedClasses: abilityData.allowedClasses || [],
         effects: abilityEffects.map((effect: any) => ({
           id: effect.id,
           effectType: effect.effectType,
