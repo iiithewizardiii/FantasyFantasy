@@ -19,7 +19,14 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
   // Update class filter when character class changes
   useEffect(() => {
     if (characterClass) {
-      setClassFilter(characterClass);
+      // If character class is an object with value property, use that
+      if (typeof characterClass === 'object' && characterClass.value) {
+        setClassFilter(characterClass.value);
+        console.log('Character class selected (object):', characterClass.value);
+      } else {
+        setClassFilter(characterClass);
+        console.log('Character class selected (string):', characterClass);
+      }
     }
   }, [characterClass]);
 

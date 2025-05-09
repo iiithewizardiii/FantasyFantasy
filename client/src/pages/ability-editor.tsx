@@ -266,8 +266,8 @@ export default function AbilityEditorPage() {
 
     // Add the effect to the form
     append({
-      effectType: tempEffect.effectType,
-      effectAction: tempEffect.effectAction,
+      effectType: tempEffect.effectType as any,
+      effectAction: tempEffect.effectAction as any,
       effectMin: effectMin,
       effectMax: effectMax,
     });
@@ -390,12 +390,12 @@ export default function AbilityEditorPage() {
                     <FormItem>
                       <FormLabel>Classes</FormLabel>
                       <div>
-                        {CLASSES.map((className) => (
+                        {CLASSES.map((classItem) => (
                           <Button
-                            key={className}
+                            key={classItem.value}
                             type="button"
                             variant={
-                              field.value.includes(className)
+                              field.value.includes(classItem.value)
                                 ? "default"
                                 : "outline"
                             }
@@ -403,13 +403,13 @@ export default function AbilityEditorPage() {
                             className="m-1"
                             onClick={() => {
                               const currentClasses = [...field.value];
-                              if (currentClasses.includes(className)) {
+                              if (currentClasses.includes(classItem.value)) {
                                 field.onChange(
-                                  currentClasses.filter((c) => c !== className)
+                                  currentClasses.filter((c) => c !== classItem.value)
                                 );
                               } else {
                                 if (currentClasses.length < 5) {
-                                  field.onChange([...currentClasses, className]);
+                                  field.onChange([...currentClasses, classItem.value]);
                                 } else {
                                   toast({
                                     title: "Maximum classes reached",
@@ -421,7 +421,7 @@ export default function AbilityEditorPage() {
                               }
                             }}
                           >
-                            {className}
+                            {classItem.label}
                           </Button>
                         ))}
                       </div>
