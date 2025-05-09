@@ -60,8 +60,8 @@ export function CharacterList() {
         character.race.toLowerCase().includes(searchQuery.toLowerCase()) ||
         character.class.toLowerCase().includes(searchQuery.toLowerCase());
       
-      const matchesClass = classFilter ? character.class === classFilter : true;
-      const matchesFaction = factionFilter ? character.faction === factionFilter : true;
+      const matchesClass = classFilter && classFilter !== "all" ? character.class === classFilter : true;
+      const matchesFaction = factionFilter && factionFilter !== "all" ? character.faction === factionFilter : true;
       
       return matchesSearch && matchesClass && matchesFaction;
     })
@@ -109,7 +109,7 @@ export function CharacterList() {
                 <SelectValue placeholder="All Classes" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Classes</SelectItem>
+                <SelectItem value="all">All Classes</SelectItem>
                 {CLASSES.map((c) => (
                   <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                 ))}
@@ -121,7 +121,7 @@ export function CharacterList() {
                 <SelectValue placeholder="All Factions" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Factions</SelectItem>
+                <SelectItem value="all">All Factions</SelectItem>
                 {FACTIONS.map((f) => (
                   <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
                 ))}
