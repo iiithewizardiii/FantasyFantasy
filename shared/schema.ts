@@ -91,6 +91,8 @@ export const abilities = pgTable("abilities", {
   duration: integer("duration").default(1).notNull(),
   // Classes allowed to use this ability (stored as JSON array)
   allowedClasses: json("allowed_classes").default([]).notNull(),
+  // Thumbnail image (stored as base64 string)
+  thumbnail: text("thumbnail").default(""),
 });
 
 // Effects table with foreign key reference to abilities
@@ -122,6 +124,7 @@ export const abilitySchema = z.object({
   type: z.enum(['melee', 'ranged']),
   duration: z.number().int().min(1).max(99).default(1),
   allowedClasses: z.array(z.string()).max(5),
+  thumbnail: z.string().optional(),
   effects: z.array(z.object({
     id: z.number().optional(),
     effectType: z.enum(['strength', 'intelligence', 'awareness', 'speed', 
