@@ -212,12 +212,30 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
     
     return (
       <div className="mt-2 p-3 bg-background/50 rounded-md border border-primary/20">
-        <h4 className="text-secondary font-medieval">{ability.name}</h4>
-        <p className="text-foreground/80 font-ui text-sm mt-1">{ability.description}</p>
-        <div className="mt-2 text-xs text-foreground/70">
-          <span className="inline-block px-2 py-1 bg-primary/10 rounded mr-2">
-            {ability.type}
-          </span>
+        <div className="flex gap-3">
+          {ability.thumbnail && (
+            <div className="flex-shrink-0 w-16 h-16 rounded-md overflow-hidden border bg-muted/30">
+              <img 
+                src={ability.thumbnail} 
+                alt={`${ability.name} thumbnail`} 
+                className="w-full h-full object-cover"
+              />
+            </div>
+          )}
+          <div className="flex-1">
+            <h4 className="text-secondary font-medieval">{ability.name}</h4>
+            <p className="text-foreground/80 font-ui text-sm mt-1">{ability.description}</p>
+            <div className="mt-2 text-xs text-foreground/70">
+              <span className="inline-block px-2 py-1 bg-primary/10 rounded mr-2">
+                {ability.type}
+              </span>
+              {ability.duration > 1 && (
+                <span className="inline-block px-2 py-1 bg-primary/10 rounded">
+                  {ability.duration} rounds
+                </span>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     );

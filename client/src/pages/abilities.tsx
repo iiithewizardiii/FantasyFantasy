@@ -132,6 +132,7 @@ export default function AbilitiesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-16"></TableHead>
                     <TableHead>Name</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Type</TableHead>
@@ -143,6 +144,19 @@ export default function AbilitiesPage() {
                 <TableBody>
                   {filteredAbilities.map((ability) => (
                     <TableRow key={ability.id}>
+                      <TableCell className="w-16 h-16 p-2">
+                        <div className="w-12 h-12 rounded-md overflow-hidden border bg-muted/30 flex items-center justify-center">
+                          {ability.thumbnail ? (
+                            <img 
+                              src={ability.thumbnail} 
+                              alt={`${ability.name} thumbnail`} 
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-xs text-muted-foreground text-center">No image</span>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="font-medium">
                         {ability.name}
                       </TableCell>
