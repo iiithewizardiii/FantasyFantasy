@@ -49,6 +49,7 @@ export default function AbilityEditorPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const isEditing = Boolean(params.id);
+  const [thumbnailPreview, setThumbnailPreview] = useState<string>('');
   const [tempEffect, setTempEffect] = useState({
     effectType: "",
     effectAction: "",
@@ -65,9 +66,44 @@ export default function AbilityEditorPage() {
       type: "melee",
       duration: 1,
       allowedClasses: [],
+      thumbnail: "",
       effects: [],
     },
   });
+  
+  // Handle thumbnail image upload
+  const handleThumbnailUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    
+    // Check file size (limit to 2MB)
+    if (file.size > 2 * 1024 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Image size should not exceed 2MB",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // Check file type
+    if (!file.type.startsWith('image/')) {
+      toast({
+        title: "Invalid file type",
+        description: "Please upload an image file",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      setThumbnailPreview(dataUrl);
+      form.setValue('thumbnail', dataUrl);
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Set up field array for effects
   const { fields, append, remove } = useFieldArray({
@@ -110,6 +146,11 @@ export default function AbilityEditorPage() {
       // The API returns { ability: { ... } } instead of just { ... }
       const abilityData = existingAbility.ability || existingAbility;
       
+      // Set thumbnail preview if available
+      if (abilityData.thumbnail) {
+        setThumbnailPreview(abilityData.thumbnail);
+      }
+      
       const formData = {
         id: abilityData.id,
         name: abilityData.name || '',
@@ -117,6 +158,7 @@ export default function AbilityEditorPage() {
         type: abilityData.type || 'melee',
         duration: abilityData.duration || 1,
         allowedClasses: abilityData.allowedClasses || [],
+        thumbnail: abilityData.thumbnail || '',
         effects: abilityEffects.map((effect: any) => ({
           id: effect.id,
           effectType: effect.effectType,
@@ -486,6 +528,37 @@ export default function AbilityEditorPage() {
                     </FormItem>
                   )}
                 />
+              </div>
+
+              {/* Thumbnail Upload */}
+              <div className="mt-6">
+                <FormLabel>Ability Thumbnail</FormLabel>
+                <div className="flex flex-col md:flex-row gap-4 mt-2">
+                  <div className="flex-1">
+                    <Input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleThumbnailUpload}
+                      className="cursor-pointer"
+                    />
+                    <FormDescription>
+                      Upload an image to represent this ability (max 2MB)
+                    </FormDescription>
+                  </div>
+                  <div className="w-32 h-32 flex-shrink-0 border rounded-md overflow-hidden flex items-center justify-center bg-muted/30">
+                    {thumbnailPreview ? (
+                      <img 
+                        src={thumbnailPreview} 
+                        alt="Ability thumbnail preview" 
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-muted-foreground text-sm text-center p-2">
+                        No thumbnail
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
