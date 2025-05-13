@@ -40,6 +40,11 @@ export function Layout({ children }: LayoutProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/breeding" className={`text-foreground hover:text-secondary transition ${location.startsWith('/breeding') ? 'text-primary font-bold' : ''}`}>
+                  Breeding
+                </Link>
+              </li>
+              <li>
                 <a href="#" className="text-foreground hover:text-secondary transition">
                   Campaigns
                 </a>
