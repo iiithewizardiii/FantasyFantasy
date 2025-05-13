@@ -21,8 +21,10 @@ export default function BreedingPage() {
   const femaleCharacters = characters.filter(char => (char.sex || "Male") === "Female");
 
   // Get selected characters
-  const selectedMale = characters.find(char => char.id.toString() === maleCharacterId);
-  const selectedFemale = characters.find(char => char.id.toString() === femaleCharacterId);
+  const selectedMale = maleCharacterId && maleCharacterId !== "none" ? 
+    characters.find(char => char.id.toString() === maleCharacterId) : null;
+  const selectedFemale = femaleCharacterId && femaleCharacterId !== "none" ? 
+    characters.find(char => char.id.toString() === femaleCharacterId) : null;
 
   // Handle breeding
   const handleBreed = () => {
@@ -73,12 +75,12 @@ export default function BreedingPage() {
         {/* Male Character Selection */}
         <div>
           <h2 className="text-xl font-medieval text-secondary mb-4">Select Male Character</h2>
-          <Select value={maleCharacterId || ""} onValueChange={setMaleCharacterId}>
+          <Select value={maleCharacterId || "none"} onValueChange={setMaleCharacterId}>
             <SelectTrigger className="w-full px-3 py-2 rounded fantasy-input font-ui">
               <SelectValue placeholder="Choose a male character" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">None</SelectItem>
+              <SelectItem value="none">None</SelectItem>
               {maleCharacters.map((char) => (
                 <SelectItem key={char.id} value={char.id.toString()}>
                   {char.name} (Lvl {char.level} {char.race} {char.class})
@@ -119,12 +121,12 @@ export default function BreedingPage() {
         {/* Female Character Selection */}
         <div>
           <h2 className="text-xl font-medieval text-secondary mb-4">Select Female Character</h2>
-          <Select value={femaleCharacterId || ""} onValueChange={setFemaleCharacterId}>
+          <Select value={femaleCharacterId || "none"} onValueChange={setFemaleCharacterId}>
             <SelectTrigger className="w-full px-3 py-2 rounded fantasy-input font-ui">
               <SelectValue placeholder="Choose a female character" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">None</SelectItem>
+              <SelectItem value="none">None</SelectItem>
               {femaleCharacters.map((char) => (
                 <SelectItem key={char.id} value={char.id.toString()}>
                   {char.name} (Lvl {char.level} {char.race} {char.class})
