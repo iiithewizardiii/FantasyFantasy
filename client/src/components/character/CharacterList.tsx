@@ -16,6 +16,7 @@ export function CharacterList() {
   const [searchQuery, setSearchQuery] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [factionFilter, setFactionFilter] = useState("");
+  const [sexFilter, setSexFilter] = useState("");
   const [sortBy, setSortBy] = useState("name");
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [characterToDelete, setCharacterToDelete] = useState<Character | null>(null);
@@ -61,12 +62,14 @@ export function CharacterList() {
       const matchesSearch = 
         character.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         character.race.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        character.class.toLowerCase().includes(searchQuery.toLowerCase());
+        character.class.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (character.sex && character.sex.toLowerCase().includes(searchQuery.toLowerCase()));
       
       const matchesClass = classFilter && classFilter !== "all" ? character.class === classFilter : true;
       const matchesFaction = factionFilter && factionFilter !== "all" ? character.faction === factionFilter : true;
+      const matchesSex = sexFilter && sexFilter !== "all" ? (character.sex || "Male") === sexFilter : true;
       
-      return matchesSearch && matchesClass && matchesFaction;
+      return matchesSearch && matchesClass && matchesFaction && matchesSex;
     })
     .sort((a, b) => {
       if (sortBy === "name") return a.name.localeCompare(b.name);
@@ -131,6 +134,17 @@ export function CharacterList() {
               </SelectContent>
             </Select>
             
+            <Select value={sexFilter} onValueChange={setSexFilter}>
+              <SelectTrigger className="px-3 py-2 rounded fantasy-input fantasy-select font-ui min-w-[120px]">
+                <SelectValue placeholder="All Sexes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Sexes</SelectItem>
+                <SelectItem value="Male">Male</SelectItem>
+                <SelectItem value="Female">Female</SelectItem>
+              </SelectContent>
+            </Select>
+            
             <Select value={sortBy} onValueChange={setSortBy}>
               <SelectTrigger className="px-3 py-2 rounded fantasy-input fantasy-select font-ui min-w-[120px]">
                 <SelectValue placeholder="Sort by Name" />
@@ -165,6 +179,8 @@ export function CharacterList() {
                   <h3 className="text-foreground font-medieval">{character.name}</h3>
                   <div className="flex items-center text-xs text-foreground/80 font-ui">
                     <span>{character.race}</span>
+                    <span className="mx-1">•</span>
+                    <span>{character.sex || "Male"}</span>
                     <span className="mx-1">•</span>
                     <span>{character.class}</span>
                     <span className="mx-1">•</span>
