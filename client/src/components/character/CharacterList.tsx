@@ -165,6 +165,9 @@ export function CharacterList() {
             <div 
               key={character.id} 
               className="bg-background/50 border border-primary/20 rounded-lg overflow-hidden hover:border-primary/70 transition cursor-pointer"
+              onClick={() => navigate(`/characters/${character.id}`)}
+              role="button"
+              aria-label={`Edit ${character.name}`}
             >
               <div className="flex p-3">
                 <img 
@@ -197,14 +200,20 @@ export function CharacterList() {
                 <Button 
                   variant="ghost" 
                   className="p-1.5 text-secondary hover:text-primary transition"
-                  onClick={() => navigate(`/characters/${character.id}`)}
+                  onClick={(e) => {
+                    e.stopPropagation(); // Prevent triggering the parent onClick
+                    navigate(`/characters/${character.id}`);
+                  }}
                 >
                   <i className="fas fa-edit"></i>
                 </Button>
                 <Button 
                   variant="ghost" 
                   className="p-1.5 text-secondary hover:text-destructive transition"
-                  onClick={() => handleDeleteClick(character)}
+                  onClick={(e) => {
+                    e.stopPropagation(); // Prevent triggering the parent onClick
+                    handleDeleteClick(character);
+                  }}
                 >
                   <i className="fas fa-trash"></i>
                 </Button>
