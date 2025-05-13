@@ -96,7 +96,7 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
             )}
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <FormField
               control={form.control}
               name="race"
@@ -115,6 +115,27 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
                           {race.label}
                         </SelectItem>
                       ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="sex"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-secondary font-ui text-sm">Sex</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value || "Male"}>
+                    <FormControl>
+                      <SelectTrigger className="w-full px-3 py-2 rounded fantasy-input font-ui">
+                        <SelectValue placeholder="Select sex" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="Male">Male</SelectItem>
+                      <SelectItem value="Female">Female</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />

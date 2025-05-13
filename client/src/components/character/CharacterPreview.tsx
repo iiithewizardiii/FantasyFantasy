@@ -40,6 +40,8 @@ export default function CharacterPreview({ character, portraitUrl }: CharacterPr
                   <div className="flex items-center text-sm text-foreground/80 font-ui">
                     <span>{character.race || "Unknown Race"}</span>
                     <span className="mx-1">•</span>
+                    <span>{character.sex || "Male"}</span>
+                    <span className="mx-1">•</span>
                     <span>{character.class || "Unknown Class"}</span>
                     <span className="mx-1">•</span>
                     <span>Lvl {character.level || 1}</span>
