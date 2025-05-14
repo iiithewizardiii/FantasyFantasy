@@ -16,7 +16,7 @@ import { fromZodError } from "zod-validation-error";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Character routes
-  
+
   // Get all characters
   app.get("/api/characters", async (_req: Request, res: Response) => {
     try {
@@ -40,15 +40,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!character) {
         return res.status(404).json({ message: "Character not found" });
       }
-      
+
       console.log("Retrieved character:", JSON.stringify(character));
       console.log("Character abilities type:", typeof character.abilities);
       console.log("Character abilities:", JSON.stringify(character.abilities));
-      
+
       // Make sure abilities is an array
       if (character.abilities && !Array.isArray(character.abilities)) {
         console.log("Converting abilities to array");
-        
+
         // Try to parse if it's a string
         if (typeof character.abilities === 'string') {
           try {
@@ -62,9 +62,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           character.abilities = [];
         }
       }
-      
+
       console.log("Final character abilities:", JSON.stringify(character.abilities));
-      
+
       res.json(character);
     } catch (error) {
       console.error("Error fetching character:", error);
@@ -98,17 +98,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Log the incoming data to debug
       console.log("Character update request body:", JSON.stringify(req.body));
-      
+
       // Make sure abilities is an array if present
       const updates = {
         ...req.body,
         abilities: Array.isArray(req.body.abilities) ? req.body.abilities : []
       };
-      
+
       console.log("Processed character update:", JSON.stringify(updates));
-      
+
       const character = await storage.updateCharacter(id, updates);
-      
+
       if (!character) {
         return res.status(404).json({ message: "Character not found" });
       }
@@ -157,7 +157,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Ability routes
-  
+
   // Get all abilities
   app.get("/api/abilities", async (_req: Request, res: Response) => {
     try {
@@ -215,7 +215,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const updates = req.body;
       const ability = await storage.updateAbility(id, updates);
-      
+
       if (!ability) {
         return res.status(404).json({ message: "Ability not found" });
       }
@@ -267,17 +267,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/abilities/class/:className", async (req: Request, res: Response) => {
     try {
       const className = req.params.className;
-      
+
       if (!className || className.trim() === '') {
         return res.status(400).json({ 
           message: "Invalid class name provided",
           success: false
         });
       }
-      
+
       console.log(`API - Fetching abilities for class: ${className}`);
       const abilities = await storage.getAbilitiesByClass(className);
-      
+
       console.log(`API - Found ${abilities.length} abilities for class ${className}`);
       res.json(abilities);
     } catch (error) {
@@ -291,7 +291,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Ability Effect routes
-  
+
   // Get all effects for an ability
   app.get("/api/abilities/:abilityId/effects", async (req: Request, res: Response) => {
     try {
@@ -334,7 +334,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const updates = req.body;
       const effect = await storage.updateAbilityEffect(id, updates);
-      
+
       if (!effect) {
         return res.status(404).json({ message: "Effect not found" });
       }
@@ -371,7 +371,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Trait routes
-  
+
   // Get all traits
   app.get("/api/traits", async (_req: Request, res: Response) => {
     try {
@@ -429,7 +429,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const updates = req.body;
       const trait = await storage.updateTrait(id, updates);
-      
+
       if (!trait) {
         return res.status(404).json({ message: "Trait not found" });
       }
@@ -478,7 +478,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Character Traits routes
-  
+
   // Get all traits for a character
   app.get("/api/characters/:characterId/traits", async (req: Request, res: Response) => {
     try {
@@ -486,7 +486,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (isNaN(characterId)) {
         return res.status(400).json({ message: "Invalid character ID" });
       }
-      
+
       const traits = await storage.getCharacterTraits(characterId);
       res.json(traits);
     } catch (error) {
@@ -500,11 +500,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const characterId = parseInt(req.params.characterId);
       const traitId = parseInt(req.params.traitId);
-      
+
       if (isNaN(characterId) || isNaN(traitId)) {
         return res.status(400).json({ message: "Invalid character or trait ID" });
       }
-      
+
       const result = await storage.addTraitToCharacter(characterId, traitId);
       res.status(201).json(result);
     } catch (error) {
@@ -518,22 +518,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const characterId = parseInt(req.params.characterId);
       const traitId = parseInt(req.params.traitId);
-      
+
       if (isNaN(characterId) || isNaN(traitId)) {
         return res.status(400).json({ message: "Invalid character or trait ID" });
       }
-      
+
       const success = await storage.removeTraitFromCharacter(characterId, traitId);
-      
+
       if (!success) {
         return res.status(404).json({ message: "Character trait relationship not found" });
       }
-      
+
       res.status(204).end();
     } catch (error) {
       console.error("Error removing trait from character:", error);
       res.status(500).json({ message: "Failed to remove trait from character" });
     }
+  });
+
+  // Battle data endpoint
+  app.get("/api/battle-data/:characterId", async (req, res) => {
+    const characterId = parseInt(req.params.characterId);
+    const character = await storage.getCharacter(characterId);
+
+    if (!character) {
+      return res.status(404).json({ error: "Character not found" });
+    }
+
+    // Get character's abilities
+    const abilities = await Promise.all(
+      character.abilities.map(async (abilityId: string) => {
+        const ability = await storage.getAbilityWithEffects(parseInt(abilityId));
+        return ability;
+      })
+    );
+
+    // Get character's traits
+    const traits = await storage.getCharacterTraits(characterId);
+
+    res.json({
+      character,
+      abilities: abilities.filter(Boolean), // Remove any null entries
+      traits
+    });
   });
 
   const httpServer = createServer(app);
