@@ -55,6 +55,7 @@ export default function AbilityEditorPage() {
     effectAction: "",
     effectMin: "",
     effectMax: "",
+    duration: "1", // Default duration of 1 round
   });
 
   // Set up the form
@@ -64,7 +65,6 @@ export default function AbilityEditorPage() {
       name: "",
       description: "",
       type: "melee",
-      duration: 1,
       allowedClasses: [],
       thumbnail: "",
       effects: [],
@@ -450,34 +450,7 @@ export default function AbilityEditorPage() {
                   )}
                 />
                 
-                <FormField
-                  control={form.control}
-                  name="duration"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Duration (rounds)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min="1"
-                          max="99"
-                          placeholder="1"
-                          {...field}
-                          onChange={(e) => {
-                            const value = parseInt(e.target.value, 10);
-                            if (value >= 1 && value <= 99) {
-                              field.onChange(value);
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        Number of battle rounds this ability's effects persist (1-99)
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {/* Duration field removed from here and moved to individual effects */}
 
                 <FormField
                   control={form.control}
