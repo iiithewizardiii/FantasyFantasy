@@ -156,7 +156,6 @@ export default function AbilityEditorPage() {
         name: abilityData.name || '',
         description: abilityData.description || '',
         type: abilityData.type || 'melee',
-        duration: abilityData.duration || 1,
         allowedClasses: abilityData.allowedClasses || [],
         thumbnail: abilityData.thumbnail || '',
         effects: abilityEffects.map((effect: any) => ({
@@ -165,6 +164,7 @@ export default function AbilityEditorPage() {
           effectAction: effect.effectAction,
           effectMin: effect.effectMin,
           effectMax: effect.effectMax,
+          duration: effect.duration || 1,
         })),
       };
       
@@ -691,6 +691,7 @@ export default function AbilityEditorPage() {
                           </TableCell>
                           <TableCell>{field.effectMin}</TableCell>
                           <TableCell>{field.effectMax}</TableCell>
+                          <TableCell>{field.duration} rounds</TableCell>
                           <TableCell>
                             <Button
                               type="button"
