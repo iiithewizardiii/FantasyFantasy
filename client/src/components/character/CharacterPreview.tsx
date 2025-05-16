@@ -42,45 +42,56 @@ export default function CharacterPreview({ character, portraitUrl }: CharacterPr
     
   // Resolve ability and trait names from IDs
   useEffect(() => {
+    // Only run if we have abilities data and character abilities
     if (abilities.length > 0 && character.abilities) {
-      console.log("Character abilities type:", typeof character.abilities);
-      console.log("Character abilities:", character.abilities);
-      
       // Ensure character.abilities is an array
       const abilitiesArray = Array.isArray(character.abilities) 
         ? character.abilities 
         : [];
         
-      console.log("Final character abilities:", abilitiesArray);
+      // Create a string representation of the current abilities for comparison
+      const currentAbilitiesStr = JSON.stringify(abilitiesArray.sort());
+      const currentAbilitiesResolved = JSON.stringify(resolvedAbilities.map(a => a.id).sort());
       
-      const resolved = abilitiesArray.map(id => {
-        const abilityId = typeof id === 'string' ? parseInt(id, 10) : id;
-        const ability = abilities.find(a => a.id === abilityId);
-        return {
-          id: abilityId,
-          name: ability ? ability.name : `Ability #${abilityId}`
-        };
-      });
-      setResolvedAbilities(resolved);
+      // Only update if the abilities have changed
+      if (currentAbilitiesStr !== currentAbilitiesResolved) {
+        const resolved = abilitiesArray.map(id => {
+          const abilityId = typeof id === 'string' ? parseInt(id, 10) : id;
+          const ability = abilities.find(a => a.id === abilityId);
+          return {
+            id: abilityId,
+            name: ability ? ability.name : `Ability #${abilityId}`
+          };
+        });
+        setResolvedAbilities(resolved);
+      }
     }
     
+    // Only run if we have traits data and character traits
     if (traits.length > 0 && character.traits) {
       // Ensure character.traits is an array
       const traitsArray = Array.isArray(character.traits) 
         ? character.traits 
         : [];
       
-      const resolved = traitsArray.map(id => {
-        const traitId = typeof id === 'string' ? parseInt(id, 10) : id;
-        const trait = traits.find(t => t.id === traitId);
-        return {
-          id: traitId,
-          name: trait ? trait.name : `Trait #${traitId}`
-        };
-      });
-      setResolvedTraits(resolved);
+      // Create a string representation of the current traits for comparison
+      const currentTraitsStr = JSON.stringify(traitsArray.sort());
+      const currentTraitsResolved = JSON.stringify(resolvedTraits.map(t => t.id).sort());
+      
+      // Only update if the traits have changed
+      if (currentTraitsStr !== currentTraitsResolved) {
+        const resolved = traitsArray.map(id => {
+          const traitId = typeof id === 'string' ? parseInt(id, 10) : id;
+          const trait = traits.find(t => t.id === traitId);
+          return {
+            id: traitId,
+            name: trait ? trait.name : `Trait #${traitId}`
+          };
+        });
+        setResolvedTraits(resolved);
+      }
     }
-  }, [character.abilities, character.traits, abilities, traits]);
+  }, [character.abilities, character.traits, abilities, traits, resolvedAbilities, resolvedTraits]);
 
   // Default portrait if none is provided
   const defaultPortrait = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
