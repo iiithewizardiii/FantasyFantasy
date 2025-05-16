@@ -42,9 +42,7 @@ export default function AbilitiesPage() {
     }
 
     try {
-      await apiRequest(`/api/abilities/${ability.id}`, 
-        "DELETE"
-      );
+      await apiRequest("DELETE", `/api/abilities/${ability.id}`);
 
       // Invalidate query cache to refresh the list
       queryClient.invalidateQueries({ queryKey: ["/api/abilities"] });
