@@ -13,15 +13,21 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
-import { PlusCircle, Search, Trash2, Edit } from "lucide-react";
+import { PlusCircle, Search, Trash2, Edit, ChevronUp, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { truncateText } from "@/lib/utils";
 import type { Ability } from "@shared/schema";
 
+// Define sort types
+type SortDirection = "asc" | "desc";
+type SortField = "name" | "description" | "type";
+
 export default function AbilitiesPage() {
   const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortField, setSortField] = useState<SortField>("name");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const { toast } = useToast();
 
   // Query all abilities
@@ -61,18 +67,51 @@ export default function AbilitiesPage() {
     }
   };
 
+  // Handle sort column click
+  const handleSortClick = (field: SortField) => {
+    if (sortField === field) {
+      // If clicking the same field, toggle direction
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      // If clicking a different field, set it as the new sort field and default to ascending
+      setSortField(field);
+      setSortDirection("asc");
+    }
+  };
+
   // Filter abilities based on search query
-  const filteredAbilities = abilities.filter((ability) => {
-    if (!searchQuery) return true;
-    
-    const query = searchQuery.toLowerCase();
-    return (
-      ability.name.toLowerCase().includes(query) ||
-      ability.description.toLowerCase().includes(query) ||
-      ability.type.toLowerCase().includes(query) ||
-      String(ability.duration).includes(query)
-    );
-  });
+  const filteredAbilities = abilities
+    .filter((ability) => {
+      if (!searchQuery) return true;
+      
+      const query = searchQuery.toLowerCase();
+      return (
+        ability.name.toLowerCase().includes(query) ||
+        ability.description.toLowerCase().includes(query) ||
+        ability.type.toLowerCase().includes(query)
+      );
+    })
+    // Sort the filtered abilities
+    .sort((a, b) => {
+      // Helper function to compare values
+      const compare = (valueA: any, valueB: any, direction: SortDirection) => {
+        if (valueA < valueB) return direction === "asc" ? -1 : 1;
+        if (valueA > valueB) return direction === "asc" ? 1 : -1;
+        return 0;
+      };
+
+      // Sort based on the selected field
+      switch (sortField) {
+        case "name":
+          return compare(a.name.toLowerCase(), b.name.toLowerCase(), sortDirection);
+        case "description":
+          return compare(a.description.toLowerCase(), b.description.toLowerCase(), sortDirection);
+        case "type":
+          return compare(a.type.toLowerCase(), b.type.toLowerCase(), sortDirection);
+        default:
+          return 0;
+      }
+    });
 
   if (isError) {
     return (
@@ -131,10 +170,46 @@ export default function AbilitiesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-16"></TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Duration</TableHead>
+                    <TableHead 
+                      className="cursor-pointer hover:text-primary transition-colors"
+                      onClick={() => handleSortClick("name")}
+                    >
+                      <div className="flex items-center space-x-1">
+                        <span>Name</span>
+                        {sortField === "name" && (
+                          sortDirection === "asc" ? 
+                            <ChevronUp className="h-4 w-4" /> : 
+                            <ChevronDown className="h-4 w-4" />
+                        )}
+                      </div>
+                    </TableHead>
+                    <TableHead 
+                      className="cursor-pointer hover:text-primary transition-colors"
+                      onClick={() => handleSortClick("description")}
+                    >
+                      <div className="flex items-center space-x-1">
+                        <span>Description</span>
+                        {sortField === "description" && (
+                          sortDirection === "asc" ? 
+                            <ChevronUp className="h-4 w-4" /> : 
+                            <ChevronDown className="h-4 w-4" />
+                        )}
+                      </div>
+                    </TableHead>
+                    <TableHead 
+                      className="cursor-pointer hover:text-primary transition-colors"
+                      onClick={() => handleSortClick("type")}
+                    >
+                      <div className="flex items-center space-x-1">
+                        <span>Type</span>
+                        {sortField === "type" && (
+                          sortDirection === "asc" ? 
+                            <ChevronUp className="h-4 w-4" /> : 
+                            <ChevronDown className="h-4 w-4" />
+                        )}
+                      </div>
+                    </TableHead>
+                    <TableHead>Effects</TableHead>
                     <TableHead>Classes</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -172,7 +247,7 @@ export default function AbilitiesPage() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline">
-                          {ability.duration || 1} {ability.duration === 1 ? "round" : "rounds"}
+                          {ability.effects?.length || 0} effect{(ability.effects?.length || 0) !== 1 ? "s" : ""}
                         </Badge>
                       </TableCell>
                       <TableCell>
