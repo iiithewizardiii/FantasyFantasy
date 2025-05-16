@@ -298,7 +298,8 @@ export default function AbilityEditorPage() {
       !tempEffect.effectType ||
       !tempEffect.effectAction ||
       !tempEffect.effectMin ||
-      !tempEffect.effectMax
+      !tempEffect.effectMax ||
+      !tempEffect.duration
     ) {
       toast({
         title: "Missing information",
@@ -337,6 +338,7 @@ export default function AbilityEditorPage() {
       effectAction: tempEffect.effectAction as any,
       effectMin: effectMin,
       effectMax: effectMax,
+      duration: parseInt(tempEffect.duration, 10) || 1,
     });
 
     // Reset the temp effect
@@ -345,6 +347,7 @@ export default function AbilityEditorPage() {
       effectAction: "",
       effectMin: "",
       effectMax: "",
+      duration: "1",
     });
   };
 
@@ -619,6 +622,26 @@ export default function AbilityEditorPage() {
                   />
                 </div>
 
+                <div>
+                  <FormLabel>Duration (rounds)</FormLabel>
+                  <Input
+                    type="number"
+                    min="1"
+                    max="99"
+                    value={tempEffect.duration}
+                    onChange={(e) => {
+                      const value = parseInt(e.target.value, 10);
+                      if (!isNaN(value) && value >= 1 && value <= 99) {
+                        setTempEffect({
+                          ...tempEffect,
+                          duration: value.toString(),
+                        });
+                      }
+                    }}
+                    placeholder="1"
+                  />
+                </div>
+
                 <div className="md:col-span-2 lg:col-span-4 flex justify-end">
                   <Button
                     type="button"
@@ -642,6 +665,7 @@ export default function AbilityEditorPage() {
                         <TableHead>Action</TableHead>
                         <TableHead>Min</TableHead>
                         <TableHead>Max</TableHead>
+                        <TableHead>Duration</TableHead>
                         <TableHead></TableHead>
                       </TableRow>
                     </TableHeader>
