@@ -19,9 +19,7 @@ interface ResolvedTrait {
 }
 
 export default function CharacterPreview({ character, portraitUrl }: CharacterPreviewProps) {
-  // State for storing resolved ability and trait names
-  const [resolvedAbilities, setResolvedAbilities] = useState<ResolvedAbility[]>([]);
-  const [resolvedTraits, setResolvedTraits] = useState<ResolvedTrait[]>([]);
+  // No need for state variables anymore since we're using helper functions
 
   // Fetch all abilities
   const { data: abilities = [] } = useQuery<Ability[]>({
@@ -40,58 +38,19 @@ export default function CharacterPreview({ character, portraitUrl }: CharacterPr
     ? Math.max(0, Math.min(100, (character.currentHp / character.maxHp) * 100)) 
     : 0;
     
-  // Resolve ability and trait names from IDs
-  useEffect(() => {
-    // Only run if we have abilities data and character abilities
-    if (abilities.length > 0 && character.abilities) {
-      // Ensure character.abilities is an array
-      const abilitiesArray = Array.isArray(character.abilities) 
-        ? character.abilities 
-        : [];
-        
-      // Create a string representation of the current abilities for comparison
-      const currentAbilitiesStr = JSON.stringify(abilitiesArray.sort());
-      const currentAbilitiesResolved = JSON.stringify(resolvedAbilities.map(a => a.id).sort());
-      
-      // Only update if the abilities have changed
-      if (currentAbilitiesStr !== currentAbilitiesResolved) {
-        const resolved = abilitiesArray.map(id => {
-          const abilityId = typeof id === 'string' ? parseInt(id, 10) : id;
-          const ability = abilities.find(a => a.id === abilityId);
-          return {
-            id: abilityId,
-            name: ability ? ability.name : `Ability #${abilityId}`
-          };
-        });
-        setResolvedAbilities(resolved);
-      }
-    }
-    
-    // Only run if we have traits data and character traits
-    if (traits.length > 0 && character.traits) {
-      // Ensure character.traits is an array
-      const traitsArray = Array.isArray(character.traits) 
-        ? character.traits 
-        : [];
-      
-      // Create a string representation of the current traits for comparison
-      const currentTraitsStr = JSON.stringify(traitsArray.sort());
-      const currentTraitsResolved = JSON.stringify(resolvedTraits.map(t => t.id).sort());
-      
-      // Only update if the traits have changed
-      if (currentTraitsStr !== currentTraitsResolved) {
-        const resolved = traitsArray.map(id => {
-          const traitId = typeof id === 'string' ? parseInt(id, 10) : id;
-          const trait = traits.find(t => t.id === traitId);
-          return {
-            id: traitId,
-            name: trait ? trait.name : `Trait #${traitId}`
-          };
-        });
-        setResolvedTraits(resolved);
-      }
-    }
-  }, [character.abilities, character.traits, abilities, traits, resolvedAbilities, resolvedTraits]);
+  // Helper function to find ability names
+  const getAbilityName = (abilityId: string | number) => {
+    const id = typeof abilityId === 'string' ? parseInt(abilityId, 10) : abilityId;
+    const ability = abilities.find(a => a.id === id);
+    return ability ? ability.name : `Ability #${id}`;
+  };
+  
+  // Helper function to find trait names
+  const getTraitName = (traitId: string | number) => {
+    const id = typeof traitId === 'string' ? parseInt(traitId, 10) : traitId;
+    const trait = traits.find(t => t.id === id);
+    return trait ? trait.name : `Trait #${id}`;
+  };
 
   // Default portrait if none is provided
   const defaultPortrait = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
@@ -217,12 +176,12 @@ export default function CharacterPreview({ character, portraitUrl }: CharacterPr
             {/* Abilities */}
             <div className="mb-4">
               <h4 className="text-secondary font-medieval text-sm mb-2">Abilities</h4>
-              {resolvedAbilities.length > 0 ? (
+              {character.abilities && character.abilities.length > 0 ? (
                 <div className="space-y-2">
-                  {resolvedAbilities.map((ability) => (
-                    <div key={ability.id} className="p-1.5 bg-primary/10 rounded flex items-center">
+                  {character.abilities.map((abilityId, index) => (
+                    <div key={index} className="p-1.5 bg-primary/10 rounded flex items-center">
                       <i className="fas fa-bolt text-primary mr-2"></i>
-                      <span className="text-foreground text-sm font-ui">{ability.name}</span>
+                      <span className="text-foreground text-sm font-ui">{getAbilityName(abilityId)}</span>
                     </div>
                   ))}
                 </div>
@@ -236,12 +195,12 @@ export default function CharacterPreview({ character, portraitUrl }: CharacterPr
             {/* Traits */}
             <div>
               <h4 className="text-secondary font-medieval text-sm mb-2">Traits</h4>
-              {resolvedTraits.length > 0 ? (
+              {character.traits && character.traits.length > 0 ? (
                 <div className="space-y-2">
-                  {resolvedTraits.map((trait) => (
-                    <div key={trait.id} className="p-1.5 bg-primary/10 rounded flex items-center">
+                  {character.traits.map((traitId, index) => (
+                    <div key={index} className="p-1.5 bg-primary/10 rounded flex items-center">
                       <i className="fas fa-scroll text-primary mr-2"></i>
-                      <span className="text-foreground text-sm font-ui">{trait.name}</span>
+                      <span className="text-foreground text-sm font-ui">{getTraitName(traitId)}</span>
                     </div>
                   ))}
                 </div>
