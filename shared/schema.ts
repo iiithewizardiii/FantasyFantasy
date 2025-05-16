@@ -89,8 +89,6 @@ export const abilities = pgTable("abilities", {
   name: varchar("name", { length: 30 }).notNull(),
   description: varchar("description", { length: 100 }).notNull(),
   type: abilityTypeEnum("type").notNull(),
-  // Duration in battle rounds (1-99)
-  duration: integer("duration").default(1).notNull(),
   // Classes allowed to use this ability (stored as JSON array)
   allowedClasses: json("allowed_classes").default([]).notNull(),
   // Thumbnail image (stored as base64 string)
@@ -107,6 +105,8 @@ export const abilityEffects = pgTable("ability_effects", {
   effectAction: effectActionEnum("effect_action").notNull(),
   effectMin: integer("effect_min").notNull(),
   effectMax: integer("effect_max").notNull(),
+  // Duration in battle rounds (1-99)
+  duration: integer("duration").default(1).notNull(),
 });
 
 // Create schemas for insert operations
@@ -124,7 +124,6 @@ export const abilitySchema = z.object({
   name: z.string().max(30),
   description: z.string().max(100),
   type: z.enum(['melee', 'ranged']),
-  duration: z.number().int().min(1).max(99).default(1),
   allowedClasses: z.array(z.string()).max(5),
   thumbnail: z.string().optional(),
   effects: z.array(z.object({
@@ -134,6 +133,7 @@ export const abilitySchema = z.object({
     effectAction: z.enum(['heal', 'damage']),
     effectMin: z.number(),
     effectMax: z.number(),
+    duration: z.number().int().min(1).max(99).default(1),
   })).max(3).optional(),
 });
 
@@ -145,6 +145,7 @@ export const abilityEffectSchema = z.object({
   effectAction: z.enum(['heal', 'damage']),
   effectMin: z.number(),
   effectMax: z.number(),
+  duration: z.number().int().min(1).max(99).default(1),
 });
 
 // Export types
