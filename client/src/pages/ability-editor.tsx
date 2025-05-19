@@ -693,6 +693,7 @@ export default function AbilityEditorPage() {
                         <TableHead>Effect #</TableHead>
                         <TableHead>Stat</TableHead>
                         <TableHead>Action</TableHead>
+                        <TableHead>Target</TableHead>
                         <TableHead>Min</TableHead>
                         <TableHead>Max</TableHead>
                         <TableHead>Duration</TableHead>
@@ -717,6 +718,11 @@ export default function AbilityEditorPage() {
                               }
                             >
                               {field.effectAction}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="secondary">
+                              {field.target || "enemy"}
                             </Badge>
                           </TableCell>
                           <TableCell>{field.effectMin}</TableCell>
