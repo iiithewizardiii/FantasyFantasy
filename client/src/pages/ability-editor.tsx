@@ -188,8 +188,12 @@ export default function AbilityEditorPage() {
         await Promise.all(
           effects.map((effect) =>
             apiRequest("POST", "/api/ability-effects", {
-              ...effect,
               abilityId: newAbility.id,
+              effectType: effect.effectType,
+              effectAction: effect.effectAction,
+              effectMin: effect.effectMin,
+              effectMax: effect.effectMax,
+              duration: effect.duration,
             })
           )
         );
@@ -247,6 +251,7 @@ export default function AbilityEditorPage() {
               effectAction: effect.effectAction,
               effectMin: effect.effectMin,
               effectMax: effect.effectMax,
+              duration: effect.duration,
             });
           }
         }
