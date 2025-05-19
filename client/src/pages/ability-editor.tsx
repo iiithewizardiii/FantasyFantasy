@@ -58,6 +58,9 @@ export default function AbilityEditorPage() {
     duration: "1", // Default duration of 1 round
     target: "enemy", // Default target is enemy
   });
+  
+  // Track the index of the effect being edited (-1 means adding a new effect)
+  const [editingEffectIndex, setEditingEffectIndex] = useState(-1);
 
   // Set up the form
   const form = useForm<AbilityFormValues>({
@@ -107,7 +110,7 @@ export default function AbilityEditorPage() {
   };
 
   // Set up field array for effects
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, update } = useFieldArray({
     control: form.control,
     name: "effects",
   });
@@ -300,8 +303,35 @@ export default function AbilityEditorPage() {
     }
   };
 
-  // Handle adding an effect to the form
-  const handleAddEffect = () => {
+  // Handle editing an effect
+  const handleEditEffect = (index: number) => {
+    const effect = fields[index];
+    setTempEffect({
+      effectType: effect.effectType,
+      effectAction: effect.effectAction,
+      effectMin: effect.effectMin.toString(),
+      effectMax: effect.effectMax.toString(),
+      duration: effect.duration.toString(),
+      target: effect.target || "enemy",
+    });
+    setEditingEffectIndex(index);
+  };
+  
+  // Cancel editing
+  const handleCancelEdit = () => {
+    setEditingEffectIndex(-1);
+    setTempEffect({
+      effectType: "",
+      effectAction: "",
+      effectMin: "",
+      effectMax: "",
+      duration: "1",
+      target: "enemy",
+    });
+  };
+
+  // Handle saving an effect (either new or edited)
+  const handleSaveEffect = () => {
     // Validate temp effect data
     if (
       !tempEffect.effectType ||
@@ -312,7 +342,7 @@ export default function AbilityEditorPage() {
     ) {
       toast({
         title: "Missing information",
-        description: "Please fill in all effect fields before adding.",
+        description: "Please fill in all effect fields before saving.",
         variant: "destructive",
       });
       return;
@@ -330,26 +360,43 @@ export default function AbilityEditorPage() {
       });
       return;
     }
-
-    // Check if there are already 3 effects
-    if (fields.length >= 3) {
-      toast({
-        title: "Maximum effects reached",
-        description: "You cannot add more than 3 effects to an ability.",
-        variant: "destructive",
+    
+    if (editingEffectIndex >= 0) {
+      // We're editing an existing effect
+      update(editingEffectIndex, {
+        ...fields[editingEffectIndex],
+        effectType: tempEffect.effectType as any,
+        effectAction: tempEffect.effectAction as any,
+        effectMin: effectMin,
+        effectMax: effectMax,
+        duration: parseInt(tempEffect.duration, 10) || 1,
+        target: tempEffect.target as 'enemy' | 'self' | 'party',
       });
-      return;
-    }
+      
+      // Reset editing state
+      setEditingEffectIndex(-1);
+    } else {
+      // We're adding a new effect
+      // Check if there are already 3 effects
+      if (fields.length >= 3) {
+        toast({
+          title: "Maximum effects reached",
+          description: "You cannot add more than 3 effects to an ability.",
+          variant: "destructive",
+        });
+        return;
+      }
 
-    // Add the effect to the form
-    append({
-      effectType: tempEffect.effectType as any,
-      effectAction: tempEffect.effectAction as any,
-      effectMin: effectMin,
-      effectMax: effectMax,
-      duration: parseInt(tempEffect.duration, 10) || 1,
-      target: tempEffect.target as 'enemy' | 'self' | 'party',
-    });
+      // Add the effect to the form
+      append({
+        effectType: tempEffect.effectType as any,
+        effectAction: tempEffect.effectAction as any,
+        effectMin: effectMin,
+        effectMax: effectMax,
+        duration: parseInt(tempEffect.duration, 10) || 1,
+        target: tempEffect.target as 'enemy' | 'self' | 'party',
+      });
+    }
 
     // Reset the temp effect
     setTempEffect({
@@ -672,14 +719,26 @@ export default function AbilityEditorPage() {
                   </Select>
                 </div>
 
-                <div className="md:col-span-2 lg:col-span-4 flex justify-end">
+                <div className="md:col-span-2 lg:col-span-4 flex justify-end gap-2">
+                  {editingEffectIndex >= 0 && (
+                    <Button
+                      type="button"
+                      onClick={handleCancelEdit}
+                      variant="outline"
+                    >
+                      Cancel
+                    </Button>
+                  )}
                   <Button
                     type="button"
-                    onClick={handleAddEffect}
+                    onClick={handleSaveEffect}
                     variant="secondary"
                   >
-                    <PlusCircle className="h-4 w-4 mr-2" />
-                    Add Effect
+                    {editingEffectIndex >= 0 ? (
+                      <>Save Effect</>
+                    ) : (
+                      <><PlusCircle className="h-4 w-4 mr-2" />Add Effect</>
+                    )}
                   </Button>
                 </div>
               </div>
