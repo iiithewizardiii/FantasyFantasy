@@ -17,7 +17,7 @@ import { PlusCircle, Search, Trash2, Edit, ChevronUp, ChevronDown } from "lucide
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { truncateText } from "@/lib/utils";
-import type { Ability } from "@shared/schema";
+import type { Ability, AbilityEffect } from "@shared/schema";
 
 // Define sort types
 type SortDirection = "asc" | "desc";
@@ -29,6 +29,7 @@ export default function AbilitiesPage() {
   const [sortField, setSortField] = useState<SortField>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [abilityEffectCounts, setAbilityEffectCounts] = useState<Record<number, number>>({});
+  const [abilityEffects, setAbilityEffects] = useState<Record<number, AbilityEffect[]>>({});
   const { toast } = useToast();
 
   // Query all abilities
@@ -42,10 +43,11 @@ export default function AbilitiesPage() {
     staleTime: 1000 * 60, // 1 minute
   });
   
-  // Fetch effect counts for all abilities
+  // Fetch effects for all abilities
   useEffect(() => {
-    const fetchEffectCounts = async () => {
+    const fetchEffects = async () => {
       const counts: Record<number, number> = {};
+      const effectsData: Record<number, AbilityEffect[]> = {};
       
       for (const ability of abilities) {
         try {
@@ -53,6 +55,7 @@ export default function AbilitiesPage() {
           if (response.ok) {
             const effects = await response.json();
             counts[ability.id] = effects.length;
+            effectsData[ability.id] = effects;
           }
         } catch (err) {
           console.error(`Error fetching effects for ability ${ability.id}:`, err);
@@ -60,10 +63,11 @@ export default function AbilitiesPage() {
       }
       
       setAbilityEffectCounts(counts);
+      setAbilityEffects(effectsData);
     };
     
     if (abilities.length > 0) {
-      fetchEffectCounts();
+      fetchEffects();
     }
   }, [abilities]);
 
@@ -281,9 +285,20 @@ export default function AbilitiesPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline">
-                          {abilityEffectCounts[ability.id] || 0} effect{(abilityEffectCounts[ability.id] || 0) !== 1 ? "s" : ""}
-                        </Badge>
+                        <div className="flex flex-col gap-1">
+                          <Badge variant="outline">
+                            {abilityEffectCounts[ability.id] || 0} effect{(abilityEffectCounts[ability.id] || 0) !== 1 ? "s" : ""}
+                          </Badge>
+                          {abilityEffectCounts[ability.id] > 0 && abilityEffects[ability.id] && 
+                            <div className="text-xs text-muted-foreground mt-1">
+                              {abilityEffects[ability.id].map((effect) => 
+                                <span key={effect.id} className="inline-block mr-1 px-1 bg-secondary/20 rounded">
+                                  {effect.effectType} ({effect.duration} round{effect.duration !== 1 ? 's' : ''})
+                                </span>
+                              )}
+                            </div>
+                          }
+                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
