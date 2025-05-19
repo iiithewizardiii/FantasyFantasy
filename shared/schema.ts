@@ -82,6 +82,7 @@ export const effectTypeEnum = pgEnum('effect_type', [
   'charisma', 'accuracy', 'xFactor', 'constitution', 'hp'
 ]);
 export const effectActionEnum = pgEnum('effect_action', ['heal', 'damage']);
+export const effectTargetEnum = pgEnum('effect_target', ['enemy', 'self', 'party']);
 
 // Abilities table
 export const abilities = pgTable("abilities", {
@@ -107,6 +108,8 @@ export const abilityEffects = pgTable("ability_effects", {
   effectMax: integer("effect_max").notNull(),
   // Duration in battle rounds (1-99)
   duration: integer("duration").default(1).notNull(),
+  // Target of the effect (enemy, self, party)
+  target: effectTargetEnum("target").default('enemy').notNull(),
 });
 
 // Create schemas for insert operations
@@ -134,6 +137,7 @@ export const abilitySchema = z.object({
     effectMin: z.number(),
     effectMax: z.number(),
     duration: z.number().int().min(1).max(99).default(1),
+    target: z.enum(['enemy', 'self', 'party']).default('enemy'),
   })).max(3).optional(),
 });
 
@@ -146,6 +150,7 @@ export const abilityEffectSchema = z.object({
   effectMin: z.number(),
   effectMax: z.number(),
   duration: z.number().int().min(1).max(99).default(1),
+  target: z.enum(['enemy', 'self', 'party']).default('enemy'),
 });
 
 // Export types
