@@ -311,12 +311,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create new effect for an ability
   app.post("/api/ability-effects", async (req: Request, res: Response) => {
     try {
+      console.log("Creating ability effect with data:", req.body);
       const validatedData = insertAbilityEffectSchema.parse(req.body);
+      console.log("Validated data for effect:", validatedData);
       const effect = await storage.createAbilityEffect(validatedData);
+      console.log("Created effect:", effect);
       res.status(201).json(effect);
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);
+        console.error("Validation error:", validationError);
         return res.status(400).json({ message: validationError.message });
       }
       console.error("Error creating ability effect:", error);
@@ -332,8 +336,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid effect ID" });
       }
 
+      console.log("Updating ability effect with ID:", id, "and data:", req.body);
+      
+      // Ensure target field is explicitly included if present
       const updates = req.body;
+      if (updates.target) {
+        console.log("Target explicitly set to:", updates.target);
+      }
+      
       const effect = await storage.updateAbilityEffect(id, updates);
+      console.log("Updated effect result:", effect);
 
       if (!effect) {
         return res.status(404).json({ message: "Effect not found" });
@@ -343,6 +355,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);
+        console.error("Validation error:", validationError);
         return res.status(400).json({ message: validationError.message });
       }
       console.error("Error updating ability effect:", error);
