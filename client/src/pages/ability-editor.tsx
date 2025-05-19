@@ -379,8 +379,15 @@ export default function AbilityEditorPage() {
         target: tempEffect.target as 'enemy' | 'self' | 'party',
       });
       
-      // Trigger form validation to enable the save button
-      form.trigger();
+      // Mark the form as dirty to enable the Update button
+      form.formState.isDirty = true;
+      
+      // Also mark a non-effects field as dirty to trigger UI update
+      form.setValue('name', form.getValues('name'), { 
+        shouldDirty: true,
+        shouldValidate: true,
+        shouldTouch: true
+      });
       
       // Reset editing state
       setEditingEffectIndex(-1);
