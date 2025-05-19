@@ -237,6 +237,7 @@ export default function AbilityEditorPage() {
               effectAction: effect.effectAction,
               effectMin: effect.effectMin,
               effectMax: effect.effectMax,
+              duration: effect.duration,
             });
           } else {
             // Create new effect
