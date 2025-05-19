@@ -379,14 +379,19 @@ export default function AbilityEditorPage() {
         target: tempEffect.target as 'enemy' | 'self' | 'party',
       });
       
-      // Mark the form as dirty to enable the Update button
-      form.formState.isDirty = true;
+      // Make a small change to a field and then revert it to trigger form dirty state
+      const currentName = form.getValues('name');
       
-      // Also mark a non-effects field as dirty to trigger UI update
-      form.setValue('name', form.getValues('name'), { 
+      // First change the value (adding a space) to mark as dirty
+      form.setValue('name', currentName + ' ', { 
         shouldDirty: true,
-        shouldValidate: true,
-        shouldTouch: true
+        shouldValidate: true 
+      });
+      
+      // Then change it back to original value but keep dirty state
+      form.setValue('name', currentName, { 
+        shouldDirty: true,
+        shouldValidate: true 
       });
       
       // Reset editing state
