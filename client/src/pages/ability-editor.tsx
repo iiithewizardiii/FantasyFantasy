@@ -253,7 +253,8 @@ export default function AbilityEditorPage() {
           } else {
             // Create new effect
             console.log("Creating effect with target:", effect.target);
-            await apiRequest("POST", "/api/ability-effects", {
+            // Make a deep copy of the effect with explicit target handling
+            const effectToCreate = {
               abilityId: Number(params.id),
               effectType: effect.effectType,
               effectAction: effect.effectAction,
@@ -261,7 +262,9 @@ export default function AbilityEditorPage() {
               effectMax: effect.effectMax,
               duration: effect.duration,
               target: effect.target || 'enemy', // Ensure target is always defined
-            });
+            };
+            console.log("Final effect data being sent:", effectToCreate);
+            await apiRequest("POST", "/api/ability-effects", effectToCreate);
           }
         }
         
@@ -376,8 +379,17 @@ export default function AbilityEditorPage() {
         target: tempEffect.target as 'enemy' | 'self' | 'party',
       });
       
+      // Trigger form validation to enable the save button
+      form.trigger();
+      
       // Reset editing state
       setEditingEffectIndex(-1);
+      
+      // Show toast notification to remind user to save the ability
+      toast({
+        title: "Effect updated",
+        description: "Remember to click 'Update Ability' to save all changes",
+      });
     } else {
       // We're adding a new effect
       // Check if there are already 3 effects
