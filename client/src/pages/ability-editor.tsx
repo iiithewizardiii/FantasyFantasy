@@ -863,7 +863,9 @@ export default function AbilityEditorPage() {
             <Button
               type="submit"
               disabled={
-                createAbilityMutation.isPending || updateAbilityMutation.isPending
+                // Only disable the button during active mutation or when creating a new ability without valid form data
+                (createAbilityMutation.isPending || updateAbilityMutation.isPending) && 
+                (!isEditing || !form.formState.isValid)
               }
             >
               {isEditing ? "Update Ability" : "Create Ability"}
