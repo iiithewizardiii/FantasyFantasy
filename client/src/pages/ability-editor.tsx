@@ -241,16 +241,18 @@ export default function AbilityEditorPage() {
         for (const effect of effects) {
           if (effect.id) {
             // Update existing effect
+            console.log("Updating effect with target:", effect.target);
             await apiRequest("PATCH", `/api/ability-effects/${effect.id}`, {
               effectType: effect.effectType,
               effectAction: effect.effectAction,
               effectMin: effect.effectMin,
               effectMax: effect.effectMax,
               duration: effect.duration,
-              target: effect.target,
+              target: effect.target || 'enemy', // Ensure target is always defined
             });
           } else {
             // Create new effect
+            console.log("Creating effect with target:", effect.target);
             await apiRequest("POST", "/api/ability-effects", {
               abilityId: Number(params.id),
               effectType: effect.effectType,
@@ -258,7 +260,7 @@ export default function AbilityEditorPage() {
               effectMin: effect.effectMin,
               effectMax: effect.effectMax,
               duration: effect.duration,
-              target: effect.target,
+              target: effect.target || 'enemy', // Ensure target is always defined
             });
           }
         }
