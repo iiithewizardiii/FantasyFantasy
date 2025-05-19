@@ -169,6 +169,7 @@ export default function AbilityEditorPage() {
           effectMin: effect.effectMin,
           effectMax: effect.effectMax,
           duration: effect.duration || 1,
+          target: effect.target || 'enemy',
         })),
       };
       
