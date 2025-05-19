@@ -369,7 +369,7 @@ export default function AbilityEditorPage() {
     
     if (editingEffectIndex >= 0) {
       // We're editing an existing effect
-      update(editingEffectIndex, {
+      const newEffect = {
         ...fields[editingEffectIndex],
         effectType: tempEffect.effectType as any,
         effectAction: tempEffect.effectAction as any,
@@ -377,15 +377,23 @@ export default function AbilityEditorPage() {
         effectMax: effectMax,
         duration: parseInt(tempEffect.duration, 10) || 1,
         target: tempEffect.target as 'enemy' | 'self' | 'party',
-      });
+      };
+      
+      console.log("Updating effect with target:", newEffect.target);
+      
+      // Update the effect in the form
+      update(editingEffectIndex, newEffect);
+      
+      // Set form to dirty state to enable the submit button
+      form.setValue('name', form.getValues('name'), { shouldDirty: true });
       
       // Reset editing state
       setEditingEffectIndex(-1);
       
-      // Show toast to confirm the effect was updated
+      // Show toast notification
       toast({
         title: "Effect updated",
-        description: "The effect has been updated in the form",
+        description: "Click 'Update Ability' to save all changes",
       });
     } else {
       // We're adding a new effect
