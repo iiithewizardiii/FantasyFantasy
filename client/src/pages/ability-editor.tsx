@@ -856,7 +856,15 @@ export default function AbilityEditorPage() {
             <Button
               type="button"
               onClick={() => {
-                form.handleSubmit(onSubmit)();
+                if (isEditing) {
+                  // When editing, directly call the mutation with current form values
+                  const formData = form.getValues();
+                  console.log("Submitting form data:", formData);
+                  updateAbilityMutation.mutate(formData);
+                } else {
+                  // For new abilities, use the form's validation
+                  form.handleSubmit(onSubmit)();
+                }
               }}
               disabled={createAbilityMutation.isPending || updateAbilityMutation.isPending}
             >
