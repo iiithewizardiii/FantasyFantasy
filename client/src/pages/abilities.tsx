@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { PlusCircle, Search, Trash2, Edit, ChevronUp, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -28,6 +28,7 @@ export default function AbilitiesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortField, setSortField] = useState<SortField>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [abilityEffectCounts, setAbilityEffectCounts] = useState<Record<number, number>>({});
   const { toast } = useToast();
 
   // Query all abilities
@@ -40,6 +41,31 @@ export default function AbilitiesPage() {
     queryKey: ["/api/abilities"],
     staleTime: 1000 * 60, // 1 minute
   });
+  
+  // Fetch effect counts for all abilities
+  useEffect(() => {
+    const fetchEffectCounts = async () => {
+      const counts: Record<number, number> = {};
+      
+      for (const ability of abilities) {
+        try {
+          const response = await fetch(`/api/abilities/${ability.id}/effects`);
+          if (response.ok) {
+            const effects = await response.json();
+            counts[ability.id] = effects.length;
+          }
+        } catch (err) {
+          console.error(`Error fetching effects for ability ${ability.id}:`, err);
+        }
+      }
+      
+      setAbilityEffectCounts(counts);
+    };
+    
+    if (abilities.length > 0) {
+      fetchEffectCounts();
+    }
+  }, [abilities]);
 
   // Handle delete ability
   const handleDeleteClick = async (ability: Ability) => {
@@ -256,7 +282,7 @@ export default function AbilitiesPage() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline">
-                          {ability.effects?.length || 0} effect{(ability.effects?.length || 0) !== 1 ? "s" : ""}
+                          {abilityEffectCounts[ability.id] || 0} effect{(abilityEffectCounts[ability.id] || 0) !== 1 ? "s" : ""}
                         </Badge>
                       </TableCell>
                       <TableCell>
