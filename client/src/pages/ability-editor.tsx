@@ -379,28 +379,13 @@ export default function AbilityEditorPage() {
         target: tempEffect.target as 'enemy' | 'self' | 'party',
       });
       
-      // Make a small change to a field and then revert it to trigger form dirty state
-      const currentName = form.getValues('name');
-      
-      // First change the value (adding a space) to mark as dirty
-      form.setValue('name', currentName + ' ', { 
-        shouldDirty: true,
-        shouldValidate: true 
-      });
-      
-      // Then change it back to original value but keep dirty state
-      form.setValue('name', currentName, { 
-        shouldDirty: true,
-        shouldValidate: true 
-      });
-      
       // Reset editing state
       setEditingEffectIndex(-1);
       
-      // Show toast notification to remind user to save the ability
+      // Show toast to confirm the effect was updated
       toast({
         title: "Effect updated",
-        description: "Remember to click 'Update Ability' to save all changes",
+        description: "The effect has been updated in the form",
       });
     } else {
       // We're adding a new effect
@@ -861,12 +846,11 @@ export default function AbilityEditorPage() {
               Cancel
             </Button>
             <Button
-              type="submit"
-              disabled={
-                // Only disable the button during active mutation or when creating a new ability without valid form data
-                (createAbilityMutation.isPending || updateAbilityMutation.isPending) && 
-                (!isEditing || !form.formState.isValid)
-              }
+              type="button"
+              onClick={() => {
+                form.handleSubmit(onSubmit)();
+              }}
+              disabled={createAbilityMutation.isPending || updateAbilityMutation.isPending}
             >
               {isEditing ? "Update Ability" : "Create Ability"}
             </Button>
