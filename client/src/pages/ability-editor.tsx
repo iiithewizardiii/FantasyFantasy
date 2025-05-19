@@ -56,6 +56,7 @@ export default function AbilityEditorPage() {
     effectMin: "",
     effectMax: "",
     duration: "1", // Default duration of 1 round
+    target: "enemy", // Default target is enemy
   });
 
   // Set up the form
@@ -345,6 +346,7 @@ export default function AbilityEditorPage() {
       effectMin: effectMin,
       effectMax: effectMax,
       duration: parseInt(tempEffect.duration, 10) || 1,
+      target: tempEffect.target,
     });
 
     // Reset the temp effect
@@ -354,6 +356,7 @@ export default function AbilityEditorPage() {
       effectMin: "",
       effectMax: "",
       duration: "1",
+      target: "enemy",
     });
   };
 
@@ -646,6 +649,25 @@ export default function AbilityEditorPage() {
                     }}
                     placeholder="1"
                   />
+                </div>
+
+                <div>
+                  <FormLabel>Target</FormLabel>
+                  <Select
+                    value={tempEffect.target}
+                    onValueChange={(value) =>
+                      setTempEffect({ ...tempEffect, target: value })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select target" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="enemy">Enemy</SelectItem>
+                      <SelectItem value="self">Self</SelectItem>
+                      <SelectItem value="party">Party</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="md:col-span-2 lg:col-span-4 flex justify-end">
