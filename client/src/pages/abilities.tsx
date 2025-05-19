@@ -293,7 +293,7 @@ export default function AbilitiesPage() {
                             <div className="text-xs text-muted-foreground mt-1">
                               {abilityEffects[ability.id].map((effect) => 
                                 <span key={effect.id} className="inline-block mr-1 px-1 bg-secondary/20 rounded">
-                                  {effect.effectType} ({effect.duration} round{effect.duration !== 1 ? 's' : ''})
+                                  {effect.effectType} → {effect.target || 'Enemy'} ({effect.duration} round{effect.duration !== 1 ? 's' : ''})
                                 </span>
                               )}
                             </div>
