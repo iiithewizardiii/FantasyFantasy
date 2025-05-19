@@ -242,15 +242,29 @@ export default function AbilityEditorPage() {
         for (const effect of effects) {
           if (effect.id) {
             // Update existing effect
-            console.log("Updating effect with target:", effect.target);
-            await apiRequest("PATCH", `/api/ability-effects/${effect.id}`, {
-              effectType: effect.effectType,
-              effectAction: effect.effectAction,
-              effectMin: effect.effectMin,
-              effectMax: effect.effectMax,
-              duration: effect.duration,
-              target: effect.target || 'enemy', // Ensure target is always defined
-            });
+            console.log("Updating effect with ID:", effect.id, "and target:", effect.target);
+            try {
+              await apiRequest("PATCH", `/api/ability-effects/${effect.id}`, {
+                effectType: effect.effectType,
+                effectAction: effect.effectAction,
+                effectMin: effect.effectMin,
+                effectMax: effect.effectMax,
+                duration: effect.duration,
+                target: effect.target || 'enemy', // Ensure target is always defined
+              });
+            } catch (error) {
+              // If effect update fails, try to create a new one instead
+              console.log("Failed to update effect, creating new one instead");
+              await apiRequest("POST", "/api/ability-effects", {
+                abilityId: Number(params.id),
+                effectType: effect.effectType,
+                effectAction: effect.effectAction,
+                effectMin: effect.effectMin,
+                effectMax: effect.effectMax,
+                duration: effect.duration,
+                target: effect.target || 'enemy',
+              });
+            }
           } else {
             // Create new effect
             console.log("Creating effect with target:", effect.target);
