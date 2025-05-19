@@ -243,6 +243,7 @@ export default function AbilityEditorPage() {
               effectMin: effect.effectMin,
               effectMax: effect.effectMax,
               duration: effect.duration,
+              target: effect.target,
             });
           } else {
             // Create new effect
@@ -253,6 +254,7 @@ export default function AbilityEditorPage() {
               effectMin: effect.effectMin,
               effectMax: effect.effectMax,
               duration: effect.duration,
+              target: effect.target,
             });
           }
         }
@@ -346,7 +348,7 @@ export default function AbilityEditorPage() {
       effectMin: effectMin,
       effectMax: effectMax,
       duration: parseInt(tempEffect.duration, 10) || 1,
-      target: tempEffect.target,
+      target: tempEffect.target as 'enemy' | 'self' | 'party',
     });
 
     // Reset the temp effect
