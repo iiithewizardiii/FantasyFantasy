@@ -216,7 +216,16 @@ export default function AbilitiesPage() {
                 </TableHeader>
                 <TableBody>
                   {filteredAbilities.map((ability) => (
-                    <TableRow key={ability.id}>
+                    <TableRow 
+                      key={ability.id}
+                      className="cursor-pointer hover:bg-secondary/10 transition-colors"
+                      onClick={(e) => {
+                        // Only navigate if the click was not in the actions cell
+                        if (!(e.target as Element).closest('.actions-cell')) {
+                          navigate(`/abilities/${ability.id}`);
+                        }
+                      }}
+                    >
                       <TableCell className="w-16 h-16 p-2">
                         <div className="w-12 h-12 rounded-md overflow-hidden border bg-muted/30 flex items-center justify-center">
                           {ability.thumbnail ? (
@@ -265,14 +274,15 @@ export default function AbilitiesPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right actions-cell">
                         <div className="flex justify-end gap-2">
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() =>
-                              navigate(`/abilities/${ability.id}`)
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation(); // Prevent row click event
+                              navigate(`/abilities/${ability.id}`);
+                            }}
                           >
                             <Edit className="h-4 w-4" />
                             <span className="sr-only">Edit</span>
@@ -280,7 +290,10 @@ export default function AbilitiesPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDeleteClick(ability)}
+                            onClick={(e) => {
+                              e.stopPropagation(); // Prevent row click event
+                              handleDeleteClick(ability);
+                            }}
                           >
                             <Trash2 className="h-4 w-4" />
                             <span className="sr-only">Delete</span>
