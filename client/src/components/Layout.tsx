@@ -45,6 +45,11 @@ export function Layout({ children }: LayoutProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/npcs" className={`text-foreground hover:text-secondary transition ${location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
+                  NPCs
+                </Link>
+              </li>
+              <li>
                 <a href="#" className="text-foreground hover:text-secondary transition">
                   Campaigns
                 </a>

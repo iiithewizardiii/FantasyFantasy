@@ -1,115 +1,125 @@
-import { Pencil, Trash2 } from "lucide-react";
-import { Link } from "wouter";
-import { 
-  Card, 
-  CardContent,
-  CardDescription,
-  CardFooter, 
-  CardHeader, 
-  CardTitle 
-} from "@/components/ui/card";
-import { 
-  Avatar,
-  AvatarImage,
-  AvatarFallback
-} from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { truncateText, calculateHpPercentage } from "@/lib/utils";
-import { type Npc } from "@shared/schema";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
+import { MoreHorizontal, Edit, Trash2 } from "lucide-react";
+import { calculateHpPercentage } from "@/lib/utils";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+interface Npc {
+  id: number;
+  name: string;
+  portrait?: string;
+  race: string;
+  age: number;
+  sex: string;
+  class: string;
+  faction: string;
+  level: number;
+  currentHp: number;
+  maxHp: number;
+}
 
 interface NpcListProps {
   npcs: Npc[];
-  onDeleteClick: (npc: Npc) => void;
+  onEdit: (id: number) => void;
+  onDelete: (id: number) => void;
 }
 
-export function NpcList({ npcs, onDeleteClick }: NpcListProps) {
+export function NpcList({ npcs, onEdit, onDelete }: NpcListProps) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       {npcs.map((npc) => (
         <Card key={npc.id} className="overflow-hidden hover:shadow-md transition-shadow">
-          <Link href={`/npc-editor/${npc.id}`}>
-            <CardHeader className="pb-3 cursor-pointer">
+          <CardHeader className="p-4 pb-2">
+            <div className="flex justify-between items-start">
               <div className="flex items-center space-x-3">
-                <Avatar className="h-10 w-10 border">
+                <Avatar className="h-12 w-12 border">
                   {npc.portrait ? (
                     <AvatarImage src={npc.portrait} alt={npc.name} />
                   ) : (
                     <AvatarFallback>{npc.name.substring(0, 2)}</AvatarFallback>
                   )}
                 </Avatar>
-                <div className="space-y-1">
-                  <CardTitle className="text-xl">{npc.name}</CardTitle>
-                  <CardDescription className="text-sm">
-                    Level {npc.level} {npc.race} {npc.class}
-                  </CardDescription>
+                <div>
+                  <CardTitle className="text-lg">{npc.name}</CardTitle>
+                  <div className="text-sm text-muted-foreground">
+                    {npc.race} {npc.class}
+                  </div>
                 </div>
               </div>
-            </CardHeader>
-          </Link>
-          
-          <CardContent className="pb-3">
-            <div className="space-y-3">
-              <div>
-                <div className="flex justify-between text-sm mb-1">
-                  <span>HP</span>
-                  <span>
-                    {npc.currentHp} / {npc.maxHp}
-                  </span>
-                </div>
-                <Progress
-                  value={calculateHpPercentage(npc.currentHp, npc.maxHp)}
-                  className="h-2"
-                />
-              </div>
-              
-              <div className="flex flex-wrap gap-1">
-                <Badge variant="outline">{npc.faction}</Badge>
-                <Badge variant="secondary">{npc.sex}</Badge>
-                {npc.age && <Badge variant="outline">Age: {npc.age}</Badge>}
-              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <MoreHorizontal className="h-4 w-4" />
+                    <span className="sr-only">Open menu</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => onEdit(npc.id)}>
+                    <Edit className="mr-2 h-4 w-4" />
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={() => onDelete(npc.id)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </CardHeader>
 
-              <div className="text-sm grid grid-cols-2 gap-x-2 gap-y-1">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">STR:</span>
-                  <span>{npc.strength}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">INT:</span>
-                  <span>{npc.intelligence}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">AWR:</span>
-                  <span>{npc.awareness}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">SPD:</span>
-                  <span>{npc.speed}</span>
-                </div>
+          <CardContent className="p-4 pt-2">
+            <div className="grid grid-cols-2 gap-1 mb-3 text-sm">
+              <div>
+                <span className="text-muted-foreground">Faction:</span>{" "}
+                <Badge variant="outline">{npc.faction || "None"}</Badge>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Level:</span>{" "}
+                <span className="font-medium">{npc.level}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Sex:</span>{" "}
+                <span>{npc.sex}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Age:</span>{" "}
+                <span>{npc.age}</span>
               </div>
             </div>
-          </CardContent>
-          
-          <CardFooter className="flex justify-end pt-0 space-x-2">
-            <Button variant="ghost" size="icon" asChild>
-              <Link href={`/npc-editor/${npc.id}`}>
-                <Pencil className="h-4 w-4" />
-                <span className="sr-only">Edit</span>
-              </Link>
-            </Button>
+            
+            <div className="space-y-1">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">HP</span>
+                <span>
+                  {npc.currentHp} / {npc.maxHp} 
+                  ({Math.round(calculateHpPercentage(npc.currentHp, npc.maxHp))}%)
+                </span>
+              </div>
+              <Progress 
+                value={calculateHpPercentage(npc.currentHp, npc.maxHp)} 
+                className="h-2"
+              />
+            </div>
+            
             <Button
-              variant="ghost"
-              size="icon"
-              onClick={(e) => {
-                e.preventDefault();
-                onDeleteClick(npc);
-              }}
+              variant="default"
+              className="w-full mt-4"
+              onClick={() => onEdit(npc.id)}
             >
-              <Trash2 className="h-4 w-4" />
-              <span className="sr-only">Delete</span>
+              View & Edit
             </Button>
-          </CardFooter>
+          </CardContent>
         </Card>
       ))}
     </div>

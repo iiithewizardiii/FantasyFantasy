@@ -13,6 +13,8 @@ import AbilityEditorPage from "@/pages/ability-editor";
 import TraitsPage from "@/pages/traits";
 import TraitEditorPage from "@/pages/trait-editor";
 import BreedingPage from "@/pages/breeding";
+import NpcsPage from "@/pages/npcs";
+import NpcEditorPage from "@/pages/npc-editor";
 
 function Router() {
   return (
@@ -29,6 +31,9 @@ function Router() {
         <Route path="/traits/new" component={TraitEditorPage} />
         <Route path="/traits/:id" component={TraitEditorPage} />
         <Route path="/breeding" component={BreedingPage} />
+        <Route path="/npcs" component={NpcsPage} />
+        <Route path="/npc-editor" component={NpcEditorPage} />
+        <Route path="/npc-editor/:id" component={NpcEditorPage} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
