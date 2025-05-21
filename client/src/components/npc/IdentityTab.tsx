@@ -66,8 +66,8 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
                   </FormControl>
                   <SelectContent>
                     {RACES.map((race) => (
-                      <SelectItem key={race} value={race}>
-                        {race}
+                      <SelectItem key={race.value} value={race.value}>
+                        {race.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -95,8 +95,8 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
                   </FormControl>
                   <SelectContent>
                     {CLASSES.map((characterClass) => (
-                      <SelectItem key={characterClass} value={characterClass}>
-                        {characterClass}
+                      <SelectItem key={characterClass.value} value={characterClass.value}>
+                        {characterClass.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -124,8 +124,8 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
                   </FormControl>
                   <SelectContent>
                     {FACTIONS.map((faction) => (
-                      <SelectItem key={faction} value={faction}>
-                        {faction}
+                      <SelectItem key={faction.value} value={faction.value}>
+                        {faction.label}
                       </SelectItem>
                     ))}
                   </SelectContent>

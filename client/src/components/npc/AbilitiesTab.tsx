@@ -25,6 +25,9 @@ import { Label } from "@/components/ui/label";
 import { CLASSES } from "@/lib/constants";
 import { useToast } from "@/hooks/use-toast";
 
+// Convert CLASSES object array to string array for class filtering
+const CLASS_VALUES = CLASSES.map(cls => cls.value);
+
 interface AbilitiesTabProps {
   form: UseFormReturn<NpcFormValues>;
 }
@@ -83,11 +86,16 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
   // Get abilities that match the NPC's class or are already assigned
   const filterAbilities = (abilities: Ability[]) => {
     return abilities.filter(ability => {
-      const matchesClass = !selectedClass || 
-        ability.allowedClasses.includes(selectedClass) || 
-        ability.allowedClasses.length === 0;
+      // If no class is selected or ability has no class restrictions, show it
+      if (!selectedClass || ability.allowedClasses.length === 0) return true;
+      
+      // Check if the ability is allowed for the selected class
+      const allowedForClass = ability.allowedClasses.includes(selectedClass);
+      
+      // Always show abilities that are already assigned to the NPC
       const isAssigned = npcAbilities.includes(ability.id);
-      return matchesClass || isAssigned;
+      
+      return allowedForClass || isAssigned;
     });
   };
 
@@ -134,7 +142,7 @@ export function AbilitiesTab({ form }: AbilitiesTabProps) {
           <SelectContent>
             <SelectItem value="">All Classes</SelectItem>
             {CLASSES.map((cls) => (
-              <SelectItem key={cls} value={cls}>{cls}</SelectItem>
+              <SelectItem key={cls.value} value={cls.value}>{cls.label}</SelectItem>
             ))}
           </SelectContent>
         </Select>
