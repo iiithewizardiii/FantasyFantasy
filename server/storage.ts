@@ -1,10 +1,12 @@
 import { 
   users, type User, type InsertUser, 
   characters, type Character, type InsertCharacter,
+  npcs, type Npc, type InsertNpc,
   abilities, type Ability, type InsertAbility,
   abilityEffects, type AbilityEffect, type InsertAbilityEffect,
   traits, type Trait, type InsertTrait,
-  characterTraits, type CharacterTrait, type InsertCharacterTrait
+  characterTraits, type CharacterTrait, type InsertCharacterTrait,
+  npcTraits, type NpcTrait, type InsertNpcTrait
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -24,6 +26,14 @@ export interface IStorage {
   updateCharacter(id: number, character: Partial<InsertCharacter>): Promise<Character | undefined>;
   deleteCharacter(id: number): Promise<boolean>;
   searchCharacters(query: string): Promise<Character[]>;
+  
+  // NPC methods
+  getNpcs(): Promise<Npc[]>;
+  getNpc(id: number): Promise<Npc | undefined>;
+  createNpc(npc: InsertNpc): Promise<Npc>;
+  updateNpc(id: number, npc: Partial<InsertNpc>): Promise<Npc | undefined>;
+  deleteNpc(id: number): Promise<boolean>;
+  searchNpcs(query: string): Promise<Npc[]>;
   
   // Ability methods
   getAbilities(): Promise<Ability[]>;
@@ -53,6 +63,11 @@ export interface IStorage {
   getCharacterTraits(characterId: number): Promise<Trait[]>;
   addTraitToCharacter(characterId: number, traitId: number): Promise<CharacterTrait>;
   removeTraitFromCharacter(characterId: number, traitId: number): Promise<boolean>;
+  
+  // NPC Traits methods
+  getNpcTraits(npcId: number): Promise<Trait[]>;
+  addTraitToNpc(npcId: number, traitId: number): Promise<NpcTrait>;
+  removeTraitFromNpc(npcId: number, traitId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -235,6 +250,187 @@ export class DatabaseStorage implements IStorage {
           like(characters.race, searchPattern),
           like(characters.class, searchPattern),
           like(characters.faction, searchPattern)
+        )
+      );
+  }
+  
+  // NPC methods
+  async getNpcs(): Promise<Npc[]> {
+    const allNpcs = await db.select().from(npcs);
+    
+    // Process abilities to ensure they're always arrays
+    return allNpcs.map(npc => {
+      // Ensure abilities is always an array
+      if (!Array.isArray(npc.abilities)) {
+        try {
+          if (typeof npc.abilities === 'string') {
+            npc.abilities = JSON.parse(npc.abilities);
+          } else if (npc.abilities === null) {
+            npc.abilities = [];
+          } else if (typeof npc.abilities === 'object') {
+            npc.abilities = Object.values(npc.abilities);
+          }
+        } catch (e) {
+          console.error(`Error processing abilities for NPC ${npc.id}:`, e);
+          npc.abilities = [];
+        }
+        
+        // Final check
+        if (!Array.isArray(npc.abilities)) {
+          npc.abilities = [];
+        }
+      }
+      
+      // Ensure traits is always an array
+      if (!Array.isArray(npc.traits)) {
+        try {
+          if (typeof npc.traits === 'string') {
+            npc.traits = JSON.parse(npc.traits);
+          } else if (npc.traits === null) {
+            npc.traits = [];
+          } else if (typeof npc.traits === 'object') {
+            npc.traits = Object.values(npc.traits);
+          }
+        } catch (e) {
+          console.error(`Error processing traits for NPC ${npc.id}:`, e);
+          npc.traits = [];
+        }
+        
+        // Final check
+        if (!Array.isArray(npc.traits)) {
+          npc.traits = [];
+        }
+      }
+      
+      return npc;
+    });
+  }
+
+  async getNpc(id: number): Promise<Npc | undefined> {
+    const [npc] = await db.select().from(npcs).where(eq(npcs.id, id));
+    
+    if (npc) {
+      console.log(`DB retrieved NPC ${id} with abilities type: ${typeof npc.abilities}`);
+      
+      // If it's not an array, try to fix it here
+      if (!Array.isArray(npc.abilities)) {
+        console.log(`Converting abilities from ${typeof npc.abilities} to array`);
+        
+        try {
+          // Handle different types that might come from the DB
+          if (typeof npc.abilities === 'string') {
+            // Try to parse it as JSON if it's a string
+            npc.abilities = JSON.parse(npc.abilities);
+          } 
+          else if (npc.abilities === null) {
+            npc.abilities = [];
+          }
+          // Handle PostgreSQL JSON object that might not be an array
+          else if (typeof npc.abilities === 'object') {
+            // Convert object keys to array if needed
+            if (!Array.isArray(npc.abilities)) {
+              npc.abilities = Object.values(npc.abilities);
+            }
+          }
+        } catch (e) {
+          console.error("Error parsing NPC abilities:", e);
+          npc.abilities = [];
+        }
+        
+        // Final check
+        if (!Array.isArray(npc.abilities)) {
+          console.log("Still not an array after conversion, defaulting to empty array");
+          npc.abilities = [];
+        }
+      }
+      
+      // Do the same for traits
+      if (!Array.isArray(npc.traits)) {
+        try {
+          if (typeof npc.traits === 'string') {
+            npc.traits = JSON.parse(npc.traits);
+          } else if (npc.traits === null) {
+            npc.traits = [];
+          } else if (typeof npc.traits === 'object') {
+            npc.traits = Object.values(npc.traits);
+          }
+        } catch (e) {
+          console.error("Error parsing NPC traits:", e);
+          npc.traits = [];
+        }
+        
+        if (!Array.isArray(npc.traits)) {
+          npc.traits = [];
+        }
+      }
+    }
+    
+    return npc;
+  }
+
+  async createNpc(npc: InsertNpc): Promise<Npc> {
+    const [newNpc] = await db
+      .insert(npcs)
+      .values(npc)
+      .returning();
+    
+    return newNpc;
+  }
+
+  async updateNpc(id: number, npcUpdate: Partial<InsertNpc>): Promise<Npc | undefined> {
+    // Ensure arrays are properly handled
+    const updatedData = {
+      ...npcUpdate,
+      // Ensure abilities is an array if present
+      abilities: npcUpdate.abilities !== undefined
+        ? Array.isArray(npcUpdate.abilities) 
+          ? npcUpdate.abilities 
+          : []
+        : undefined, // don't update if not provided
+      // Ensure traits is an array if present
+      traits: npcUpdate.traits !== undefined
+        ? Array.isArray(npcUpdate.traits) 
+          ? npcUpdate.traits 
+          : []
+        : undefined // don't update if not provided
+    };
+    
+    console.log("Updating NPC with data:", JSON.stringify(updatedData));
+    
+    const [updatedNpc] = await db
+      .update(npcs)
+      .set(updatedData)
+      .where(eq(npcs.id, id))
+      .returning();
+    
+    return updatedNpc;
+  }
+
+  async deleteNpc(id: number): Promise<boolean> {
+    const result = await db
+      .delete(npcs)
+      .where(eq(npcs.id, id))
+      .returning({ id: npcs.id });
+    
+    return result.length > 0;
+  }
+
+  async searchNpcs(query: string): Promise<Npc[]> {
+    if (!query) {
+      return await this.getNpcs();
+    }
+    
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    return await db
+      .select()
+      .from(npcs)
+      .where(
+        or(
+          like(npcs.name, searchPattern),
+          like(npcs.race, searchPattern),
+          like(npcs.class, searchPattern),
+          like(npcs.faction, searchPattern)
         )
       );
   }
