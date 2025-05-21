@@ -675,6 +675,61 @@ export class DatabaseStorage implements IStorage {
     
     return result.length > 0;
   }
+  
+  // NPC Traits methods
+  async getNpcTraits(npcId: number): Promise<Trait[]> {
+    const result = await db
+      .select({
+        trait: traits
+      })
+      .from(npcTraits)
+      .innerJoin(traits, eq(npcTraits.traitId, traits.id))
+      .where(eq(npcTraits.npcId, npcId));
+    
+    return result.map(item => item.trait);
+  }
+
+  async addTraitToNpc(npcId: number, traitId: number): Promise<NpcTrait> {
+    // Check if the trait is already added to the NPC
+    const existingTraits = await db
+      .select()
+      .from(npcTraits)
+      .where(
+        and(
+          eq(npcTraits.npcId, npcId),
+          eq(npcTraits.traitId, traitId)
+        )
+      );
+    
+    if (existingTraits.length > 0) {
+      return existingTraits[0];
+    }
+    
+    // Add the trait to the NPC
+    const [newNpcTrait] = await db
+      .insert(npcTraits)
+      .values({
+        npcId,
+        traitId
+      })
+      .returning();
+    
+    return newNpcTrait;
+  }
+
+  async removeTraitFromNpc(npcId: number, traitId: number): Promise<boolean> {
+    const result = await db
+      .delete(npcTraits)
+      .where(
+        and(
+          eq(npcTraits.npcId, npcId),
+          eq(npcTraits.traitId, traitId)
+        )
+      )
+      .returning({ id: npcTraits.id });
+    
+    return result.length > 0;
+  }
 }
 
 export const storage = new DatabaseStorage();

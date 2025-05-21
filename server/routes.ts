@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { 
   characterSchema, 
   insertCharacterSchema,
+  npcSchema,
+  insertNpcSchema,
   insertAbilitySchema,
   insertAbilityEffectSchema,
   abilitySchema,
@@ -487,6 +489,192 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error searching traits:", error);
       res.status(500).json({ message: "Failed to search traits" });
+    }
+  });
+
+  // NPC routes
+  
+  // Get all NPCs
+  app.get("/api/npcs", async (_req: Request, res: Response) => {
+    try {
+      const npcs = await storage.getNpcs();
+      res.json(npcs);
+    } catch (error) {
+      console.error("Error fetching NPCs:", error);
+      res.status(500).json({ message: "Failed to fetch NPCs" });
+    }
+  });
+
+  // Get NPC by ID
+  app.get("/api/npcs/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid NPC ID" });
+      }
+
+      const npc = await storage.getNpc(id);
+      if (!npc) {
+        return res.status(404).json({ message: "NPC not found" });
+      }
+
+      console.log("Retrieved NPC:", JSON.stringify(npc));
+      res.json(npc);
+    } catch (error) {
+      console.error("Error fetching NPC:", error);
+      res.status(500).json({ message: "Failed to fetch NPC" });
+    }
+  });
+
+  // Create NPC
+  app.post("/api/npcs", async (req: Request, res: Response) => {
+    try {
+      // Validate request body using Zod schema
+      const validatedData = insertNpcSchema.parse(req.body);
+
+      // Process the default values for arrays if they're missing
+      if (!validatedData.abilities) validatedData.abilities = [];
+      if (!validatedData.traits) validatedData.traits = [];
+      
+      const npc = await storage.createNpc(validatedData);
+      res.status(201).json(npc);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        console.error("Validation error:", validationError);
+        return res.status(400).json({ message: validationError.message });
+      }
+      
+      console.error("Error creating NPC:", error);
+      res.status(500).json({ message: "Failed to create NPC" });
+    }
+  });
+
+  // Update NPC
+  app.patch("/api/npcs/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid NPC ID" });
+      }
+
+      // Validate request body using Zod schema
+      const validatedData = npcSchema.partial().parse(req.body);
+      
+      // Update the NPC
+      const npc = await storage.updateNpc(id, validatedData);
+      if (!npc) {
+        return res.status(404).json({ message: "NPC not found" });
+      }
+      
+      res.json(npc);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        console.error("Validation error:", validationError);
+        return res.status(400).json({ message: validationError.message });
+      }
+      
+      console.error("Error updating NPC:", error);
+      res.status(500).json({ message: "Failed to update NPC" });
+    }
+  });
+
+  // Delete NPC
+  app.delete("/api/npcs/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid NPC ID" });
+      }
+      
+      const success = await storage.deleteNpc(id);
+      if (!success) {
+        return res.status(404).json({ message: "NPC not found" });
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting NPC:", error);
+      res.status(500).json({ message: "Failed to delete NPC" });
+    }
+  });
+
+  // Search NPCs by query string
+  app.get("/api/npcs/search/:query", async (req: Request, res: Response) => {
+    try {
+      const query = req.params.query;
+      
+      if (!query || query.trim() === '') {
+        return res.status(400).json({ 
+          message: "Invalid search query provided",
+          success: false
+        });
+      }
+      
+      const npcs = await storage.searchNpcs(query);
+      res.json(npcs);
+    } catch (error) {
+      console.error("Error searching NPCs:", error);
+      res.status(500).json({ message: "Failed to search NPCs" });
+    }
+  });
+
+  // NPC Traits routes
+  
+  // Get all traits for an NPC
+  app.get("/api/npcs/:npcId/traits", async (req: Request, res: Response) => {
+    try {
+      const npcId = parseInt(req.params.npcId);
+      if (isNaN(npcId)) {
+        return res.status(400).json({ message: "Invalid NPC ID" });
+      }
+      
+      const traits = await storage.getNpcTraits(npcId);
+      res.json(traits);
+    } catch (error) {
+      console.error("Error fetching NPC traits:", error);
+      res.status(500).json({ message: "Failed to fetch NPC traits" });
+    }
+  });
+
+  // Add trait to NPC
+  app.post("/api/npcs/:npcId/traits/:traitId", async (req: Request, res: Response) => {
+    try {
+      const npcId = parseInt(req.params.npcId);
+      const traitId = parseInt(req.params.traitId);
+      
+      if (isNaN(npcId) || isNaN(traitId)) {
+        return res.status(400).json({ message: "Invalid NPC ID or Trait ID" });
+      }
+      
+      const npcTrait = await storage.addTraitToNpc(npcId, traitId);
+      res.status(201).json(npcTrait);
+    } catch (error) {
+      console.error("Error adding trait to NPC:", error);
+      res.status(500).json({ message: "Failed to add trait to NPC" });
+    }
+  });
+
+  // Remove trait from NPC
+  app.delete("/api/npcs/:npcId/traits/:traitId", async (req: Request, res: Response) => {
+    try {
+      const npcId = parseInt(req.params.npcId);
+      const traitId = parseInt(req.params.traitId);
+      
+      if (isNaN(npcId) || isNaN(traitId)) {
+        return res.status(400).json({ message: "Invalid NPC ID or Trait ID" });
+      }
+      
+      const success = await storage.removeTraitFromNpc(npcId, traitId);
+      if (!success) {
+        return res.status(404).json({ message: "NPC trait not found" });
+      }
+      
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error removing trait from NPC:", error);
+      res.status(500).json({ message: "Failed to remove trait from NPC" });
     }
   });
 
