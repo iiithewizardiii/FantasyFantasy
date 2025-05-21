@@ -52,12 +52,30 @@ export function AbilitiesTab({ npcId, formValues, updateFormValues }: AbilitiesT
   });
 
   // Filter abilities for the NPC's class
-  const filteredAbilities = allAbilities.filter((ability: Ability) => {
-    const allowedClasses = ability.allowedClasses || [];
-    
-    // If no class restrictions or includes NPC class
-    return allowedClasses.length === 0 || 
-           allowedClasses.includes(formValues.class);
+  const filteredAbilities = allAbilities.filter((ability: any) => {
+    try {
+      // Abilities might have allowed_classes or allowedClasses depending on the schema
+      const allowedClasses = ability.allowed_classes || ability.allowedClasses || [];
+      
+      // Handle the case where allowedClasses might be stored as a string in JSON
+      let parsedClasses = [];
+      if (typeof allowedClasses === 'string') {
+        try {
+          parsedClasses = JSON.parse(allowedClasses);
+        } catch (e) {
+          parsedClasses = [];
+        }
+      } else if (Array.isArray(allowedClasses)) {
+        parsedClasses = allowedClasses;
+      }
+      
+      // If no class restrictions or includes NPC class
+      return parsedClasses.length === 0 || 
+             parsedClasses.includes(formValues.class);
+    } catch (error) {
+      console.error("Error filtering ability:", error);
+      return false;
+    }
   });
 
   // Add ability to NPC

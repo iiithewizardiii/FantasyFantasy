@@ -19,6 +19,11 @@ interface IdentityTabProps {
 
 export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) {
   const [portrait, setPortrait] = useState<string>(formValues.portrait || "");
+  
+  // These need to be strings not objects
+  const raceOptions = RACES.map(race => race.value);
+  const classOptions = CLASSES.map(cls => cls.value);
+  const factionOptions = FACTIONS.map(faction => faction.value);
 
   // Handle portrait upload
   const handlePortraitChange = (e: FormEvent<HTMLInputElement>) => {
@@ -63,7 +68,7 @@ export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) 
                   <SelectValue placeholder="Select race" />
                 </SelectTrigger>
                 <SelectContent>
-                  {RACES.map((race) => (
+                  {raceOptions.map((race) => (
                     <SelectItem key={race} value={race}>
                       {race}
                     </SelectItem>
@@ -112,7 +117,7 @@ export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) 
                   <SelectValue placeholder="Select class" />
                 </SelectTrigger>
                 <SelectContent>
-                  {CLASSES.map((classType) => (
+                  {classOptions.map((classType) => (
                     <SelectItem key={classType} value={classType}>
                       {classType}
                     </SelectItem>
@@ -131,7 +136,7 @@ export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) 
                   <SelectValue placeholder="Select faction" />
                 </SelectTrigger>
                 <SelectContent>
-                  {FACTIONS.map((faction) => (
+                  {factionOptions.map((faction) => (
                     <SelectItem key={faction} value={faction}>
                       {faction}
                     </SelectItem>
