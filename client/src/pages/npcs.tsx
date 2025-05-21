@@ -1,24 +1,13 @@
-import { useState, useMemo } from "react";
-import { useLocation } from "wouter";
+import { useState } from "react";
+import { useLocation, Link } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
-import { PlusCircle, Search } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CLASSES, FACTIONS } from "@/lib/constants";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
 // NPC interface
 interface Npc {
@@ -39,9 +28,9 @@ const DEFAULT_PORTRAIT = "https://images.unsplash.com/photo-1589656966895-2f33e7
 
 // NPC list component
 function NpcList({ npcs, onEdit, onDelete }: { 
-  npcs: any[]; 
+  npcs: Npc[]; 
   onEdit: (id: number) => void; 
-  onDelete: (id: number) => void;
+  onDelete: (npc: Npc) => void;
 }) {
   console.log("NPC List received npcs:", npcs);
   
@@ -98,7 +87,7 @@ function NpcList({ npcs, onEdit, onDelete }: {
               className="p-1.5 text-secondary hover:text-destructive transition"
               onClick={(e) => {
                 e.stopPropagation(); // Prevent triggering the parent onClick
-                onDelete(npc.id);
+                onDelete(npc);
               }}
             >
               <i className="fas fa-trash"></i>
@@ -117,148 +106,189 @@ export default function NpcsPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedNpcId, setSelectedNpcId] = useState<number | null>(null);
+  const [classFilter, setClassFilter] = useState("");
+  const [factionFilter, setFactionFilter] = useState("");
+  const [sexFilter, setSexFilter] = useState("");
+  const [sortBy, setSortBy] = useState("name");
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [npcToDelete, setNpcToDelete] = useState<Npc | null>(null);
 
   // Fetch NPCs
-  const { data: apiNpcs = [], isLoading } = useQuery({
+  const { data: npcs = [], isLoading, isError } = useQuery<Npc[]>({
     queryKey: ['/api/npcs'],
-    queryFn: async () => {
-      const res = await fetch('/api/npcs');
-      if (!res.ok) {
-        if (res.status === 404) {
-          return []; // Return empty array if endpoint not found
-        }
-        throw new Error("Failed to fetch NPCs");
-      }
-      const data = await res.json();
-      return data;
-    },
     staleTime: 60000, // 1 minute
   });
-  
-  // Just use the NPCs from the API
-  const npcs = apiNpcs;
-
-  // Delete NPC mutation
-  const deleteNpcMutation = useMutation({
-    mutationFn: async (id: number) => {
-      return apiRequest("DELETE", `/api/npcs/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/npcs'] });
-      toast({
-        title: "NPC deleted",
-        description: "The NPC has been deleted successfully.",
-      });
-      setSelectedNpcId(null);
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "There was a problem deleting the NPC. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Handle create new NPC
-  const handleCreateClick = () => {
-    navigate("/npc-editor");
-  };
-
-  // Handle edit NPC
-  const handleEditClick = (id: number) => {
-    navigate(`/npc-editor/${id}`);
-  };
 
   // Handle delete NPC
-  const handleDeleteClick = (id: number) => {
-    setSelectedNpcId(id);
+  const handleDeleteClick = (npc: Npc) => {
+    setNpcToDelete(npc);
+    setDeleteDialogOpen(true);
   };
 
   // Confirm delete NPC
-  const confirmDelete = () => {
-    if (selectedNpcId) {
-      deleteNpcMutation.mutate(selectedNpcId);
+  const confirmDelete = async () => {
+    if (npcToDelete) {
+      try {
+        await apiRequest("DELETE", `/api/npcs/${npcToDelete.id}`, undefined);
+        
+        // Refresh data
+        queryClient.invalidateQueries({ queryKey: ['/api/npcs'] });
+        
+        toast({
+          title: "NPC Deleted",
+          description: `${npcToDelete.name} has been deleted successfully.`,
+        });
+      } catch (error) {
+        toast({
+          title: "Error",
+          description: `Failed to delete NPC: ${error instanceof Error ? error.message : "Unknown error"}`,
+          variant: "destructive",
+        });
+      }
+      setDeleteDialogOpen(false);
+      setNpcToDelete(null);
     }
   };
 
-  // Filter NPCs based on search query
-  const filteredNpcs = npcs.filter((npc: any) => {
-    if (!searchQuery) return true;
-    
-    const query = searchQuery.toLowerCase();
-    return (
-      npc.name.toLowerCase().includes(query) ||
-      (npc.race && npc.race.toLowerCase().includes(query)) ||
-      (npc.class && npc.class.toLowerCase().includes(query)) ||
-      (npc.faction && npc.faction.toLowerCase().includes(query))
-    );
-  });
+  // Filter and sort NPCs
+  const filteredNpcs = npcs
+    .filter((npc) => {
+      const matchesSearch = 
+        npc.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (npc.race && npc.race.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (npc.class && npc.class.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (npc.sex && npc.sex.toLowerCase().includes(searchQuery.toLowerCase()));
+      
+      const matchesClass = classFilter && classFilter !== "all" ? npc.class === classFilter : true;
+      const matchesFaction = factionFilter && factionFilter !== "all" ? npc.faction === factionFilter : true;
+      const matchesSex = sexFilter && sexFilter !== "all" ? (npc.sex || "Male") === sexFilter : true;
+      
+      return matchesSearch && matchesClass && matchesFaction && matchesSex;
+    })
+    .sort((a, b) => {
+      if (sortBy === "name") return a.name.localeCompare(b.name);
+      if (sortBy === "level") return b.level - a.level;
+      return 0;
+    });
 
   return (
-    <div className="container py-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">NPCs</h1>
-        <Button onClick={handleCreateClick}>
-          <PlusCircle className="mr-2 h-4 w-4" /> New NPC
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-medieval text-secondary">NPCs</h1>
+        <Button 
+          className="bg-primary text-primary-foreground hover:bg-primary/80 transition"
+          onClick={() => navigate("/npc-editor")}
+        >
+          <i className="fas fa-plus mr-2"></i> Create NPC
         </Button>
       </div>
 
-      <div className="flex items-center space-x-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search NPCs..."
-            className="pl-8"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+      {/* Search and Filters */}
+      <div className="p-4 mb-6 border-b border-primary/30">
+        <div className="flex flex-col md:flex-row gap-4">
+          <div className="relative flex-grow">
+            <Input 
+              type="text" 
+              placeholder="Search NPCs..." 
+              className="w-full pl-10 pr-4 py-2 rounded fantasy-input font-ui"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-foreground/60"></i>
+          </div>
+          <div className="flex gap-3 flex-wrap md:flex-nowrap">
+            <Select value={classFilter} onValueChange={setClassFilter}>
+              <SelectTrigger className="px-3 py-2 rounded fantasy-input fantasy-select font-ui min-w-[120px]">
+                <SelectValue placeholder="All Classes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Classes</SelectItem>
+                {CLASSES.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            
+            <Select value={factionFilter} onValueChange={setFactionFilter}>
+              <SelectTrigger className="px-3 py-2 rounded fantasy-input fantasy-select font-ui min-w-[120px]">
+                <SelectValue placeholder="All Factions" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Factions</SelectItem>
+                {FACTIONS.map((f) => (
+                  <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            
+            <Select value={sexFilter} onValueChange={setSexFilter}>
+              <SelectTrigger className="px-3 py-2 rounded fantasy-input fantasy-select font-ui min-w-[120px]">
+                <SelectValue placeholder="All Sexes" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Sexes</SelectItem>
+                <SelectItem value="Male">Male</SelectItem>
+                <SelectItem value="Female">Female</SelectItem>
+              </SelectContent>
+            </Select>
+            
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="px-3 py-2 rounded fantasy-input fantasy-select font-ui min-w-[120px]">
+                <SelectValue placeholder="Sort by Name" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">Sort by Name</SelectItem>
+                <SelectItem value="level">Sort by Level</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
       {isLoading ? (
-        <div className="flex justify-center py-12">
-          <p>Loading NPCs...</p>
+        <div className="p-6 text-center">
+          <div className="animate-pulse text-xl text-foreground/60 font-medieval">Loading NPCs...</div>
+        </div>
+      ) : isError ? (
+        <div className="p-6 text-center">
+          <div className="text-xl text-destructive font-medieval">Error loading NPCs</div>
+          <p className="text-foreground/60 mt-2">Please try again later</p>
         </div>
       ) : filteredNpcs.length === 0 ? (
-        <Card>
-          <CardContent className="py-10 text-center">
-            <p className="text-muted-foreground">
-              {searchQuery
-                ? "No NPCs match your search."
-                : "No NPCs found. Create your first NPC to get started."}
-            </p>
-          </CardContent>
-        </Card>
+        <div className="p-6 text-center border border-dashed border-primary/30 rounded-lg">
+          <div className="text-xl text-foreground/60 font-medieval mb-4">No NPCs found</div>
+          <p className="text-foreground/60 mb-4">No NPCs match your search criteria.</p>
+          <Button onClick={() => navigate("/npc-editor")} className="bg-primary text-primary-foreground">
+            <i className="fas fa-plus mr-2"></i>Create New NPC
+          </Button>
+        </div>
       ) : (
         <NpcList 
           npcs={filteredNpcs} 
-          onEdit={handleEditClick} 
-          onDelete={handleDeleteClick} 
+          onEdit={(id) => navigate(`/npc-editor/${id}`)} 
+          onDelete={(npc) => handleDeleteClick(npc)} 
         />
       )}
 
-      <AlertDialog open={!!selectedNpcId} onOpenChange={(open) => !open && setSelectedNpcId(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete NPC</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this NPC? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={confirmDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete NPC</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete {npcToDelete?.name}? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={confirmDelete}>
               Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
