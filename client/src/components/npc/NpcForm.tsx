@@ -79,11 +79,6 @@ export function NpcForm({
     setActiveTab(value as TabType);
   };
 
-  // Check if form is valid
-  const isFormValid = () => {
-    return Object.keys(form.formState.errors).length === 0;
-  };
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Form */}

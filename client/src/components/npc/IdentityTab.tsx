@@ -2,11 +2,9 @@ import { UseFormReturn } from "react-hook-form";
 import { NpcFormValues } from "@shared/schema";
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
 import { RACES, CLASSES, FACTIONS } from "@/lib/constants";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
@@ -226,48 +224,6 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
             )}
           />
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <FormField
-          control={form.control}
-          name="currentHp"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Current HP</FormLabel>
-              <FormControl>
-                <Input 
-                  type="number" 
-                  min="0" 
-                  {...field} 
-                  onChange={e => field.onChange(Number(e.target.value))}
-                  value={field.value}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="maxHp"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Max HP</FormLabel>
-              <FormControl>
-                <Input 
-                  type="number" 
-                  min="1" 
-                  {...field} 
-                  onChange={e => field.onChange(Number(e.target.value))}
-                  value={field.value}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
       </div>
     </div>
   );

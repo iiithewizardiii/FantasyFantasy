@@ -30,6 +30,12 @@ export function TraitsTab({ form }: TraitsTabProps) {
     queryKey: ['/api/traits'],
     queryFn: async () => {
       const res = await fetch('/api/traits');
+      if (!res.ok) {
+        if (res.status === 404) {
+          return []; // Return empty array if endpoint not found
+        }
+        throw new Error("Failed to fetch traits");
+      }
       return res.json();
     }
   });
@@ -46,7 +52,7 @@ export function TraitsTab({ form }: TraitsTabProps) {
   });
 
   // Get currently selected trait IDs
-  const npcTraits = form.getValues().traits.map(id => parseInt(id));
+  const npcTraits = form.getValues().traits.map(id => parseInt(id.toString()));
 
   // Toggle trait selection
   const toggleTrait = (traitId: number) => {

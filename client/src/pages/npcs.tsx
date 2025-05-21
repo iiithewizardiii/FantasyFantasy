@@ -1,14 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PlusCircle, Search, Trash2 } from "lucide-react";
-import { NpcList } from "@/components/npc/NpcList";
+import { Card, CardContent } from "@/components/ui/card";
+import { PlusCircle, Search } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,8 +16,87 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+
+// NPC interface
+interface Npc {
+  id: number;
+  name: string;
+  portrait?: string;
+  race: string;
+  age: number;
+  sex: string;
+  class: string;
+  faction: string;
+  level: number;
+  currentHp: number;
+  maxHp: number;
+}
+
+// NPC list component
+function NpcList({ npcs, onEdit, onDelete }: { 
+  npcs: Npc[]; 
+  onEdit: (id: number) => void; 
+  onDelete: (id: number) => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {npcs.map((npc) => (
+        <Card key={npc.id} className="overflow-hidden hover:shadow-md transition-shadow">
+          <div className="p-4">
+            <div className="flex items-center space-x-3 mb-3">
+              <div className="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden">
+                {npc.portrait ? (
+                  <img src={npc.portrait} alt={npc.name} className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-lg font-bold">{npc.name.substring(0, 2)}</span>
+                )}
+              </div>
+              <div>
+                <h3 className="text-lg font-bold">{npc.name}</h3>
+                <p className="text-sm text-muted-foreground">
+                  {npc.race} {npc.class}
+                </p>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-1 mb-3 text-sm">
+              <div>
+                <span className="text-muted-foreground">Faction:</span>{" "}
+                <span>{npc.faction || "None"}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Level:</span>{" "}
+                <span>{npc.level}</span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">HP:</span>{" "}
+                <span>{npc.currentHp} / {npc.maxHp}</span>
+              </div>
+            </div>
+            
+            <div className="flex space-x-2 mt-4">
+              <Button 
+                variant="default" 
+                className="flex-1"
+                onClick={() => onEdit(npc.id)}
+              >
+                Edit
+              </Button>
+              <Button 
+                variant="destructive" 
+                size="icon"
+                onClick={() => onDelete(npc.id)}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-trash-2"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></svg>
+              </Button>
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
 
 export default function NpcsPage() {
   const [_, navigate] = useLocation();
@@ -33,6 +110,12 @@ export default function NpcsPage() {
     queryKey: ['/api/npcs'],
     queryFn: async () => {
       const res = await fetch('/api/npcs');
+      if (!res.ok) {
+        if (res.status === 404) {
+          return []; // Return empty array if endpoint not found
+        }
+        throw new Error("Failed to fetch NPCs");
+      }
       return res.json();
     },
     staleTime: 60000, // 1 minute
@@ -89,9 +172,9 @@ export default function NpcsPage() {
     const query = searchQuery.toLowerCase();
     return (
       npc.name.toLowerCase().includes(query) ||
-      npc.race.toLowerCase().includes(query) ||
-      npc.class.toLowerCase().includes(query) ||
-      npc.faction.toLowerCase().includes(query)
+      (npc.race && npc.race.toLowerCase().includes(query)) ||
+      (npc.class && npc.class.toLowerCase().includes(query)) ||
+      (npc.faction && npc.faction.toLowerCase().includes(query))
     );
   });
 

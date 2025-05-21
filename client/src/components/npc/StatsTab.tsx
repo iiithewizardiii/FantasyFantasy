@@ -3,11 +3,10 @@ import { NpcFormValues } from "@shared/schema";
 import { FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { Label } from "@/components/ui/label";
 import { useState, useEffect } from "react";
 
 interface StatItemProps {
-  name: string;
+  name: keyof NpcFormValues;
   label: string;
   form: UseFormReturn<NpcFormValues>;
 }
@@ -16,21 +15,21 @@ const StatItem = ({ name, label, form }: StatItemProps) => {
   return (
     <FormField
       control={form.control}
-      name={name as any}
+      name={name}
       render={({ field }) => (
         <FormItem>
           <div className="flex justify-between items-center">
             <FormLabel>{label}</FormLabel>
-            <span className="text-sm font-medium">{field.value}</span>
+            <span className="text-sm font-medium">{field.value || 10}</span>
           </div>
           <FormControl>
             <Slider
               min={1}
               max={20}
               step={1}
-              defaultValue={[field.value]}
+              defaultValue={[field.value || 10]}
               onValueChange={(value) => field.onChange(value[0])}
-              value={[field.value]}
+              value={[field.value || 10]}
             />
           </FormControl>
         </FormItem>
@@ -108,6 +107,51 @@ export function StatsTab({ form }: StatsTabProps) {
           You have exceeded the maximum number of stat points. Please reduce some stats.
         </div>
       )}
+
+      <div className="space-y-4 pt-4 border-t border-border">
+        <h3 className="text-lg font-medium">Hit Points</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <FormField
+            control={form.control}
+            name="currentHp"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Current HP</FormLabel>
+                <FormControl>
+                  <Input 
+                    type="number" 
+                    min="0" 
+                    {...field} 
+                    onChange={e => field.onChange(Number(e.target.value))}
+                    value={field.value}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="maxHp"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Max HP</FormLabel>
+                <FormControl>
+                  <Input 
+                    type="number" 
+                    min="1" 
+                    {...field} 
+                    onChange={e => field.onChange(Number(e.target.value))}
+                    value={field.value}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </div>
+      </div>
     </div>
   );
 }

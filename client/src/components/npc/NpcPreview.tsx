@@ -18,22 +18,18 @@ interface NpcPreviewProps {
   portraitUrl?: string;
 }
 
-interface ResolvedAbility {
-  id: number;
-  name: string;
-}
-
-interface ResolvedTrait {
-  id: number;
-  name: string;
-}
-
 export function NpcPreview({ npc, portraitUrl }: NpcPreviewProps) {
   // Fetch abilities to display their names
   const { data: abilities = [] } = useQuery({
     queryKey: ['/api/abilities'],
     queryFn: async () => {
       const res = await fetch('/api/abilities');
+      if (!res.ok) {
+        if (res.status === 404) {
+          return []; // Return empty array if endpoint not found
+        }
+        throw new Error("Failed to fetch abilities");
+      }
       return res.json();
     }
   });
@@ -43,24 +39,30 @@ export function NpcPreview({ npc, portraitUrl }: NpcPreviewProps) {
     queryKey: ['/api/traits'],
     queryFn: async () => {
       const res = await fetch('/api/traits');
+      if (!res.ok) {
+        if (res.status === 404) {
+          return []; // Return empty array if endpoint not found
+        }
+        throw new Error("Failed to fetch traits");
+      }
       return res.json();
     }
   });
 
   // Resolve ability and trait names from their IDs
-  const resolvedAbilities: ResolvedAbility[] = npc.abilities
+  const resolvedAbilities = npc.abilities
     .map(id => {
       const ability = abilities.find((a: any) => a.id === parseInt(id.toString()));
       return ability ? { id: ability.id, name: ability.name } : null;
     })
-    .filter(Boolean) as ResolvedAbility[];
+    .filter(Boolean);
 
-  const resolvedTraits: ResolvedTrait[] = npc.traits
+  const resolvedTraits = npc.traits
     .map(id => {
       const trait = traits.find((t: any) => t.id === parseInt(id.toString()));
       return trait ? { id: trait.id, name: trait.name } : null;
     })
-    .filter(Boolean) as ResolvedTrait[];
+    .filter(Boolean);
 
   return (
     <Card className="sticky top-6">
@@ -160,7 +162,7 @@ export function NpcPreview({ npc, portraitUrl }: NpcPreviewProps) {
           <h4 className="text-sm font-medium mb-2">Abilities</h4>
           {resolvedAbilities.length > 0 ? (
             <div className="flex flex-wrap gap-1">
-              {resolvedAbilities.map((ability) => (
+              {resolvedAbilities.map((ability: any) => (
                 <Badge key={ability.id} variant="secondary">{ability.name}</Badge>
               ))}
             </div>
@@ -175,7 +177,7 @@ export function NpcPreview({ npc, portraitUrl }: NpcPreviewProps) {
           <h4 className="text-sm font-medium mb-2">Traits</h4>
           {resolvedTraits.length > 0 ? (
             <div className="flex flex-wrap gap-1">
-              {resolvedTraits.map((trait) => (
+              {resolvedTraits.map((trait: any) => (
                 <Badge key={trait.id} variant="outline">{trait.name}</Badge>
               ))}
             </div>
