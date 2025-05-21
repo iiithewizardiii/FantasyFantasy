@@ -28,7 +28,38 @@ export const characters = pgTable("characters", {
   traits: json("traits").default([]).notNull(),
 });
 
+// NPCs table - mirrors the characters table structure
+export const npcs = pgTable("npcs", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 30 }).notNull(),
+  portrait: text("portrait").default(""),
+  race: text("race").notNull(),
+  age: integer("age"),
+  sex: text("sex").default("Male"),
+  class: text("class").notNull(),
+  faction: text("faction").notNull(),
+  level: integer("level").notNull(),
+  currentHp: integer("current_hp").notNull(),
+  maxHp: integer("max_hp").notNull(),
+  // Stats
+  strength: integer("strength").notNull().default(10),
+  intelligence: integer("intelligence").notNull().default(10),
+  awareness: integer("awareness").notNull().default(10),
+  speed: integer("speed").notNull().default(10),
+  charisma: integer("charisma").notNull().default(10),
+  accuracy: integer("accuracy").notNull().default(10),
+  xFactor: integer("x_factor").notNull().default(10),
+  constitution: integer("constitution").notNull().default(10),
+  // Abilities & Traits (stored as JSON arrays)
+  abilities: json("abilities").default([]).notNull(),
+  traits: json("traits").default([]).notNull(),
+});
+
 export const insertCharacterSchema = createInsertSchema(characters).omit({
+  id: true,
+});
+
+export const insertNpcSchema = createInsertSchema(npcs).omit({
   id: true,
 });
 
@@ -56,9 +87,37 @@ export const characterSchema = z.object({
   traits: z.array(z.string()).default([]),
 });
 
+export const npcSchema = z.object({
+  id: z.number(),
+  name: z.string().max(30),
+  portrait: z.string().optional(),
+  race: z.string(),
+  age: z.number().optional(),
+  sex: z.string().default("Male"),
+  class: z.string(),
+  faction: z.string(),
+  level: z.number(),
+  currentHp: z.number(),
+  maxHp: z.number(),
+  strength: z.number(),
+  intelligence: z.number(),
+  awareness: z.number(),
+  speed: z.number(),
+  charisma: z.number(),
+  accuracy: z.number(),
+  xFactor: z.number(),
+  constitution: z.number(),
+  abilities: z.array(z.string()).default([]),
+  traits: z.array(z.string()).default([]),
+});
+
 export type Character = typeof characters.$inferSelect;
 export type InsertCharacter = z.infer<typeof insertCharacterSchema>;
 export type CharacterFormValues = z.infer<typeof characterSchema>;
+
+export type Npc = typeof npcs.$inferSelect;
+export type InsertNpc = z.infer<typeof insertNpcSchema>;
+export type NpcFormValues = z.infer<typeof npcSchema>;
 
 // Keep the users table as it's likely needed for other functionality
 export const users = pgTable("users", {
@@ -180,12 +239,27 @@ export const characterTraits = pgTable("character_traits", {
   }).notNull(),
 });
 
+// NPC Traits junction table
+export const npcTraits = pgTable("npc_traits", {
+  id: serial("id").primaryKey(),
+  npcId: integer("npc_id").references(() => npcs.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  traitId: integer("trait_id").references(() => traits.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+});
+
 // Create schemas for insert operations
 export const insertTraitSchema = createInsertSchema(traits).omit({
   id: true,
 });
 
 export const insertCharacterTraitSchema = createInsertSchema(characterTraits).omit({
+  id: true,
+});
+
+export const insertNpcTraitSchema = createInsertSchema(npcTraits).omit({
   id: true,
 });
 
@@ -202,6 +276,12 @@ export const characterTraitSchema = z.object({
   traitId: z.number(),
 });
 
+export const npcTraitSchema = z.object({
+  id: z.number().optional(),
+  npcId: z.number(),
+  traitId: z.number(),
+});
+
 // Export types
 export type Trait = typeof traits.$inferSelect;
 export type InsertTrait = z.infer<typeof insertTraitSchema>;
@@ -209,3 +289,6 @@ export type TraitFormValues = z.infer<typeof traitSchema>;
 
 export type CharacterTrait = typeof characterTraits.$inferSelect;
 export type InsertCharacterTrait = z.infer<typeof insertCharacterTraitSchema>;
+
+export type NpcTrait = typeof npcTraits.$inferSelect;
+export type InsertNpcTrait = z.infer<typeof insertNpcTraitSchema>;
