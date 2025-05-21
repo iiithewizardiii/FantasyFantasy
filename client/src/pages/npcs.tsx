@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { PlusCircle, Search } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CLASSES, FACTIONS } from "@/lib/constants";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +35,8 @@ interface Npc {
   maxHp: number;
 }
 
+const DEFAULT_PORTRAIT = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
+
 // NPC list component
 function NpcList({ npcs, onEdit, onDelete }: { 
   npcs: any[]; 
@@ -42,59 +46,65 @@ function NpcList({ npcs, onEdit, onDelete }: {
   console.log("NPC List received npcs:", npcs);
   
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       {npcs && npcs.length > 0 ? npcs.map((npc) => (
-        <Card key={npc.id} className="overflow-hidden hover:shadow-md transition-shadow">
-          <div className="p-4">
-            <div className="flex items-center space-x-3 mb-3">
-              <div className="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center overflow-hidden">
-                {npc.portrait ? (
-                  <img src={npc.portrait} alt={npc.name} className="h-full w-full object-cover" />
-                ) : (
-                  <span className="text-lg font-bold">{npc.name?.substring(0, 2) || "NPC"}</span>
-                )}
+        <div 
+          key={npc.id} 
+          className="bg-background/50 border border-primary/20 rounded-lg overflow-hidden hover:border-primary/70 transition cursor-pointer"
+          onClick={() => onEdit(npc.id)}
+          role="button"
+          aria-label={`Edit ${npc.name}`}
+        >
+          <div className="flex p-3">
+            <img 
+              className="w-16 h-16 rounded object-cover" 
+              src={npc.portrait || DEFAULT_PORTRAIT} 
+              alt={`${npc.name} portrait`}
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = DEFAULT_PORTRAIT;
+              }}
+            />
+            <div className="ml-3">
+              <h3 className="text-foreground font-medieval">{npc.name}</h3>
+              <div className="flex items-center text-xs text-foreground/80 font-ui">
+                <span>{npc.race || "Unknown"}</span>
+                <span className="mx-1">•</span>
+                <span>{npc.sex || "Male"}</span>
+                <span className="mx-1">•</span>
+                <span>{npc.class || "Unknown"}</span>
+                <span className="mx-1">•</span>
+                <span>Lvl {npc.level || 1}</span>
               </div>
-              <div>
-                <h3 className="text-lg font-bold">{npc.name || "Unnamed NPC"}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {npc.race || "Unknown"} {npc.class || ""}
-                </p>
+              <div className="mt-1">
+                <span className="px-2 py-0.5 bg-primary/20 rounded text-primary text-xs font-ui">
+                  {npc.faction || "Independent"}
+                </span>
               </div>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-1 mb-3 text-sm">
-              <div>
-                <span className="text-muted-foreground">Faction:</span>{" "}
-                <span>{npc.faction || "None"}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground">Level:</span>{" "}
-                <span>{npc.level || 1}</span>
-              </div>
-              <div>
-                <span className="text-muted-foreground">HP:</span>{" "}
-                <span>{npc.currentHp || 0} / {npc.maxHp || 0}</span>
-              </div>
-            </div>
-            
-            <div className="flex space-x-2 mt-4">
-              <Button 
-                variant="default" 
-                className="flex-1"
-                onClick={() => onEdit(npc.id)}
-              >
-                Edit
-              </Button>
-              <Button 
-                variant="destructive" 
-                size="icon"
-                onClick={() => onDelete(npc.id)}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-trash-2"><path d="M3 6h18" /><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /><line x1="10" x2="10" y1="11" y2="17" /><line x1="14" x2="14" y1="11" y2="17" /></svg>
-              </Button>
             </div>
           </div>
-        </Card>
+          <div className="px-3 pb-3 flex justify-end gap-2">
+            <Button 
+              variant="ghost" 
+              className="p-1.5 text-secondary hover:text-primary transition"
+              onClick={(e) => {
+                e.stopPropagation(); // Prevent triggering the parent onClick
+                onEdit(npc.id);
+              }}
+            >
+              <i className="fas fa-edit"></i>
+            </Button>
+            <Button 
+              variant="ghost" 
+              className="p-1.5 text-secondary hover:text-destructive transition"
+              onClick={(e) => {
+                e.stopPropagation(); // Prevent triggering the parent onClick
+                onDelete(npc.id);
+              }}
+            >
+              <i className="fas fa-trash"></i>
+            </Button>
+          </div>
+        </div>
       )) : (
         <p>No NPCs to display</p>
       )}
@@ -114,38 +124,20 @@ export default function NpcsPage() {
     queryKey: ['/api/npcs'],
     queryFn: async () => {
       const res = await fetch('/api/npcs');
-      console.log("NPC fetch response status:", res.status);
       if (!res.ok) {
         if (res.status === 404) {
-          console.log("NPC endpoint not found, returning empty array");
           return []; // Return empty array if endpoint not found
         }
         throw new Error("Failed to fetch NPCs");
       }
       const data = await res.json();
-      console.log("NPC data received:", data);
       return data;
     },
     staleTime: 60000, // 1 minute
   });
   
-  // Define a forced demo NPC
-  const demoNpc = {
-    id: 999,
-    name: "Sample NPC",
-    portrait: "",
-    race: "Elf",
-    age: 120,
-    sex: "Female",
-    class: "Mage",
-    faction: "Academy of Arcana",
-    level: 5,
-    currentHp: 30,
-    maxHp: 30
-  };
-  
-  // Always include our demo NPC (simpler approach than useMemo)
-  const npcs = [...apiNpcs, demoNpc];
+  // Just use the NPCs from the API
+  const npcs = apiNpcs;
 
   // Delete NPC mutation
   const deleteNpcMutation = useMutation({
