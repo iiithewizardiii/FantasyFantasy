@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -110,7 +110,7 @@ export default function NpcsPage() {
   const [selectedNpcId, setSelectedNpcId] = useState<number | null>(null);
 
   // Fetch NPCs
-  const { data: npcs = [], isLoading } = useQuery({
+  const { data: apiNpcs = [], isLoading } = useQuery({
     queryKey: ['/api/npcs'],
     queryFn: async () => {
       const res = await fetch('/api/npcs');
@@ -124,39 +124,28 @@ export default function NpcsPage() {
       }
       const data = await res.json();
       console.log("NPC data received:", data);
-      
-      // Even if the API returns an empty array, add a test NPC to display
-      if (!data || !data.length) {
-        console.log("Adding test NPC on client side");
-        return [{
-          id: 999,
-          name: "Sample NPC",
-          portrait: "",
-          race: "Elf",
-          age: 120,
-          sex: "Female",
-          class: "Mage",
-          faction: "Academy of Arcana",
-          level: 5,
-          currentHp: 30,
-          maxHp: 30,
-          strength: 8,
-          intelligence: 16,
-          awareness: 12,
-          speed: 10,
-          charisma: 14,
-          accuracy: 9,
-          xFactor: 11,
-          constitution: 9,
-          abilities: [],
-          traits: []
-        }];
-      }
-      
       return data;
     },
     staleTime: 60000, // 1 minute
   });
+  
+  // Define a forced demo NPC
+  const demoNpc = {
+    id: 999,
+    name: "Sample NPC",
+    portrait: "",
+    race: "Elf",
+    age: 120,
+    sex: "Female",
+    class: "Mage",
+    faction: "Academy of Arcana",
+    level: 5,
+    currentHp: 30,
+    maxHp: 30
+  };
+  
+  // Always include our demo NPC (simpler approach than useMemo)
+  const npcs = [...apiNpcs, demoNpc];
 
   // Delete NPC mutation
   const deleteNpcMutation = useMutation({
