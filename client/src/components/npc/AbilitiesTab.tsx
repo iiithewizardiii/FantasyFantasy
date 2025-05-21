@@ -51,45 +51,27 @@ export function AbilitiesTab({ npcId, formValues, updateFormValues }: AbilitiesT
     },
   });
 
-  // Filter abilities for the NPC's class
-  const filteredAbilities = allAbilities.filter((ability: any) => {
-    try {
-      // Abilities might have allowed_classes or allowedClasses depending on the schema
-      const allowedClasses = ability.allowed_classes || ability.allowedClasses || [];
-      
-      // Handle the case where allowedClasses might be stored as a string in JSON
-      let parsedClasses = [];
-      if (typeof allowedClasses === 'string') {
-        try {
-          parsedClasses = JSON.parse(allowedClasses);
-        } catch (e) {
-          parsedClasses = [];
-        }
-      } else if (Array.isArray(allowedClasses)) {
-        parsedClasses = allowedClasses;
-      }
-      
-      // If no class restrictions or includes NPC class
-      return parsedClasses.length === 0 || 
-             parsedClasses.includes(formValues.class);
-    } catch (error) {
-      console.error("Error filtering ability:", error);
-      return false;
-    }
-  });
+  // Allow all abilities for NPCs - no class filtering
+  const filteredAbilities = allAbilities;
 
-  // Add ability to NPC
+  // Add ability to NPC (with 3-ability limit)
   const addAbilityMutation = useMutation({
     mutationFn: async () => {
       if (!selectedAbilityId) return null;
       
-      // For now just update the local abilities array
+      // Check if already has 3 abilities
+      const currentAbilities = formValues.abilities || [];
+      if (currentAbilities.length >= 3) {
+        throw new Error("NPCs can have a maximum of 3 abilities");
+      }
+      
+      // Find the ability to add
       const selectedAbility = allAbilities.find(
         (ability: Ability) => ability.id === selectedAbilityId
       );
       
       if (selectedAbility) {
-        const updatedAbilities = [...(formValues.abilities || []), selectedAbility];
+        const updatedAbilities = [...currentAbilities, selectedAbility];
         updateFormValues({ abilities: updatedAbilities });
       }
       
@@ -102,10 +84,10 @@ export function AbilitiesTab({ npcId, formValues, updateFormValues }: AbilitiesT
         description: "The ability has been added to this NPC.",
       });
     },
-    onError: () => {
+    onError: (error) => {
       toast({
         title: "Error",
-        description: "There was a problem adding the ability.",
+        description: error instanceof Error ? error.message : "There was a problem adding the ability.",
         variant: "destructive",
       });
     },
@@ -128,10 +110,16 @@ export function AbilitiesTab({ npcId, formValues, updateFormValues }: AbilitiesT
     <Card>
       <CardContent className="pt-6 space-y-6">
         <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold">NPC Abilities</h3>
+          <div>
+            <h3 className="text-lg font-semibold">NPC Abilities</h3>
+            <p className="text-sm text-muted-foreground">NPCs can have up to 3 abilities</p>
+          </div>
           <Dialog>
             <DialogTrigger asChild>
-              <Button size="sm">
+              <Button 
+                size="sm"
+                disabled={(formValues.abilities || []).length >= 3}
+              >
                 <Plus className="mr-2 h-4 w-4" /> Add Ability
               </Button>
             </DialogTrigger>
