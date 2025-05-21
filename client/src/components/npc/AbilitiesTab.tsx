@@ -1,18 +1,27 @@
 import { useState } from "react";
-import { UseFormReturn } from "react-hook-form";
-import { NpcFormValues } from "@shared/schema";
-import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
 } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { SearchX, Plus, Trash } from "lucide-react";
+import { Ability, NpcFormValues } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -20,238 +29,168 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { CLASSES } from "@/lib/constants";
-import { useToast } from "@/hooks/use-toast";
-
-// Convert CLASSES object array to string array for class filtering
-const CLASS_VALUES = CLASSES.map(cls => cls.value);
 
 interface AbilitiesTabProps {
-  form: UseFormReturn<NpcFormValues>;
+  npcId?: number;
+  formValues: any;
+  updateFormValues: (values: Partial<NpcFormValues>) => void;
 }
 
-type Ability = {
-  id: number;
-  name: string;
-  description: string;
-  type: string;
-  allowedClasses: string[];
-};
-
-type AbilityEffect = {
-  id: number;
-  abilityId: number;
-  effectType: string;
-  effectAction: string;
-  effectMin: number;
-  effectMax: number;
-  duration: number;
-  target: string;
-};
-
-export function AbilitiesTab({ form }: AbilitiesTabProps) {
+export function AbilitiesTab({ npcId, formValues, updateFormValues }: AbilitiesTabProps) {
+  const [selectedAbilityId, setSelectedAbilityId] = useState<number | null>(null);
   const { toast } = useToast();
-  const [selectedClass, setSelectedClass] = useState(form.getValues().class);
-  const [abilityDetails, setAbilityDetails] = useState<{ [key: number]: AbilityEffect[] }>({});
-
-  const { data: abilities = [] } = useQuery({
-    queryKey: ['/api/abilities'],
+  const queryClient = useQueryClient();
+  
+  // Fetch all abilities
+  const { data: allAbilities = [] } = useQuery({
+    queryKey: ["/api/abilities"],
     queryFn: async () => {
-      const res = await fetch('/api/abilities');
+      const res = await fetch("/api/abilities");
+      if (!res.ok) throw new Error("Failed to fetch abilities");
       return res.json();
-    }
+    },
   });
 
-  // Fetch ability effects when needed
-  const fetchEffectsForAbility = async (abilityId: number) => {
-    if (abilityDetails[abilityId]) return;
+  // Filter abilities for the NPC's class
+  const filteredAbilities = allAbilities.filter((ability: Ability) => {
+    const allowedClasses = ability.allowedClasses || [];
+    
+    // If no class restrictions or includes NPC class
+    return allowedClasses.length === 0 || 
+           allowedClasses.includes(formValues.class);
+  });
 
-    try {
-      const res = await fetch(`/api/abilities/${abilityId}/effects`);
-      const effects = await res.json();
-      setAbilityDetails(prev => ({
-        ...prev,
-        [abilityId]: effects
-      }));
-    } catch (error) {
-      console.error(`Error fetching effects for ability ${abilityId}:`, error);
-    }
-  };
+  // Add ability to NPC
+  const addAbilityMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedAbilityId) return null;
+      
+      // For now just update the local abilities array
+      const selectedAbility = allAbilities.find(
+        (ability: Ability) => ability.id === selectedAbilityId
+      );
+      
+      if (selectedAbility) {
+        const updatedAbilities = [...(formValues.abilities || []), selectedAbility];
+        updateFormValues({ abilities: updatedAbilities });
+      }
+      
+      return null;
+    },
+    onSuccess: () => {
+      setSelectedAbilityId(null);
+      toast({
+        title: "Ability added",
+        description: "The ability has been added to this NPC.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "There was a problem adding the ability.",
+        variant: "destructive",
+      });
+    },
+  });
 
-  // Filter abilities by selected class and those already assigned to the NPC
-  const npcAbilities = form.getValues().abilities.map(id => parseInt(id));
-  
-  // Get abilities that match the NPC's class or are already assigned
-  const filterAbilities = (abilities: Ability[]) => {
-    return abilities.filter(ability => {
-      // If no class is selected or ability has no class restrictions, show it
-      if (!selectedClass || ability.allowedClasses.length === 0) return true;
-      
-      // Check if the ability is allowed for the selected class
-      const allowedForClass = ability.allowedClasses.includes(selectedClass);
-      
-      // Always show abilities that are already assigned to the NPC
-      const isAssigned = npcAbilities.includes(ability.id);
-      
-      return allowedForClass || isAssigned;
+  // Remove ability from NPC
+  const removeAbility = (abilityId: number) => {
+    const updatedAbilities = (formValues.abilities || []).filter(
+      (ability: Ability) => ability.id !== abilityId
+    );
+    updateFormValues({ abilities: updatedAbilities });
+    
+    toast({
+      title: "Ability removed",
+      description: "The ability has been removed from this NPC.",
     });
   };
 
-  const filteredAbilities = filterAbilities(abilities as Ability[]);
-
-  // Toggle ability selection
-  const toggleAbility = (abilityId: number) => {
-    const currentAbilities = form.getValues().abilities.map(id => parseInt(id.toString()));
-    let newAbilities: number[];
-    
-    if (currentAbilities.includes(abilityId)) {
-      // Remove ability
-      newAbilities = currentAbilities.filter(id => id !== abilityId);
-    } else {
-      // Add ability
-      newAbilities = [...currentAbilities, abilityId];
-    }
-    
-    form.setValue('abilities', newAbilities.map(id => id.toString()), { shouldDirty: true });
-  };
-
-  // Check if an ability is selected
-  const isAbilitySelected = (abilityId: number) => {
-    return npcAbilities.includes(abilityId);
-  };
-
-  // Handle class filter change
-  const handleClassFilterChange = (value: string) => {
-    setSelectedClass(value);
-  };
-
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-medium">Abilities</h3>
-        
-        <Select 
-          onValueChange={handleClassFilterChange}
-          value={selectedClass}
-        >
-          <SelectTrigger className="w-48">
-            <SelectValue placeholder="Filter by class" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">All Classes</SelectItem>
-            {CLASSES.map((cls) => (
-              <SelectItem key={cls.value} value={cls.value}>{cls.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {abilities.length === 0 ? (
-        <Card>
-          <CardContent className="py-6 text-center">
-            <p className="text-muted-foreground">No abilities available.</p>
-          </CardContent>
-        </Card>
-      ) : filteredAbilities.length === 0 ? (
-        <Card>
-          <CardContent className="py-6 text-center">
-            <p className="text-muted-foreground">No abilities match the selected class.</p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {filteredAbilities.map((ability: Ability) => (
-            <Card key={ability.id} className="overflow-hidden">
-              <CardHeader className="pb-2">
-                <div className="flex justify-between items-start">
-                  <CardTitle className="text-lg">{ability.name}</CardTitle>
-                  <div className="flex items-center space-x-2">
-                    <Switch 
-                      id={`ability-${ability.id}`} 
-                      checked={isAbilitySelected(ability.id)}
-                      onCheckedChange={() => toggleAbility(ability.id)}
-                    />
-                    <Label htmlFor={`ability-${ability.id}`}>
-                      {isAbilitySelected(ability.id) ? "Selected" : "Select"}
-                    </Label>
-                  </div>
+    <Card>
+      <CardContent className="pt-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold">NPC Abilities</h3>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button size="sm">
+                <Plus className="mr-2 h-4 w-4" /> Add Ability
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Add Ability to NPC</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Select
+                    value={selectedAbilityId?.toString() || ""}
+                    onValueChange={(value) => setSelectedAbilityId(Number(value))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select an ability" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {filteredAbilities.map((ability: Ability) => (
+                        <SelectItem key={ability.id} value={ability.id.toString()}>
+                          {ability.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="text-sm text-muted-foreground">{ability.description}</div>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  <Badge variant="outline">{ability.type}</Badge>
-                  {ability.allowedClasses.map(cls => (
-                    <Badge key={cls} variant="secondary">{cls}</Badge>
-                  ))}
-                </div>
-              </CardHeader>
-              
-              <CardContent className="pb-3">
                 <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  onClick={() => fetchEffectsForAbility(ability.id)}
-                  className="text-xs"
+                  onClick={() => addAbilityMutation.mutate()}
+                  disabled={!selectedAbilityId || addAbilityMutation.isPending}
+                  className="w-full"
                 >
-                  {abilityDetails[ability.id] ? "Hide Effects" : "Show Effects"}
+                  Add Ability
                 </Button>
-                
-                {abilityDetails[ability.id] && abilityDetails[ability.id].length > 0 && (
-                  <div className="mt-2 border rounded-md overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Effect</TableHead>
-                          <TableHead>Action</TableHead>
-                          <TableHead>Target</TableHead>
-                          <TableHead>Min</TableHead>
-                          <TableHead>Max</TableHead>
-                          <TableHead>Duration</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {abilityDetails[ability.id].map((effect) => (
-                          <TableRow key={effect.id}>
-                            <TableCell>
-                              <Badge variant="outline">
-                                {effect.effectType}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={effect.effectAction === 'heal' ? 'default' : 'destructive'}>
-                                {effect.effectAction === 'heal' ? 'HEAL' : 'DAM'}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant="secondary">
-                                {effect.target || "enemy"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>{effect.effectMin}</TableCell>
-                            <TableCell>{effect.effectMax}</TableCell>
-                            <TableCell>{effect.duration} rounds</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                )}
-                
-                {abilityDetails[ability.id] && abilityDetails[ability.id].length === 0 && (
-                  <div className="mt-2 text-sm text-muted-foreground">
-                    This ability has no effects.
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
-      )}
 
-      <div className="text-sm text-muted-foreground">
-        Note: Selected abilities must be compatible with the NPC's class. Incompatible abilities will be removed when you change the NPC's class.
-      </div>
-    </div>
+        {/* Abilities list */}
+        {(formValues.abilities || []).length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            <SearchX className="mx-auto h-12 w-12 mb-3 text-muted-foreground/60" />
+            <p>No abilities added to this NPC yet.</p>
+            <p className="text-sm">Click "Add Ability" to assign abilities.</p>
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead className="w-[100px]">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(formValues.abilities || []).map((ability: Ability) => (
+                <TableRow key={ability.id}>
+                  <TableCell className="font-medium">{ability.name}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {ability.type?.charAt(0).toUpperCase() + ability.type?.slice(1) || "Unknown"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Button 
+                      variant="ghost" 
+                      size="icon"
+                      onClick={() => removeAbility(ability.id)}
+                    >
+                      <Trash className="h-4 w-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
   );
 }

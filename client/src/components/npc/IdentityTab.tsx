@@ -1,230 +1,177 @@
-import { UseFormReturn } from "react-hook-form";
-import { NpcFormValues } from "@shared/schema";
-import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
+import { FormEvent, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { RACES, CLASSES, FACTIONS } from "@/lib/constants";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { RACES, CLASSES, FACTIONS } from "@/lib/constants";
+import { NpcFormValues } from "@shared/schema";
 
 interface IdentityTabProps {
-  form: UseFormReturn<NpcFormValues>;
-  portraitPreview: string;
-  setPortraitPreview: (url: string) => void;
+  formValues: any;
+  updateFormValues: (values: Partial<NpcFormValues>) => void;
 }
 
-export function IdentityTab({ form, portraitPreview, setPortraitPreview }: IdentityTabProps) {
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target?.result as string;
-      setPortraitPreview(dataUrl);
-      form.setValue('portrait', dataUrl);
-    };
-    reader.readAsDataURL(file);
+export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) {
+  const [portrait, setPortrait] = useState<string>(formValues.portrait || "");
+
+  // Handle portrait upload
+  const handlePortraitChange = (e: FormEvent<HTMLInputElement>) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const portraitBase64 = reader.result as string;
+        setPortrait(portraitBase64);
+        updateFormValues({ portrait: portraitBase64 });
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="space-y-4">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Name</FormLabel>
-                <FormControl>
-                  <Input placeholder="Enter NPC name" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="race"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Race</FormLabel>
-                <Select 
-                  onValueChange={field.onChange} 
-                  defaultValue={field.value}
-                  value={field.value}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select race" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {RACES.map((race) => (
-                      <SelectItem key={race.value} value={race.value}>
-                        {race.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="class"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Class</FormLabel>
-                <Select 
-                  onValueChange={field.onChange} 
-                  defaultValue={field.value}
-                  value={field.value}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select class" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {CLASSES.map((characterClass) => (
-                      <SelectItem key={characterClass.value} value={characterClass.value}>
-                        {characterClass.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="faction"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Faction</FormLabel>
-                <Select 
-                  onValueChange={field.onChange} 
-                  defaultValue={field.value}
-                  value={field.value}
-                >
-                  <FormControl>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select faction" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {FACTIONS.map((faction) => (
-                      <SelectItem key={faction.value} value={faction.value}>
-                        {faction.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <div className="space-y-4">
-          <div className="flex items-center justify-center mb-4">
-            <Avatar className="h-24 w-24 border">
-              {portraitPreview ? (
-                <AvatarImage src={portraitPreview} alt="Portrait" />
-              ) : (
-                <AvatarFallback className="text-xl">NPC</AvatarFallback>
-              )}
-            </Avatar>
-          </div>
-
-          <div className="flex justify-center">
+    <Card>
+      <CardContent className="pt-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="portrait">Portrait</Label>
-              <Input 
-                id="portrait" 
-                type="file" 
-                accept="image/*" 
-                onChange={handleFileChange}
+              <Label htmlFor="name">NPC Name</Label>
+              <Input
+                id="name"
+                placeholder="Enter NPC name"
+                value={formValues.name}
+                onChange={(e) => updateFormValues({ name: e.target.value })}
+                maxLength={30}
               />
+              <p className="text-xs text-muted-foreground">
+                Maximum 30 characters
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="race">Race</Label>
+              <Select
+                value={formValues.race}
+                onValueChange={(value) => updateFormValues({ race: value })}
+              >
+                <SelectTrigger id="race">
+                  <SelectValue placeholder="Select race" />
+                </SelectTrigger>
+                <SelectContent>
+                  {RACES.map((race) => (
+                    <SelectItem key={race} value={race}>
+                      {race}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="age">Age</Label>
+              <Input
+                id="age"
+                type="number"
+                min={1}
+                max={1000}
+                value={formValues.age}
+                onChange={(e) => updateFormValues({ age: parseInt(e.target.value) })}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="sex">Sex</Label>
+              <Select
+                value={formValues.sex}
+                onValueChange={(value) => updateFormValues({ sex: value })}
+              >
+                <SelectTrigger id="sex">
+                  <SelectValue placeholder="Select sex" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Male">Male</SelectItem>
+                  <SelectItem value="Female">Female</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
-          <FormField
-            control={form.control}
-            name="age"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Age</FormLabel>
-                <FormControl>
-                  <Input 
-                    type="number" 
-                    {...field} 
-                    value={field.value || ''} 
-                    onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="class">Class</Label>
+              <Select
+                value={formValues.class}
+                onValueChange={(value) => updateFormValues({ class: value })}
+              >
+                <SelectTrigger id="class">
+                  <SelectValue placeholder="Select class" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CLASSES.map((classType) => (
+                    <SelectItem key={classType} value={classType}>
+                      {classType}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <FormField
-            control={form.control}
-            name="sex"
-            render={({ field }) => (
-              <FormItem className="space-y-3">
-                <FormLabel>Sex</FormLabel>
-                <FormControl>
-                  <RadioGroup
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    value={field.value}
-                    className="flex space-x-4"
-                  >
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="Male" id="male" />
-                      <Label htmlFor="male">Male</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="Female" id="female" />
-                      <Label htmlFor="female">Female</Label>
-                    </div>
-                  </RadioGroup>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <div className="space-y-2">
+              <Label htmlFor="faction">Faction</Label>
+              <Select
+                value={formValues.faction}
+                onValueChange={(value) => updateFormValues({ faction: value })}
+              >
+                <SelectTrigger id="faction">
+                  <SelectValue placeholder="Select faction" />
+                </SelectTrigger>
+                <SelectContent>
+                  {FACTIONS.map((faction) => (
+                    <SelectItem key={faction} value={faction}>
+                      {faction}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <FormField
-            control={form.control}
-            name="level"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Level</FormLabel>
-                <FormControl>
-                  <Input 
-                    type="number" 
-                    min="1" 
-                    {...field} 
-                    onChange={e => field.onChange(Number(e.target.value))}
-                    value={field.value}
+            <div className="space-y-2">
+              <Label htmlFor="portrait">Portrait</Label>
+              <div className="flex items-center gap-4">
+                <div className="flex-shrink-0 h-24 w-24 rounded-md overflow-hidden bg-muted flex items-center justify-center">
+                  {portrait ? (
+                    <img
+                      src={portrait}
+                      alt="Character portrait"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-muted-foreground text-xs text-center px-2">
+                      No image selected
+                    </span>
+                  )}
+                </div>
+                <div className="flex-1">
+                  <Input
+                    id="portrait"
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePortraitChange}
                   />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Upload a portrait for your NPC
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }

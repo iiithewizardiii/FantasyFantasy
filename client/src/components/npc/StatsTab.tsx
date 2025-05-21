@@ -1,157 +1,180 @@
-import { UseFormReturn } from "react-hook-form";
-import { NpcFormValues } from "@shared/schema";
-import { FormField, FormItem, FormLabel, FormControl, FormMessage, FormDescription } from "@/components/ui/form";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { useState, useEffect } from "react";
-
-interface StatItemProps {
-  name: keyof NpcFormValues;
-  label: string;
-  form: UseFormReturn<NpcFormValues>;
-}
-
-const StatItem = ({ name, label, form }: StatItemProps) => {
-  return (
-    <FormField
-      control={form.control}
-      name={name}
-      render={({ field }) => (
-        <FormItem>
-          <div className="flex justify-between items-center">
-            <FormLabel>{label}</FormLabel>
-            <span className="text-sm font-medium">{field.value || 10}</span>
-          </div>
-          <FormControl>
-            <Slider
-              min={1}
-              max={20}
-              step={1}
-              defaultValue={[field.value || 10]}
-              onValueChange={(value) => field.onChange(value[0])}
-              value={[field.value || 10]}
-            />
-          </FormControl>
-        </FormItem>
-      )}
-    />
-  );
-};
+import { NpcFormValues } from "@shared/schema";
 
 interface StatsTabProps {
-  form: UseFormReturn<NpcFormValues>;
+  formValues: any;
+  updateFormValues: (values: Partial<NpcFormValues>) => void;
 }
 
-export function StatsTab({ form }: StatsTabProps) {
-  const [pointsRemaining, setPointsRemaining] = useState(0);
-  const totalPoints = 100; // Total stat points allowed
-  
-  // Calculate points used whenever form values change
-  function calculatePointsUsed() {
-    const values = form.getValues();
-    const statsSum = (
-      values.strength +
-      values.intelligence +
-      values.awareness +
-      values.speed +
-      values.charisma +
-      values.accuracy +
-      values.xFactor +
-      values.constitution
-    );
-    
-    const remaining = totalPoints - statsSum;
-    setPointsRemaining(remaining);
-  }
-  
-  // Update points whenever form changes
-  useEffect(() => {
-    const subscription = form.watch(() => calculatePointsUsed());
-    return () => subscription.unsubscribe();
-  }, [form.watch]);
-  
-  // Calculate initial points
-  useEffect(() => {
-    calculatePointsUsed();
-  }, []);
-  
+export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-medium">Stats</h3>
-        <div className="text-sm">
-          <span className={pointsRemaining < 0 ? "text-red-500 font-bold" : ""}>
-            Points Remaining: {pointsRemaining}
-          </span>
-        </div>
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="space-y-4">
-          <StatItem name="strength" label="Strength" form={form} />
-          <StatItem name="intelligence" label="Intelligence" form={form} />
-          <StatItem name="awareness" label="Awareness" form={form} />
-          <StatItem name="speed" label="Speed" form={form} />
-        </div>
-        
-        <div className="space-y-4">
-          <StatItem name="charisma" label="Charisma" form={form} />
-          <StatItem name="accuracy" label="Accuracy" form={form} />
-          <StatItem name="xFactor" label="X-Factor" form={form} />
-          <StatItem name="constitution" label="Constitution" form={form} />
-        </div>
-      </div>
-      
-      {pointsRemaining < 0 && (
-        <div className="text-red-500 text-sm font-medium">
-          You have exceeded the maximum number of stat points. Please reduce some stats.
-        </div>
-      )}
+    <Card>
+      <CardContent className="pt-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="level">Level</Label>
+              <Input
+                id="level"
+                type="number"
+                min={1}
+                max={100}
+                value={formValues.level}
+                onChange={(e) => 
+                  updateFormValues({ level: Number(e.target.value) })
+                }
+              />
+            </div>
 
-      <div className="space-y-4 pt-4 border-t border-border">
-        <h3 className="text-lg font-medium">Hit Points</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormField
-            control={form.control}
-            name="currentHp"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Current HP</FormLabel>
-                <FormControl>
-                  <Input 
-                    type="number" 
-                    min="0" 
-                    {...field} 
-                    onChange={e => field.onChange(Number(e.target.value))}
-                    value={field.value}
+            <div className="space-y-2">
+              <Label htmlFor="hp">Hit Points</Label>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="currentHp" className="text-xs">Current HP</Label>
+                  <Input
+                    id="currentHp"
+                    type="number"
+                    min={0}
+                    value={formValues.currentHp}
+                    onChange={(e) => 
+                      updateFormValues({ currentHp: Number(e.target.value) })
+                    }
                   />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+                </div>
+                <div>
+                  <Label htmlFor="maxHp" className="text-xs">Max HP</Label>
+                  <Input
+                    id="maxHp"
+                    type="number"
+                    min={1}
+                    value={formValues.maxHp}
+                    onChange={(e) => 
+                      updateFormValues({ maxHp: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </div>
+            </div>
 
-          <FormField
-            control={form.control}
-            name="maxHp"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Max HP</FormLabel>
-                <FormControl>
-                  <Input 
-                    type="number" 
-                    min="1" 
-                    {...field} 
-                    onChange={e => field.onChange(Number(e.target.value))}
-                    value={field.value}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <div className="space-y-2">
+              <Label htmlFor="strength">Strength: {formValues.strength}</Label>
+              <Slider 
+                id="strength"
+                value={[Number(formValues.strength)]}
+                min={1}
+                max={20}
+                step={1}
+                onValueChange={(value) => 
+                  updateFormValues({ strength: value[0] })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="intelligence">Intelligence: {formValues.intelligence}</Label>
+              <Slider 
+                id="intelligence"
+                value={[Number(formValues.intelligence)]}
+                min={1}
+                max={20}
+                step={1}
+                onValueChange={(value) => 
+                  updateFormValues({ intelligence: value[0] })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="awareness">Awareness: {formValues.awareness}</Label>
+              <Slider 
+                id="awareness"
+                value={[Number(formValues.awareness)]}
+                min={1}
+                max={20}
+                step={1}
+                onValueChange={(value) => 
+                  updateFormValues({ awareness: value[0] })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="speed">Speed: {formValues.speed}</Label>
+              <Slider 
+                id="speed"
+                value={[Number(formValues.speed)]}
+                min={1}
+                max={20}
+                step={1}
+                onValueChange={(value) => 
+                  updateFormValues({ speed: value[0] })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="charisma">Charisma: {formValues.charisma}</Label>
+              <Slider 
+                id="charisma"
+                value={[Number(formValues.charisma)]}
+                min={1}
+                max={20}
+                step={1}
+                onValueChange={(value) => 
+                  updateFormValues({ charisma: value[0] })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="accuracy">Accuracy: {formValues.accuracy}</Label>
+              <Slider 
+                id="accuracy"
+                value={[Number(formValues.accuracy)]}
+                min={1}
+                max={20}
+                step={1}
+                onValueChange={(value) => 
+                  updateFormValues({ accuracy: value[0] })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="xFactor">X-Factor: {formValues.xFactor}</Label>
+              <Slider 
+                id="xFactor"
+                value={[Number(formValues.xFactor)]}
+                min={1}
+                max={20}
+                step={1}
+                onValueChange={(value) => 
+                  updateFormValues({ xFactor: value[0] })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="constitution">Constitution: {formValues.constitution}</Label>
+              <Slider 
+                id="constitution"
+                value={[Number(formValues.constitution)]}
+                min={1}
+                max={20}
+                step={1}
+                onValueChange={(value) => 
+                  updateFormValues({ constitution: value[0] })
+                }
+              />
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   );
 }
