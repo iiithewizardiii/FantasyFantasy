@@ -497,7 +497,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get all NPCs
   app.get("/api/npcs", async (_req: Request, res: Response) => {
     try {
+      console.log("Fetching all NPCs from database");
       const npcs = await storage.getNpcs();
+      console.log(`Retrieved ${npcs.length} NPCs from database:`, JSON.stringify(npcs));
       res.json(npcs);
     } catch (error) {
       console.error("Error fetching NPCs:", error);
@@ -529,19 +531,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create NPC
   app.post("/api/npcs", async (req: Request, res: Response) => {
     try {
+      console.log("Received NPC creation request with data:", JSON.stringify(req.body));
+      
+      // Prepare data for validation
+      const data = {
+        ...req.body,
+        // Ensure required fields are present
+        race: req.body.race || "",
+        class: req.body.class || "",
+        faction: req.body.faction || "",
+        // Ensure abilities and traits are arrays
+        abilities: Array.isArray(req.body.abilities) ? req.body.abilities : [],
+        traits: Array.isArray(req.body.traits) ? req.body.traits : []
+      };
+      
       // Validate request body using Zod schema
-      const validatedData = insertNpcSchema.parse(req.body);
-
-      // Process the default values for arrays if they're missing
-      if (!validatedData.abilities) validatedData.abilities = [];
-      if (!validatedData.traits) validatedData.traits = [];
+      const validatedData = insertNpcSchema.parse(data);
+      
+      console.log("Creating NPC with validated data:", JSON.stringify(validatedData));
       
       const npc = await storage.createNpc(validatedData);
+      console.log("NPC created successfully:", JSON.stringify(npc));
+      
       res.status(201).json(npc);
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);
-        console.error("Validation error:", validationError);
+        console.error("Validation error creating NPC:", validationError);
         return res.status(400).json({ message: validationError.message });
       }
       
