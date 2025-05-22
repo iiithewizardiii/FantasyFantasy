@@ -65,13 +65,15 @@ export function AbilitiesTab({ npcId, formValues, updateFormValues }: AbilitiesT
         throw new Error("NPCs can have a maximum of 3 abilities");
       }
       
-      // Find the ability to add
-      const selectedAbility = allAbilities.find(
-        (ability: Ability) => ability.id === selectedAbilityId
-      );
-      
-      if (selectedAbility) {
-        const updatedAbilities = [...currentAbilities, selectedAbility];
+      // Store only the ability ID (as a string) since that's what the schema expects
+      if (selectedAbilityId) {
+        // Convert existing abilities to just store IDs if they're full objects
+        const currentAbilityIds = currentAbilities.map((ability: any) => 
+          typeof ability === 'object' ? String(ability.id) : ability
+        );
+        
+        // Add the new ability ID
+        const updatedAbilities = [...currentAbilityIds, String(selectedAbilityId)];
         updateFormValues({ abilities: updatedAbilities });
       }
       
@@ -95,8 +97,15 @@ export function AbilitiesTab({ npcId, formValues, updateFormValues }: AbilitiesT
 
   // Remove ability from NPC
   const removeAbility = (abilityId: number) => {
+    // Handle both cases: when abilities are stored as objects or as ID strings
     const updatedAbilities = (formValues.abilities || []).filter(
-      (ability: Ability) => ability.id !== abilityId
+      (ability: any) => {
+        if (typeof ability === 'object') {
+          return ability.id !== abilityId;
+        } else {
+          return ability !== String(abilityId);
+        }
+      }
     );
     updateFormValues({ abilities: updatedAbilities });
     
@@ -174,25 +183,44 @@ export function AbilitiesTab({ npcId, formValues, updateFormValues }: AbilitiesT
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(formValues.abilities || []).map((ability: Ability) => (
-                <TableRow key={ability.id}>
-                  <TableCell className="font-medium">{ability.name}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
-                      {ability.type?.charAt(0).toUpperCase() + ability.type?.slice(1) || "Unknown"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Button 
-                      variant="ghost" 
-                      size="icon"
-                      onClick={() => removeAbility(ability.id)}
-                    >
-                      <Trash className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {(formValues.abilities || []).map((abilityOrId: any) => {
+                // Find the full ability data by ID if we only have the ID
+                let ability: any;
+                let abilityId: number;
+                
+                if (typeof abilityOrId === 'object') {
+                  ability = abilityOrId;
+                  abilityId = ability.id;
+                } else {
+                  // If we only have the ID, find the ability in the allAbilities array
+                  abilityId = parseInt(abilityOrId);
+                  ability = allAbilities.find(a => a.id === abilityId) || {
+                    id: abilityId,
+                    name: "Loading...",
+                    type: "unknown"
+                  };
+                }
+                
+                return (
+                  <TableRow key={abilityId}>
+                    <TableCell className="font-medium">{ability.name}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline">
+                        {ability.type?.charAt(0).toUpperCase() + ability.type?.slice(1) || "Unknown"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => removeAbility(abilityId)}
+                      >
+                        <Trash className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
