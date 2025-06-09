@@ -92,8 +92,8 @@ export default function HomePage() {
         {isLoading ? (
           <div className="animate-pulse p-6 text-center">Loading recent characters...</div>
         ) : characters.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {characters.slice(0, 3).map(character => (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {characters.slice(0, 6).map(character => (
               <Link key={character.id} href={`/characters/${character.id}`} className="block fantasy-border p-[2px] rounded-lg transition-all duration-300 hover:scale-[1.02]">
                 <div className="bg-background rounded-lg p-4 flex items-center">
                   <img 
