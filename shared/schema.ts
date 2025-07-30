@@ -1,4 +1,5 @@
-import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -292,3 +293,105 @@ export type InsertCharacterTrait = z.infer<typeof insertCharacterTraitSchema>;
 
 export type NpcTrait = typeof npcTraits.$inferSelect;
 export type InsertNpcTrait = z.infer<typeof insertNpcTraitSchema>;
+
+// Rewards table
+export const rewards = pgTable("rewards", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 50 }).notNull(),
+  description: varchar("description", { length: 200 }),
+  type: varchar("type", { length: 20 }).notNull(), // currency, consumable, item, xp
+  value: integer("value"), // for currency/xp amounts
+  thumbnail: text("thumbnail"), // base64 image like abilities
+});
+
+// Loot Tables table
+export const lootTables = pgTable("loot_tables", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 50 }).notNull(),
+  description: varchar("description", { length: 200 }),
+  isActive: boolean("is_active").default(true),
+});
+
+// Loot Table Rewards junction table
+export const lootTableRewards = pgTable("loot_table_rewards", {
+  id: serial("id").primaryKey(),
+  lootTableId: integer("loot_table_id").references(() => lootTables.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  rewardId: integer("reward_id").references(() => rewards.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  quantity: integer("quantity").notNull().default(1),
+  dropChance: decimal("drop_chance", { precision: 5, scale: 2 }).notNull(), // percentage 0-100
+});
+
+// Relations for loot tables
+export const rewardsRelations = relations(rewards, ({ many }) => ({
+  lootTableRewards: many(lootTableRewards),
+}));
+
+export const lootTablesRelations = relations(lootTables, ({ many }) => ({
+  lootTableRewards: many(lootTableRewards),
+}));
+
+export const lootTableRewardsRelations = relations(lootTableRewards, ({ one }) => ({
+  lootTable: one(lootTables, {
+    fields: [lootTableRewards.lootTableId],
+    references: [lootTables.id],
+  }),
+  reward: one(rewards, {
+    fields: [lootTableRewards.rewardId],
+    references: [rewards.id],
+  }),
+}));
+
+// Create schemas for insert operations
+export const insertRewardSchema = createInsertSchema(rewards).omit({
+  id: true,
+});
+
+export const insertLootTableSchema = createInsertSchema(lootTables).omit({
+  id: true,
+});
+
+export const insertLootTableRewardSchema = createInsertSchema(lootTableRewards).omit({
+  id: true,
+});
+
+// Create Zod schemas for validation
+export const rewardSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(50),
+  description: z.string().max(200).optional(),
+  type: z.enum(['currency', 'consumable', 'item', 'xp']),
+  value: z.number().optional(),
+  thumbnail: z.string().optional(),
+});
+
+export const lootTableSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(50),
+  description: z.string().max(200).optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const lootTableRewardSchema = z.object({
+  id: z.number().optional(),
+  lootTableId: z.number(),
+  rewardId: z.number(),
+  quantity: z.number().int().min(1).default(1),
+  dropChance: z.number().min(0).max(100),
+});
+
+// Export types
+export type Reward = typeof rewards.$inferSelect;
+export type InsertReward = z.infer<typeof insertRewardSchema>;
+export type RewardFormValues = z.infer<typeof rewardSchema>;
+
+export type LootTable = typeof lootTables.$inferSelect;
+export type InsertLootTable = z.infer<typeof insertLootTableSchema>;
+export type LootTableFormValues = z.infer<typeof lootTableSchema>;
+
+export type LootTableReward = typeof lootTableRewards.$inferSelect;
+export type InsertLootTableReward = z.infer<typeof insertLootTableRewardSchema>;
+export type LootTableRewardFormValues = z.infer<typeof lootTableRewardSchema>;

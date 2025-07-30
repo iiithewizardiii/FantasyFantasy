@@ -11,7 +11,10 @@ import {
   abilitySchema,
   abilityEffectSchema,
   insertTraitSchema,
-  traitSchema
+  traitSchema,
+  insertRewardSchema,
+  insertLootTableSchema,
+  insertLootTableRewardSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -808,6 +811,332 @@ export async function registerRoutes(app: Express): Promise<Server> {
       abilities: abilities.filter(Boolean), // Remove any null entries
       traits
     });
+  });
+
+  // =============================================================================
+  // REWARDS ROUTES
+  // =============================================================================
+
+  // Get all rewards
+  app.get("/api/rewards", async (req, res) => {
+    try {
+      const rewards = await storage.getRewards();
+      res.json(rewards);
+    } catch (error) {
+      console.error("Error fetching rewards:", error);
+      res.status(500).json({ message: "Failed to fetch rewards" });
+    }
+  });
+
+  // Get reward by ID
+  app.get("/api/rewards/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid reward ID" });
+      }
+
+      const reward = await storage.getReward(id);
+      if (!reward) {
+        return res.status(404).json({ message: "Reward not found" });
+      }
+
+      res.json(reward);
+    } catch (error) {
+      console.error("Error fetching reward:", error);
+      res.status(500).json({ message: "Failed to fetch reward" });
+    }
+  });
+
+  // Create new reward
+  app.post("/api/rewards", async (req, res) => {
+    try {
+      const { success, data, error } = insertRewardSchema.safeParse(req.body);
+      if (!success) {
+        console.error("Validation error:", error);
+        return res.status(400).json({ 
+          message: "Invalid reward data",
+          errors: error.issues 
+        });
+      }
+
+      const reward = await storage.createReward(data);
+      res.status(201).json(reward);
+    } catch (error) {
+      console.error("Error creating reward:", error);
+      res.status(500).json({ message: "Failed to create reward" });
+    }
+  });
+
+  // Update reward
+  app.patch("/api/rewards/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid reward ID" });
+      }
+
+      const reward = await storage.updateReward(id, req.body);
+      if (!reward) {
+        return res.status(404).json({ message: "Reward not found" });
+      }
+
+      res.json(reward);
+    } catch (error) {
+      console.error("Error updating reward:", error);
+      res.status(500).json({ message: "Failed to update reward" });
+    }
+  });
+
+  // Delete reward
+  app.delete("/api/rewards/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid reward ID" });
+      }
+
+      const success = await storage.deleteReward(id);
+      if (!success) {
+        return res.status(404).json({ message: "Reward not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting reward:", error);
+      res.status(500).json({ message: "Failed to delete reward" });
+    }
+  });
+
+  // Search rewards
+  app.get("/api/rewards/search/:query", async (req, res) => {
+    try {
+      const query = req.params.query;
+      const rewards = await storage.searchRewards(query);
+      res.json(rewards);
+    } catch (error) {
+      console.error("Error searching rewards:", error);
+      res.status(500).json({ message: "Failed to search rewards" });
+    }
+  });
+
+  // Get rewards by type
+  app.get("/api/rewards/type/:type", async (req, res) => {
+    try {
+      const type = req.params.type;
+      const rewards = await storage.getRewardsByType(type);
+      res.json(rewards);
+    } catch (error) {
+      console.error("Error fetching rewards by type:", error);
+      res.status(500).json({ message: "Failed to fetch rewards by type" });
+    }
+  });
+
+  // =============================================================================
+  // LOOT TABLES ROUTES
+  // =============================================================================
+
+  // Get all loot tables
+  app.get("/api/loot-tables", async (req, res) => {
+    try {
+      const lootTables = await storage.getLootTables();
+      res.json(lootTables);
+    } catch (error) {
+      console.error("Error fetching loot tables:", error);
+      res.status(500).json({ message: "Failed to fetch loot tables" });
+    }
+  });
+
+  // Get loot table by ID with rewards
+  app.get("/api/loot-tables/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid loot table ID" });
+      }
+
+      const lootTableData = await storage.getLootTableWithRewards(id);
+      if (!lootTableData) {
+        return res.status(404).json({ message: "Loot table not found" });
+      }
+
+      res.json(lootTableData);
+    } catch (error) {
+      console.error("Error fetching loot table:", error);
+      res.status(500).json({ message: "Failed to fetch loot table" });
+    }
+  });
+
+  // Create new loot table
+  app.post("/api/loot-tables", async (req, res) => {
+    try {
+      const { success, data, error } = insertLootTableSchema.safeParse(req.body);
+      if (!success) {
+        console.error("Validation error:", error);
+        return res.status(400).json({ 
+          message: "Invalid loot table data",
+          errors: error.issues 
+        });
+      }
+
+      const lootTable = await storage.createLootTable(data);
+      res.status(201).json(lootTable);
+    } catch (error) {
+      console.error("Error creating loot table:", error);
+      res.status(500).json({ message: "Failed to create loot table" });
+    }
+  });
+
+  // Update loot table
+  app.patch("/api/loot-tables/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid loot table ID" });
+      }
+
+      const lootTable = await storage.updateLootTable(id, req.body);
+      if (!lootTable) {
+        return res.status(404).json({ message: "Loot table not found" });
+      }
+
+      res.json(lootTable);
+    } catch (error) {
+      console.error("Error updating loot table:", error);
+      res.status(500).json({ message: "Failed to update loot table" });
+    }
+  });
+
+  // Delete loot table
+  app.delete("/api/loot-tables/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid loot table ID" });
+      }
+
+      const success = await storage.deleteLootTable(id);
+      if (!success) {
+        return res.status(404).json({ message: "Loot table not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting loot table:", error);
+      res.status(500).json({ message: "Failed to delete loot table" });
+    }
+  });
+
+  // Duplicate loot table
+  app.post("/api/loot-tables/:id/duplicate", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid loot table ID" });
+      }
+
+      const duplicatedTable = await storage.duplicateLootTable(id);
+      if (!duplicatedTable) {
+        return res.status(404).json({ message: "Loot table not found" });
+      }
+
+      res.status(201).json(duplicatedTable);
+    } catch (error) {
+      console.error("Error duplicating loot table:", error);
+      res.status(500).json({ message: "Failed to duplicate loot table" });
+    }
+  });
+
+  // Search loot tables
+  app.get("/api/loot-tables/search/:query", async (req, res) => {
+    try {
+      const query = req.params.query;
+      const lootTables = await storage.searchLootTables(query);
+      res.json(lootTables);
+    } catch (error) {
+      console.error("Error searching loot tables:", error);
+      res.status(500).json({ message: "Failed to search loot tables" });
+    }
+  });
+
+  // =============================================================================
+  // LOOT TABLE REWARDS ROUTES
+  // =============================================================================
+
+  // Get all rewards for a loot table
+  app.get("/api/loot-tables/:id/rewards", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid loot table ID" });
+      }
+
+      const rewards = await storage.getLootTableRewards(id);
+      res.json(rewards);
+    } catch (error) {
+      console.error("Error fetching loot table rewards:", error);
+      res.status(500).json({ message: "Failed to fetch loot table rewards" });
+    }
+  });
+
+  // Add reward to loot table
+  app.post("/api/loot-table-rewards", async (req, res) => {
+    try {
+      const { success, data, error } = insertLootTableRewardSchema.safeParse(req.body);
+      if (!success) {
+        console.error("Validation error:", error);
+        return res.status(400).json({ 
+          message: "Invalid loot table reward data",
+          errors: error.issues 
+        });
+      }
+
+      const lootTableReward = await storage.addRewardToLootTable(data);
+      res.status(201).json(lootTableReward);
+    } catch (error) {
+      console.error("Error adding reward to loot table:", error);
+      res.status(500).json({ message: "Failed to add reward to loot table" });
+    }
+  });
+
+  // Update loot table reward
+  app.patch("/api/loot-table-rewards/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid loot table reward ID" });
+      }
+
+      const lootTableReward = await storage.updateLootTableReward(id, req.body);
+      if (!lootTableReward) {
+        return res.status(404).json({ message: "Loot table reward not found" });
+      }
+
+      res.json(lootTableReward);
+    } catch (error) {
+      console.error("Error updating loot table reward:", error);
+      res.status(500).json({ message: "Failed to update loot table reward" });
+    }
+  });
+
+  // Remove reward from loot table
+  app.delete("/api/loot-table-rewards/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid loot table reward ID" });
+      }
+
+      const success = await storage.removeRewardFromLootTable(id);
+      if (!success) {
+        return res.status(404).json({ message: "Loot table reward not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error removing reward from loot table:", error);
+      res.status(500).json({ message: "Failed to remove reward from loot table" });
+    }
   });
 
   const httpServer = createServer(app);

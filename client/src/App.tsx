@@ -15,6 +15,10 @@ import TraitEditorPage from "@/pages/trait-editor";
 import BreedingPage from "@/pages/breeding";
 import NpcsPage from "@/pages/npcs";
 import NpcEditorPage from "@/pages/npc-editor";
+import RewardsPage from "@/pages/rewards";
+import RewardEditorPage from "@/pages/reward-editor";
+import LootTablesPage from "@/pages/loot-tables";
+import LootTableEditorPage from "@/pages/loot-table-editor";
 
 function Router() {
   return (
@@ -34,6 +38,12 @@ function Router() {
         <Route path="/npcs" component={NpcsPage} />
         <Route path="/npc-editor" component={NpcEditorPage} />
         <Route path="/npc-editor/:id" component={NpcEditorPage} />
+        <Route path="/rewards" component={RewardsPage} />
+        <Route path="/reward-editor" component={RewardEditorPage} />
+        <Route path="/reward-editor/:id" component={RewardEditorPage} />
+        <Route path="/loot-tables" component={LootTablesPage} />
+        <Route path="/loot-table-editor" component={LootTableEditorPage} />
+        <Route path="/loot-table-editor/:id" component={LootTableEditorPage} />
         <Route component={NotFound} />
       </Switch>
     </Layout>

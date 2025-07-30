@@ -1,0 +1,129 @@
+Create a comprehensive Loot Tables CMS feature for the Fantasy Fantasy Character Creator application. This feature should integrate seamlessly with the existing codebase structure, following the established patterns for database schema, API routes, storage functions, and UI components.
+
+Database Schema Requirements
+Add the following tables to shared/schema.ts:
+
+rewards table with fields:
+
+id (serial primary key)
+name (varchar 50, required)
+description (varchar 200)
+type (enum: 'currency', 'consumable', 'item', 'xp')
+value (integer, for currency/xp amounts)
+thumbnail (text, base64 image like abilities)
+lootTables table with fields:
+
+id (serial primary key)
+name (varchar 50, required)
+description (varchar 200)
+isActive (boolean, default true)
+lootTableRewards junction table with fields:
+
+id (serial primary key)
+lootTableId (foreign key to lootTables)
+rewardId (foreign key to rewards)
+quantity (integer, how many of this reward)
+dropChance (decimal, percentage 0-100)
+Include proper Zod schemas, TypeScript types, and insert schemas following the existing pattern used for abilities, characters, and traits.
+
+API Routes Requirements
+Add comprehensive REST API routes to server/routes.ts:
+
+Rewards endpoints:
+
+GET /api/rewards (list all)
+GET /api/rewards/:id (get by ID)
+POST /api/rewards (create)
+PATCH /api/rewards/:id (update)
+DELETE /api/rewards/:id (delete)
+GET /api/rewards/search/:query (search)
+GET /api/rewards/type/:type (filter by type)
+Loot Tables endpoints:
+
+GET /api/loot-tables (list all)
+GET /api/loot-tables/:id (get with rewards)
+POST /api/loot-tables (create)
+PATCH /api/loot-tables/:id (update)
+DELETE /api/loot-tables/:id (delete)
+POST /api/loot-tables/:id/duplicate (duplicate table)
+GET /api/loot-tables/search/:query (search)
+Loot Table Rewards endpoints:
+
+GET /api/loot-tables/:id/rewards (get all rewards for table)
+POST /api/loot-table-rewards (add reward to table)
+PATCH /api/loot-table-rewards/:id (update reward entry)
+DELETE /api/loot-table-rewards/:id (remove reward from table)
+Follow the existing error handling, validation, and response patterns used in the current routes.
+
+Storage Functions Requirements
+Add storage functions to server/storage.ts following the existing patterns:
+
+Rewards functions:
+
+getRewards(), getReward(id), createReward(), updateReward(), deleteReward()
+searchRewards(query), getRewardsByType(type)
+Loot Tables functions:
+
+getLootTables(), getLootTable(id), createLootTable(), updateLootTable(), deleteLootTable()
+duplicateLootTable(id), searchLootTables(query)
+getLootTableWithRewards(id) - returns table with all associated rewards and their drop chances
+Loot Table Rewards functions:
+
+getLootTableRewards(tableId), addRewardToLootTable(), updateLootTableReward(), removeRewardFromLootTable()
+UI Components Requirements
+Create the following React components in appropriate directories following the existing structure:
+
+Pages:
+
+client/src/pages/rewards.tsx - List/manage all rewards
+client/src/pages/reward-editor.tsx - Create/edit rewards
+client/src/pages/loot-tables.tsx - List/manage loot tables
+client/src/pages/loot-table-editor.tsx - Create/edit loot tables
+Components:
+
+client/src/components/reward/RewardForm.tsx
+client/src/components/reward/RewardList.tsx
+client/src/components/reward/RewardPreview.tsx
+client/src/components/loot-table/LootTableForm.tsx
+client/src/components/loot-table/LootTableList.tsx
+client/src/components/loot-table/LootTablePreview.tsx
+client/src/components/loot-table/RewardProbabilityEditor.tsx
+UI Design Requirements
+Use the existing medieval fantasy theme (MedievalSharp font, golden/purple color scheme)
+Follow the same card-based layout pattern used in characters/abilities/traits pages
+Include search, filter, and sort functionality like existing pages
+Use the existing form patterns with validation and error handling
+Include drag-and-drop for reordering rewards in loot tables
+Show probability percentages with visual indicators (progress bars)
+Add confirmation dialogs for delete operations
+Navigation Integration
+Add new navigation items to the existing Layout component for:
+
+"Rewards" page
+"Loot Tables" page
+Key Features to Implement
+Loot Table Creation:
+
+Name and description fields
+Add multiple rewards with quantity and drop chance
+Validate that total drop chances don't exceed logical limits
+Preview functionality showing potential drops
+Reward Management:
+
+Create rewards with different types (Currency, Consumable, Item, XP)
+Upload thumbnail images (base64 like abilities)
+Organize rewards by type with filtering
+Table Operations:
+
+Duplicate existing tables (copy all rewards and settings)
+Edit table name, description, and reward probabilities
+Delete tables with confirmation
+Bulk operations for managing multiple tables
+Probability Visualization:
+
+Show drop chances as percentages and visual bars
+Calculate and display expected value per roll
+Warning indicators for unusual probability distributions
+Follow the existing TypeScript patterns, use React Hook Form for form management, React Query for API calls, and maintain consistency with the current UI component library (shadcn/ui components).
+
+Ensure all database operations use transactions where appropriate and include proper error handling throughout the application stack.

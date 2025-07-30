@@ -50,6 +50,16 @@ export function Layout({ children }: LayoutProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/rewards" className={`text-foreground hover:text-secondary transition ${location.startsWith('/rewards') || location.startsWith('/reward-editor') ? 'text-primary font-bold' : ''}`}>
+                  Rewards
+                </Link>
+              </li>
+              <li>
+                <Link href="/loot-tables" className={`text-foreground hover:text-secondary transition ${location.startsWith('/loot-tables') || location.startsWith('/loot-table-editor') ? 'text-primary font-bold' : ''}`}>
+                  Loot Tables
+                </Link>
+              </li>
+              <li>
                 <a href="#" className="text-foreground hover:text-secondary transition">
                   Campaigns
                 </a>

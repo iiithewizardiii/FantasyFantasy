@@ -6,7 +6,10 @@ import {
   abilityEffects, type AbilityEffect, type InsertAbilityEffect,
   traits, type Trait, type InsertTrait,
   characterTraits, type CharacterTrait, type InsertCharacterTrait,
-  npcTraits, type NpcTrait, type InsertNpcTrait
+  npcTraits, type NpcTrait, type InsertNpcTrait,
+  rewards, type Reward, type InsertReward,
+  lootTables, type LootTable, type InsertLootTable,
+  lootTableRewards, type LootTableReward, type InsertLootTableReward
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -68,6 +71,31 @@ export interface IStorage {
   getNpcTraits(npcId: number): Promise<Trait[]>;
   addTraitToNpc(npcId: number, traitId: number): Promise<NpcTrait>;
   removeTraitFromNpc(npcId: number, traitId: number): Promise<boolean>;
+  
+  // Reward methods
+  getRewards(): Promise<Reward[]>;
+  getReward(id: number): Promise<Reward | undefined>;
+  createReward(reward: InsertReward): Promise<Reward>;
+  updateReward(id: number, reward: Partial<InsertReward>): Promise<Reward | undefined>;
+  deleteReward(id: number): Promise<boolean>;
+  searchRewards(query: string): Promise<Reward[]>;
+  getRewardsByType(type: string): Promise<Reward[]>;
+  
+  // Loot Table methods
+  getLootTables(): Promise<LootTable[]>;
+  getLootTable(id: number): Promise<LootTable | undefined>;
+  createLootTable(lootTable: InsertLootTable): Promise<LootTable>;
+  updateLootTable(id: number, lootTable: Partial<InsertLootTable>): Promise<LootTable | undefined>;
+  deleteLootTable(id: number): Promise<boolean>;
+  duplicateLootTable(id: number): Promise<LootTable | undefined>;
+  searchLootTables(query: string): Promise<LootTable[]>;
+  getLootTableWithRewards(id: number): Promise<{ lootTable: LootTable, rewards: (LootTableReward & { reward: Reward })[] } | undefined>;
+  
+  // Loot Table Rewards methods
+  getLootTableRewards(tableId: number): Promise<(LootTableReward & { reward: Reward })[]>;
+  addRewardToLootTable(data: InsertLootTableReward): Promise<LootTableReward>;
+  updateLootTableReward(id: number, data: Partial<InsertLootTableReward>): Promise<LootTableReward | undefined>;
+  removeRewardFromLootTable(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -727,6 +755,227 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .returning({ id: npcTraits.id });
+    
+    return result.length > 0;
+  }
+  
+  // Reward methods
+  async getRewards(): Promise<Reward[]> {
+    return await db.select().from(rewards);
+  }
+
+  async getReward(id: number): Promise<Reward | undefined> {
+    const [reward] = await db
+      .select()
+      .from(rewards)
+      .where(eq(rewards.id, id));
+    return reward;
+  }
+
+  async createReward(reward: InsertReward): Promise<Reward> {
+    const [newReward] = await db
+      .insert(rewards)
+      .values(reward)
+      .returning();
+    return newReward;
+  }
+
+  async updateReward(id: number, rewardUpdate: Partial<InsertReward>): Promise<Reward | undefined> {
+    const [updatedReward] = await db
+      .update(rewards)
+      .set(rewardUpdate)
+      .where(eq(rewards.id, id))
+      .returning();
+    
+    return updatedReward;
+  }
+
+  async deleteReward(id: number): Promise<boolean> {
+    const result = await db
+      .delete(rewards)
+      .where(eq(rewards.id, id))
+      .returning({ id: rewards.id });
+    
+    return result.length > 0;
+  }
+
+  async searchRewards(query: string): Promise<Reward[]> {
+    if (!query) {
+      return await this.getRewards();
+    }
+    
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    return await db
+      .select()
+      .from(rewards)
+      .where(
+        or(
+          like(sql`lower(${rewards.name})`, searchPattern),
+          like(sql`lower(${rewards.description})`, searchPattern)
+        )
+      );
+  }
+
+  async getRewardsByType(type: string): Promise<Reward[]> {
+    return await db
+      .select()
+      .from(rewards)
+      .where(eq(rewards.type, type));
+  }
+  
+  // Loot Table methods
+  async getLootTables(): Promise<LootTable[]> {
+    return await db.select().from(lootTables);
+  }
+
+  async getLootTable(id: number): Promise<LootTable | undefined> {
+    const [lootTable] = await db
+      .select()
+      .from(lootTables)
+      .where(eq(lootTables.id, id));
+    return lootTable;
+  }
+
+  async createLootTable(lootTable: InsertLootTable): Promise<LootTable> {
+    const [newLootTable] = await db
+      .insert(lootTables)
+      .values(lootTable)
+      .returning();
+    return newLootTable;
+  }
+
+  async updateLootTable(id: number, lootTableUpdate: Partial<InsertLootTable>): Promise<LootTable | undefined> {
+    const [updatedLootTable] = await db
+      .update(lootTables)
+      .set(lootTableUpdate)
+      .where(eq(lootTables.id, id))
+      .returning();
+    
+    return updatedLootTable;
+  }
+
+  async deleteLootTable(id: number): Promise<boolean> {
+    // This will cascade delete related rewards due to the foreign key constraint
+    const result = await db
+      .delete(lootTables)
+      .where(eq(lootTables.id, id))
+      .returning({ id: lootTables.id });
+    
+    return result.length > 0;
+  }
+
+  async duplicateLootTable(id: number): Promise<LootTable | undefined> {
+    // Get the original loot table with its rewards
+    const original = await this.getLootTableWithRewards(id);
+    
+    if (!original) {
+      return undefined;
+    }
+    
+    // Create a new loot table with modified name
+    const newLootTable = await this.createLootTable({
+      name: `${original.lootTable.name} (Copy)`,
+      description: original.lootTable.description,
+      isActive: original.lootTable.isActive
+    });
+    
+    // Copy all rewards from the original table
+    for (const rewardEntry of original.rewards) {
+      await this.addRewardToLootTable({
+        lootTableId: newLootTable.id,
+        rewardId: rewardEntry.rewardId,
+        quantity: rewardEntry.quantity,
+        dropChance: parseFloat(rewardEntry.dropChance.toString())
+      });
+    }
+    
+    return newLootTable;
+  }
+
+  async searchLootTables(query: string): Promise<LootTable[]> {
+    if (!query) {
+      return await this.getLootTables();
+    }
+    
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    return await db
+      .select()
+      .from(lootTables)
+      .where(
+        or(
+          like(sql`lower(${lootTables.name})`, searchPattern),
+          like(sql`lower(${lootTables.description})`, searchPattern)
+        )
+      );
+  }
+
+  async getLootTableWithRewards(id: number): Promise<{ lootTable: LootTable, rewards: (LootTableReward & { reward: Reward })[] } | undefined> {
+    const lootTable = await this.getLootTable(id);
+    
+    if (!lootTable) {
+      return undefined;
+    }
+    
+    const rewardEntries = await db
+      .select({
+        id: lootTableRewards.id,
+        lootTableId: lootTableRewards.lootTableId,
+        rewardId: lootTableRewards.rewardId,
+        quantity: lootTableRewards.quantity,
+        dropChance: lootTableRewards.dropChance,
+        reward: rewards
+      })
+      .from(lootTableRewards)
+      .innerJoin(rewards, eq(lootTableRewards.rewardId, rewards.id))
+      .where(eq(lootTableRewards.lootTableId, id));
+    
+    return {
+      lootTable,
+      rewards: rewardEntries
+    };
+  }
+  
+  // Loot Table Rewards methods
+  async getLootTableRewards(tableId: number): Promise<(LootTableReward & { reward: Reward })[]> {
+    return await db
+      .select({
+        id: lootTableRewards.id,
+        lootTableId: lootTableRewards.lootTableId,
+        rewardId: lootTableRewards.rewardId,
+        quantity: lootTableRewards.quantity,
+        dropChance: lootTableRewards.dropChance,
+        reward: rewards
+      })
+      .from(lootTableRewards)
+      .innerJoin(rewards, eq(lootTableRewards.rewardId, rewards.id))
+      .where(eq(lootTableRewards.lootTableId, tableId));
+  }
+
+  async addRewardToLootTable(data: InsertLootTableReward): Promise<LootTableReward> {
+    const [newEntry] = await db
+      .insert(lootTableRewards)
+      .values(data)
+      .returning();
+    return newEntry;
+  }
+
+  async updateLootTableReward(id: number, data: Partial<InsertLootTableReward>): Promise<LootTableReward | undefined> {
+    const [updated] = await db
+      .update(lootTableRewards)
+      .set(data)
+      .where(eq(lootTableRewards.id, id))
+      .returning();
+    
+    return updated;
+  }
+
+  async removeRewardFromLootTable(id: number): Promise<boolean> {
+    const result = await db
+      .delete(lootTableRewards)
+      .where(eq(lootTableRewards.id, id))
+      .returning({ id: lootTableRewards.id });
     
     return result.length > 0;
   }
