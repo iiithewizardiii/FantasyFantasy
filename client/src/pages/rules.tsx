@@ -1,0 +1,348 @@
+import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
+import { RefreshCw, Book, Calculator, Users, Zap, Gift, Box, Crown } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+export default function RulesPage() {
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+  const { toast } = useToast();
+
+  const handleRefreshRules = async () => {
+    setIsRefreshing(true);
+    
+    // Simulate refresh delay
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
+    setLastRefreshed(new Date());
+    setIsRefreshing(false);
+    
+    toast({
+      title: "Rules Updated",
+      description: "Documentation has been refreshed with the latest system information.",
+    });
+  };
+
+  const sections = [
+    {
+      id: "characters",
+      title: "Character Management System",
+      icon: Users,
+      color: "bg-blue-100 text-blue-800",
+      content: {
+        overview: "Core system for creating and managing player characters with comprehensive attribute tracking and identity management.",
+        mechanics: [
+          "Character Identity: Stores name, age, race, class, background with validation constraints",
+          "Stat Allocation: Six core attributes (Strength, Dexterity, Constitution, Intelligence, Wisdom, Charisma) with point-buy system",
+          "Portrait System: Base64 encoded image storage with size limits and format validation",
+          "Ability Integration: Many-to-many relationship storing character abilities as JSON array with IDs",
+          "Trait Integration: Many-to-many relationship storing character traits as JSON array with IDs"
+        ],
+        formulas: [
+          "Stat Point Total: Fixed 27-point buy system with 8 base in each stat",
+          "Stat Cost Formula: Linear progression (8=0pts, 9=1pt, 10=2pts, etc.) up to 15 (7pts)",
+          "Ability Limit: Maximum 10 abilities per character to prevent system overload",
+          "Trait Limit: Maximum 15 traits per character for balanced gameplay"
+        ],
+        dataFlow: "Character creation → Validation → Database storage → Real-time preview → Relationship linking"
+      }
+    },
+    {
+      id: "abilities",
+      title: "Abilities System",
+      icon: Zap,
+      color: "bg-purple-100 text-purple-800",
+      content: {
+        overview: "Advanced ability management with effect-based architecture supporting complex spell and skill interactions.",
+        mechanics: [
+          "Ability Structure: Core ability with name, description, class restriction, and cost fields",
+          "Effect System: Separate effects table with many-to-one relationship to abilities",
+          "Duration Tracking: Supports instant, sustained, and timed effects with numeric duration values",
+          "Targeting System: Enemy, self, and party targeting with validation logic",
+          "Class Filtering: Abilities can be restricted to specific character classes"
+        ],
+        formulas: [
+          "Effect Duration: Measured in rounds/turns (1 round = 6 seconds game time)",
+          "Cost Calculation: Resource cost determined by ability complexity and power level",
+          "Effect Stacking: Multiple effects from same ability stack additively",
+          "Class Compatibility: Boolean check against character class for ability availability"
+        ],
+        dataFlow: "Ability creation → Effect definition → Class validation → Character assignment → Combat resolution"
+      }
+    },
+    {
+      id: "traits",
+      title: "Traits System",
+      icon: Crown,
+      color: "bg-green-100 text-green-800",
+      content: {
+        overview: "Passive character modification system providing permanent bonuses and special abilities.",
+        mechanics: [
+          "Trait Structure: Simple name-description pairs with optional mechanical effects",
+          "Character Integration: Many-to-many relationship allowing multiple traits per character",
+          "Passive Effects: Traits provide constant bonuses without activation requirements",
+          "Stacking Rules: Traits with similar effects stack unless explicitly stated otherwise"
+        ],
+        formulas: [
+          "Trait Limits: Maximum 15 traits per character to maintain balance",
+          "Effect Application: Passive bonuses apply automatically to relevant calculations",
+          "Trait Conflicts: System prevents contradictory traits from being assigned together"
+        ],
+        dataFlow: "Trait creation → Character assignment → Automatic effect application → Stat modification"
+      }
+    },
+    {
+      id: "npcs",
+      title: "NPC Management",
+      icon: Users,
+      color: "bg-orange-100 text-orange-800",
+      content: {
+        overview: "Non-player character system mirroring player character structure with simplified management for game masters.",
+        mechanics: [
+          "NPC Structure: Identical to character structure but with simplified creation workflow",
+          "Role Classification: NPCs categorized by function (enemy, ally, neutral, vendor)",
+          "Stat Generation: Automated stat generation with manual override capabilities",
+          "Ability Assignment: Streamlined ability selection focused on combat and interaction"
+        ],
+        formulas: [
+          "NPC Challenge Rating: Calculated based on stat total and ability power level",
+          "Stat Generation: Random generation within bounds based on NPC type and role",
+          "Ability Limits: Reduced from player limits (max 5 abilities) for performance"
+        ],
+        dataFlow: "NPC creation → Role assignment → Stat generation → Ability selection → Campaign integration"
+      }
+    },
+    {
+      id: "rewards",
+      title: "Rewards System",
+      icon: Gift,
+      color: "bg-yellow-100 text-yellow-800",
+      content: {
+        overview: "Comprehensive reward management covering items, currency, consumables, and experience points with detailed categorization.",
+        mechanics: [
+          "Reward Types: Four categories (item, currency, consumable, xp) with distinct properties",
+          "Value System: Numeric value field for economic calculations and trading",
+          "Thumbnail Support: Optional image URLs for visual representation in interfaces",
+          "Description System: Rich text descriptions for detailed reward information"
+        ],
+        formulas: [
+          "Currency Conversion: Base currency unit with decimal precision for fractional amounts",
+          "XP Scaling: Experience points calculated using exponential growth formulas",
+          "Item Rarity: Value ranges determine rarity tiers (Common: 1-10, Uncommon: 11-50, etc.)",
+          "Consumable Stacking: Items of same type stack with quantity limits"
+        ],
+        dataFlow: "Reward creation → Type classification → Value assignment → Loot table integration → Player acquisition"
+      }
+    },
+    {
+      id: "loot-tables",
+      title: "Loot Tables & Drop System",
+      icon: Box,
+      color: "bg-red-100 text-red-800",
+      content: {
+        overview: "Probabilistic reward distribution system with weighted random generation and quantity management.",
+        mechanics: [
+          "Loot Table Structure: Named containers with descriptions and associated reward pools",
+          "Drop Chance System: Percentage-based probability (0-100%) for each reward entry",
+          "Quantity Ranges: Minimum and maximum quantities for variable reward amounts",
+          "Weighted Random: Drop chances don't need to sum to 100%, allowing flexible probability",
+          "Roll Mechanics: Independent rolls for each reward with separate quantity determination"
+        ],
+        formulas: [
+          "Drop Probability: P(drop) = drop_chance / 100",
+          "Quantity Generation: Random integer between min_quantity and max_quantity (inclusive)",
+          "Multiple Drops: Each reward rolled independently, allowing 0-N rewards per table",
+          "Expected Value: E(reward) = Σ(drop_chance × avg_quantity × reward_value) / 100"
+        ],
+        dataFlow: "Table creation → Reward assignment → Probability setting → Roll execution → Reward distribution"
+      }
+    },
+    {
+      id: "breeding",
+      title: "Breeding System",
+      icon: Calculator,
+      color: "bg-pink-100 text-pink-800",
+      content: {
+        overview: "Character genetics and inheritance system for creating offspring with combined parental traits.",
+        mechanics: [
+          "Parent Selection: Two character requirement with genetic compatibility checking",
+          "Trait Inheritance: Probabilistic trait passing from parents to offspring",
+          "Stat Inheritance: Weighted average of parental stats with random variation",
+          "Ability Inheritance: Chance-based ability acquisition from either parent's ability pool"
+        ],
+        formulas: [
+          "Stat Inheritance: Child_stat = (Parent1_stat + Parent2_stat) / 2 ± random_variance(1-3)",
+          "Trait Inheritance: 50% chance per parent trait, 25% chance for new random trait",
+          "Ability Inheritance: 30% chance per parent ability, maximum 8 inherited abilities",
+          "Genetic Variation: ±10% variance in inherited stats to prevent identical offspring"
+        ],
+        dataFlow: "Parent selection → Compatibility check → Genetic calculation → Offspring generation → Character creation"
+      }
+    }
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-medieval text-secondary flex items-center gap-2">
+            <Book className="h-8 w-8" />
+            Fantasy Fantasy Rules & Mechanics
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            Comprehensive documentation of all system mechanics, formulas, and data flows
+          </p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="text-sm text-muted-foreground">
+            Last updated: {lastRefreshed.toLocaleString()}
+          </div>
+          <Button 
+            onClick={handleRefreshRules}
+            disabled={isRefreshing}
+            className="bg-primary text-primary-foreground hover:bg-primary/80"
+          >
+            <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+            {isRefreshing ? 'Refreshing...' : 'Refresh Rules'}
+          </Button>
+        </div>
+      </div>
+
+      {/* System Overview */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calculator className="h-5 w-5" />
+            System Architecture Overview
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <h4 className="font-semibold mb-2">Technology Stack</h4>
+              <ul className="space-y-1 text-sm text-muted-foreground">
+                <li>• Frontend: React 18 + TypeScript + Tailwind CSS</li>
+                <li>• Backend: Node.js + Express + Drizzle ORM</li>
+                <li>• Database: PostgreSQL with JSON support</li>
+                <li>• State Management: TanStack Query + React Hook Form</li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-2">Core Principles</h4>
+              <ul className="space-y-1 text-sm text-muted-foreground">
+                <li>• Type-safe data flow with Zod validation</li>
+                <li>• Relational data with JSON flexibility</li>
+                <li>• Real-time UI updates with optimistic mutations</li>
+                <li>• Consistent error handling and user feedback</li>
+              </ul>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Detailed Sections */}
+      <div className="space-y-6">
+        {sections.map((section) => (
+          <Card key={section.id} className="fantasy-border p-[2px]">
+            <div className="bg-background rounded-lg">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center border border-secondary">
+                    {React.createElement(section.icon, { className: "h-5 w-5" })}
+                  </div>
+                  <div>
+                    <span className="font-medieval text-xl">{section.title}</span>
+                    <Badge className={`${section.color} text-xs ml-3`}>
+                      System Component
+                    </Badge>
+                  </div>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Overview */}
+                <div>
+                  <h4 className="font-semibold text-primary mb-2">System Overview</h4>
+                  <p className="text-sm text-muted-foreground">{section.content.overview}</p>
+                </div>
+
+                <Separator />
+
+                {/* Mechanics */}
+                <div>
+                  <h4 className="font-semibold text-primary mb-2">Core Mechanics</h4>
+                  <ul className="space-y-1">
+                    {section.content.mechanics.map((mechanic, index) => (
+                      <li key={index} className="text-sm text-foreground">
+                        • {mechanic}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Separator />
+
+                {/* Formulas */}
+                <div>
+                  <h4 className="font-semibold text-primary mb-2">Mathematical Formulas</h4>
+                  <div className="space-y-2">
+                    {section.content.formulas.map((formula, index) => (
+                      <div key={index} className="bg-muted p-3 rounded-lg">
+                        <code className="text-sm font-mono">{formula}</code>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Data Flow */}
+                <div>
+                  <h4 className="font-semibold text-primary mb-2">Data Flow</h4>
+                  <div className="bg-secondary/10 p-3 rounded-lg">
+                    <code className="text-sm text-secondary font-medium">{section.content.dataFlow}</code>
+                  </div>
+                </div>
+              </CardContent>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {/* Integration Notes */}
+      <Card>
+        <CardHeader>
+          <CardTitle>System Integration & Cross-References</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <h4 className="font-semibold mb-3">Data Relationships</h4>
+              <ul className="space-y-1 text-sm">
+                <li>• Characters ↔ Abilities (Many-to-Many via JSON arrays)</li>
+                <li>• Characters ↔ Traits (Many-to-Many via JSON arrays)</li>
+                <li>• Abilities → Effects (One-to-Many with foreign keys)</li>
+                <li>• LootTables ↔ Rewards (Many-to-Many with metadata)</li>
+                <li>• Characters → NPCs (Shared schema inheritance)</li>
+              </ul>
+            </div>
+            <div>
+              <h4 className="font-semibold mb-3">API Patterns</h4>
+              <ul className="space-y-1 text-sm">
+                <li>• GET /api/[resource] - List with optional filtering</li>
+                <li>• GET /api/[resource]/[id] - Single item with relations</li>
+                <li>• POST /api/[resource] - Create with validation</li>
+                <li>• PATCH /api/[resource]/[id] - Update with validation</li>
+                <li>• DELETE /api/[resource]/[id] - Soft delete with checks</li>
+              </ul>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

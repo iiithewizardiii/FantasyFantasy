@@ -19,6 +19,7 @@ import RewardsPage from "@/pages/rewards";
 import RewardEditorPage from "@/pages/reward-editor";
 import LootTablesPage from "@/pages/loot-tables";
 import LootTableEditorPage from "@/pages/loot-table-editor";
+import RulesPage from "@/pages/rules";
 
 function Router() {
   return (
@@ -44,6 +45,7 @@ function Router() {
         <Route path="/loot-tables" component={LootTablesPage} />
         <Route path="/loot-table-editor" component={LootTableEditorPage} />
         <Route path="/loot-table-editor/:id" component={LootTableEditorPage} />
+        <Route path="/rules" component={RulesPage} />
         <Route component={NotFound} />
       </Switch>
     </Layout>
