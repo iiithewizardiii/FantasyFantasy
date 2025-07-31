@@ -46,11 +46,11 @@ export default function LootTableEditor() {
     : null;
 
   // Fetch existing loot table if editing
-  const { data: lootTableData, isLoading: isLoadingLootTable } = useQuery<LootTableWithRewards>({
+  const { data: lootTableData, isLoading: isLoadingLootTable, refetch } = useQuery<LootTableWithRewards>({
     queryKey: ["/api/loot-tables", lootTableId],
     enabled: !!lootTableId,
     staleTime: 0, // Always fetch fresh data
-    cacheTime: 0, // Don't cache this query
+    gcTime: 0, // Don't cache this query
   });
 
   // Fetch all rewards for adding to table
@@ -131,13 +131,8 @@ export default function LootTableEditor() {
         dropChance: data.dropChance.toString(),
       }),
     onSuccess: async () => {
-      // Force a fresh fetch by removing cache and refetching
-      queryClient.removeQueries({ queryKey: ["/api/loot-tables", lootTableId] });
-      await queryClient.fetchQuery({ 
-        queryKey: ["/api/loot-tables", lootTableId],
-        staleTime: 0,
-        cacheTime: 0
-      });
+      // Force immediate refetch of the data
+      await refetch();
       
       setIsAddRewardOpen(false);
       setSelectedRewardId(null);
@@ -162,13 +157,8 @@ export default function LootTableEditor() {
     mutationFn: (rewardEntryId: number) =>
       apiRequest("DELETE", `/api/loot-table-rewards/${rewardEntryId}`),
     onSuccess: async () => {
-      // Force a fresh fetch by removing cache and refetching
-      queryClient.removeQueries({ queryKey: ["/api/loot-tables", lootTableId] });
-      await queryClient.fetchQuery({ 
-        queryKey: ["/api/loot-tables", lootTableId],
-        staleTime: 0,
-        cacheTime: 0
-      });
+      // Force immediate refetch of the data
+      await refetch();
       
       toast({
         title: "Reward removed",

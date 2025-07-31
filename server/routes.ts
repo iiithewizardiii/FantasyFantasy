@@ -960,6 +960,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Loot table not found" });
       }
 
+      // Add cache control headers to prevent caching for real-time updates
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
+      });
+
       res.json(lootTableData);
     } catch (error) {
       console.error("Error fetching loot table:", error);
