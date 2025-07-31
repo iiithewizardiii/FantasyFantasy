@@ -128,8 +128,11 @@ export default function LootTableEditor() {
         quantity: data.quantity,
         dropChance: data.dropChance.toString(),
       }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/loot-tables", lootTableId] });
+    onSuccess: async () => {
+      // Invalidate and refetch the loot table data immediately
+      await queryClient.invalidateQueries({ queryKey: ["/api/loot-tables", lootTableId] });
+      await queryClient.refetchQueries({ queryKey: ["/api/loot-tables", lootTableId] });
+      
       setIsAddRewardOpen(false);
       setSelectedRewardId(null);
       setQuantity(1);
@@ -152,8 +155,11 @@ export default function LootTableEditor() {
   const removeRewardMutation = useMutation({
     mutationFn: (rewardEntryId: number) =>
       apiRequest("DELETE", `/api/loot-table-rewards/${rewardEntryId}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/loot-tables", lootTableId] });
+    onSuccess: async () => {
+      // Invalidate and refetch the loot table data immediately
+      await queryClient.invalidateQueries({ queryKey: ["/api/loot-tables", lootTableId] });
+      await queryClient.refetchQueries({ queryKey: ["/api/loot-tables", lootTableId] });
+      
       toast({
         title: "Reward removed",
         description: "The reward has been removed from the loot table.",
