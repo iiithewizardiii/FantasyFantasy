@@ -68,7 +68,7 @@ export default function LootTableEditor() {
 
   // Update form when existing loot table loads
   React.useEffect(() => {
-    if (lootTableData) {
+    if (lootTableData?.lootTable) {
       form.reset({
         name: lootTableData.lootTable.name,
         description: lootTableData.lootTable.description || "",
@@ -427,7 +427,7 @@ export default function LootTableEditor() {
               </div>
             </CardHeader>
             <CardContent>
-              {lootTableData.rewards.length === 0 ? (
+              {!lootTableData?.rewards || lootTableData.rewards.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
                   <Package className="mx-auto h-12 w-12 mb-3 opacity-50" />
                   <p>No rewards added to this loot table yet.</p>
@@ -446,7 +446,7 @@ export default function LootTableEditor() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {lootTableData.rewards.map((rewardEntry) => (
+                    {lootTableData?.rewards?.map((rewardEntry) => (
                       <TableRow key={rewardEntry.id}>
                         <TableCell>
                           <div className="flex items-center gap-2">
