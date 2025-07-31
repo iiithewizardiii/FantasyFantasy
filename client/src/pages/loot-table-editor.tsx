@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
-import { ArrowLeft, Plus, Trash2, Package, Coins, Beaker, Trophy, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Package, Coins, Beaker, Trophy, AlertTriangle, Edit, Check, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { 
@@ -36,6 +36,9 @@ export default function LootTableEditor() {
   const [selectedRewardId, setSelectedRewardId] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [dropChance, setDropChance] = useState(10);
+  const [editingRewardId, setEditingRewardId] = useState<number | null>(null);
+  const [editingQuantity, setEditingQuantity] = useState<number>(1);
+  const [editingDropChance, setEditingDropChance] = useState<number>(10);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -187,6 +190,32 @@ export default function LootTableEditor() {
     },
   });
 
+  // Update reward entry mutation
+  const updateRewardMutation = useMutation({
+    mutationFn: ({ rewardEntryId, quantity, dropChance }: { rewardEntryId: number; quantity: number; dropChance: number }) =>
+      apiRequest("PATCH", `/api/loot-table-rewards/${rewardEntryId}`, {
+        quantity,
+        dropChance: dropChance.toString()
+      }),
+    onSuccess: async () => {
+      // Force cache bust and refetch by updating timestamp
+      setRefetchTimestamp(Date.now());
+      setEditingRewardId(null);
+      
+      toast({
+        title: "Reward updated",
+        description: "The reward has been successfully updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update failed",
+        description: "Failed to update the reward. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: LootTableFormValues) => {
     if (lootTableId) {
       updateLootTableMutation.mutate(data);
@@ -209,6 +238,28 @@ export default function LootTableEditor() {
     if (window.confirm("Are you sure you want to remove this reward from the loot table?")) {
       removeRewardMutation.mutate(rewardEntryId);
     }
+  };
+
+  const handleEditReward = (rewardEntry: any) => {
+    setEditingRewardId(rewardEntry.id);
+    setEditingQuantity(rewardEntry.quantity);
+    setEditingDropChance(parseFloat(rewardEntry.dropChance.toString()));
+  };
+
+  const handleCancelEdit = () => {
+    setEditingRewardId(null);
+    setEditingQuantity(1);
+    setEditingDropChance(10);
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingRewardId) return;
+    
+    updateRewardMutation.mutate({
+      rewardEntryId: editingRewardId,
+      quantity: editingQuantity,
+      dropChance: editingDropChance
+    });
   };
 
   const getRewardTypeIcon = (type: string) => {
@@ -488,22 +539,88 @@ export default function LootTableEditor() {
                             {rewardEntry.reward.type.charAt(0).toUpperCase() + rewardEntry.reward.type.slice(1)}
                           </Badge>
                         </TableCell>
-                        <TableCell>{rewardEntry.quantity}</TableCell>
-                        <TableCell>{parseFloat(rewardEntry.dropChance.toString()).toFixed(1)}%</TableCell>
+                        <TableCell>
+                          {editingRewardId === rewardEntry.id ? (
+                            <Input
+                              type="number"
+                              value={editingQuantity}
+                              onChange={(e) => setEditingQuantity(parseInt(e.target.value) || 1)}
+                              min="1"
+                              className="w-20"
+                            />
+                          ) : (
+                            <span>{rewardEntry.quantity}</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {editingRewardId === rewardEntry.id ? (
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="number"
+                                value={editingDropChance}
+                                onChange={(e) => setEditingDropChance(parseFloat(e.target.value) || 0)}
+                                min="0"
+                                max="100"
+                                step="0.1"
+                                className="w-20"
+                              />
+                              <span className="text-sm">%</span>
+                            </div>
+                          ) : (
+                            <span>{parseFloat(rewardEntry.dropChance.toString()).toFixed(1)}%</span>
+                          )}
+                        </TableCell>
                         <TableCell>
                           <div className="w-16">
                             <Progress value={parseFloat(rewardEntry.dropChance.toString())} className="h-2" />
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Button 
-                            variant="ghost" 
-                            size="icon"
-                            onClick={() => handleRemoveReward(rewardEntry.id)}
-                            disabled={removeRewardMutation.isPending}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            {editingRewardId === rewardEntry.id ? (
+                              <>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  onClick={handleSaveEdit}
+                                  disabled={updateRewardMutation.isPending}
+                                  className="text-green-600 hover:text-green-700"
+                                >
+                                  <Check className="h-4 w-4" />
+                                </Button>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  onClick={handleCancelEdit}
+                                  disabled={updateRewardMutation.isPending}
+                                  className="text-gray-600 hover:text-gray-700"
+                                >
+                                  <X className="h-4 w-4" />
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  onClick={() => handleEditReward(rewardEntry)}
+                                  disabled={editingRewardId !== null}
+                                  className="text-blue-600 hover:text-blue-700"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  onClick={() => handleRemoveReward(rewardEntry.id)}
+                                  disabled={removeRewardMutation.isPending || editingRewardId !== null}
+                                  className="text-red-600 hover:text-red-700"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
