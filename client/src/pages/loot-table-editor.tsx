@@ -49,6 +49,18 @@ export default function LootTableEditor() {
   const [refetchTimestamp, setRefetchTimestamp] = useState(Date.now());
   const { data: lootTableData, isLoading: isLoadingLootTable, refetch } = useQuery<LootTableWithRewards>({
     queryKey: ["/api/loot-tables", lootTableId, refetchTimestamp],
+    queryFn: async () => {
+      if (!lootTableId) return null;
+      const response = await fetch(`/api/loot-tables/${lootTableId}`, {
+        credentials: "include",
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache'
+        }
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    },
     enabled: !!lootTableId,
     staleTime: 0, // Always fetch fresh data
     gcTime: 0, // Don't cache this query
