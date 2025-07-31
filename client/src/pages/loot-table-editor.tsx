@@ -80,10 +80,7 @@ export default function LootTableEditor() {
   // Create loot table mutation
   const createLootTableMutation = useMutation({
     mutationFn: (data: LootTableFormValues) =>
-      apiRequest("/api/loot-tables", {
-        method: "POST",
-        body: JSON.stringify(data),
-      }),
+      apiRequest("POST", "/api/loot-tables", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/loot-tables"] });
       toast({
@@ -104,10 +101,7 @@ export default function LootTableEditor() {
   // Update loot table mutation
   const updateLootTableMutation = useMutation({
     mutationFn: (data: LootTableFormValues) =>
-      apiRequest(`/api/loot-tables/${lootTableId}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      }),
+      apiRequest("PATCH", `/api/loot-tables/${lootTableId}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/loot-tables"] });
       queryClient.invalidateQueries({ queryKey: ["/api/loot-tables", lootTableId] });
@@ -128,14 +122,11 @@ export default function LootTableEditor() {
   // Add reward to loot table mutation
   const addRewardMutation = useMutation({
     mutationFn: (data: { rewardId: number; quantity: number; dropChance: number }) =>
-      apiRequest("/api/loot-table-rewards", {
-        method: "POST",
-        body: JSON.stringify({
-          lootTableId,
-          rewardId: data.rewardId,
-          quantity: data.quantity,
-          dropChance: data.dropChance,
-        }),
+      apiRequest("POST", "/api/loot-table-rewards", {
+        lootTableId,
+        rewardId: data.rewardId,
+        quantity: data.quantity,
+        dropChance: data.dropChance,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/loot-tables", lootTableId] });
@@ -160,7 +151,7 @@ export default function LootTableEditor() {
   // Remove reward from loot table mutation
   const removeRewardMutation = useMutation({
     mutationFn: (rewardEntryId: number) =>
-      apiRequest(`/api/loot-table-rewards/${rewardEntryId}`, { method: "DELETE" }),
+      apiRequest("DELETE", `/api/loot-table-rewards/${rewardEntryId}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/loot-tables", lootTableId] });
       toast({

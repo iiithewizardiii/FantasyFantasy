@@ -1,0 +1,114 @@
+# Fantasy Fantasy Character Creator
+
+## Overview
+
+Fantasy Fantasy is a comprehensive web-based character creator and content management system for a fantasy role-playing game. The application allows users to create, manage, and organize characters, NPCs, abilities, traits, rewards, and loot tables through an intuitive interface.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Styling**: Tailwind CSS with custom CSS variables for theming
+- **UI Components**: Radix UI primitives with shadcn/ui component library
+- **Routing**: Wouter for lightweight client-side routing
+- **State Management**: React Hook Form for form state, TanStack Query for server state
+- **Build Tool**: Vite for fast development and optimized production builds
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js server
+- **Language**: TypeScript with ES modules
+- **Database ORM**: Drizzle ORM for type-safe database operations
+- **Database**: PostgreSQL (via Neon serverless)
+- **API Design**: RESTful API with consistent error handling
+
+### Component Structure
+The frontend follows a modular component architecture:
+- **Pages**: Route-level components (characters, abilities, traits, NPCs, rewards, loot tables)
+- **Components**: Reusable UI components organized by feature (character/, npc/, ui/)
+- **Shared**: Common schemas and types shared between client and server
+
+## Key Components
+
+### Character Management System
+- **Purpose**: Core feature for creating and managing player characters
+- **Features**: Identity profiles, stat allocation, ability/trait assignment, portrait uploads
+- **Implementation**: Multi-tab form interface with real-time preview
+
+### Abilities System
+- **Purpose**: Manage character abilities with effects and targeting
+- **Architecture**: Main abilities table with related effects table for flexible ability design
+- **Features**: Class-based filtering, duration management, effect targeting (enemy/self/party)
+
+### Traits System
+- **Purpose**: Character traits that modify stats or provide passive effects
+- **Implementation**: Simple name/description model with many-to-many relationships
+
+### NPC Management
+- **Purpose**: Create and manage non-player characters
+- **Design**: Mirrors character structure but simplified for game master use
+
+### Loot Tables & Rewards
+- **Purpose**: Define reward systems and drop tables for game mechanics
+- **Architecture**: Rewards (items/currency/XP) linked to loot tables with drop chances and quantities
+
+## Data Flow
+
+### Database Schema Design
+- **Characters/NPCs**: Core entity tables with embedded JSON for abilities/traits arrays
+- **Abilities**: Normalized with separate effects table for complex ability design
+- **Traits**: Simple key-value pairs for character modifiers
+- **Loot System**: Junction table pattern linking rewards to loot tables with probability data
+
+### API Patterns
+- **CRUD Operations**: Standard REST endpoints for all entities
+- **Search Functionality**: Query parameter-based search across entities
+- **Data Validation**: Zod schemas ensure type safety between client and server
+- **Error Handling**: Consistent error responses with proper HTTP status codes
+
+### Client-Server Communication
+- **Query Management**: TanStack Query handles caching, background updates, and optimistic updates
+- **Form Handling**: React Hook Form with Zod validation for type-safe form processing
+- **File Uploads**: Base64 encoding for portrait images stored directly in database
+
+## External Dependencies
+
+### Core Framework Dependencies
+- **React Ecosystem**: React, React DOM, React Hook Form, TanStack Query
+- **UI Components**: Radix UI primitives, Lucide React icons, FontAwesome
+- **Styling**: Tailwind CSS, class-variance-authority for component variants
+- **Database**: Drizzle ORM, Neon Database serverless PostgreSQL
+- **Build Tools**: Vite, TypeScript, PostCSS
+
+### Development Dependencies
+- **Type Safety**: TypeScript with strict mode, Zod for runtime validation
+- **Development Experience**: Replit-specific plugins for development environment
+- **Database Tools**: Drizzle Kit for migrations and schema management
+
+## Deployment Strategy
+
+### Development Environment
+- **Local Development**: Vite dev server with HMR and TypeScript checking
+- **Database**: Neon serverless PostgreSQL with connection pooling
+- **Environment Variables**: DATABASE_URL required for database connectivity
+
+### Production Build
+- **Frontend**: Vite production build with code splitting and optimization
+- **Backend**: esbuild compilation to ESM format for Node.js runtime
+- **Static Assets**: Served directly by Express in production mode
+- **Database Migrations**: Drizzle migrations applied via `db:push` command
+
+### Architecture Decisions
+
+**Database Choice**: PostgreSQL was chosen for its robust JSON support and ACID compliance, essential for game data integrity. Neon serverless provides cost-effective scaling.
+
+**ORM Selection**: Drizzle ORM provides excellent TypeScript integration and performance while maintaining simplicity compared to heavier alternatives like Prisma.
+
+**UI Framework**: Radix UI + Tailwind provides accessible, customizable components without the overhead of full design systems like Material-UI.
+
+**State Management**: TanStack Query eliminates the need for global state management libraries by handling server state effectively, while React Hook Form manages local form state efficiently.
+
+**Monorepo Structure**: Shared schemas between client and server ensure type safety and reduce code duplication, critical for maintaining data consistency in a game application.

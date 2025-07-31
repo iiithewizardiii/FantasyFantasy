@@ -34,7 +34,7 @@ export default function RewardsPage() {
 
   // Delete reward mutation
   const deleteRewardMutation = useMutation({
-    mutationFn: (id: number) => apiRequest(`/api/rewards/${id}`, { method: "DELETE" }),
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/rewards/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/rewards"] });
       toast({

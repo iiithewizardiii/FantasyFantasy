@@ -47,7 +47,7 @@ export default function RewardEditor() {
       name: "",
       description: "",
       type: "item",
-      value: undefined,
+      value: 0,
       thumbnail: "",
     },
   });
@@ -69,10 +69,7 @@ export default function RewardEditor() {
   // Create reward mutation
   const createRewardMutation = useMutation({
     mutationFn: (data: RewardFormValues) =>
-      apiRequest("/api/rewards", {
-        method: "POST",
-        body: JSON.stringify(data),
-      }),
+      apiRequest("POST", "/api/rewards", data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/rewards"] });
       toast({
@@ -93,10 +90,7 @@ export default function RewardEditor() {
   // Update reward mutation
   const updateRewardMutation = useMutation({
     mutationFn: (data: RewardFormValues) =>
-      apiRequest(`/api/rewards/${rewardId}`, {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      }),
+      apiRequest("PATCH", `/api/rewards/${rewardId}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/rewards"] });
       queryClient.invalidateQueries({ queryKey: ["/api/rewards", rewardId] });
