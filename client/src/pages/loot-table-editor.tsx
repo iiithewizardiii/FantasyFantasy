@@ -22,7 +22,9 @@ import {
   type LootTableFormValues, 
   type LootTable, 
   type Reward,
-  type LootTableReward
+  type LootTableReward,
+  rewardSchema,
+  type RewardFormValues
 } from "@shared/schema";
 
 interface LootTableWithRewards {
@@ -39,6 +41,8 @@ export default function LootTableEditor() {
   const [editingRewardId, setEditingRewardId] = useState<number | null>(null);
   const [editingQuantity, setEditingQuantity] = useState<number>(1);
   const [editingDropChance, setEditingDropChance] = useState<number>(10);
+  const [isEditRewardOpen, setIsEditRewardOpen] = useState(false);
+  const [currentReward, setCurrentReward] = useState<Reward | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -81,6 +85,17 @@ export default function LootTableEditor() {
       name: "",
       description: "",
       isActive: true,
+    },
+  });
+
+  // Reward editing form
+  const rewardForm = useForm<RewardFormValues>({
+    resolver: zodResolver(rewardSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      type: "item",
+      thumbnail: "",
     },
   });
 
@@ -216,6 +231,31 @@ export default function LootTableEditor() {
     },
   });
 
+  // Update actual reward (name, description, type, etc.) mutation
+  const updateRewardDataMutation = useMutation({
+    mutationFn: ({ rewardId, data }: { rewardId: number; data: RewardFormValues }) =>
+      apiRequest("PATCH", `/api/rewards/${rewardId}`, data),
+    onSuccess: async () => {
+      // Invalidate both rewards and loot table data
+      queryClient.invalidateQueries({ queryKey: ["/api/rewards"] });
+      setRefetchTimestamp(Date.now());
+      setIsEditRewardOpen(false);
+      setCurrentReward(null);
+      
+      toast({
+        title: "Reward updated",
+        description: "The reward has been successfully updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update failed",
+        description: "Failed to update the reward. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = (data: LootTableFormValues) => {
     if (lootTableId) {
       updateLootTableMutation.mutate(data);
@@ -259,6 +299,26 @@ export default function LootTableEditor() {
       rewardEntryId: editingRewardId,
       quantity: editingQuantity,
       dropChance: editingDropChance
+    });
+  };
+
+  const handleOpenRewardEditor = (reward: Reward) => {
+    setCurrentReward(reward);
+    rewardForm.reset({
+      name: reward.name,
+      description: reward.description || "",
+      type: reward.type as "item" | "currency" | "consumable" | "xp",
+      thumbnail: reward.thumbnail || "",
+    });
+    setIsEditRewardOpen(true);
+  };
+
+  const handleRewardFormSubmit = (data: RewardFormValues) => {
+    if (!currentReward) return;
+    
+    updateRewardDataMutation.mutate({
+      rewardId: currentReward.id,
+      data
     });
   };
 
@@ -519,19 +579,29 @@ export default function LootTableEditor() {
                     {lootTableData?.rewards?.map((rewardEntry) => (
                       <TableRow key={rewardEntry.id}>
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            {rewardEntry.reward.thumbnail ? (
-                              <img 
-                                src={rewardEntry.reward.thumbnail}
-                                alt={rewardEntry.reward.name}
-                                className="w-8 h-8 rounded object-cover"
-                              />
-                            ) : (
-                              <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center">
-                                {getRewardTypeIcon(rewardEntry.reward.type)}
-                              </div>
-                            )}
-                            <span className="font-medium">{rewardEntry.reward.name}</span>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              {rewardEntry.reward.thumbnail ? (
+                                <img 
+                                  src={rewardEntry.reward.thumbnail}
+                                  alt={rewardEntry.reward.name}
+                                  className="w-8 h-8 rounded object-cover"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded bg-primary/20 flex items-center justify-center">
+                                  {getRewardTypeIcon(rewardEntry.reward.type)}
+                                </div>
+                              )}
+                              <span className="font-medium">{rewardEntry.reward.name}</span>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleOpenRewardEditor(rewardEntry.reward)}
+                              className="text-xs text-muted-foreground hover:text-foreground"
+                            >
+                              Edit Reward
+                            </Button>
                           </div>
                         </TableCell>
                         <TableCell>
@@ -631,6 +701,105 @@ export default function LootTableEditor() {
           </div>
         </Card>
       )}
+      
+      {/* Reward Editing Dialog */}
+      <Dialog open={isEditRewardOpen} onOpenChange={setIsEditRewardOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Edit Reward</DialogTitle>
+          </DialogHeader>
+          <Form {...rewardForm}>
+            <form onSubmit={rewardForm.handleSubmit(handleRewardFormSubmit)} className="space-y-4">
+              <FormField
+                control={rewardForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Reward Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter reward name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={rewardForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        {...field} 
+                        placeholder="Enter reward description" 
+                        rows={3}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={rewardForm.control}
+                name="type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Type</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select reward type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="item">Item</SelectItem>
+                        <SelectItem value="currency">Currency</SelectItem>
+                        <SelectItem value="consumable">Consumable</SelectItem>
+                        <SelectItem value="xp">Experience Points</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={rewardForm.control}
+                name="thumbnail"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Thumbnail URL (Optional)</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="https://example.com/image.png" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <div className="flex justify-end gap-2">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setIsEditRewardOpen(false)}
+                  disabled={updateRewardDataMutation.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={updateRewardDataMutation.isPending}
+                >
+                  {updateRewardDataMutation.isPending ? "Updating..." : "Update Reward"}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
