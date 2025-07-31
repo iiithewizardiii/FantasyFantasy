@@ -1066,6 +1066,87 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Roll on loot table
+  app.post("/api/loot-tables/:id/roll", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid loot table ID" });
+      }
+
+      const lootTableData = await storage.getLootTableWithRewards(id);
+      if (!lootTableData) {
+        return res.status(404).json({ message: "Loot table not found" });
+      }
+
+      const { lootTable, rewards } = lootTableData;
+      
+      if (!rewards || rewards.length === 0) {
+        return res.status(400).json({ message: "Loot table has no rewards to roll" });
+      }
+
+      // Generate random number between 1 and 100
+      const roll = Math.random() * 100 + 1;
+      
+      // Create cumulative ranges for each reward
+      let cumulativeChance = 0;
+      const ranges = rewards.map(reward => {
+        const dropChance = parseFloat(reward.dropChance.toString());
+        const start = cumulativeChance + 1;
+        const end = cumulativeChance + dropChance;
+        cumulativeChance += dropChance;
+        return {
+          reward,
+          start,
+          end,
+          dropChance
+        };
+      });
+
+      // Find which reward was rolled
+      const wonReward = ranges.find(range => roll >= range.start && roll <= range.end);
+      
+      const rollResult = {
+        lootTable: {
+          id: lootTable.id,
+          name: lootTable.name
+        },
+        roll: Math.round(roll * 100) / 100, // Round to 2 decimal places
+        maxRoll: 100,
+        ranges: ranges.map(r => ({
+          start: Math.round(r.start * 100) / 100,
+          end: Math.round(r.end * 100) / 100,
+          dropChance: r.dropChance,
+          reward: {
+            id: r.reward.reward.id,
+            name: r.reward.reward.name,
+            type: r.reward.reward.type,
+            thumbnail: r.reward.reward.thumbnail
+          },
+          quantity: r.reward.quantity
+        })),
+        result: wonReward ? {
+          reward: {
+            id: wonReward.reward.reward.id,
+            name: wonReward.reward.reward.name,
+            type: wonReward.reward.reward.type,
+            thumbnail: wonReward.reward.reward.thumbnail
+          },
+          quantity: wonReward.reward.quantity,
+          range: {
+            start: Math.round(wonReward.start * 100) / 100,
+            end: Math.round(wonReward.end * 100) / 100
+          }
+        } : null
+      };
+
+      res.json(rollResult);
+    } catch (error) {
+      console.error("Error rolling on loot table:", error);
+      res.status(500).json({ message: "Failed to roll on loot table" });
+    }
+  });
+
   // =============================================================================
   // LOOT TABLE REWARDS ROUTES
   // =============================================================================
