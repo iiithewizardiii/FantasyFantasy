@@ -2,13 +2,17 @@ import React, { useState } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Search, Plus, Edit, Trash2, Package, Coins, Beaker, Trophy } from "lucide-react";
-import { Reward } from "@shared/schema";
+import { Reward, rewardSchema, type RewardFormValues } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -24,8 +28,20 @@ export default function RewardsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState("all");
   const [selectedReward, setSelectedReward] = useState<Reward | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  // Reward editing form
+  const rewardForm = useForm<RewardFormValues>({
+    resolver: zodResolver(rewardSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      type: "item",
+      thumbnail: "",
+    },
+  });
 
   // Fetch rewards
   const { data: rewards = [], isLoading } = useQuery<Reward[]>({
@@ -51,6 +67,29 @@ export default function RewardsPage() {
     },
   });
 
+  // Update reward mutation
+  const updateRewardMutation = useMutation({
+    mutationFn: ({ rewardId, data }: { rewardId: number; data: RewardFormValues }) =>
+      apiRequest("PATCH", `/api/rewards/${rewardId}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rewards"] });
+      setIsEditDialogOpen(false);
+      setSelectedReward(null);
+      
+      toast({
+        title: "Reward updated",
+        description: "The reward has been successfully updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update failed",
+        description: "Failed to update the reward. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Filter rewards based on search and type
   const filteredRewards = rewards.filter(reward => {
     const matchesSearch = reward.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -63,6 +102,26 @@ export default function RewardsPage() {
     if (window.confirm(`Are you sure you want to delete "${reward.name}"?`)) {
       deleteRewardMutation.mutate(reward.id);
     }
+  };
+
+  const handleEditReward = (reward: Reward) => {
+    setSelectedReward(reward);
+    rewardForm.reset({
+      name: reward.name,
+      description: reward.description || "",
+      type: reward.type as "item" | "currency" | "consumable" | "xp",
+      thumbnail: reward.thumbnail || "",
+    });
+    setIsEditDialogOpen(true);
+  };
+
+  const handleRewardFormSubmit = (data: RewardFormValues) => {
+    if (!selectedReward) return;
+    
+    updateRewardMutation.mutate({
+      rewardId: selectedReward.id,
+      data
+    });
   };
 
   const getTypeIcon = (type: string) => {
@@ -197,23 +256,13 @@ export default function RewardsPage() {
                         </div>
                       </div>
                       <div className="flex gap-1">
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button 
-                              variant="ghost" 
-                              size="icon"
-                              onClick={() => setSelectedReward(reward)}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Edit Reward</DialogTitle>
-                            </DialogHeader>
-                            <p>Edit functionality would go here</p>
-                          </DialogContent>
-                        </Dialog>
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => handleEditReward(reward)}
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
                         <Button 
                           variant="ghost" 
                           size="icon" 
@@ -244,6 +293,105 @@ export default function RewardsPage() {
           </div>
         )}
       </div>
+      
+      {/* Edit Reward Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Edit Reward</DialogTitle>
+          </DialogHeader>
+          <Form {...rewardForm}>
+            <form onSubmit={rewardForm.handleSubmit(handleRewardFormSubmit)} className="space-y-4">
+              <FormField
+                control={rewardForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Reward Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter reward name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={rewardForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        {...field} 
+                        placeholder="Enter reward description" 
+                        rows={3}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={rewardForm.control}
+                name="type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Type</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select reward type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="item">Item</SelectItem>
+                        <SelectItem value="currency">Currency</SelectItem>
+                        <SelectItem value="consumable">Consumable</SelectItem>
+                        <SelectItem value="xp">Experience Points</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={rewardForm.control}
+                name="thumbnail"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Thumbnail URL (Optional)</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="https://example.com/image.png" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <div className="flex justify-end gap-2">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setIsEditDialogOpen(false)}
+                  disabled={updateRewardMutation.isPending}
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={updateRewardMutation.isPending}
+                >
+                  {updateRewardMutation.isPending ? "Updating..." : "Update Reward"}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
