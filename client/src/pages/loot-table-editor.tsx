@@ -126,7 +126,7 @@ export default function LootTableEditor() {
         lootTableId,
         rewardId: data.rewardId,
         quantity: data.quantity,
-        dropChance: data.dropChance,
+        dropChance: data.dropChance.toString(),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/loot-tables", lootTableId] });
