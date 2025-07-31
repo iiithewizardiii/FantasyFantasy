@@ -212,7 +212,7 @@ export default function LootTableEditor() {
   };
 
   // Calculate total drop chance
-  const totalDropChance = lootTableData?.rewards.reduce((sum, reward) => 
+  const totalDropChance = lootTableData?.rewards?.reduce((sum, reward) => 
     sum + parseFloat(reward.dropChance.toString()), 0
   ) || 0;
 
