@@ -27,6 +27,8 @@ export const characters = pgTable("characters", {
   // Abilities & Traits (stored as JSON arrays)
   abilities: json("abilities").default([]).notNull(),
   traits: json("traits").default([]).notNull(),
+  // Backstory
+  backstory: text("backstory").default(""),
 });
 
 // NPCs table - mirrors the characters table structure
@@ -54,6 +56,8 @@ export const npcs = pgTable("npcs", {
   // Abilities & Traits (stored as JSON arrays)
   abilities: json("abilities").default([]).notNull(),
   traits: json("traits").default([]).notNull(),
+  // Backstory
+  backstory: text("backstory").default(""),
 });
 
 export const insertCharacterSchema = createInsertSchema(characters).omit({
@@ -86,6 +90,7 @@ export const characterSchema = z.object({
   constitution: z.number(),
   abilities: z.array(z.string()).default([]),
   traits: z.array(z.string()).default([]),
+  backstory: z.string().default(""),
 });
 
 export const npcSchema = z.object({
@@ -110,6 +115,7 @@ export const npcSchema = z.object({
   constitution: z.number(),
   abilities: z.array(z.string()).default([]),
   traits: z.array(z.string()).default([]),
+  backstory: z.string().default(""),
 });
 
 export type Character = typeof characters.$inferSelect;

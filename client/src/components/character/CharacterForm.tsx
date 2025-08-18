@@ -8,12 +8,13 @@ import { IdentityTab } from "./IdentityTab";
 import { StatsTab } from "./StatsTab";
 import { AbilitiesTab } from "./AbilitiesTab";
 import { TraitsTab } from "./TraitsTab";
+import { BackstoryTab } from "./BackstoryTab";
 import CharacterPreview from "./CharacterPreview";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient, refreshCharacterData } from "@/lib/queryClient";
 import { useLocation } from "wouter";
 
-type TabType = "identity" | "stats" | "abilities" | "traits";
+type TabType = "identity" | "stats" | "abilities" | "traits" | "backstory";
 
 interface CharacterFormProps {
   defaultValues?: CharacterFormValues;
@@ -49,6 +50,7 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
       constitution: 10,
       abilities: [],
       traits: [],
+      backstory: "",
     },
   });
 
@@ -162,6 +164,15 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
                   >
                     <i className="fas fa-scroll mr-2"></i>Traits
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("backstory")}
+                    className={`px-4 py-3 font-medieval focus:outline-none ${
+                      activeTab === "backstory" ? "text-primary" : "text-foreground"
+                    }`}
+                  >
+                    <i className="fas fa-book mr-2"></i>Backstory
+                  </button>
                 </div>
 
                 <div className="p-4">
@@ -171,6 +182,7 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
                   {activeTab === "stats" && <StatsTab form={form} />}
                   {activeTab === "abilities" && <AbilitiesTab form={form} />}
                   {activeTab === "traits" && <TraitsTab form={form} />}
+                  {activeTab === "backstory" && <BackstoryTab form={form} />}
                 </div>
               </div>
             </div>
