@@ -43,7 +43,19 @@ The frontend follows a modular component architecture:
 - **Purpose**: Core feature for creating and managing player characters
 - **Features**: Identity profiles, stat allocation, ability/trait assignment, portrait uploads, backstory creation
 - **Implementation**: Multi-tab form interface with real-time preview
-- **AI Assistant**: Each character has an AI-powered chat interface that uses OpenAI GPT-5 to roleplay as the character, informed by their stats, abilities, traits, and backstory. Optionally can pull world data from external Replit app for enhanced context.
+- **AI Assistant**: Each character has an AI-powered chat interface that uses OpenAI to roleplay as the character. The system supports two modes:
+  - **Custom System Prompt Mode** (default): Uses OpenAI Chat Completions API with dynamically generated system prompts that include character stats, abilities, traits, and backstory
+  - **OpenAI Assistant Mode**: When configured in Settings, uses pre-configured OpenAI Assistants for more sophisticated character personalities with custom instructions and knowledge
+  - Both modes support optional world data enrichment from WORLD_DATA_API_URL environment variable
+  
+### Settings Page
+- **Purpose**: Configure application-wide settings and OpenAI Assistant assignments
+- **Features**: 
+  - **Character-Assistant Mapping**: Connect characters to specific OpenAI Assistants for enhanced AI chat experiences
+  - **Assistant Selection**: Dropdown interface showing available assistants from your OpenAI account
+  - **Flexible Configuration**: Multiple characters can share the same assistant, or each can have their own
+- **Implementation**: Server-side fetches assistants from OpenAI API, stores mappings in database
+- **Database**: `character_assistants` table with character_id → assistant_id mappings
 
 ### Abilities System
 - **Purpose**: Manage character abilities with effects and targeting
@@ -69,6 +81,7 @@ The frontend follows a modular component architecture:
 - **Abilities**: Normalized with separate effects table for complex ability design
 - **Traits**: Simple key-value pairs for character modifiers
 - **Loot System**: Junction table pattern linking rewards to loot tables with probability data
+- **Character-Assistant Mappings**: Junction table linking characters to OpenAI Assistants for AI chat configuration
 
 ### API Patterns
 - **CRUD Operations**: Standard REST endpoints for all entities
