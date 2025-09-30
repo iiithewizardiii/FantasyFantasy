@@ -401,3 +401,26 @@ export type LootTableFormValues = z.infer<typeof lootTableSchema>;
 export type LootTableReward = typeof lootTableRewards.$inferSelect;
 export type InsertLootTableReward = z.infer<typeof insertLootTableRewardSchema>;
 export type LootTableRewardFormValues = z.infer<typeof lootTableRewardSchema>;
+
+// Character-Assistant mappings table
+export const characterAssistants = pgTable("character_assistants", {
+  id: serial("id").primaryKey(),
+  characterId: integer("character_id").references(() => characters.id, {
+    onDelete: 'cascade'
+  }).notNull().unique(),
+  assistantId: text("assistant_id").notNull(), // OpenAI Assistant ID
+});
+
+export const insertCharacterAssistantSchema = createInsertSchema(characterAssistants).omit({
+  id: true,
+});
+
+export const characterAssistantSchema = z.object({
+  id: z.number().optional(),
+  characterId: z.number(),
+  assistantId: z.string(),
+});
+
+export type CharacterAssistant = typeof characterAssistants.$inferSelect;
+export type InsertCharacterAssistant = z.infer<typeof insertCharacterAssistantSchema>;
+export type CharacterAssistantFormValues = z.infer<typeof characterAssistantSchema>;

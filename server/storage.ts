@@ -9,7 +9,8 @@ import {
   npcTraits, type NpcTrait, type InsertNpcTrait,
   rewards, type Reward, type InsertReward,
   lootTables, type LootTable, type InsertLootTable,
-  lootTableRewards, type LootTableReward, type InsertLootTableReward
+  lootTableRewards, type LootTableReward, type InsertLootTableReward,
+  characterAssistants, type CharacterAssistant, type InsertCharacterAssistant
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -96,6 +97,11 @@ export interface IStorage {
   addRewardToLootTable(data: InsertLootTableReward): Promise<LootTableReward>;
   updateLootTableReward(id: number, data: Partial<InsertLootTableReward>): Promise<LootTableReward | undefined>;
   removeRewardFromLootTable(id: number): Promise<boolean>;
+  
+  // Character-Assistant methods
+  getCharacterAssistants(): Promise<CharacterAssistant[]>;
+  getCharacterAssistant(characterId: number): Promise<CharacterAssistant | undefined>;
+  setCharacterAssistant(characterId: number, assistantId: string | null): Promise<CharacterAssistant | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -978,6 +984,49 @@ export class DatabaseStorage implements IStorage {
       .returning({ id: lootTableRewards.id });
     
     return result.length > 0;
+  }
+
+  // Character-Assistant methods
+  async getCharacterAssistants(): Promise<CharacterAssistant[]> {
+    return await db.select().from(characterAssistants);
+  }
+
+  async getCharacterAssistant(characterId: number): Promise<CharacterAssistant | undefined> {
+    const [mapping] = await db
+      .select()
+      .from(characterAssistants)
+      .where(eq(characterAssistants.characterId, characterId));
+    return mapping;
+  }
+
+  async setCharacterAssistant(characterId: number, assistantId: string | null): Promise<CharacterAssistant | undefined> {
+    if (assistantId === null) {
+      // Remove the mapping
+      await db
+        .delete(characterAssistants)
+        .where(eq(characterAssistants.characterId, characterId));
+      return undefined;
+    }
+
+    // Check if mapping exists
+    const existing = await this.getCharacterAssistant(characterId);
+    
+    if (existing) {
+      // Update existing mapping
+      const [updated] = await db
+        .update(characterAssistants)
+        .set({ assistantId })
+        .where(eq(characterAssistants.characterId, characterId))
+        .returning();
+      return updated;
+    } else {
+      // Create new mapping
+      const [created] = await db
+        .insert(characterAssistants)
+        .values({ characterId, assistantId })
+        .returning();
+      return created;
+    }
   }
 }
 

@@ -185,6 +185,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Character not found" });
       }
 
+      // Check if character has an OpenAI Assistant assigned
+      const assistantMapping = await storage.getCharacterAssistant(id);
+
       // Validate and sanitize conversation history
       let validatedHistory: any[] = [];
       if (conversationHistory && Array.isArray(conversationHistory)) {
@@ -273,14 +276,6 @@ Roleplay as this character. Stay in character, respond based on your personality
       res.setHeader('Connection', 'keep-alive');
       res.setHeader('X-Accel-Buffering', 'no'); // Disable buffering for nginx
 
-      // Build messages array with validated conversation history
-      const messages: any[] = [
-        { role: "system", content: systemPrompt }
-      ];
-
-      messages.push(...validatedHistory);
-      messages.push({ role: "user", content: message });
-
       // Flush headers immediately
       res.flushHeaders();
 
@@ -291,19 +286,85 @@ Roleplay as this character. Stay in character, respond based on your personality
       });
 
       try {
-        // Stream the response
-        const stream = await openai.chat.completions.create({
-          model: AI_MODEL,
-          messages,
-          stream: true,
-        });
-
-        for await (const chunk of stream) {
-          if (aborted) break;
+        if (assistantMapping && assistantMapping.assistantId) {
+          // Use OpenAI Assistant API
+          let thread;
+          let runCompleted = false;
           
-          const content = chunk.choices[0]?.delta?.content || '';
-          if (content) {
-            res.write(`data: ${JSON.stringify({ content })}\n\n`);
+          try {
+            // Create a thread with the character context
+            thread = await openai.beta.threads.create({
+              messages: [
+                {
+                  role: "user",
+                  content: `Character Context:\n${systemPrompt}\n\nConversation History:\n${validatedHistory.map(m => `${m.role}: ${m.content}`).join('\n')}\n\nCurrent Message: ${message}`
+                }
+              ]
+            });
+
+            // Stream the assistant response
+            const stream = await openai.beta.threads.runs.stream(thread.id, {
+              assistant_id: assistantMapping.assistantId
+            });
+
+            for await (const event of stream) {
+              if (aborted) break;
+
+              if (event.event === 'thread.message.delta') {
+                const delta = event.data.delta.content?.[0];
+                if (delta?.type === 'text' && delta.text?.value) {
+                  res.write(`data: ${JSON.stringify({ content: delta.text.value })}\n\n`);
+                }
+              } else if (event.event === 'thread.run.completed') {
+                runCompleted = true;
+              } else if (event.event === 'thread.run.failed' || event.event === 'thread.run.cancelled') {
+                throw new Error(`Assistant run ${event.event}`);
+              }
+            }
+
+            // Only delete thread if run completed successfully
+            if (runCompleted && thread) {
+              try {
+                await openai.beta.threads.del(thread.id);
+              } catch (deleteError) {
+                console.error("Error deleting thread (non-critical):", deleteError);
+              }
+            }
+          } catch (assistantError) {
+            console.error("Error in assistant streaming:", assistantError);
+            
+            // Try to clean up thread on error
+            if (thread?.id && !runCompleted) {
+              try {
+                await openai.beta.threads.del(thread.id);
+              } catch (deleteError) {
+                console.error("Error deleting thread after error (non-critical):", deleteError);
+              }
+            }
+            throw assistantError;
+          }
+        } else {
+          // Use standard Chat Completions API with custom system prompt
+          const messages: any[] = [
+            { role: "system", content: systemPrompt }
+          ];
+
+          messages.push(...validatedHistory);
+          messages.push({ role: "user", content: message });
+
+          const stream = await openai.chat.completions.create({
+            model: AI_MODEL,
+            messages,
+            stream: true,
+          });
+
+          for await (const chunk of stream) {
+            if (aborted) break;
+            
+            const content = chunk.choices[0]?.delta?.content || '';
+            if (content) {
+              res.write(`data: ${JSON.stringify({ content })}\n\n`);
+            }
           }
         }
 
@@ -1391,6 +1452,77 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error removing reward from loot table:", error);
       res.status(500).json({ message: "Failed to remove reward from loot table" });
+    }
+  });
+
+  // =============================================================================
+  // OPENAI ASSISTANTS ROUTES
+  // =============================================================================
+
+  // Get all available OpenAI Assistants
+  app.get("/api/openai/assistants", async (_req, res) => {
+    try {
+      const assistants = await openai.beta.assistants.list();
+      res.json(assistants.data);
+    } catch (error) {
+      console.error("Error fetching OpenAI assistants:", error);
+      res.status(500).json({ message: "Failed to fetch OpenAI assistants" });
+    }
+  });
+
+  // =============================================================================
+  // CHARACTER-ASSISTANT MAPPING ROUTES
+  // =============================================================================
+
+  // Get all character-assistant mappings
+  app.get("/api/character-assistants", async (_req, res) => {
+    try {
+      const mappings = await storage.getCharacterAssistants();
+      res.json(mappings);
+    } catch (error) {
+      console.error("Error fetching character-assistant mappings:", error);
+      res.status(500).json({ message: "Failed to fetch character-assistant mappings" });
+    }
+  });
+
+  // Get character-assistant mapping for a specific character
+  app.get("/api/character-assistants/:characterId", async (req, res) => {
+    try {
+      const characterId = parseInt(req.params.characterId);
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const mapping = await storage.getCharacterAssistant(characterId);
+      if (!mapping) {
+        return res.status(404).json({ message: "No assistant mapping found for this character" });
+      }
+
+      res.json(mapping);
+    } catch (error) {
+      console.error("Error fetching character-assistant mapping:", error);
+      res.status(500).json({ message: "Failed to fetch character-assistant mapping" });
+    }
+  });
+
+  // Set or update character-assistant mapping
+  app.post("/api/character-assistants", async (req, res) => {
+    try {
+      const { characterId, assistantId } = req.body;
+      
+      if (!characterId || typeof characterId !== 'number') {
+        return res.status(400).json({ message: "Valid character ID is required" });
+      }
+
+      if (assistantId !== null && typeof assistantId !== 'string') {
+        return res.status(400).json({ message: "Assistant ID must be a string or null" });
+      }
+
+      const mapping = await storage.setCharacterAssistant(characterId, assistantId);
+      res.json(mapping || { characterId, assistantId: null });
+    } catch (error) {
+      console.error("Error setting character-assistant mapping:", error);
+      res.status(500).json({ message: "Failed to set character-assistant mapping" });
     }
   });
 

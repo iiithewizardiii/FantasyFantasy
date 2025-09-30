@@ -70,9 +70,9 @@ export function Layout({ children }: LayoutProps) {
                 </a>
               </li>
               <li>
-                <a href="#" className="text-foreground hover:text-secondary transition">
+                <Link href="/settings" className={`text-foreground hover:text-secondary transition ${location.startsWith('/settings') ? 'text-primary font-bold' : ''}`}>
                   Settings
-                </a>
+                </Link>
               </li>
             </ul>
           </nav>
