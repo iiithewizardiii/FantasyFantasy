@@ -18,6 +18,7 @@ import {
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
+import { openai, AI_MODEL } from "./openai";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Character routes
@@ -158,6 +159,172 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error searching characters:", error);
       res.status(500).json({ message: "Failed to search characters" });
+    }
+  });
+
+  // Character AI Chat endpoint with streaming
+  app.post("/api/characters/:id/chat", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const { message, conversationHistory } = req.body;
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      // Limit message length
+      if (message.length > 2000) {
+        return res.status(400).json({ message: "Message too long (max 2000 characters)" });
+      }
+
+      const character = await storage.getCharacter(id);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Validate and sanitize conversation history
+      let validatedHistory: any[] = [];
+      if (conversationHistory && Array.isArray(conversationHistory)) {
+        // Limit history length to prevent token overflow
+        const recentHistory = conversationHistory.slice(-10);
+        
+        // Validate each message
+        validatedHistory = recentHistory
+          .filter(msg => {
+            // Only allow user and assistant roles
+            if (!msg || typeof msg !== 'object') return false;
+            if (msg.role !== 'user' && msg.role !== 'assistant') return false;
+            if (typeof msg.content !== 'string') return false;
+            if (msg.content.length > 2000) return false;
+            return true;
+          })
+          .map(msg => ({
+            role: msg.role,
+            content: msg.content
+          }));
+      }
+
+      // Fetch abilities and traits details by ID
+      const abilities = await storage.getAbilities();
+      const traits = await storage.getTraits();
+      
+      const characterAbilities = abilities.filter(a => {
+        if (!character.abilities || !Array.isArray(character.abilities)) return false;
+        // abilities are stored as string IDs
+        return character.abilities.includes(String(a.id));
+      });
+      
+      const characterTraits = traits.filter(t => {
+        if (!character.traits || !Array.isArray(character.traits)) return false;
+        // traits are stored as string IDs
+        return character.traits.includes(String(t.id));
+      });
+
+      // Fetch world data if URL is configured
+      let worldContext = "";
+      if (process.env.WORLD_DATA_API_URL) {
+        try {
+          const worldResponse = await fetch(process.env.WORLD_DATA_API_URL);
+          if (worldResponse.ok) {
+            const worldData = await worldResponse.json();
+            worldContext = `\n\nWorld Lore:\n${JSON.stringify(worldData, null, 2)}`;
+          }
+        } catch (error) {
+          console.log("Could not fetch world data:", error);
+        }
+      }
+
+      // Build character context for AI
+      const systemPrompt = `You are ${character.name}, a ${character.race} ${character.class} from ${character.faction}.
+
+Character Details:
+- Age: ${character.age || "Unknown"}
+- Sex: ${character.sex}
+- Level: ${character.level}
+- HP: ${character.currentHp}/${character.maxHp}
+
+Stats:
+- Strength: ${character.strength}
+- Intelligence: ${character.intelligence}
+- Awareness: ${character.awareness}
+- Speed: ${character.speed}
+- Charisma: ${character.charisma}
+- Accuracy: ${character.accuracy}
+- X-Factor: ${character.xFactor}
+- Constitution: ${character.constitution}
+
+Abilities:
+${characterAbilities.map(a => `- ${a.name}: ${a.description}`).join('\n')}
+
+Traits:
+${characterTraits.map(t => `- ${t.name}: ${t.description}`).join('\n')}
+
+Backstory:
+${character.backstory || "No backstory provided yet."}${worldContext}
+
+Roleplay as this character. Stay in character, respond based on your personality, backstory, and capabilities. Be engaging and authentic to who you are.`;
+
+      // Set up SSE headers for streaming
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no'); // Disable buffering for nginx
+
+      // Build messages array with validated conversation history
+      const messages: any[] = [
+        { role: "system", content: systemPrompt }
+      ];
+
+      messages.push(...validatedHistory);
+      messages.push({ role: "user", content: message });
+
+      // Flush headers immediately
+      res.flushHeaders();
+
+      // Handle client disconnect
+      let aborted = false;
+      req.on('close', () => {
+        aborted = true;
+      });
+
+      try {
+        // Stream the response
+        const stream = await openai.chat.completions.create({
+          model: AI_MODEL,
+          messages,
+          stream: true,
+        });
+
+        for await (const chunk of stream) {
+          if (aborted) break;
+          
+          const content = chunk.choices[0]?.delta?.content || '';
+          if (content) {
+            res.write(`data: ${JSON.stringify({ content })}\n\n`);
+          }
+        }
+
+        if (!aborted) {
+          res.write('data: [DONE]\n\n');
+        }
+      } catch (streamError) {
+        console.error("Error during streaming:", streamError);
+        if (!aborted) {
+          res.write(`data: ${JSON.stringify({ error: "Stream error occurred" })}\n\n`);
+        }
+      }
+      
+      res.end();
+    } catch (error) {
+      console.error("Error in character chat:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to process chat" });
+      } else {
+        res.end();
+      }
     }
   });
 
@@ -797,7 +964,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     // Get character's abilities
     const abilities = await Promise.all(
-      character.abilities.map(async (abilityId: string) => {
+      (character.abilities as string[]).map(async (abilityId: string) => {
         const ability = await storage.getAbilityWithEffects(parseInt(abilityId));
         return ability;
       })
