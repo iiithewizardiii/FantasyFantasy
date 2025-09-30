@@ -210,21 +210,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }));
       }
 
-      // Fetch abilities and traits details by ID
-      const abilities = await storage.getAbilities();
-      const traits = await storage.getTraits();
+      // Fetch abilities and traits details by ID - optimized to query only needed IDs
+      const abilityIds = (Array.isArray(character.abilities) ? character.abilities : [])
+        .map((id: any) => parseInt(String(id)))
+        .filter((id: number) => !isNaN(id));
       
-      const characterAbilities = abilities.filter(a => {
-        if (!character.abilities || !Array.isArray(character.abilities)) return false;
-        // abilities are stored as string IDs
-        return character.abilities.includes(String(a.id));
-      });
+      const traitIds = (Array.isArray(character.traits) ? character.traits : [])
+        .map((id: any) => parseInt(String(id)))
+        .filter((id: number) => !isNaN(id));
       
-      const characterTraits = traits.filter(t => {
-        if (!character.traits || !Array.isArray(character.traits)) return false;
-        // traits are stored as string IDs
-        return character.traits.includes(String(t.id));
-      });
+      const characterAbilities = await storage.getAbilitiesByIds(abilityIds);
+      const characterTraits = await storage.getTraitsByIds(traitIds);
 
       // Fetch world data if URL is configured
       let worldContext = "";

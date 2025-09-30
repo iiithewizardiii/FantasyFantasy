@@ -42,6 +42,7 @@ export interface IStorage {
   // Ability methods
   getAbilities(): Promise<Ability[]>;
   getAbility(id: number): Promise<Ability | undefined>;
+  getAbilitiesByIds(ids: number[]): Promise<Ability[]>;
   getAbilityWithEffects(id: number): Promise<{ ability: Ability, effects: AbilityEffect[] } | undefined>;
   createAbility(ability: InsertAbility): Promise<Ability>;
   updateAbility(id: number, ability: Partial<InsertAbility>): Promise<Ability | undefined>;
@@ -58,6 +59,7 @@ export interface IStorage {
   // Trait methods
   getTraits(): Promise<Trait[]>;
   getTrait(id: number): Promise<Trait | undefined>;
+  getTraitsByIds(ids: number[]): Promise<Trait[]>;
   createTrait(trait: InsertTrait): Promise<Trait>;
   updateTrait(id: number, trait: Partial<InsertTrait>): Promise<Trait | undefined>;
   deleteTrait(id: number): Promise<boolean>;
@@ -481,6 +483,14 @@ export class DatabaseStorage implements IStorage {
       .where(eq(abilities.id, id));
     return ability;
   }
+
+  async getAbilitiesByIds(ids: number[]): Promise<Ability[]> {
+    if (ids.length === 0) return [];
+    return await db
+      .select()
+      .from(abilities)
+      .where(inArray(abilities.id, ids));
+  }
   
   async getAbilityWithEffects(id: number): Promise<{ ability: Ability, effects: AbilityEffect[] } | undefined> {
     const ability = await this.getAbility(id);
@@ -608,6 +618,14 @@ export class DatabaseStorage implements IStorage {
       .from(traits)
       .where(eq(traits.id, id));
     return trait;
+  }
+
+  async getTraitsByIds(ids: number[]): Promise<Trait[]> {
+    if (ids.length === 0) return [];
+    return await db
+      .select()
+      .from(traits)
+      .where(inArray(traits.id, ids));
   }
 
   async createTrait(trait: InsertTrait): Promise<Trait> {
