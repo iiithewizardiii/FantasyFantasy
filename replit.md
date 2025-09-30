@@ -8,6 +8,12 @@ Fantasy Fantasy is a comprehensive web-based character creator and content manag
 
 Preferred communication style: Simple, everyday language.
 
+## Environment Variables
+
+- **DATABASE_URL**: PostgreSQL connection string for the main Fantasy Fantasy database
+- **OPENAI_API_KEY**: OpenAI API key for AI Assistant feature
+- **WORLD_DATA_API_URL** (optional): URL to external Replit app API that provides world/lore data for AI context enrichment
+
 ## System Architecture
 
 ### Frontend Architecture
@@ -35,8 +41,9 @@ The frontend follows a modular component architecture:
 
 ### Character Management System
 - **Purpose**: Core feature for creating and managing player characters
-- **Features**: Identity profiles, stat allocation, ability/trait assignment, portrait uploads
+- **Features**: Identity profiles, stat allocation, ability/trait assignment, portrait uploads, backstory creation
 - **Implementation**: Multi-tab form interface with real-time preview
+- **AI Assistant**: Each character has an AI-powered chat interface that uses OpenAI GPT-5 to roleplay as the character, informed by their stats, abilities, traits, and backstory. Optionally can pull world data from external Replit app for enhanced context.
 
 ### Abilities System
 - **Purpose**: Manage character abilities with effects and targeting
