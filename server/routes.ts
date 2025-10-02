@@ -14,7 +14,8 @@ import {
   traitSchema,
   insertRewardSchema,
   insertLootTableSchema,
-  insertLootTableRewardSchema
+  insertLootTableRewardSchema,
+  insertFactionSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -716,6 +717,113 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error searching traits:", error);
       res.status(500).json({ message: "Failed to search traits" });
+    }
+  });
+
+  // Faction routes
+  
+  // Get all factions
+  app.get("/api/factions", async (_req: Request, res: Response) => {
+    try {
+      const factions = await storage.getFactions();
+      res.json(factions);
+    } catch (error) {
+      console.error("Error fetching factions:", error);
+      res.status(500).json({ message: "Failed to fetch factions" });
+    }
+  });
+
+  // Get faction by ID
+  app.get("/api/factions/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid faction ID" });
+      }
+
+      const faction = await storage.getFaction(id);
+      if (!faction) {
+        return res.status(404).json({ message: "Faction not found" });
+      }
+
+      res.json(faction);
+    } catch (error) {
+      console.error("Error fetching faction:", error);
+      res.status(500).json({ message: "Failed to fetch faction" });
+    }
+  });
+
+  // Create new faction
+  app.post("/api/factions", async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertFactionSchema.parse(req.body);
+      const faction = await storage.createFaction(validatedData);
+      res.status(201).json(faction);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating faction:", error);
+      res.status(500).json({ message: "Failed to create faction" });
+    }
+  });
+
+  // Update faction
+  app.patch("/api/factions/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid faction ID" });
+      }
+
+      const updates = req.body;
+      const faction = await storage.updateFaction(id, updates);
+
+      if (!faction) {
+        return res.status(404).json({ message: "Faction not found" });
+      }
+
+      res.json(faction);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating faction:", error);
+      res.status(500).json({ message: "Failed to update faction" });
+    }
+  });
+
+  // Delete faction
+  app.delete("/api/factions/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid faction ID" });
+      }
+
+      const success = await storage.deleteFaction(id);
+      if (!success) {
+        return res.status(404).json({ message: "Faction not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting faction:", error);
+      res.status(500).json({ message: "Failed to delete faction" });
+    }
+  });
+
+  // Search factions
+  app.get("/api/factions/search/:query", async (req: Request, res: Response) => {
+    try {
+      const query = req.params.query || "";
+      const factions = await storage.searchFactions(query);
+      res.json(factions);
+    } catch (error) {
+      console.error("Error searching factions:", error);
+      res.status(500).json({ message: "Failed to search factions" });
     }
   });
 

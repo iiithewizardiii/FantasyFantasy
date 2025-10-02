@@ -10,7 +10,8 @@ import {
   rewards, type Reward, type InsertReward,
   lootTables, type LootTable, type InsertLootTable,
   lootTableRewards, type LootTableReward, type InsertLootTableReward,
-  characterAssistants, type CharacterAssistant, type InsertCharacterAssistant
+  characterAssistants, type CharacterAssistant, type InsertCharacterAssistant,
+  factions, type Faction, type InsertFaction
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -104,6 +105,14 @@ export interface IStorage {
   getCharacterAssistants(): Promise<CharacterAssistant[]>;
   getCharacterAssistant(characterId: number): Promise<CharacterAssistant | undefined>;
   setCharacterAssistant(characterId: number, assistantId: string | null): Promise<CharacterAssistant | undefined>;
+  
+  // Faction methods
+  getFactions(): Promise<Faction[]>;
+  getFaction(id: number): Promise<Faction | undefined>;
+  createFaction(faction: InsertFaction): Promise<Faction>;
+  updateFaction(id: number, faction: Partial<InsertFaction>): Promise<Faction | undefined>;
+  deleteFaction(id: number): Promise<boolean>;
+  searchFactions(query: string): Promise<Faction[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1002,6 +1011,64 @@ export class DatabaseStorage implements IStorage {
       .returning({ id: lootTableRewards.id });
     
     return result.length > 0;
+  }
+
+  // Faction methods
+  async getFactions(): Promise<Faction[]> {
+    return await db.select().from(factions);
+  }
+
+  async getFaction(id: number): Promise<Faction | undefined> {
+    const [faction] = await db
+      .select()
+      .from(factions)
+      .where(eq(factions.id, id));
+    return faction;
+  }
+
+  async createFaction(faction: InsertFaction): Promise<Faction> {
+    const [newFaction] = await db
+      .insert(factions)
+      .values(faction)
+      .returning();
+    return newFaction;
+  }
+
+  async updateFaction(id: number, factionUpdate: Partial<InsertFaction>): Promise<Faction | undefined> {
+    const [updatedFaction] = await db
+      .update(factions)
+      .set(factionUpdate)
+      .where(eq(factions.id, id))
+      .returning();
+    
+    return updatedFaction;
+  }
+
+  async deleteFaction(id: number): Promise<boolean> {
+    const result = await db
+      .delete(factions)
+      .where(eq(factions.id, id))
+      .returning({ id: factions.id });
+    
+    return result.length > 0;
+  }
+
+  async searchFactions(query: string): Promise<Faction[]> {
+    if (!query) {
+      return await this.getFactions();
+    }
+    
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    return await db
+      .select()
+      .from(factions)
+      .where(
+        or(
+          like(sql`lower(${factions.name})`, searchPattern),
+          like(sql`lower(${factions.description})`, searchPattern)
+        )
+      );
   }
 
   // Character-Assistant methods

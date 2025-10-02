@@ -424,3 +424,24 @@ export const characterAssistantSchema = z.object({
 export type CharacterAssistant = typeof characterAssistants.$inferSelect;
 export type InsertCharacterAssistant = z.infer<typeof insertCharacterAssistantSchema>;
 export type CharacterAssistantFormValues = z.infer<typeof characterAssistantSchema>;
+
+// Factions table
+export const factions = pgTable("factions", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 50 }).notNull(),
+  description: varchar("description", { length: 200 }).notNull(),
+});
+
+export const insertFactionSchema = createInsertSchema(factions).omit({
+  id: true,
+});
+
+export const factionSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(50),
+  description: z.string().max(200),
+});
+
+export type Faction = typeof factions.$inferSelect;
+export type InsertFaction = z.infer<typeof insertFactionSchema>;
+export type FactionFormValues = z.infer<typeof factionSchema>;

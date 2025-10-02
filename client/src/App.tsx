@@ -12,6 +12,8 @@ import AbilitiesPage from "@/pages/abilities";
 import AbilityEditorPage from "@/pages/ability-editor";
 import TraitsPage from "@/pages/traits";
 import TraitEditorPage from "@/pages/trait-editor";
+import FactionsPage from "@/pages/factions";
+import FactionEditorPage from "@/pages/faction-editor";
 import BreedingPage from "@/pages/breeding";
 import NpcsPage from "@/pages/npcs";
 import NpcEditorPage from "@/pages/npc-editor";
@@ -36,6 +38,9 @@ function Router() {
         <Route path="/traits" component={TraitsPage} />
         <Route path="/traits/new" component={TraitEditorPage} />
         <Route path="/traits/:id" component={TraitEditorPage} />
+        <Route path="/factions" component={FactionsPage} />
+        <Route path="/factions/new" component={FactionEditorPage} />
+        <Route path="/factions/:id" component={FactionEditorPage} />
         <Route path="/breeding" component={BreedingPage} />
         <Route path="/npcs" component={NpcsPage} />
         <Route path="/npc-editor" component={NpcEditorPage} />
