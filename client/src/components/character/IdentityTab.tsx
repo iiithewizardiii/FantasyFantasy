@@ -1,5 +1,5 @@
 import { UseFormReturn } from "react-hook-form";
-import { CharacterFormValues } from "@shared/schema";
+import { CharacterFormValues, type Faction } from "@shared/schema";
 import { 
   FormField, 
   FormItem, 
@@ -9,8 +9,9 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CLASSES, FACTIONS, RACES } from "@/lib/constants";
+import { CLASSES, RACES } from "@/lib/constants";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 interface IdentityTabProps {
   form: UseFormReturn<CharacterFormValues>;
@@ -20,6 +21,10 @@ interface IdentityTabProps {
 
 export function IdentityTab({ form, portraitPreview, setPortraitPreview }: IdentityTabProps) {
   const [nameChars, setNameChars] = useState(form.getValues("name")?.length || 0);
+
+  const { data: factions = [] } = useQuery<Faction[]>({
+    queryKey: ["/api/factions"],
+  });
 
   const handlePortraitChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -203,9 +208,9 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
                 </SelectTrigger>
               </FormControl>
               <SelectContent>
-                {FACTIONS.map((faction) => (
-                  <SelectItem key={faction.value} value={faction.value}>
-                    {faction.label}
+                {factions.map((faction) => (
+                  <SelectItem key={faction.id} value={faction.name}>
+                    {faction.name}
                   </SelectItem>
                 ))}
               </SelectContent>

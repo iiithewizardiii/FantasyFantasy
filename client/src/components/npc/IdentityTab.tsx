@@ -9,8 +9,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { RACES, CLASSES, FACTIONS } from "@/lib/constants";
-import { NpcFormValues } from "@shared/schema";
+import { RACES, CLASSES } from "@/lib/constants";
+import { NpcFormValues, type Faction } from "@shared/schema";
+import { useQuery } from "@tanstack/react-query";
 
 interface IdentityTabProps {
   formValues: any;
@@ -20,10 +21,13 @@ interface IdentityTabProps {
 export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) {
   const [portrait, setPortrait] = useState<string>(formValues.portrait || "");
   
+  const { data: factions = [] } = useQuery<Faction[]>({
+    queryKey: ["/api/factions"],
+  });
+  
   // These need to be strings not objects
   const raceOptions = RACES.map(race => race.value);
   const classOptions = CLASSES.map(cls => cls.value);
-  const factionOptions = FACTIONS.map(faction => faction.value);
 
   // Handle portrait upload
   const handlePortraitChange = (e: FormEvent<HTMLInputElement>) => {
@@ -136,9 +140,9 @@ export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) 
                   <SelectValue placeholder="Select faction" />
                 </SelectTrigger>
                 <SelectContent>
-                  {factionOptions.map((faction) => (
-                    <SelectItem key={faction} value={faction}>
-                      {faction}
+                  {factions.map((faction) => (
+                    <SelectItem key={faction.id} value={faction.name}>
+                      {faction.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
