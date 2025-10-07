@@ -1,5 +1,12 @@
 import { Link, useLocation } from "wouter";
 import { ReactNode } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ChevronDown } from "lucide-react";
 
 interface LayoutProps {
   children: ReactNode;
@@ -25,19 +32,28 @@ export function Layout({ children }: LayoutProps) {
                 </Link>
               </li>
               <li>
-                <Link href="/characters" className={`text-foreground hover:text-secondary transition ${location.startsWith('/characters') ? 'text-primary font-bold' : ''}`}>
-                  Characters
-                </Link>
-              </li>
-              <li>
-                <Link href="/abilities" className={`text-foreground hover:text-secondary transition ${location.startsWith('/abilities') ? 'text-primary font-bold' : ''}`}>
-                  Abilities
-                </Link>
-              </li>
-              <li>
-                <Link href="/traits" className={`text-foreground hover:text-secondary transition ${location.startsWith('/traits') ? 'text-primary font-bold' : ''}`}>
-                  Traits
-                </Link>
+                <DropdownMenu>
+                  <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters') || location.startsWith('/abilities') || location.startsWith('/traits') ? 'text-primary font-bold' : ''}`}>
+                    Characters <ChevronDown className="h-4 w-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem asChild>
+                      <Link href="/characters" className="w-full cursor-pointer">
+                        Characters
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/abilities" className="w-full cursor-pointer">
+                        Abilities
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/traits" className="w-full cursor-pointer">
+                        Traits
+                      </Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </li>
               <li>
                 <Link href="/factions" className={`text-foreground hover:text-secondary transition ${location.startsWith('/factions') ? 'text-primary font-bold' : ''}`} data-testid="link-factions">
