@@ -48,7 +48,10 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
       <div className="col-span-1 md:col-span-2 flex flex-col md:flex-row gap-6">
         {/* Portrait Upload */}
         <div className="flex flex-col items-center space-y-3">
-          <div className="w-40 h-40 rounded-lg overflow-hidden fantasy-border relative">
+          <div 
+            className="w-40 h-40 rounded-lg overflow-hidden fantasy-border relative cursor-pointer"
+            onClick={() => document.getElementById('portrait-upload')?.click()}
+          >
             <img 
               className="w-full h-full object-cover" 
               src={portraitPreview || "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=400&q=80"} 
