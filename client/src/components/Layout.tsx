@@ -33,7 +33,7 @@ export function Layout({ children }: LayoutProps) {
               </li>
               <li>
                 <DropdownMenu>
-                  <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters') || location.startsWith('/abilities') || location.startsWith('/traits') ? 'text-primary font-bold' : ''}`}>
+                  <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters') || location.startsWith('/abilities') || location.startsWith('/traits') || location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
                     Characters <ChevronDown className="h-4 w-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
@@ -52,6 +52,11 @@ export function Layout({ children }: LayoutProps) {
                         Traits
                       </Link>
                     </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/npcs" className="w-full cursor-pointer">
+                        NPCs
+                      </Link>
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </li>
@@ -63,11 +68,6 @@ export function Layout({ children }: LayoutProps) {
               <li>
                 <Link href="/breeding" className={`text-foreground hover:text-secondary transition ${location.startsWith('/breeding') ? 'text-primary font-bold' : ''}`}>
                   Breeding
-                </Link>
-              </li>
-              <li>
-                <Link href="/npcs" className={`text-foreground hover:text-secondary transition ${location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
-                  NPCs
                 </Link>
               </li>
               <li>
