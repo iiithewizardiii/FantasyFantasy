@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CLASSES, RACES } from "@/lib/constants";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ImageSelector } from "@/components/ImageSelector";
 
 interface IdentityTabProps {
   form: UseFormReturn<CharacterFormValues>;
@@ -26,17 +27,9 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
     queryKey: ["/api/factions"],
   });
 
-  const handlePortraitChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result as string;
-        setPortraitPreview(result);
-        form.setValue("portrait", result);
-      };
-      reader.readAsDataURL(file);
-    }
+  const handlePortraitChange = (imageData: string) => {
+    setPortraitPreview(imageData);
+    form.setValue("portrait", imageData);
   };
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -47,32 +40,12 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       <div className="col-span-1 md:col-span-2 flex flex-col md:flex-row gap-6">
         {/* Portrait Upload */}
-        <div className="flex flex-col items-center space-y-3">
-          <div 
-            className="w-40 h-40 rounded-lg overflow-hidden fantasy-border relative cursor-pointer"
-            onClick={() => document.getElementById('portrait-upload')?.click()}
-          >
-            <img 
-              className="w-full h-full object-cover" 
-              src={portraitPreview || "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=400&h=400&q=80"} 
-              alt="Character portrait" 
-            />
-            <div className="absolute inset-0 bg-background/50 flex items-center justify-center opacity-0 hover:opacity-100 transition">
-              <span className="text-sm text-foreground font-ui">Click to change</span>
-            </div>
-          </div>
-          <label 
-            htmlFor="portrait-upload" 
-            className="px-3 py-1.5 bg-background border border-secondary text-secondary rounded text-sm hover:bg-secondary/10 transition cursor-pointer font-ui"
-          >
-            <i className="fas fa-upload mr-1"></i> Upload Portrait
-          </label>
-          <input 
-            id="portrait-upload" 
-            type="file" 
-            accept="image/*" 
-            className="hidden" 
+        <div className="flex-shrink-0">
+          <ImageSelector
+            value={portraitPreview || ""}
             onChange={handlePortraitChange}
+            category="Character"
+            label="Character Portrait"
           />
         </div>
 
