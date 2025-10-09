@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import {
 import { RACES, CLASSES } from "@/lib/constants";
 import { NpcFormValues, type Faction } from "@shared/schema";
 import { useQuery } from "@tanstack/react-query";
+import { ImageSelector } from "@/components/ImageSelector";
 
 interface IdentityTabProps {
   formValues: any;
@@ -29,18 +30,10 @@ export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) 
   const raceOptions = RACES.map(race => race.value);
   const classOptions = CLASSES.map(cls => cls.value);
 
-  // Handle portrait upload
-  const handlePortraitChange = (e: FormEvent<HTMLInputElement>) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const portraitBase64 = reader.result as string;
-        setPortrait(portraitBase64);
-        updateFormValues({ portrait: portraitBase64 });
-      };
-      reader.readAsDataURL(file);
-    }
+  // Handle portrait change from ImageSelector
+  const handlePortraitChange = (imageData: string) => {
+    setPortrait(imageData);
+    updateFormValues({ portrait: imageData });
   };
 
   return (
@@ -150,33 +143,12 @@ export function IdentityTab({ formValues, updateFormValues }: IdentityTabProps) 
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="portrait">Portrait</Label>
-              <div className="flex items-center gap-4">
-                <div className="flex-shrink-0 h-24 w-24 rounded-md overflow-hidden bg-muted flex items-center justify-center">
-                  {portrait ? (
-                    <img
-                      src={portrait}
-                      alt="Character portrait"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-muted-foreground text-xs text-center px-2">
-                      No image selected
-                    </span>
-                  )}
-                </div>
-                <div className="flex-1">
-                  <Input
-                    id="portrait"
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePortraitChange}
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Upload a portrait for your NPC
-                  </p>
-                </div>
-              </div>
+              <ImageSelector
+                value={portrait}
+                onChange={handlePortraitChange}
+                category="NPC"
+                label="NPC Portrait"
+              />
             </div>
           </div>
         </div>
