@@ -1,0 +1,420 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { useState, useRef } from "react";
+import { PlusCircle, Search, Trash2, Upload } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Image } from "@shared/schema";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+
+const IMAGE_CATEGORIES = [
+  "Character",
+  "NPC",
+  "Item",
+  "Location",
+  "Faction",
+  "Other"
+];
+
+export default function ImagesPage() {
+  const [, navigate] = useLocation();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const { toast } = useToast();
+
+  // New image dialog state
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [newImageName, setNewImageName] = useState("");
+  const [newImageDescription, setNewImageDescription] = useState("");
+  const [newImageCategory, setNewImageCategory] = useState("");
+  const [newImageData, setNewImageData] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Query all images
+  const {
+    data: images = [],
+    isLoading,
+    isError,
+    error,
+  } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
+    staleTime: 1000 * 60, // 1 minute
+  });
+
+  // Create image mutation
+  const createImageMutation = useMutation({
+    mutationFn: async (imageData: {
+      name: string;
+      description: string;
+      category: string;
+      imageData: string;
+    }) => {
+      return await apiRequest("POST", "/api/images", imageData);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      toast({
+        title: "Image uploaded",
+        description: "Image has been added successfully.",
+      });
+      // Reset form
+      setNewImageName("");
+      setNewImageDescription("");
+      setNewImageCategory("");
+      setNewImageData("");
+      setIsDialogOpen(false);
+    },
+    onError: (error) => {
+      console.error("Failed to upload image:", error);
+      toast({
+        title: "Error",
+        description: "Failed to upload image. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Handle file selection
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Invalid file",
+        description: "Please select an image file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Convert to base64
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64 = e.target?.result as string;
+      setNewImageData(base64);
+      
+      // Auto-fill name from filename if empty
+      if (!newImageName && file.name) {
+        const nameWithoutExt = file.name.replace(/\.[^/.]+$/, "");
+        setNewImageName(nameWithoutExt);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Handle create image
+  const handleCreateImage = () => {
+    if (!newImageName.trim()) {
+      toast({
+        title: "Name required",
+        description: "Please enter a name for the image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!newImageCategory) {
+      toast({
+        title: "Category required",
+        description: "Please select a category for the image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!newImageData) {
+      toast({
+        title: "Image required",
+        description: "Please select an image file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createImageMutation.mutate({
+      name: newImageName,
+      description: newImageDescription,
+      category: newImageCategory,
+      imageData: newImageData,
+    });
+  };
+
+  // Handle delete image
+  const handleDeleteClick = async (image: Image) => {
+    if (!window.confirm(`Are you sure you want to delete ${image.name}?`)) {
+      return;
+    }
+
+    try {
+      await apiRequest("DELETE", `/api/images/${image.id}`);
+
+      // Invalidate query cache to refresh the list
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+
+      toast({
+        title: "Image deleted",
+        description: `${image.name} has been removed.`,
+      });
+    } catch (error) {
+      console.error("Failed to delete image:", error);
+      toast({
+        title: "Error",
+        description: "Failed to delete image. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Filter images based on search query and category
+  const filteredImages = images.filter((image) => {
+    // Category filter
+    if (categoryFilter !== "all" && image.category !== categoryFilter) {
+      return false;
+    }
+
+    // Search query filter
+    if (!searchQuery) return true;
+
+    const query = searchQuery.toLowerCase();
+    return (
+      image.name.toLowerCase().includes(query) ||
+      (image.description && image.description.toLowerCase().includes(query)) ||
+      image.category.toLowerCase().includes(query)
+    );
+  });
+
+  if (isError) {
+    return (
+      <div className="text-center py-10">
+        <h2 className="text-xl text-destructive">Error loading images</h2>
+        <p className="text-muted-foreground">{String(error)}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h1 className="text-3xl font-bold tracking-tight">Images</h1>
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-upload-image">
+              <Upload className="mr-2 h-4 w-4" />
+              Upload Image
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle>Upload New Image</DialogTitle>
+              <DialogDescription>
+                Add a new image to your library for use across the application.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 pt-4">
+              <div className="space-y-2">
+                <Label htmlFor="image-file">Image File</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="image-file"
+                    type="file"
+                    accept="image/*"
+                    ref={fileInputRef}
+                    onChange={handleFileSelect}
+                    data-testid="input-image-file"
+                  />
+                </div>
+                {newImageData && (
+                  <img
+                    src={newImageData}
+                    alt="Preview"
+                    className="mt-2 max-h-40 rounded border"
+                  />
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="image-name">Name</Label>
+                <Input
+                  id="image-name"
+                  value={newImageName}
+                  onChange={(e) => setNewImageName(e.target.value)}
+                  placeholder="Enter image name"
+                  data-testid="input-image-name"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="image-category">Category</Label>
+                <Select value={newImageCategory} onValueChange={setNewImageCategory}>
+                  <SelectTrigger id="image-category" data-testid="select-image-category">
+                    <SelectValue placeholder="Select category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {IMAGE_CATEGORIES.map((category) => (
+                      <SelectItem key={category} value={category}>
+                        {category}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="image-description">Description (Optional)</Label>
+                <Textarea
+                  id="image-description"
+                  value={newImageDescription}
+                  onChange={(e) => setNewImageDescription(e.target.value)}
+                  placeholder="Enter image description"
+                  rows={3}
+                  data-testid="input-image-description"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => setIsDialogOpen(false)}
+                  data-testid="button-cancel-upload"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleCreateImage}
+                  disabled={createImageMutation.isPending}
+                  data-testid="button-save-image"
+                >
+                  {createImageMutation.isPending ? "Uploading..." : "Upload"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Manage Images</CardTitle>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 flex-1">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search images..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="max-w-sm"
+                data-testid="input-search-images"
+              />
+            </div>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-[180px]" data-testid="select-filter-category">
+                <SelectValue placeholder="All categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All categories</SelectItem>
+                {IMAGE_CATEGORIES.map((category) => (
+                  <SelectItem key={category} value={category}>
+                    {category}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="text-center py-10">
+              <p className="text-muted-foreground">Loading images...</p>
+            </div>
+          ) : images.length === 0 ? (
+            <div className="text-center py-10">
+              <h3 className="text-lg font-medium">No images found</h3>
+              <p className="text-muted-foreground mt-2">
+                Upload your first image to get started.
+              </p>
+              <Button
+                onClick={() => setIsDialogOpen(true)}
+                className="mt-4"
+                data-testid="button-upload-first-image"
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Upload Image
+              </Button>
+            </div>
+          ) : filteredImages.length === 0 ? (
+            <div className="text-center py-10">
+              <h3 className="text-lg font-medium">No images match your search</h3>
+              <p className="text-muted-foreground mt-2">
+                Try adjusting your search or filter criteria.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {filteredImages.map((image) => (
+                <Card key={image.id} className="overflow-hidden" data-testid={`card-image-${image.id}`}>
+                  <div className="aspect-square relative bg-muted">
+                    <img
+                      src={image.imageData}
+                      alt={image.name}
+                      className="w-full h-full object-cover"
+                      data-testid={`img-image-${image.id}`}
+                    />
+                  </div>
+                  <CardContent className="p-3">
+                    <div className="space-y-2">
+                      <div>
+                        <h3 className="font-medium truncate" data-testid={`text-image-name-${image.id}`}>
+                          {image.name}
+                        </h3>
+                        {image.description !== null && image.description !== '' && (
+                          <p className="text-sm text-muted-foreground line-clamp-2" data-testid={`text-image-description-${image.id}`}>
+                            {image.description}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <Badge variant="secondary" data-testid={`badge-image-category-${image.id}`}>
+                          {image.category}
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteClick(image)}
+                          data-testid={`button-delete-image-${image.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

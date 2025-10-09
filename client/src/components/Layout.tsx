@@ -91,9 +91,23 @@ export function Layout({ children }: LayoutProps) {
                 </a>
               </li>
               <li>
-                <Link href="/settings" className={`text-foreground hover:text-secondary transition ${location.startsWith('/settings') ? 'text-primary font-bold' : ''}`}>
-                  Settings
-                </Link>
+                <DropdownMenu>
+                  <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/settings') || location.startsWith('/images') ? 'text-primary font-bold' : ''}`}>
+                    Settings <ChevronDown className="h-4 w-4" />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem asChild>
+                      <Link href="/settings" className="w-full cursor-pointer">
+                        AI Assistants
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/images" className="w-full cursor-pointer" data-testid="link-images">
+                        Images
+                      </Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </li>
             </ul>
           </nav>
