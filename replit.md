@@ -74,6 +74,21 @@ The frontend follows a modular component architecture:
 - **Purpose**: Define reward systems and drop tables for game mechanics
 - **Architecture**: Rewards (items/currency/XP) linked to loot tables with drop chances and quantities
 
+### Images Management System
+- **Purpose**: Centralized library for managing reusable image assets (portraits, icons, etc.)
+- **Features**:
+  - Upload images with name, description, and category
+  - Browse images by category (Character, NPC, Item, Location, Faction, Other)
+  - Search functionality across names and descriptions
+  - Reusable ImageSelector component for choosing or uploading images
+- **Implementation**: 
+  - Images stored as base64 data in database
+  - ImageSelector integrated into Character and NPC forms
+  - Two selection modes: library browsing or direct upload
+  - Migration script (`scripts/populate-images.ts`) to import existing images
+- **Database**: `images` table with name, description, imageData (base64), and category fields
+- **Current Content**: 35 images including 8 character portraits, 25 ability icons, and 2 NPC portraits
+
 ## Data Flow
 
 ### Database Schema Design
@@ -82,6 +97,7 @@ The frontend follows a modular component architecture:
 - **Traits**: Simple key-value pairs for character modifiers
 - **Loot System**: Junction table pattern linking rewards to loot tables with probability data
 - **Character-Assistant Mappings**: Junction table linking characters to OpenAI Assistants for AI chat configuration
+- **Images**: Central library table storing reusable image assets with name, description, category, and base64 imageData
 
 ### API Patterns
 - **CRUD Operations**: Standard REST endpoints for all entities
