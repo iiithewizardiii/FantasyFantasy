@@ -445,3 +445,28 @@ export const factionSchema = z.object({
 export type Faction = typeof factions.$inferSelect;
 export type InsertFaction = z.infer<typeof insertFactionSchema>;
 export type FactionFormValues = z.infer<typeof factionSchema>;
+
+// Images table for reusable game images
+export const images = pgTable("images", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: varchar("description", { length: 200 }),
+  imageData: text("image_data").notNull(), // base64 encoded image
+  category: varchar("category", { length: 50 }).notNull(), // portrait, item, ability, etc.
+});
+
+export const insertImageSchema = createInsertSchema(images).omit({
+  id: true,
+});
+
+export const imageSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(100),
+  description: z.string().max(200).optional(),
+  imageData: z.string(),
+  category: z.string().max(50),
+});
+
+export type Image = typeof images.$inferSelect;
+export type InsertImage = z.infer<typeof insertImageSchema>;
+export type ImageFormValues = z.infer<typeof imageSchema>;

@@ -11,7 +11,8 @@ import {
   lootTables, type LootTable, type InsertLootTable,
   lootTableRewards, type LootTableReward, type InsertLootTableReward,
   characterAssistants, type CharacterAssistant, type InsertCharacterAssistant,
-  factions, type Faction, type InsertFaction
+  factions, type Faction, type InsertFaction,
+  images, type Image, type InsertImage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -113,6 +114,15 @@ export interface IStorage {
   updateFaction(id: number, faction: Partial<InsertFaction>): Promise<Faction | undefined>;
   deleteFaction(id: number): Promise<boolean>;
   searchFactions(query: string): Promise<Faction[]>;
+  
+  // Image methods
+  getImages(): Promise<Image[]>;
+  getImage(id: number): Promise<Image | undefined>;
+  getImagesByCategory(category: string): Promise<Image[]>;
+  createImage(image: InsertImage): Promise<Image>;
+  updateImage(id: number, image: Partial<InsertImage>): Promise<Image | undefined>;
+  deleteImage(id: number): Promise<boolean>;
+  searchImages(query: string): Promise<Image[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1112,6 +1122,74 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  // Image methods
+  async getImages(): Promise<Image[]> {
+    return await db.select().from(images).orderBy(desc(images.id));
+  }
+
+  async getImage(id: number): Promise<Image | undefined> {
+    const [image] = await db
+      .select()
+      .from(images)
+      .where(eq(images.id, id));
+    return image;
+  }
+
+  async getImagesByCategory(category: string): Promise<Image[]> {
+    return await db
+      .select()
+      .from(images)
+      .where(eq(images.category, category))
+      .orderBy(desc(images.id));
+  }
+
+  async createImage(image: InsertImage): Promise<Image> {
+    const [newImage] = await db
+      .insert(images)
+      .values(image)
+      .returning();
+    return newImage;
+  }
+
+  async updateImage(id: number, imageUpdate: Partial<InsertImage>): Promise<Image | undefined> {
+    const [updatedImage] = await db
+      .update(images)
+      .set(imageUpdate)
+      .where(eq(images.id, id))
+      .returning();
+    
+    return updatedImage;
+  }
+
+  async deleteImage(id: number): Promise<boolean> {
+    const result = await db
+      .delete(images)
+      .where(eq(images.id, id))
+      .returning({ id: images.id });
+    
+    return result.length > 0;
+  }
+
+  async searchImages(query: string): Promise<Image[]> {
+    if (!query) {
+      return await this.getImages();
+    }
+    
+    const searchPattern = `%${query.toLowerCase()}%`;
+    
+    return await db
+      .select()
+      .from(images)
+      .where(
+        or(
+          like(sql`lower(${images.name})`, searchPattern),
+          like(sql`lower(${images.description})`, searchPattern),
+          like(sql`lower(${images.category})`, searchPattern)
+        )
+      )
+      .orderBy(desc(images.id));
   }
 }
 
