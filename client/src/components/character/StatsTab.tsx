@@ -95,25 +95,28 @@ interface StatsTabProps {
 }
 
 export function StatsTab({ form }: StatsTabProps) {
-  const [pointsUsed, setPointsUsed] = useState(0);
+  const calculatePointsUsed = () => {
+    const stats = [
+      form.getValues('strength'),
+      form.getValues('intelligence'),
+      form.getValues('awareness'),
+      form.getValues('speed'),
+      form.getValues('charisma'),
+      form.getValues('accuracy'),
+      form.getValues('xFactor'),
+      form.getValues('constitution')
+    ];
+    
+    // Calculate points used (total of all stats minus 80, as each stat starts at 10)
+    return stats.reduce((sum, stat) => sum + (stat - 10), 0);
+  };
+
+  const [pointsUsed, setPointsUsed] = useState(calculatePointsUsed());
 
   // Recalculate points used whenever any stat changes
   useEffect(() => {
     const subscription = form.watch(() => {
-      const stats = [
-        form.getValues('strength'),
-        form.getValues('intelligence'),
-        form.getValues('awareness'),
-        form.getValues('speed'),
-        form.getValues('charisma'),
-        form.getValues('accuracy'),
-        form.getValues('xFactor'),
-        form.getValues('constitution')
-      ];
-      
-      // Calculate points used (total of all stats minus 80, as each stat starts at 10)
-      const used = stats.reduce((sum, stat) => sum + (stat - 10), 0);
-      setPointsUsed(used);
+      setPointsUsed(calculatePointsUsed());
     });
     
     return () => subscription.unsubscribe();
