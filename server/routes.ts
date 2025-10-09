@@ -15,7 +15,8 @@ import {
   insertRewardSchema,
   insertLootTableSchema,
   insertLootTableRewardSchema,
-  insertFactionSchema
+  insertFactionSchema,
+  insertImageSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -824,6 +825,124 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error searching factions:", error);
       res.status(500).json({ message: "Failed to search factions" });
+    }
+  });
+
+  // Image routes
+  
+  // Get all images
+  app.get("/api/images", async (_req: Request, res: Response) => {
+    try {
+      const images = await storage.getImages();
+      res.json(images);
+    } catch (error) {
+      console.error("Error fetching images:", error);
+      res.status(500).json({ message: "Failed to fetch images" });
+    }
+  });
+
+  // Get images by category
+  app.get("/api/images/category/:category", async (req: Request, res: Response) => {
+    try {
+      const category = req.params.category;
+      const images = await storage.getImagesByCategory(category);
+      res.json(images);
+    } catch (error) {
+      console.error("Error fetching images by category:", error);
+      res.status(500).json({ message: "Failed to fetch images by category" });
+    }
+  });
+
+  // Get image by ID
+  app.get("/api/images/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid image ID" });
+      }
+
+      const image = await storage.getImage(id);
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+
+      res.json(image);
+    } catch (error) {
+      console.error("Error fetching image:", error);
+      res.status(500).json({ message: "Failed to fetch image" });
+    }
+  });
+
+  // Create new image
+  app.post("/api/images", async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertImageSchema.parse(req.body);
+      const image = await storage.createImage(validatedData);
+      res.status(201).json(image);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating image:", error);
+      res.status(500).json({ message: "Failed to create image" });
+    }
+  });
+
+  // Update image
+  app.patch("/api/images/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid image ID" });
+      }
+
+      const image = await storage.updateImage(id, req.body);
+
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+
+      res.json(image);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating image:", error);
+      res.status(500).json({ message: "Failed to update image" });
+    }
+  });
+
+  // Delete image
+  app.delete("/api/images/:id", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid image ID" });
+      }
+
+      const success = await storage.deleteImage(id);
+      if (!success) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting image:", error);
+      res.status(500).json({ message: "Failed to delete image" });
+    }
+  });
+
+  // Search images
+  app.get("/api/images/search/:query", async (req: Request, res: Response) => {
+    try {
+      const query = req.params.query || "";
+      const images = await storage.searchImages(query);
+      res.json(images);
+    } catch (error) {
+      console.error("Error searching images:", error);
+      res.status(500).json({ message: "Failed to search images" });
     }
   });
 
