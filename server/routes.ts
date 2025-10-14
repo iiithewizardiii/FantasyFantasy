@@ -21,6 +21,7 @@ import {
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { openai, AI_MODEL } from "./openai";
+import { getUncachableGoogleSheetClient } from "./googleSheets";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Character routes
@@ -1753,51 +1754,60 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.get("/api/gear/generate", async (_req: Request, res: Response) => {
     try {
       const spreadsheetId = "1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA";
-      const csvUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv`;
-
-      // Fetch the CSV data
-      const response = await fetch(csvUrl);
-      if (!response.ok) {
-        throw new Error("Failed to fetch gear data from Google Sheets");
-      }
-
-      const csvText = await response.text();
       
-      // Parse CSV
-      const lines = csvText.split('\n').filter(line => line.trim());
-      if (lines.length < 2) {
-        throw new Error("Invalid CSV data");
-      }
-
-      // Extract headers
-      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+      // Get authenticated Google Sheets client
+      const sheets = await getUncachableGoogleSheetClient();
       
-      // Find column indices
-      const prefixIndex = headers.findIndex(h => h.toLowerCase() === 'prefix');
-      const gearIndex = headers.findIndex(h => h.toLowerCase() === 'gear');
-      const suffixIndex = headers.findIndex(h => h.toLowerCase() === 'suffix');
+      // Fetch the "Gear" sheet data - get all columns
+      const response = await sheets.spreadsheets.values.get({
+        spreadsheetId: spreadsheetId,
+        range: 'Gear', // Get all data from Gear sheet
+      });
 
-      if (prefixIndex === -1 || gearIndex === -1 || suffixIndex === -1) {
-        throw new Error("Required columns (Prefix, Gear, Suffix) not found in spreadsheet");
+      const rows = response.data.values;
+      
+      if (!rows || rows.length < 2) {
+        throw new Error("No data found in Gear sheet");
       }
+
+      // First row is headers
+      const headers = rows[0].map((h: string) => String(h).toLowerCase().trim());
+      
+      console.log("Found headers:", headers);
+      console.log("Number of columns:", headers.length);
+      
+      // According to user, columns should be: Prefix, Gear, Suffix (ignore Rules)
+      // From the sheet we see: prefix (0), rules (1), gear (2), rules (3), suffix (4), rules (5)
+      // Sample data shows: "Ancient" (0), empty (1), "Battleaxe" (2), ?, ?, ?
+      // So the correct mapping is: Prefix=0, Gear=2, Suffix=4
+      const prefixIndex = 0; // Column A - Prefix
+      const gearIndex = 2;   // Column C - Gear  
+      const suffixIndex = 4; // Column E - Suffix
+      
+      console.log("Using fixed column indices - Prefix:", prefixIndex, "Gear:", gearIndex, "Suffix:", suffixIndex);
+      console.log("Sample data from row 2:", rows[1]?.[prefixIndex], rows[1]?.[gearIndex], rows[1]?.[suffixIndex]);
 
       // Extract values from each column (skip header row)
       const prefixes: string[] = [];
       const gears: string[] = [];
       const suffixes: string[] = [];
 
-      for (let i = 1; i < lines.length; i++) {
-        const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
         
-        if (values[prefixIndex] && values[prefixIndex] !== '') {
-          prefixes.push(values[prefixIndex]);
+        if (row[prefixIndex] && row[prefixIndex].trim() !== '') {
+          prefixes.push(row[prefixIndex].trim());
         }
-        if (values[gearIndex] && values[gearIndex] !== '') {
-          gears.push(values[gearIndex]);
+        if (row[gearIndex] && row[gearIndex].trim() !== '') {
+          gears.push(row[gearIndex].trim());
         }
-        if (values[suffixIndex] && values[suffixIndex] !== '') {
-          suffixes.push(values[suffixIndex]);
+        if (row[suffixIndex] && row[suffixIndex].trim() !== '') {
+          suffixes.push(row[suffixIndex].trim());
         }
+      }
+
+      if (prefixes.length === 0 || gears.length === 0 || suffixes.length === 0) {
+        throw new Error("One or more columns are empty");
       }
 
       // Randomly select one from each column
