@@ -8,6 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function Gear() {
   const [generatedGear, setGeneratedGear] = useState<string>("");
+  const [affixCount, setAffixCount] = useState<1 | 2 | 3 | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [oneAffixPercent, setOneAffixPercent] = useState(20);
   const [twoAffixPercent, setTwoAffixPercent] = useState(30);
@@ -16,6 +17,13 @@ export default function Gear() {
 
   const totalPercent = oneAffixPercent + twoAffixPercent + threeAffixPercent;
   const isValidTotal = totalPercent === 100;
+
+  const getGearColorClass = () => {
+    if (!affixCount) return "text-primary";
+    if (affixCount === 1) return "text-gray-400 dark:text-gray-500";
+    if (affixCount === 2) return "text-green-600 dark:text-green-400";
+    return "text-blue-600 dark:text-blue-400";
+  };
 
   const generateGear = async () => {
     if (!isValidTotal) {
@@ -45,6 +53,7 @@ export default function Gear() {
       }
       const data = await response.json();
       setGeneratedGear(data.gear);
+      setAffixCount(data.affixCount);
     } catch (error) {
       console.error("Error generating gear:", error);
       toast({
@@ -150,7 +159,7 @@ export default function Gear() {
           {generatedGear && (
             <Card className="bg-secondary/10 border-secondary">
               <CardContent className="pt-6">
-                <p className="text-2xl font-medieval text-center text-primary" data-testid="text-generated-gear">
+                <p className={`text-2xl font-medieval text-center ${getGearColorClass()}`} data-testid="text-generated-gear">
                   {generatedGear}
                 </p>
               </CardContent>
