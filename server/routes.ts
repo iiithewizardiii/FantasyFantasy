@@ -1751,8 +1751,19 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Gear generation route
-  app.get("/api/gear/generate", async (_req: Request, res: Response) => {
+  app.post("/api/gear/generate", async (req: Request, res: Response) => {
     try {
+      const { oneAffixPercent = 20, twoAffixPercent = 30, threeAffixPercent = 50 } = req.body;
+      
+      // Validate percentages
+      const total = oneAffixPercent + twoAffixPercent + threeAffixPercent;
+      if (total !== 100) {
+        return res.status(400).json({ 
+          message: "Affix percentages must total 100",
+          error: `Current total is ${total}`
+        });
+      }
+
       const spreadsheetId = "1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA";
       
       // Get authenticated Google Sheets client
@@ -1806,19 +1817,62 @@ Roleplay as this character. Stay in character, respond based on your personality
         }
       }
 
-      if (prefixes.length === 0 || gears.length === 0 || suffixes.length === 0) {
-        throw new Error("One or more columns are empty");
+      if (gears.length === 0) {
+        throw new Error("Gear column is empty");
       }
 
-      // Randomly select one from each column
-      const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-      const randomGear = gears[Math.floor(Math.random() * gears.length)];
-      const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+      // Roll 1-100 to determine affix count
+      const roll = Math.floor(Math.random() * 100) + 1;
+      let affixCount: 1 | 2 | 3;
+      
+      if (roll <= oneAffixPercent) {
+        affixCount = 1;
+      } else if (roll <= oneAffixPercent + twoAffixPercent) {
+        affixCount = 2;
+      } else {
+        affixCount = 3;
+      }
 
-      // Combine in the format: "Prefix" + "Gear" + "Suffix"
-      const generatedGear = `${randomPrefix} ${randomGear} ${randomSuffix}`;
+      console.log(`Rolled ${roll}, affix count: ${affixCount}`);
 
-      res.json({ gear: generatedGear });
+      let generatedGear: string;
+
+      if (affixCount === 1) {
+        // 1 affix: just the gear item
+        const randomGear = gears[Math.floor(Math.random() * gears.length)];
+        generatedGear = randomGear;
+      } else if (affixCount === 2) {
+        // 2 affixes: prefix/suffix + gear
+        const randomGear = gears[Math.floor(Math.random() * gears.length)];
+        
+        // Randomly choose between prefix or suffix
+        const usePrefix = Math.random() < 0.5;
+        
+        if (usePrefix && prefixes.length > 0) {
+          const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+          generatedGear = `${randomPrefix} ${randomGear}`;
+        } else if (suffixes.length > 0) {
+          const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+          generatedGear = `${randomGear} ${randomSuffix}`;
+        } else {
+          // Fallback if chosen column is empty
+          generatedGear = randomGear;
+        }
+      } else {
+        // 3 affixes: prefix + gear + suffix
+        if (prefixes.length === 0 || suffixes.length === 0) {
+          return res.status(500).json({ 
+            message: "Cannot generate 3-affix gear: prefix or suffix column is empty"
+          });
+        }
+        
+        const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const randomGear = gears[Math.floor(Math.random() * gears.length)];
+        const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+        generatedGear = `${randomPrefix} ${randomGear} ${randomSuffix}`;
+      }
+
+      res.json({ gear: generatedGear, affixCount });
     } catch (error) {
       console.error("Error generating gear:", error);
       res.status(500).json({ 

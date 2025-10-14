@@ -1,18 +1,45 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Loader2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Gear() {
   const [generatedGear, setGeneratedGear] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [oneAffixPercent, setOneAffixPercent] = useState(20);
+  const [twoAffixPercent, setTwoAffixPercent] = useState(30);
+  const [threeAffixPercent, setThreeAffixPercent] = useState(50);
   const { toast } = useToast();
 
+  const totalPercent = oneAffixPercent + twoAffixPercent + threeAffixPercent;
+  const isValidTotal = totalPercent === 100;
+
   const generateGear = async () => {
+    if (!isValidTotal) {
+      toast({
+        title: "Invalid Percentages",
+        description: "The total of all affix percentages must equal 100%",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsGenerating(true);
     try {
-      const response = await fetch("/api/gear/generate");
+      const response = await fetch("/api/gear/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          oneAffixPercent,
+          twoAffixPercent,
+          threeAffixPercent,
+        }),
+      });
       if (!response.ok) {
         throw new Error("Failed to generate gear");
       }
@@ -46,10 +73,64 @@ export default function Gear() {
             Click the button below to generate a random piece of gear from the LoreEngine database
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-6">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Affix Percentages</Label>
+              <p className="text-sm text-muted-foreground">
+                Set the chance for gear to have 1, 2, or 3 elements. Must total 100%.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="one-affix">1 Affix %</Label>
+                <Input
+                  id="one-affix"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={oneAffixPercent}
+                  onChange={(e) => setOneAffixPercent(Number(e.target.value))}
+                  data-testid="input-one-affix"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="two-affix">2 Affix %</Label>
+                <Input
+                  id="two-affix"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={twoAffixPercent}
+                  onChange={(e) => setTwoAffixPercent(Number(e.target.value))}
+                  data-testid="input-two-affix"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="three-affix">3 Affix %</Label>
+                <Input
+                  id="three-affix"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={threeAffixPercent}
+                  onChange={(e) => setThreeAffixPercent(Number(e.target.value))}
+                  data-testid="input-three-affix"
+                />
+              </div>
+            </div>
+
+            <div className={`text-sm ${isValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+              Total: {totalPercent}% {isValidTotal ? '✓' : '(Must equal 100%)'}
+            </div>
+          </div>
+
           <Button
             onClick={generateGear}
-            disabled={isGenerating}
+            disabled={isGenerating || !isValidTotal}
             className="w-full"
             data-testid="button-generate-gear"
           >
