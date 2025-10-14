@@ -66,6 +66,11 @@ export function Layout({ children }: LayoutProps) {
                 </Link>
               </li>
               <li>
+                <Link href="/gear" className={`text-foreground hover:text-secondary transition ${location.startsWith('/gear') ? 'text-primary font-bold' : ''}`} data-testid="link-gear">
+                  Gear
+                </Link>
+              </li>
+              <li>
                 <Link href="/breeding" className={`text-foreground hover:text-secondary transition ${location.startsWith('/breeding') ? 'text-primary font-bold' : ''}`}>
                   Breeding
                 </Link>

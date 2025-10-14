@@ -1749,6 +1749,75 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Gear generation route
+  app.get("/api/gear/generate", async (_req: Request, res: Response) => {
+    try {
+      const spreadsheetId = "1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA";
+      const csvUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=csv`;
+
+      // Fetch the CSV data
+      const response = await fetch(csvUrl);
+      if (!response.ok) {
+        throw new Error("Failed to fetch gear data from Google Sheets");
+      }
+
+      const csvText = await response.text();
+      
+      // Parse CSV
+      const lines = csvText.split('\n').filter(line => line.trim());
+      if (lines.length < 2) {
+        throw new Error("Invalid CSV data");
+      }
+
+      // Extract headers
+      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
+      
+      // Find column indices
+      const prefixIndex = headers.findIndex(h => h.toLowerCase() === 'prefix');
+      const gearIndex = headers.findIndex(h => h.toLowerCase() === 'gear');
+      const suffixIndex = headers.findIndex(h => h.toLowerCase() === 'suffix');
+
+      if (prefixIndex === -1 || gearIndex === -1 || suffixIndex === -1) {
+        throw new Error("Required columns (Prefix, Gear, Suffix) not found in spreadsheet");
+      }
+
+      // Extract values from each column (skip header row)
+      const prefixes: string[] = [];
+      const gears: string[] = [];
+      const suffixes: string[] = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
+        
+        if (values[prefixIndex] && values[prefixIndex] !== '') {
+          prefixes.push(values[prefixIndex]);
+        }
+        if (values[gearIndex] && values[gearIndex] !== '') {
+          gears.push(values[gearIndex]);
+        }
+        if (values[suffixIndex] && values[suffixIndex] !== '') {
+          suffixes.push(values[suffixIndex]);
+        }
+      }
+
+      // Randomly select one from each column
+      const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+      const randomGear = gears[Math.floor(Math.random() * gears.length)];
+      const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+
+      // Combine in the format: "Prefix" + "Gear" + "Suffix"
+      const generatedGear = `${randomPrefix} ${randomGear} ${randomSuffix}`;
+
+      res.json({ gear: generatedGear });
+    } catch (error) {
+      console.error("Error generating gear:", error);
+      res.status(500).json({ 
+        message: "Failed to generate gear",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
