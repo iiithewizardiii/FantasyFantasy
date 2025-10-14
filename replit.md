@@ -92,16 +92,21 @@ The frontend follows a modular component architecture:
 ### Gear Generator
 - **Purpose**: Generate random fantasy gear/equipment by combining prefix, item, and suffix components
 - **Features**:
-  - One-click gear generation with visual feedback
+  - Configurable affix percentages (1-affix, 2-affix, 3-affix) that must total 100%
+  - Random roll system (1-100) determines gear complexity based on percentages
   - Pulls random data from external Google Sheets database
-  - Generates gear names like "Ancient Hammer of Strength", "Mighty Sword of the Wolf"
+  - Generates gear with varying complexity:
+    - 1-affix: Just the gear item (e.g., "Battleaxe", "Two Nunchaku")
+    - 2-affix: Prefix+Gear OR Gear+Suffix (e.g., "Ancient Battleaxe", "Battleaxe of Might")
+    - 3-affix: Full Prefix+Gear+Suffix (e.g., "Ancient Battleaxe of Might")
 - **Implementation**:
   - Uses Replit's Google Sheets connector for OAuth authentication
   - Backend fetches data from Google Sheets via googleapis package
   - Randomly selects from Prefix (column 0), Gear (column 2), and Suffix (column 4) columns
   - Sheet ID: `1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA`
-- **API Endpoint**: `GET /api/gear/generate` returns `{gear: string}`
-- **Technical Notes**: Column mapping is hard-coded, so Google Sheets structure must remain consistent
+  - Frontend validates percentage totals and disables button when invalid
+- **API Endpoint**: `POST /api/gear/generate` accepts `{oneAffixPercent, twoAffixPercent, threeAffixPercent}` and returns `{gear: string, affixCount: 1|2|3}`
+- **Technical Notes**: Column mapping is hard-coded, so Google Sheets structure must remain consistent. Some gear items in the sheet are multi-word phrases (e.g., "Two Nunchaku"), which is expected behavior for 1-affix results.
 
 ## Data Flow
 
