@@ -89,6 +89,20 @@ The frontend follows a modular component architecture:
 - **Database**: `images` table with name, description, imageData (base64), and category fields
 - **Current Content**: 35 images including 8 character portraits, 25 ability icons, and 2 NPC portraits
 
+### Gear Generator
+- **Purpose**: Generate random fantasy gear/equipment by combining prefix, item, and suffix components
+- **Features**:
+  - One-click gear generation with visual feedback
+  - Pulls random data from external Google Sheets database
+  - Generates gear names like "Ancient Hammer of Strength", "Mighty Sword of the Wolf"
+- **Implementation**:
+  - Uses Replit's Google Sheets connector for OAuth authentication
+  - Backend fetches data from Google Sheets via googleapis package
+  - Randomly selects from Prefix (column 0), Gear (column 2), and Suffix (column 4) columns
+  - Sheet ID: `1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA`
+- **API Endpoint**: `GET /api/gear/generate` returns `{gear: string}`
+- **Technical Notes**: Column mapping is hard-coded, so Google Sheets structure must remain consistent
+
 ## Data Flow
 
 ### Database Schema Design
