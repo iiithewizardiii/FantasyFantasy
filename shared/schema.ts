@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal, unique } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -470,3 +470,453 @@ export const imageSchema = z.object({
 export type Image = typeof images.$inferSelect;
 export type InsertImage = z.infer<typeof insertImageSchema>;
 export type ImageFormValues = z.infer<typeof imageSchema>;
+
+// ========== AI RPG GAME TABLES ==========
+
+// Game Campaigns - Main storylines
+export const gameCampaigns = pgTable("game_campaigns", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description").notNull(),
+  thumbnail: text("thumbnail"),
+  minLevel: integer("min_level").notNull().default(1),
+  maxLevel: integer("max_level").notNull().default(10),
+  isActive: boolean("is_active").default(true),
+});
+
+// Game Locations - Places in the world
+export const gameLocations = pgTable("game_locations", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description").notNull(),
+  type: varchar("type", { length: 20 }).notNull(), // town, dungeon, wilderness, camp
+  thumbnail: text("thumbnail"),
+  campaignId: integer("campaign_id").references(() => gameCampaigns.id, {
+    onDelete: 'cascade'
+  }),
+  hasShop: boolean("has_shop").default(false),
+  hasInn: boolean("has_inn").default(false),
+});
+
+// Location Connections - Travel routes between locations
+export const locationConnections = pgTable("location_connections", {
+  id: serial("id").primaryKey(),
+  fromLocationId: integer("from_location_id").references(() => gameLocations.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  toLocationId: integer("to_location_id").references(() => gameLocations.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  travelTime: integer("travel_time").default(1), // in game time units
+  requiredLevel: integer("required_level").default(1),
+}, (table) => ({
+  uniqueConnection: unique("unique_connection").on(table.fromLocationId, table.toLocationId),
+}));
+
+// Game Quests - Story and side quests
+export const gameQuests = pgTable("game_quests", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").references(() => gameCampaigns.id, {
+    onDelete: 'cascade'
+  }),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description").notNull(),
+  questGiverId: integer("quest_giver_id").references(() => npcs.id), // NPC who gives quest
+  questGiverLocationId: integer("quest_giver_location_id").references(() => gameLocations.id),
+  type: varchar("type", { length: 20 }).notNull(), // main, side, daily
+  requiredLevel: integer("required_level").default(1),
+  xpReward: integer("xp_reward").notNull(),
+  goldReward: integer("gold_reward").default(0),
+  lootTableId: integer("loot_table_id").references(() => lootTables.id), // Optional loot reward
+  isActive: boolean("is_active").default(true),
+});
+
+// Quest Objectives - Tasks within quests
+export const questObjectives = pgTable("quest_objectives", {
+  id: serial("id").primaryKey(),
+  questId: integer("quest_id").references(() => gameQuests.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  description: text("description").notNull(),
+  type: varchar("type", { length: 20 }).notNull(), // kill, collect, talk, explore
+  targetId: integer("target_id"), // NPC id for kill/talk, location id for explore, item id for collect
+  targetCount: integer("target_count").default(1),
+  orderIndex: integer("order_index").notNull(), // Order of objectives
+});
+
+// Game Encounters - Combat encounters
+export const gameEncounters = pgTable("game_encounters", {
+  id: serial("id").primaryKey(),
+  locationId: integer("location_id").references(() => gameLocations.id, {
+    onDelete: 'cascade'
+  }),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  difficulty: varchar("difficulty", { length: 20 }).notNull(), // easy, medium, hard, boss
+  xpReward: integer("xp_reward").notNull(),
+  goldReward: integer("gold_reward").default(0),
+  lootTableId: integer("loot_table_id").references(() => lootTables.id),
+  isActive: boolean("is_active").default(true),
+});
+
+// Encounter Enemies - NPCs in encounters
+export const gameEncounterEnemies = pgTable("game_encounter_enemies", {
+  id: serial("id").primaryKey(),
+  encounterId: integer("encounter_id").references(() => gameEncounters.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  npcId: integer("npc_id").references(() => npcs.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  position: integer("position").notNull(), // 0-5 for positioning
+  quantity: integer("quantity").default(1), // For multiple same enemies
+}, (table) => ({
+  uniqueEncounterPosition: unique("unique_encounter_position").on(table.encounterId, table.position),
+}));
+
+// Game Dialogues - NPC conversations
+export const gameDialogues = pgTable("game_dialogues", {
+  id: serial("id").primaryKey(),
+  npcId: integer("npc_id").references(() => npcs.id, {
+    onDelete: 'cascade'
+  }),
+  questId: integer("quest_id").references(() => gameQuests.id, {
+    onDelete: 'cascade'
+  }),
+  text: text("text").notNull(),
+  type: varchar("type", { length: 20 }).notNull(), // greeting, quest_offer, quest_complete, general
+  responseOptions: json("response_options").default([]), // Array of {text, nextDialogueId, action}
+});
+
+// Game Achievements - Achievement definitions
+export const gameAchievements = pgTable("game_achievements", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description").notNull(),
+  thumbnail: text("thumbnail"),
+  type: varchar("type", { length: 20 }).notNull(), // combat, exploration, quest, collection
+  condition: json("condition").notNull(), // {type: 'kill_count', value: 100} etc
+  rewardXp: integer("reward_xp").default(0),
+  rewardGold: integer("reward_gold").default(0),
+  isSecret: boolean("is_secret").default(false),
+});
+
+// Game Saves - Player game state
+export const gameSaves = pgTable("game_saves", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => characters.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  saveName: varchar("save_name", { length: 50 }).notNull(),
+  currentLocationId: integer("current_location_id").references(() => gameLocations.id),
+  campaignId: integer("campaign_id").references(() => gameCampaigns.id),
+  gold: integer("gold").default(0),
+  playTime: integer("play_time").default(0), // in minutes
+  lastSaved: integer("last_saved").notNull(), // Unix timestamp
+  gameState: json("game_state").default({}), // Flexible state storage
+});
+
+// Player Progress - Character XP and level tracking
+export const playerProgress = pgTable("player_progress", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => characters.id, {
+    onDelete: 'cascade'
+  }).notNull().unique(),
+  currentXp: integer("current_xp").default(0),
+  totalXp: integer("total_xp").default(0),
+  unspentAbilityPoints: integer("unspent_ability_points").default(0),
+  unspentStatPoints: integer("unspent_stat_points").default(0),
+  killCount: integer("kill_count").default(0),
+  questsCompleted: integer("quests_completed").default(0),
+});
+
+// Player Inventory - Items and gear
+export const playerInventory = pgTable("player_inventory", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => characters.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  itemName: text("item_name").notNull(),
+  itemType: varchar("item_type", { length: 20 }).notNull(), // weapon, armor, consumable, quest_item
+  itemRarity: varchar("item_rarity", { length: 20 }).notNull(), // common, uncommon, rare, legendary
+  quantity: integer("quantity").default(1),
+  isEquipped: boolean("is_equipped").default(false),
+  stats: json("stats").default({}), // {strength: 5, damage: 10} etc
+});
+
+// Player Quest Progress - Active and completed quests
+export const playerQuestProgress = pgTable("player_quest_progress", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => characters.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  questId: integer("quest_id").references(() => gameQuests.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  status: varchar("status", { length: 20 }).notNull(), // active, completed, failed
+  objectives: json("objectives").default([]), // [{objectiveId, currentCount, isComplete}]
+  startedAt: integer("started_at"), // Unix timestamp
+  completedAt: integer("completed_at"), // Unix timestamp
+}, (table) => ({
+  playerQuestUnique: unique("player_quest_unique").on(table.playerId, table.questId),
+}));
+
+// Player Achievements - Unlocked achievements
+export const playerAchievements = pgTable("player_achievements", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => characters.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  achievementId: integer("achievement_id").references(() => gameAchievements.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  unlockedAt: integer("unlocked_at").notNull(), // Unix timestamp
+}, (table) => ({
+  playerAchievementUnique: unique("player_achievement_unique").on(table.playerId, table.achievementId),
+}));
+
+// Game Combat Logs - For turn-based combat history (optional, for debugging/replay)
+export const gameCombatLogs = pgTable("game_combat_logs", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => characters.id),
+  encounterId: integer("encounter_id").references(() => gameEncounters.id),
+  turnNumber: integer("turn_number").notNull(),
+  action: text("action").notNull(), // Description of action taken
+  combatState: json("combat_state").default({}), // State snapshot
+  timestamp: integer("timestamp").notNull(), // Unix timestamp
+});
+
+// Insert schemas
+export const insertGameCampaignSchema = createInsertSchema(gameCampaigns).omit({ id: true });
+export const insertGameLocationSchema = createInsertSchema(gameLocations).omit({ id: true });
+export const insertLocationConnectionSchema = createInsertSchema(locationConnections).omit({ id: true });
+export const insertGameQuestSchema = createInsertSchema(gameQuests).omit({ id: true });
+export const insertQuestObjectiveSchema = createInsertSchema(questObjectives).omit({ id: true });
+export const insertGameEncounterSchema = createInsertSchema(gameEncounters).omit({ id: true });
+export const insertGameEncounterEnemySchema = createInsertSchema(gameEncounterEnemies).omit({ id: true });
+export const insertGameDialogueSchema = createInsertSchema(gameDialogues).omit({ id: true });
+export const insertGameAchievementSchema = createInsertSchema(gameAchievements).omit({ id: true });
+export const insertGameSaveSchema = createInsertSchema(gameSaves).omit({ id: true });
+export const insertPlayerProgressSchema = createInsertSchema(playerProgress).omit({ id: true });
+export const insertPlayerInventorySchema = createInsertSchema(playerInventory).omit({ id: true });
+export const insertPlayerQuestProgressSchema = createInsertSchema(playerQuestProgress).omit({ id: true });
+export const insertPlayerAchievementSchema = createInsertSchema(playerAchievements).omit({ id: true });
+export const insertGameCombatLogSchema = createInsertSchema(gameCombatLogs).omit({ id: true });
+
+// Zod schemas for validation
+export const gameCampaignSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(100),
+  description: z.string(),
+  thumbnail: z.string().optional(),
+  minLevel: z.number().int().min(1).default(1),
+  maxLevel: z.number().int().min(1).default(10),
+  isActive: z.boolean().default(true),
+});
+
+export const gameLocationSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(100),
+  description: z.string(),
+  type: z.enum(['town', 'dungeon', 'wilderness', 'camp']),
+  thumbnail: z.string().optional(),
+  campaignId: z.number().optional(),
+  hasShop: z.boolean().default(false),
+  hasInn: z.boolean().default(false),
+});
+
+export const locationConnectionSchema = z.object({
+  id: z.number().optional(),
+  fromLocationId: z.number(),
+  toLocationId: z.number(),
+  travelTime: z.number().default(1),
+  requiredLevel: z.number().default(1),
+});
+
+export const gameQuestSchema = z.object({
+  id: z.number().optional(),
+  campaignId: z.number().optional(),
+  name: z.string().max(100),
+  description: z.string(),
+  questGiverId: z.number().optional(),
+  questGiverLocationId: z.number().optional(),
+  type: z.enum(['main', 'side', 'daily']),
+  requiredLevel: z.number().default(1),
+  xpReward: z.number(),
+  goldReward: z.number().default(0),
+  lootTableId: z.number().optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const questObjectiveSchema = z.object({
+  id: z.number().optional(),
+  questId: z.number(),
+  description: z.string(),
+  type: z.enum(['kill', 'collect', 'talk', 'explore']),
+  targetId: z.number().optional(),
+  targetCount: z.number().default(1),
+  orderIndex: z.number(),
+});
+
+export const gameEncounterSchema = z.object({
+  id: z.number().optional(),
+  locationId: z.number().optional(),
+  name: z.string().max(100),
+  description: z.string().optional(),
+  difficulty: z.enum(['easy', 'medium', 'hard', 'boss']),
+  xpReward: z.number(),
+  goldReward: z.number().default(0),
+  lootTableId: z.number().optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const gameEncounterEnemySchema = z.object({
+  id: z.number().optional(),
+  encounterId: z.number(),
+  npcId: z.number(),
+  position: z.number().int().min(0).max(5),
+  quantity: z.number().default(1),
+});
+
+export const gameDialogueSchema = z.object({
+  id: z.number().optional(),
+  npcId: z.number().optional(),
+  questId: z.number().optional(),
+  text: z.string(),
+  type: z.enum(['greeting', 'quest_offer', 'quest_complete', 'general']),
+  responseOptions: z.array(z.any()).default([]),
+});
+
+export const gameAchievementSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().max(100),
+  description: z.string(),
+  thumbnail: z.string().optional(),
+  type: z.enum(['combat', 'exploration', 'quest', 'collection']),
+  condition: z.any(),
+  rewardXp: z.number().default(0),
+  rewardGold: z.number().default(0),
+  isSecret: z.boolean().default(false),
+});
+
+export const gameSaveSchema = z.object({
+  id: z.number().optional(),
+  playerId: z.number(),
+  saveName: z.string().max(50),
+  currentLocationId: z.number().optional(),
+  campaignId: z.number().optional(),
+  gold: z.number().default(0),
+  playTime: z.number().default(0),
+  lastSaved: z.number(),
+  gameState: z.any().default({}),
+});
+
+export const playerProgressSchema = z.object({
+  id: z.number().optional(),
+  playerId: z.number(),
+  currentXp: z.number().default(0),
+  totalXp: z.number().default(0),
+  unspentAbilityPoints: z.number().default(0),
+  unspentStatPoints: z.number().default(0),
+  killCount: z.number().default(0),
+  questsCompleted: z.number().default(0),
+});
+
+export const playerInventorySchema = z.object({
+  id: z.number().optional(),
+  playerId: z.number(),
+  itemName: z.string(),
+  itemType: z.enum(['weapon', 'armor', 'consumable', 'quest_item']),
+  itemRarity: z.enum(['common', 'uncommon', 'rare', 'legendary']),
+  quantity: z.number().default(1),
+  isEquipped: z.boolean().default(false),
+  stats: z.any().default({}),
+});
+
+export const playerQuestProgressSchema = z.object({
+  id: z.number().optional(),
+  playerId: z.number(),
+  questId: z.number(),
+  status: z.enum(['active', 'completed', 'failed']),
+  objectives: z.array(z.any()).default([]),
+  startedAt: z.number().optional(),
+  completedAt: z.number().optional(),
+});
+
+export const playerAchievementSchema = z.object({
+  id: z.number().optional(),
+  playerId: z.number(),
+  achievementId: z.number(),
+  unlockedAt: z.number(),
+});
+
+export const gameCombatLogSchema = z.object({
+  id: z.number().optional(),
+  playerId: z.number().optional(),
+  encounterId: z.number().optional(),
+  turnNumber: z.number(),
+  action: z.string(),
+  combatState: z.any().default({}),
+  timestamp: z.number(),
+});
+
+// Export types
+export type GameCampaign = typeof gameCampaigns.$inferSelect;
+export type InsertGameCampaign = z.infer<typeof insertGameCampaignSchema>;
+export type GameCampaignFormValues = z.infer<typeof gameCampaignSchema>;
+
+export type GameLocation = typeof gameLocations.$inferSelect;
+export type InsertGameLocation = z.infer<typeof insertGameLocationSchema>;
+export type GameLocationFormValues = z.infer<typeof gameLocationSchema>;
+
+export type LocationConnection = typeof locationConnections.$inferSelect;
+export type InsertLocationConnection = z.infer<typeof insertLocationConnectionSchema>;
+export type LocationConnectionFormValues = z.infer<typeof locationConnectionSchema>;
+
+export type GameQuest = typeof gameQuests.$inferSelect;
+export type InsertGameQuest = z.infer<typeof insertGameQuestSchema>;
+export type GameQuestFormValues = z.infer<typeof gameQuestSchema>;
+
+export type QuestObjective = typeof questObjectives.$inferSelect;
+export type InsertQuestObjective = z.infer<typeof insertQuestObjectiveSchema>;
+export type QuestObjectiveFormValues = z.infer<typeof questObjectiveSchema>;
+
+export type GameEncounter = typeof gameEncounters.$inferSelect;
+export type InsertGameEncounter = z.infer<typeof insertGameEncounterSchema>;
+export type GameEncounterFormValues = z.infer<typeof gameEncounterSchema>;
+
+export type GameEncounterEnemy = typeof gameEncounterEnemies.$inferSelect;
+export type InsertGameEncounterEnemy = z.infer<typeof insertGameEncounterEnemySchema>;
+export type GameEncounterEnemyFormValues = z.infer<typeof gameEncounterEnemySchema>;
+
+export type GameDialogue = typeof gameDialogues.$inferSelect;
+export type InsertGameDialogue = z.infer<typeof insertGameDialogueSchema>;
+export type GameDialogueFormValues = z.infer<typeof gameDialogueSchema>;
+
+export type GameAchievement = typeof gameAchievements.$inferSelect;
+export type InsertGameAchievement = z.infer<typeof insertGameAchievementSchema>;
+export type GameAchievementFormValues = z.infer<typeof gameAchievementSchema>;
+
+export type GameSave = typeof gameSaves.$inferSelect;
+export type InsertGameSave = z.infer<typeof insertGameSaveSchema>;
+export type GameSaveFormValues = z.infer<typeof gameSaveSchema>;
+
+export type PlayerProgress = typeof playerProgress.$inferSelect;
+export type InsertPlayerProgress = z.infer<typeof insertPlayerProgressSchema>;
+export type PlayerProgressFormValues = z.infer<typeof playerProgressSchema>;
+
+export type PlayerInventory = typeof playerInventory.$inferSelect;
+export type InsertPlayerInventory = z.infer<typeof insertPlayerInventorySchema>;
+export type PlayerInventoryFormValues = z.infer<typeof playerInventorySchema>;
+
+export type PlayerQuestProgress = typeof playerQuestProgress.$inferSelect;
+export type InsertPlayerQuestProgress = z.infer<typeof insertPlayerQuestProgressSchema>;
+export type PlayerQuestProgressFormValues = z.infer<typeof playerQuestProgressSchema>;
+
+export type PlayerAchievement = typeof playerAchievements.$inferSelect;
+export type InsertPlayerAchievement = z.infer<typeof insertPlayerAchievementSchema>;
+export type PlayerAchievementFormValues = z.infer<typeof playerAchievementSchema>;
+
+export type GameCombatLog = typeof gameCombatLogs.$inferSelect;
+export type InsertGameCombatLog = z.infer<typeof insertGameCombatLogSchema>;
+export type GameCombatLogFormValues = z.infer<typeof gameCombatLogSchema>;

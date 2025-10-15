@@ -115,6 +115,34 @@ The frontend follows a modular component architecture:
 - **API Endpoint**: `POST /api/gear/generate` accepts `{oneAffixPercent, twoAffixPercent, threeAffixPercent, fourAffixPercent}` and returns `{gear: string, affixCount: 1|2|3|4}`
 - **Technical Notes**: Column mapping is hard-coded: Prefix=0, Gear=2, Suffix=4, Modifier=6. Google Sheets structure must remain consistent. Some gear items in the sheet are multi-word phrases (e.g., "Two Nunchaku"), which is expected behavior for 1-affix results.
 
+### AI RPG Game System
+- **Purpose**: Full-featured old-school CRPG accessible from Games page → AI RPG button
+- **Game Design Philosophy**: Follows RPG progression best practices combining XP/Leveling with Item-Centric progression
+- **Core Features**:
+  - **Turn-Based Tactical Combat**: Strategic positioning (0-5 slots), action economy, status effects, ability synergies
+  - **Character Progression**: XP/Leveling system with ability point unlocks, stat increases, and skill progression
+  - **World Exploration**: Node-based world map with towns, dungeons, wilderness areas, and travel routes
+  - **Quest System**: Main/side quests with branching objectives (kill, collect, talk, explore)
+  - **Inventory & Loot**: Equipment system integrated with Gear Generator for randomized loot
+  - **Achievement System**: Combat, exploration, quest, and collection achievements with rewards
+  - **Dialogue System**: NPC conversation trees with branching responses
+  
+- **Database Architecture** (14 new tables):
+  - **Content Tables**: `game_campaigns`, `game_locations`, `location_connections`, `game_quests`, `quest_objectives`, `game_encounters`, `game_encounter_enemies`, `game_dialogues`, `game_achievements`
+  - **Player State Tables**: `game_saves`, `player_progress`, `player_inventory`, `player_quest_progress`, `player_achievements`, `game_combat_logs`
+  
+- **Progression Model** (Following Research Best Practices):
+  - **Productivity**: Constant XP gain from combat, exploration, and quest completion with clear visual feedback
+  - **Power**: Level-ups unlock new ability slots, stat increases, and better gear access
+  - **Evolving Challenge**: Locations scale with level recommendations, encounters balanced by difficulty tiers
+  - **Synergy**: Ability combinations, gear set bonuses, faction reputation benefits
+  - **Meaningful Choices**: Quest decisions affect story, ability selection impacts playstyle
+  
+- **Content Management System**: Admin interface for creating campaigns, quests, locations, encounters, and achievements
+- **Integration**: Leverages existing Characters, Abilities, Traits, NPCs, Factions, Gear Generator, Rewards, and Loot Tables
+- **Character Creation**: Players create new game characters using existing Classes (15 classes), Stats (8 stats), Abilities, and Traits
+- **Isolation**: Completely separate game section, no changes to main application unless explicitly needed
+
 ## Data Flow
 
 ### Database Schema Design
