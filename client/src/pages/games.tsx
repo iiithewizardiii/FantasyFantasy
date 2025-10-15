@@ -53,6 +53,30 @@ export default function GamesPage() {
           </div>
         </CardContent>
       </Card>
+
+      <Card className="bg-primary/5 border-primary/20">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Gamepad2 className="h-5 w-5 text-primary" />
+            Content Management
+          </CardTitle>
+          <CardDescription>
+            Manage game content and campaigns
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Link href="/admin">
+            <Button 
+              variant="default" 
+              size="lg" 
+              className="w-full text-lg font-medieval"
+              data-testid="button-admin"
+            >
+              CMS Admin
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
     </div>
   );
 }

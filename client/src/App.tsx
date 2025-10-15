@@ -27,43 +27,48 @@ import SettingsPage from "@/pages/settings";
 import ImagesPage from "@/pages/images";
 import GamesPage from "@/pages/games";
 import AiRpgPage from "@/pages/ai-rpg";
+import AdminPage from "@/pages/admin";
 
 function Router() {
   return (
-    <Layout>
-      <Switch>
-        <Route path="/" component={HomePage} />
-        <Route path="/characters" component={CharactersPage} />
-        <Route path="/characters/new" component={CharacterEditorPage} />
-        <Route path="/characters/:id" component={CharacterEditorPage} />
-        <Route path="/abilities" component={AbilitiesPage} />
-        <Route path="/abilities/new" component={AbilityEditorPage} />
-        <Route path="/abilities/:id" component={AbilityEditorPage} />
-        <Route path="/traits" component={TraitsPage} />
-        <Route path="/traits/new" component={TraitEditorPage} />
-        <Route path="/traits/:id" component={TraitEditorPage} />
-        <Route path="/factions" component={FactionsPage} />
-        <Route path="/factions/new" component={FactionEditorPage} />
-        <Route path="/factions/:id" component={FactionEditorPage} />
-        <Route path="/gear" component={GearPage} />
-        <Route path="/breeding" component={BreedingPage} />
-        <Route path="/npcs" component={NpcsPage} />
-        <Route path="/npc-editor" component={NpcEditorPage} />
-        <Route path="/npc-editor/:id" component={NpcEditorPage} />
-        <Route path="/rewards" component={RewardsPage} />
-        <Route path="/reward-editor" component={RewardEditorPage} />
-        <Route path="/reward-editor/:id" component={RewardEditorPage} />
-        <Route path="/loot-tables" component={LootTablesPage} />
-        <Route path="/loot-table-editor" component={LootTableEditorPage} />
-        <Route path="/loot-table-editor/:id" component={LootTableEditorPage} />
-        <Route path="/rules" component={RulesPage} />
-        <Route path="/games" component={GamesPage} />
-        <Route path="/ai-rpg" component={AiRpgPage} />
-        <Route path="/settings" component={SettingsPage} />
-        <Route path="/images" component={ImagesPage} />
-        <Route component={NotFound} />
-      </Switch>
-    </Layout>
+    <Switch>
+      <Route path="/admin/:rest*" component={AdminPage} />
+      <Route path="/admin" component={AdminPage} />
+      <Layout>
+        <Switch>
+          <Route path="/" component={HomePage} />
+          <Route path="/characters" component={CharactersPage} />
+          <Route path="/characters/new" component={CharacterEditorPage} />
+          <Route path="/characters/:id" component={CharacterEditorPage} />
+          <Route path="/abilities" component={AbilitiesPage} />
+          <Route path="/abilities/new" component={AbilityEditorPage} />
+          <Route path="/abilities/:id" component={AbilityEditorPage} />
+          <Route path="/traits" component={TraitsPage} />
+          <Route path="/traits/new" component={TraitEditorPage} />
+          <Route path="/traits/:id" component={TraitEditorPage} />
+          <Route path="/factions" component={FactionsPage} />
+          <Route path="/factions/new" component={FactionEditorPage} />
+          <Route path="/factions/:id" component={FactionEditorPage} />
+          <Route path="/gear" component={GearPage} />
+          <Route path="/breeding" component={BreedingPage} />
+          <Route path="/npcs" component={NpcsPage} />
+          <Route path="/npc-editor" component={NpcEditorPage} />
+          <Route path="/npc-editor/:id" component={NpcEditorPage} />
+          <Route path="/rewards" component={RewardsPage} />
+          <Route path="/reward-editor" component={RewardEditorPage} />
+          <Route path="/reward-editor/:id" component={RewardEditorPage} />
+          <Route path="/loot-tables" component={LootTablesPage} />
+          <Route path="/loot-table-editor" component={LootTableEditorPage} />
+          <Route path="/loot-table-editor/:id" component={LootTableEditorPage} />
+          <Route path="/rules" component={RulesPage} />
+          <Route path="/games" component={GamesPage} />
+          <Route path="/ai-rpg" component={AiRpgPage} />
+          <Route path="/settings" component={SettingsPage} />
+          <Route path="/images" component={ImagesPage} />
+          <Route component={NotFound} />
+        </Switch>
+      </Layout>
+    </Switch>
   );
 }
 

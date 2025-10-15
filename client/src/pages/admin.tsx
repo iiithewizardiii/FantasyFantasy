@@ -1,0 +1,116 @@
+import { Route, Switch, Link, useLocation } from "wouter";
+import { 
+  Settings, 
+  Map, 
+  ScrollText, 
+  Swords, 
+  MessageSquare, 
+  Trophy,
+  LayoutDashboard
+} from "lucide-react";
+import { 
+  Sidebar, 
+  SidebarContent, 
+  SidebarGroup, 
+  SidebarGroupContent, 
+  SidebarGroupLabel, 
+  SidebarMenu, 
+  SidebarMenuButton, 
+  SidebarMenuItem, 
+  SidebarProvider 
+} from "@/components/ui/sidebar";
+import { AdminCampaigns } from "@/pages/admin/campaigns";
+import { AdminLocations } from "@/pages/admin/locations";
+import { AdminQuests } from "@/pages/admin/quests";
+import { AdminEncounters } from "@/pages/admin/encounters";
+import { AdminDialogues } from "@/pages/admin/dialogues";
+import { AdminAchievements } from "@/pages/admin/achievements";
+
+const adminSections = [
+  { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
+  { title: "Locations", path: "/admin/locations", icon: Map },
+  { title: "Quests", path: "/admin/quests", icon: ScrollText },
+  { title: "Encounters", path: "/admin/encounters", icon: Swords },
+  { title: "Dialogues", path: "/admin/dialogues", icon: MessageSquare },
+  { title: "Achievements", path: "/admin/achievements", icon: Trophy },
+];
+
+function AdminSidebar() {
+  const [location] = useLocation();
+
+  return (
+    <Sidebar>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-lg font-medieval">CMS Admin</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {adminSections.map((section) => {
+                const Icon = section.icon;
+                const isActive = location === section.path;
+                
+                return (
+                  <SidebarMenuItem key={section.path}>
+                    <SidebarMenuButton asChild isActive={isActive}>
+                      <Link href={section.path} data-testid={`nav-${section.title.toLowerCase()}`}>
+                        <Icon className="h-4 w-4" />
+                        <span>{section.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
+function AdminDashboard() {
+  return (
+    <div className="p-6">
+      <h1 className="text-3xl font-medieval text-primary mb-4">CMS Admin Dashboard</h1>
+      <p className="text-muted-foreground mb-6">
+        Manage your game content using the navigation on the left.
+      </p>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {adminSections.map((section) => {
+          const Icon = section.icon;
+          return (
+            <Link key={section.path} href={section.path}>
+              <div className="p-6 border rounded-lg hover:bg-accent transition-colors cursor-pointer">
+                <Icon className="h-8 w-8 text-primary mb-2" />
+                <h3 className="font-semibold">{section.title}</h3>
+                <p className="text-sm text-muted-foreground">Manage {section.title.toLowerCase()}</p>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <SidebarProvider>
+      <div className="flex min-h-screen w-full">
+        <AdminSidebar />
+        <main className="flex-1 overflow-auto">
+          <Switch>
+            <Route path="/admin" component={AdminDashboard} />
+            <Route path="/admin/campaigns" component={AdminCampaigns} />
+            <Route path="/admin/locations" component={AdminLocations} />
+            <Route path="/admin/quests" component={AdminQuests} />
+            <Route path="/admin/encounters" component={AdminEncounters} />
+            <Route path="/admin/dialogues" component={AdminDialogues} />
+            <Route path="/admin/achievements" component={AdminAchievements} />
+          </Switch>
+        </main>
+      </div>
+    </SidebarProvider>
+  );
+}
