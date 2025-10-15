@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Gamepad2 } from "lucide-react";
+import { Link } from "wouter";
 
 export default function GamesPage() {
   return (
@@ -39,14 +40,16 @@ export default function GamesPage() {
               RPG
             </Button>
             
-            <Button 
-              variant="outline" 
-              size="lg" 
-              className="h-24 text-lg font-medieval"
-              data-testid="button-ai-rpg"
-            >
-              AI RPG
-            </Button>
+            <Link href="/ai-rpg">
+              <Button 
+                variant="outline" 
+                size="lg" 
+                className="h-24 w-full text-lg font-medieval"
+                data-testid="button-ai-rpg"
+              >
+                AI RPG
+              </Button>
+            </Link>
           </div>
         </CardContent>
       </Card>
