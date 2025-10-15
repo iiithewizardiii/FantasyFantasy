@@ -75,11 +75,11 @@ export default function AiRpgPage() {
   }, []);
 
   const { data: characters, isLoading: loadingCharacters } = useQuery<Character[]>({
-    queryKey: ["/api/ai-rpg/characters"],
+    queryKey: ["/api/characters"],
   });
 
   const { data: characterData, isLoading: loadingCharacter } = useQuery<Character & { progress?: PlayerProgress }>({
-    queryKey: ["/api/ai-rpg/characters", selectedCharacterId],
+    queryKey: ["/api/characters", selectedCharacterId],
     enabled: !!selectedCharacterId,
   });
 
@@ -244,34 +244,34 @@ export default function AiRpgPage() {
                 Quest Log
               </TabsTrigger>
             </TabsList>
+
+            <div className="container mx-auto p-6">
+              <TabsContent value="dashboard" className="mt-0">
+                <DashboardView character={characterData} progress={characterData?.progress} />
+              </TabsContent>
+              
+              <TabsContent value="character" className="mt-0">
+                <CharacterView character={characterData} progress={characterData?.progress} />
+              </TabsContent>
+              
+              <TabsContent value="combat" className="mt-0">
+                <CombatView character={characterData} />
+              </TabsContent>
+              
+              <TabsContent value="map" className="mt-0">
+                <MapView character={characterData} />
+              </TabsContent>
+              
+              <TabsContent value="inventory" className="mt-0">
+                <InventoryView character={characterData} />
+              </TabsContent>
+              
+              <TabsContent value="quests" className="mt-0">
+                <QuestLogView character={characterData} />
+              </TabsContent>
+            </div>
           </Tabs>
         </div>
-      </div>
-
-      <div className="container mx-auto p-6">
-        <TabsContent value="dashboard" className="mt-0">
-          <DashboardView character={characterData} progress={characterData?.progress} />
-        </TabsContent>
-        
-        <TabsContent value="character" className="mt-0">
-          <CharacterView character={characterData} progress={characterData?.progress} />
-        </TabsContent>
-        
-        <TabsContent value="combat" className="mt-0">
-          <CombatView character={characterData} />
-        </TabsContent>
-        
-        <TabsContent value="map" className="mt-0">
-          <MapView character={characterData} />
-        </TabsContent>
-        
-        <TabsContent value="inventory" className="mt-0">
-          <InventoryView character={characterData} />
-        </TabsContent>
-        
-        <TabsContent value="quests" className="mt-0">
-          <QuestLogView character={characterData} />
-        </TabsContent>
       </div>
     </div>
   );
@@ -496,7 +496,7 @@ function CombatView({ character }: { character: Character }) {
         });
       }
       setActiveCombat(null);
-      queryClient.invalidateQueries({ queryKey: ["/api/ai-rpg/characters", character.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/characters", character.id] });
     },
   });
 
@@ -521,7 +521,7 @@ function CombatView({ character }: { character: Character }) {
   };
 
   const characterAbilities = abilities?.filter(a => 
-    (character.abilities as number[]).includes(a.id!)
+    ((character.abilities ?? []) as number[]).includes(a.id!)
   ) ?? [];
 
   if (!activeCombat) {
