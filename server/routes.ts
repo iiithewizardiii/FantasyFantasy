@@ -1902,6 +1902,10 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Register AI RPG routes
+  const { registerAiRpgRoutes } = await import("./ai-rpg-routes");
+  registerAiRpgRoutes(app);
+
   const httpServer = createServer(app);
   return httpServer;
 }
