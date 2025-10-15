@@ -25,6 +25,7 @@ import LootTableEditorPage from "@/pages/loot-table-editor";
 import RulesPage from "@/pages/rules";
 import SettingsPage from "@/pages/settings";
 import ImagesPage from "@/pages/images";
+import GamesPage from "@/pages/games";
 
 function Router() {
   return (
@@ -55,6 +56,7 @@ function Router() {
         <Route path="/loot-table-editor" component={LootTableEditorPage} />
         <Route path="/loot-table-editor/:id" component={LootTableEditorPage} />
         <Route path="/rules" component={RulesPage} />
+        <Route path="/games" component={GamesPage} />
         <Route path="/settings" component={SettingsPage} />
         <Route path="/images" component={ImagesPage} />
         <Route component={NotFound} />
