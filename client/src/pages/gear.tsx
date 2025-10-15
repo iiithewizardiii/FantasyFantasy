@@ -8,21 +8,23 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function Gear() {
   const [generatedGear, setGeneratedGear] = useState<string>("");
-  const [affixCount, setAffixCount] = useState<1 | 2 | 3 | null>(null);
+  const [affixCount, setAffixCount] = useState<1 | 2 | 3 | 4 | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [oneAffixPercent, setOneAffixPercent] = useState(20);
-  const [twoAffixPercent, setTwoAffixPercent] = useState(30);
-  const [threeAffixPercent, setThreeAffixPercent] = useState(50);
+  const [oneAffixPercent, setOneAffixPercent] = useState(10);
+  const [twoAffixPercent, setTwoAffixPercent] = useState(20);
+  const [threeAffixPercent, setThreeAffixPercent] = useState(30);
+  const [fourAffixPercent, setFourAffixPercent] = useState(40);
   const { toast } = useToast();
 
-  const totalPercent = oneAffixPercent + twoAffixPercent + threeAffixPercent;
+  const totalPercent = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent;
   const isValidTotal = totalPercent === 100;
 
   const getGearColorClass = () => {
     if (!affixCount) return "text-primary";
     if (affixCount === 1) return "text-gray-400 dark:text-gray-500";
     if (affixCount === 2) return "text-green-600 dark:text-green-400";
-    return "text-blue-600 dark:text-blue-400";
+    if (affixCount === 3) return "text-blue-600 dark:text-blue-400";
+    return "text-purple-600 dark:text-purple-400";
   };
 
   const generateGear = async () => {
@@ -46,6 +48,7 @@ export default function Gear() {
           oneAffixPercent,
           twoAffixPercent,
           threeAffixPercent,
+          fourAffixPercent,
         }),
       });
       if (!response.ok) {
@@ -87,11 +90,11 @@ export default function Gear() {
             <div className="space-y-2">
               <Label className="text-sm font-medium">Affix Percentages</Label>
               <p className="text-sm text-muted-foreground">
-                Set the chance for gear to have 1, 2, or 3 elements. Must total 100%.
+                Set the chance for gear to have 1, 2, 3, or 4 elements. Must total 100%.
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-4 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="one-affix">1 Affix %</Label>
                 <Input
@@ -128,6 +131,19 @@ export default function Gear() {
                   value={threeAffixPercent}
                   onChange={(e) => setThreeAffixPercent(Number(e.target.value))}
                   data-testid="input-three-affix"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="four-affix">4 Affix %</Label>
+                <Input
+                  id="four-affix"
+                  type="number"
+                  min="0"
+                  max="100"
+                  value={fourAffixPercent}
+                  onChange={(e) => setFourAffixPercent(Number(e.target.value))}
+                  data-testid="input-four-affix"
                 />
               </div>
             </div>
