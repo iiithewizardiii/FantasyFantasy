@@ -912,7 +912,7 @@ function QuestLogView({ character }: { character: Character }) {
               </TabsList>
               
               <TabsContent value="active" className="space-y-2 mt-4">
-                {activeQuests.map((quest) => (
+                {(activeQuests || []).map((quest) => (
                   <div
                     key={quest.id}
                     className="border rounded p-4 cursor-pointer hover:border-primary transition-colors"
@@ -942,7 +942,7 @@ function QuestLogView({ character }: { character: Character }) {
               </TabsContent>
               
               <TabsContent value="daily" className="space-y-2 mt-4">
-                {dailyQuests.map((quest) => (
+                {(dailyQuests || []).map((quest) => (
                   <div
                     key={quest.id}
                     className="border rounded p-4 cursor-pointer hover:border-primary transition-colors"
