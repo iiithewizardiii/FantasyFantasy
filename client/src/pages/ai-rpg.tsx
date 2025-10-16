@@ -275,7 +275,7 @@ export default function AiRpgPage() {
               </TabsContent>
               
               <TabsContent value="combat" className="mt-0">
-                <CombatView character={characterData} />
+                <CombatView character={characterData} onResurrect={() => setActiveTab("dashboard")} />
               </TabsContent>
               
               <TabsContent value="map" className="mt-0">
@@ -462,7 +462,7 @@ function CharacterView({ character, progress }: { character: Character; progress
   );
 }
 
-function CombatView({ character }: { character: Character }) {
+function CombatView({ character, onResurrect }: { character: Character; onResurrect: () => void }) {
   const { toast } = useToast();
   const [activeCombat, setActiveCombat] = useState<CombatState | null>(null);
   const [selectedTarget, setSelectedTarget] = useState<string | null>(null);
@@ -526,17 +526,24 @@ function CombatView({ character }: { character: Character }) {
           title: "Victory!",
           description: `Gained ${data.xpGained} XP and ${data.goldGained} Gold!`,
         });
+        setActiveCombat(null);
+        queryClient.invalidateQueries({ queryKey: ["/api/characters", character.id] });
       } else {
         toast({
           title: "Defeat",
           description: "You have been defeated...",
           variant: "destructive",
         });
+        // Keep activeCombat so defeat screen shows
+        queryClient.invalidateQueries({ queryKey: ["/api/characters", character.id] });
       }
-      setActiveCombat(null);
-      queryClient.invalidateQueries({ queryKey: ["/api/characters", character.id] });
     },
   });
+
+  const handleResurrect = () => {
+    setActiveCombat(null);
+    onResurrect();
+  };
 
   const handleAbilityUse = () => {
     if (!selectedAbility || !selectedTarget) {
@@ -775,6 +782,19 @@ function CombatView({ character }: { character: Character }) {
             </ScrollArea>
           </CardContent>
         </Card>
+
+        {activeCombat.phase === 'defeat' && (
+          <Card className="border-destructive bg-destructive/10" data-testid="card-defeat">
+            <CardContent className="pt-6 text-center">
+              <Skull className="h-16 w-16 mx-auto text-destructive mb-4" />
+              <h3 className="text-2xl font-bold text-destructive mb-2">You have been defeated!</h3>
+              <p className="text-muted-foreground mb-6">Your journey ends here, but you can rise again.</p>
+              <Button onClick={handleResurrect} className="w-full" data-testid="button-resurrect">
+                Resurrect
+              </Button>
+            </CardContent>
+          </Card>
+        )}
       </div>
     </div>
   );
