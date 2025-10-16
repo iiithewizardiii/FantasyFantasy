@@ -696,6 +696,12 @@ function CombatView({ character }: { character: Character }) {
                   </Button>
                 ))}
               </div>
+              {selectedAbility && !selectedTarget && (
+                <div className="mb-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded text-sm text-yellow-600 dark:text-yellow-400">
+                  <Target className="h-4 w-4 inline mr-1" />
+                  Click an enemy to target them
+                </div>
+              )}
               <div className="flex gap-2">
                 <Button
                   className="flex-1"
@@ -703,7 +709,7 @@ function CombatView({ character }: { character: Character }) {
                   disabled={!selectedAbility || !selectedTarget}
                   data-testid="button-use-ability"
                 >
-                  Use Ability
+                  {!selectedAbility ? 'Select Ability' : !selectedTarget ? 'Select Target' : 'Use Ability'}
                 </Button>
                 <Button
                   variant="outline"
