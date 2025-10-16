@@ -223,6 +223,18 @@ export default function AiRpgPage() {
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-4">
+              {characterData.portrait ? (
+                <img 
+                  src={characterData.portrait} 
+                  alt={characterData.name}
+                  className="w-16 h-16 rounded-full object-cover border-2 border-primary"
+                  data-testid="img-dashboard-portrait"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center border-2 border-primary">
+                  <User className="h-8 w-8 text-muted-foreground" />
+                </div>
+              )}
               <div>
                 <h1 className="text-2xl font-bold text-primary">{characterData.name}</h1>
                 <p className="text-sm text-muted-foreground">
