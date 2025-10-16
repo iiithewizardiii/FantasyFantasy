@@ -42,6 +42,7 @@ import { eq, and, desc, or, sql } from "drizzle-orm";
 import { ZodError, z } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { CombatService, type CombatState, type CombatAction } from "./combat-service";
+import { isSameCalendarDay } from "./utils";
 
 // In-memory cache for active combat states
 const activeCombatStates = new Map<string, CombatState>();
@@ -1337,6 +1338,15 @@ export function registerAiRpgRoutes(app: Express) {
       const validatedData = insertPlayerQuestProgressSchema.pick({ questId: true }).parse(req.body);
       const { questId } = validatedData;
       
+      // Get quest data to check if it's a daily quest
+      const quest = await db.query.gameQuests.findFirst({
+        where: eq(gameQuests.id, questId),
+      });
+      
+      if (!quest) {
+        return res.status(404).json({ error: "Quest not found" });
+      }
+      
       // Get quest objectives
       const objectives = await db
         .select()
@@ -1351,6 +1361,48 @@ export function registerAiRpgRoutes(app: Express) {
         isComplete: false,
       }));
       
+      // Check for existing progress
+      const existingProgress = await db.query.playerQuestProgress.findFirst({
+        where: and(
+          eq(playerQuestProgress.playerId, playerId),
+          eq(playerQuestProgress.questId, questId)
+        ),
+      });
+      
+      // Handle daily quest logic
+      if (quest.type === 'daily' && existingProgress) {
+        const now = Math.floor(Date.now() / 1000);
+        
+        // If quest was completed
+        if (existingProgress.status === 'completed' && existingProgress.completedAt) {
+          // Check if it was completed today
+          if (isSameCalendarDay(existingProgress.completedAt, now)) {
+            return res.status(409).json({ error: "Daily quest already completed today. Try again tomorrow!" });
+          }
+          
+          // Completed on a previous day - reset it
+          const [resetProgress] = await db
+            .update(playerQuestProgress)
+            .set({
+              status: 'active',
+              objectives: objectiveProgress,
+              startedAt: now,
+              completedAt: null,
+            })
+            .where(and(
+              eq(playerQuestProgress.playerId, playerId),
+              eq(playerQuestProgress.questId, questId)
+            ))
+            .returning();
+          
+          return res.json(resetProgress);
+        }
+        
+        // Quest exists but not completed yet - return existing progress
+        return res.json(existingProgress);
+      }
+      
+      // For non-daily quests or first-time daily quests, insert new progress
       const [progress] = await db
         .insert(playerQuestProgress)
         .values({
