@@ -247,7 +247,7 @@ export default function AiRpgPage() {
 
             <div className="container mx-auto p-6">
               <TabsContent value="dashboard" className="mt-0">
-                <DashboardView character={characterData} progress={characterData?.progress} />
+                <DashboardView character={characterData} progress={characterData?.progress} onTabChange={setActiveTab} />
               </TabsContent>
               
               <TabsContent value="character" className="mt-0">
@@ -277,7 +277,9 @@ export default function AiRpgPage() {
   );
 }
 
-function DashboardView({ character, progress }: { character: Character; progress?: PlayerProgress }) {
+function DashboardView({ character, progress, onTabChange }: { character: Character; progress?: PlayerProgress; onTabChange?: (tab: string) => void }) {
+  const { toast } = useToast();
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       <Card data-testid="card-stats-overview">
@@ -326,15 +328,35 @@ function DashboardView({ character, progress }: { character: Character; progress
           <CardTitle>Quick Actions</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          <Button className="w-full" variant="outline" data-testid="button-start-quest">
+          <Button 
+            className="w-full" 
+            variant="outline" 
+            onClick={() => onTabChange?.('quests')}
+            data-testid="button-start-quest"
+          >
             <ScrollText className="h-4 w-4 mr-2" />
             Start Quest
           </Button>
-          <Button className="w-full" variant="outline" data-testid="button-find-encounter">
+          <Button 
+            className="w-full" 
+            variant="outline" 
+            onClick={() => onTabChange?.('combat')}
+            data-testid="button-find-encounter"
+          >
             <Swords className="h-4 w-4 mr-2" />
             Find Encounter
           </Button>
-          <Button className="w-full" variant="outline" data-testid="button-visit-shop">
+          <Button 
+            className="w-full" 
+            variant="outline" 
+            onClick={() => {
+              toast({
+                title: "Coming Soon",
+                description: "Shop system will be available in a future update!",
+              });
+            }}
+            data-testid="button-visit-shop"
+          >
             <Package className="h-4 w-4 mr-2" />
             Visit Shop
           </Button>
