@@ -573,7 +573,9 @@ export class CombatService {
       
       if (!npc) return [];
       
-      const abilityIds = (npc.abilities as number[]) || [];
+      const abilityIds = Array.isArray(npc.abilities)
+        ? (npc.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id).filter(id => !isNaN(id))
+        : [];
       const abilityList = await Promise.all(
         abilityIds.map(async (id): Promise<any> => {
           const ability = await db.query.abilities.findFirst({
