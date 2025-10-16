@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +18,7 @@ import {
   Sword, Shield, Map, Package, ScrollText, User, Sparkles, 
   Heart, Zap, Brain, Eye, Users, Target, Star, Activity,
   Plus, Play, Save, Trophy, ArrowRight, Swords, MapPin, 
-  Clock, ChevronRight, X, Circle, Skull
+  Clock, ChevronRight, X, Circle, Skull, Bot, Loader2, Send
 } from "lucide-react";
 import type { Character, PlayerProgress, Ability, Trait, GameLocation, GameQuest, PlayerInventory, GameEncounter } from "@shared/schema";
 
@@ -322,87 +323,290 @@ export default function AiRpgPage() {
 
 function DashboardView({ character, progress, onTabChange }: { character: Character; progress?: PlayerProgress; onTabChange?: (tab: string) => void }) {
   const { toast } = useToast();
+  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const { data: assistantInfo } = useQuery<{ hasAssistant: boolean; assistantId: string | null }>({
+    queryKey: ["/api/characters", character.id, "assistant"],
+    queryFn: async () => {
+      const response = await fetch(`/api/characters/${character.id}/assistant`);
+      if (!response.ok) throw new Error("Failed to fetch assistant info");
+      return response.json();
+    },
+  });
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  const handleSendMessage = async () => {
+    if (!input.trim() || isLoading) return;
+
+    const userMessage = input.trim();
+    setInput("");
+    
+    const newUserMessage = { role: "user" as const, content: userMessage };
+    setMessages(prev => [...prev, newUserMessage]);
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(`/api/characters/${character.id}/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: userMessage,
+          conversationHistory: messages,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to get response");
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let assistantMessage = "";
+
+      setMessages(prev => [...prev, { role: "assistant", content: "" }]);
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value);
+          const lines = chunk.split("\n");
+
+          for (const line of lines) {
+            if (line.startsWith("data: ")) {
+              const data = line.slice(6);
+              if (data === "[DONE]") {
+                break;
+              }
+              try {
+                const parsed = JSON.parse(data);
+                assistantMessage += parsed.content;
+                setMessages(prev => {
+                  const newMessages = [...prev];
+                  newMessages[newMessages.length - 1] = {
+                    role: "assistant",
+                    content: assistantMessage,
+                  };
+                  return newMessages;
+                });
+              } catch (e) {
+                console.error("Failed to parse chunk:", e);
+              }
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error sending message:", error);
+      setMessages(prev => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "I apologize, but I'm having trouble responding right now. Please try again.",
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      <Card data-testid="card-stats-overview">
-        <CardHeader>
-          <CardTitle>Stats Overview</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <StatBar icon={<Sword className="h-4 w-4" />} label="Strength" value={character.strength} />
-          <StatBar icon={<Brain className="h-4 w-4" />} label="Intelligence" value={character.intelligence} />
-          <StatBar icon={<Eye className="h-4 w-4" />} label="Awareness" value={character.awareness} />
-          <StatBar icon={<Zap className="h-4 w-4" />} label="Speed" value={character.speed} />
-        </CardContent>
-      </Card>
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <Card data-testid="card-stats-overview">
+          <CardHeader>
+            <CardTitle>Stats Overview</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <StatBar icon={<Sword className="h-4 w-4" />} label="Strength" value={character.strength} />
+            <StatBar icon={<Brain className="h-4 w-4" />} label="Intelligence" value={character.intelligence} />
+            <StatBar icon={<Eye className="h-4 w-4" />} label="Awareness" value={character.awareness} />
+            <StatBar icon={<Zap className="h-4 w-4" />} label="Speed" value={character.speed} />
+          </CardContent>
+        </Card>
 
-      <Card data-testid="card-progress">
+        <Card data-testid="card-progress">
+          <CardHeader>
+            <CardTitle>Progress</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {progress && (
+              <>
+                <div>
+                  <div className="flex justify-between text-sm mb-2">
+                    <span>Experience</span>
+                    <span>{progress.currentXp ?? 0} XP</span>
+                  </div>
+                  <Progress value={((progress.currentXp ?? 0) % 100)} />
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">Kills</p>
+                    <p className="text-xl font-bold">{progress.killCount}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Quests</p>
+                    <p className="text-xl font-bold">{progress.questsCompleted}</p>
+                  </div>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card data-testid="card-quick-actions">
+          <CardHeader>
+            <CardTitle>Quick Actions</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <Button 
+              className="w-full" 
+              variant="outline" 
+              onClick={() => onTabChange?.('quests')}
+              data-testid="button-start-quest"
+            >
+              <ScrollText className="h-4 w-4 mr-2" />
+              Start Quest
+            </Button>
+            <Button 
+              className="w-full" 
+              variant="outline" 
+              onClick={() => onTabChange?.('combat')}
+              data-testid="button-find-encounter"
+            >
+              <Swords className="h-4 w-4 mr-2" />
+              Find Encounter
+            </Button>
+            <Button 
+              className="w-full" 
+              variant="outline" 
+              onClick={() => {
+                toast({
+                  title: "Coming Soon",
+                  description: "Shop system will be available in a future update!",
+                });
+              }}
+              data-testid="button-visit-shop"
+            >
+              <Package className="h-4 w-4 mr-2" />
+              Visit Shop
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Character Chat Section */}
+      <Card className="h-[500px] flex flex-col" data-testid="card-character-chat">
         <CardHeader>
-          <CardTitle>Progress</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            <Bot className="h-5 w-5 text-primary" />
+            Chat with {character.name}
+          </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          {progress && (
+        <CardContent className="flex-1 flex flex-col space-y-4 overflow-hidden">
+          {assistantInfo?.hasAssistant ? (
             <>
-              <div>
-                <div className="flex justify-between text-sm mb-2">
-                  <span>Experience</span>
-                  <span>{progress.currentXp ?? 0} XP</span>
+              <ScrollArea className="flex-1 pr-4">
+                <div className="space-y-4">
+                  {messages.length === 0 && (
+                    <div className="text-center text-muted-foreground py-8">
+                      <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                      <p className="text-lg font-medium">Start a conversation with {character.name}</p>
+                      <p className="text-sm mt-2">
+                        Ask about their background, abilities, or anything else!
+                      </p>
+                    </div>
+                  )}
+                  {messages.map((message, index) => (
+                    <div
+                      key={index}
+                      className={`flex gap-3 ${
+                        message.role === "user" ? "justify-end" : "justify-start"
+                      }`}
+                      data-testid={`message-${message.role}-${index}`}
+                    >
+                      {message.role === "assistant" && (
+                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+                          <Bot className="h-5 w-5 text-primary-foreground" />
+                        </div>
+                      )}
+                      <div
+                        className={`rounded-lg px-4 py-2 max-w-[80%] ${
+                          message.role === "user"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted"
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                      </div>
+                      {message.role === "user" && (
+                        <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                          <User className="h-5 w-5" />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  <div ref={messagesEndRef} />
                 </div>
-                <Progress value={((progress.currentXp ?? 0) % 100)} />
-              </div>
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground">Kills</p>
-                  <p className="text-xl font-bold">{progress.killCount}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Quests</p>
-                  <p className="text-xl font-bold">{progress.questsCompleted}</p>
-                </div>
+              </ScrollArea>
+
+              <div className="flex gap-2">
+                <Textarea
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  placeholder={`Send a message to ${character.name}...`}
+                  className="resize-none"
+                  rows={2}
+                  disabled={isLoading}
+                  data-testid="input-chat-message"
+                />
+                <Button
+                  onClick={handleSendMessage}
+                  disabled={!input.trim() || isLoading}
+                  size="lg"
+                  className="px-6"
+                  data-testid="button-send-message"
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
               </div>
             </>
+          ) : (
+            <div className="flex-1 flex items-center justify-center text-center text-muted-foreground">
+              <div>
+                <Bot className="h-16 w-16 mx-auto mb-4 opacity-30" />
+                <p className="text-lg font-medium">No Character Chat configured</p>
+                <p className="text-sm mt-2">
+                  Configure an OpenAI Assistant for this character in Settings to enable chat.
+                </p>
+              </div>
+            </div>
           )}
-        </CardContent>
-      </Card>
-
-      <Card data-testid="card-quick-actions">
-        <CardHeader>
-          <CardTitle>Quick Actions</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <Button 
-            className="w-full" 
-            variant="outline" 
-            onClick={() => onTabChange?.('quests')}
-            data-testid="button-start-quest"
-          >
-            <ScrollText className="h-4 w-4 mr-2" />
-            Start Quest
-          </Button>
-          <Button 
-            className="w-full" 
-            variant="outline" 
-            onClick={() => onTabChange?.('combat')}
-            data-testid="button-find-encounter"
-          >
-            <Swords className="h-4 w-4 mr-2" />
-            Find Encounter
-          </Button>
-          <Button 
-            className="w-full" 
-            variant="outline" 
-            onClick={() => {
-              toast({
-                title: "Coming Soon",
-                description: "Shop system will be available in a future update!",
-              });
-            }}
-            data-testid="button-visit-shop"
-          >
-            <Package className="h-4 w-4 mr-2" />
-            Visit Shop
-          </Button>
         </CardContent>
       </Card>
     </div>
