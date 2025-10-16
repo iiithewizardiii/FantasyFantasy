@@ -382,7 +382,7 @@ function CharacterView({ character, progress }: { character: Character; progress
             
             <TabsContent value="traits" className="mt-4">
               <div className="flex flex-wrap gap-2">
-                {(character.traits as string[]).map((trait, i) => (
+                {((character.traits ?? []) as string[]).map((trait, i) => (
                   <Badge key={i} variant="secondary">{trait}</Badge>
                 ))}
               </div>
