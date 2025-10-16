@@ -161,8 +161,8 @@ export class CombatService {
     };
     
     // Create enemy combatants
-    const enemyCombatants: Combatant[] = enemies.map((enemy) => ({
-      id: `enemy-${enemy.id}`,
+    const enemyCombatants: Combatant[] = enemies.map((enemy, index) => ({
+      id: `enemy-${enemy.id}-${index}`,
       entityId: enemy.id!,
       entityType: 'enemy',
       name: enemy.name!,
