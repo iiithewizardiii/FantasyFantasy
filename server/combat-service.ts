@@ -16,6 +16,7 @@ export interface Combatant {
   entityType: 'player' | 'enemy';
   name: string;
   position: number; // 0-5
+  portrait?: string | null; // character/NPC portrait
   
   // Base stats
   baseStats: {
@@ -139,6 +140,7 @@ export class CombatService {
       entityType: 'player',
       name: player.name,
       position: 2, // center position
+      portrait: player.portrait,
       baseStats: {
         maxHp: player.maxHp,
         strength: player.strength,
@@ -167,6 +169,7 @@ export class CombatService {
       entityType: 'enemy',
       name: enemy.name!,
       position: enemy.position || 0,
+      portrait: enemy.portrait,
       baseStats: {
         maxHp: enemy.maxHp!,
         strength: enemy.strength!,

@@ -38,6 +38,7 @@ interface Combatant {
   id: string;
   name: string;
   position: number;
+  portrait?: string | null;
   currentHp: number;
   baseStats: {
     maxHp: number;
@@ -156,6 +157,16 @@ export default function AiRpgPage() {
                     onClick={() => handleCharacterSelect(char)}
                     data-testid={`card-character-${char.id}`}
                   >
+                    {char.portrait && (
+                      <div className="aspect-square w-full overflow-hidden rounded-t-lg">
+                        <img 
+                          src={char.portrait} 
+                          alt={char.name}
+                          className="w-full h-full object-cover"
+                          data-testid={`img-character-${char.id}`}
+                        />
+                      </div>
+                    )}
                     <CardHeader>
                       <CardTitle className="flex items-center justify-between">
                         {char.name}
@@ -638,20 +649,35 @@ function CombatView({ character, onResurrect }: { character: Character; onResurr
               {activeCombat.playerFormation.map((combatant, i) => (
                 <div
                   key={i}
-                  className={`aspect-square border-2 rounded-lg p-2 flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                  className={`aspect-square border-2 rounded-lg overflow-hidden cursor-pointer transition-colors ${
                     combatant ? 'border-green-500 bg-green-500/10' : 'border-dashed border-border'
                   } ${selectedTarget === combatant?.id ? 'ring-2 ring-primary' : ''}`}
                   onClick={() => combatant && setSelectedTarget(combatant.id)}
                   data-testid={`grid-player-${i}`}
                 >
                   {combatant ? (
-                    <>
-                      <p className="text-xs font-bold truncate w-full text-center">{combatant.name}</p>
-                      <Progress value={(combatant.currentHp / combatant.baseStats.maxHp) * 100} className="h-1 mt-1" />
-                      <p className="text-xs mt-1">{combatant.currentHp}/{combatant.baseStats.maxHp}</p>
-                    </>
+                    <div className="relative w-full h-full">
+                      {combatant.portrait ? (
+                        <img 
+                          src={combatant.portrait} 
+                          alt={combatant.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-muted">
+                          <User className="h-8 w-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/70 p-1">
+                        <p className="text-xs font-bold truncate text-center text-white">{combatant.name}</p>
+                        <Progress value={(combatant.currentHp / combatant.baseStats.maxHp) * 100} className="h-1 mt-1" />
+                        <p className="text-xs text-center text-white">{combatant.currentHp}/{combatant.baseStats.maxHp}</p>
+                      </div>
+                    </div>
                   ) : (
-                    <Circle className="h-6 w-6 text-muted-foreground" />
+                    <div className="w-full h-full flex items-center justify-center">
+                      <Circle className="h-6 w-6 text-muted-foreground" />
+                    </div>
                   )}
                 </div>
               ))}
@@ -666,21 +692,35 @@ function CombatView({ character, onResurrect }: { character: Character; onResurr
               {activeCombat.enemyFormation.map((combatant, i) => (
                 <div
                   key={i}
-                  className={`aspect-square border-2 rounded-lg p-2 flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                  className={`aspect-square border-2 rounded-lg overflow-hidden cursor-pointer transition-colors ${
                     combatant ? 'border-red-500 bg-red-500/10' : 'border-dashed border-border'
                   } ${selectedTarget === combatant?.id ? 'ring-2 ring-primary' : ''}`}
                   onClick={() => combatant && setSelectedTarget(combatant.id)}
                   data-testid={`grid-enemy-${i}`}
                 >
                   {combatant ? (
-                    <>
-                      <Skull className="h-4 w-4 mb-1" />
-                      <p className="text-xs font-bold truncate w-full text-center">{combatant.name}</p>
-                      <Progress value={(combatant.currentHp / combatant.baseStats.maxHp) * 100} className="h-1 mt-1" />
-                      <p className="text-xs mt-1">{combatant.currentHp}/{combatant.baseStats.maxHp}</p>
-                    </>
+                    <div className="relative w-full h-full">
+                      {combatant.portrait ? (
+                        <img 
+                          src={combatant.portrait} 
+                          alt={combatant.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-muted">
+                          <Skull className="h-8 w-8 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/70 p-1">
+                        <p className="text-xs font-bold truncate text-center text-white">{combatant.name}</p>
+                        <Progress value={(combatant.currentHp / combatant.baseStats.maxHp) * 100} className="h-1 mt-1" />
+                        <p className="text-xs text-center text-white">{combatant.currentHp}/{combatant.baseStats.maxHp}</p>
+                      </div>
+                    </div>
                   ) : (
-                    <Circle className="h-6 w-6 text-muted-foreground" />
+                    <div className="w-full h-full flex items-center justify-center">
+                      <Circle className="h-6 w-6 text-muted-foreground" />
+                    </div>
                   )}
                 </div>
               ))}
