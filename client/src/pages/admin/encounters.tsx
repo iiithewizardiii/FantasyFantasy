@@ -49,6 +49,11 @@ export function AdminEncounters() {
 
   const { data: encounterDetails } = useQuery<GameEncounter & { enemies: (GameEncounterEnemy & { npc: any })[] }>({
     queryKey: adminQueryKeys.encounter(selectedEncounter!),
+    queryFn: async () => {
+      const res = await fetch(`/api/ai-rpg/encounters/${selectedEncounter}`);
+      if (!res.ok) throw new Error('Failed to fetch encounter details');
+      return res.json();
+    },
     enabled: !!selectedEncounter,
   });
 
