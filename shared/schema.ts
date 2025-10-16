@@ -686,6 +686,17 @@ export const gameCombatLogs = pgTable("game_combat_logs", {
   timestamp: integer("timestamp").notNull(), // Unix timestamp
 });
 
+// Game Chat Messages - AI RPG character chat history
+export const gameChatMessages = pgTable("game_chat_messages", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => characters.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  role: varchar("role", { length: 20 }).notNull(), // 'user' or 'assistant'
+  content: text("content").notNull(),
+  timestamp: integer("timestamp").notNull(), // Unix timestamp
+});
+
 // Insert schemas
 export const insertGameCampaignSchema = createInsertSchema(gameCampaigns).omit({ id: true });
 export const insertGameLocationSchema = createInsertSchema(gameLocations).omit({ id: true });
@@ -702,6 +713,7 @@ export const insertPlayerInventorySchema = createInsertSchema(playerInventory).o
 export const insertPlayerQuestProgressSchema = createInsertSchema(playerQuestProgress).omit({ id: true });
 export const insertPlayerAchievementSchema = createInsertSchema(playerAchievements).omit({ id: true });
 export const insertGameCombatLogSchema = createInsertSchema(gameCombatLogs).omit({ id: true });
+export const insertGameChatMessageSchema = createInsertSchema(gameChatMessages).omit({ id: true });
 
 // Zod schemas for validation
 export const gameCampaignSchema = z.object({
@@ -860,6 +872,14 @@ export const gameCombatLogSchema = z.object({
   timestamp: z.number(),
 });
 
+export const gameChatMessageSchema = z.object({
+  id: z.number().optional(),
+  playerId: z.number(),
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+  timestamp: z.number(),
+});
+
 // Export types
 export type GameCampaign = typeof gameCampaigns.$inferSelect;
 export type InsertGameCampaign = z.infer<typeof insertGameCampaignSchema>;
@@ -920,3 +940,7 @@ export type PlayerAchievementFormValues = z.infer<typeof playerAchievementSchema
 export type GameCombatLog = typeof gameCombatLogs.$inferSelect;
 export type InsertGameCombatLog = z.infer<typeof insertGameCombatLogSchema>;
 export type GameCombatLogFormValues = z.infer<typeof gameCombatLogSchema>;
+
+export type GameChatMessage = typeof gameChatMessages.$inferSelect;
+export type InsertGameChatMessage = z.infer<typeof insertGameChatMessageSchema>;
+export type GameChatMessageFormValues = z.infer<typeof gameChatMessageSchema>;
