@@ -19,7 +19,7 @@ import {
   Plus, Play, Save, Trophy, ArrowRight, Swords, MapPin, 
   Clock, ChevronRight, X, Circle, Skull
 } from "lucide-react";
-import type { Character, PlayerProgress, Ability, GameLocation, GameQuest, PlayerInventory, GameEncounter } from "@shared/schema";
+import type { Character, PlayerProgress, Ability, Trait, GameLocation, GameQuest, PlayerInventory, GameEncounter } from "@shared/schema";
 
 interface CombatState {
   id: string;
@@ -91,7 +91,9 @@ export default function AiRpgPage() {
               .filter(id => !isNaN(id))
           : [],
         traits: Array.isArray(data.traits) 
-          ? data.traits 
+          ? data.traits
+              .map(id => typeof id === 'string' ? parseInt(id) : id)
+              .filter(id => !isNaN(id))
           : [],
       };
     },
@@ -417,11 +419,7 @@ function CharacterView({ character, progress }: { character: Character; progress
             </TabsContent>
             
             <TabsContent value="traits" className="mt-4">
-              <div className="flex flex-wrap gap-2">
-                {((character.traits ?? []) as string[]).map((trait, i) => (
-                  <Badge key={i} variant="secondary">{trait}</Badge>
-                ))}
-              </div>
+              <TraitsPanel characterId={character.id} traits={(character.traits ?? []) as number[]} />
             </TabsContent>
           </Tabs>
         </CardContent>
@@ -1062,6 +1060,34 @@ function AbilitiesPanel({ characterId, abilities }: { characterId: number; abili
             </div>
           </div>
         </div>
+      ))}
+    </div>
+  );
+}
+
+function TraitsPanel({ characterId, traits }: { characterId: number; traits: number[] }) {
+  const { data: traitsList, isLoading } = useQuery<Trait[]>({
+    queryKey: ["/api/traits"],
+  });
+
+  const characterTraits = traitsList?.filter(t => (traits || []).includes(t.id!)) ?? [];
+
+  if (isLoading) return <Skeleton className="h-32 w-full" />;
+
+  if (characterTraits.length === 0) {
+    return <p className="text-sm text-muted-foreground">No traits assigned</p>;
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      {characterTraits.map((trait) => (
+        <Badge 
+          key={trait.id} 
+          variant="secondary"
+          data-testid={`trait-${trait.id}`}
+        >
+          {trait.name}
+        </Badge>
       ))}
     </div>
   );
