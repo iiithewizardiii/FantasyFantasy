@@ -552,14 +552,16 @@ export class CombatService {
       if (!character) return [];
       
       const abilityIds = (character.abilities as number[]) || [];
-      return Promise.all(
-        abilityIds.map(async (id) => {
+      const abilityList = await Promise.all(
+        abilityIds.map(async (id): Promise<any> => {
           const ability = await db.query.abilities.findFirst({
             where: eq(abilities.id, id),
           });
           return ability;
         })
       );
+      // Filter out any null/undefined abilities
+      return abilityList.filter((ability: any) => ability != null);
     } else {
       const npc = await db.query.npcs.findFirst({
         where: eq(npcs.id, entityId),
@@ -568,14 +570,16 @@ export class CombatService {
       if (!npc) return [];
       
       const abilityIds = (npc.abilities as number[]) || [];
-      return Promise.all(
-        abilityIds.map(async (id) => {
+      const abilityList = await Promise.all(
+        abilityIds.map(async (id): Promise<any> => {
           const ability = await db.query.abilities.findFirst({
             where: eq(abilities.id, id),
           });
           return ability;
         })
       );
+      // Filter out any null/undefined abilities
+      return abilityList.filter((ability: any) => ability != null);
     }
   }
   

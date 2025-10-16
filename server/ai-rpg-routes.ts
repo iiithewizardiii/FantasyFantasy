@@ -1677,29 +1677,40 @@ export function registerAiRpgRoutes(app: Express) {
         return res.status(404).json({ error: "Combat state not found. Combat may have ended or expired." });
       }
       
-      // Execute action
-      const updatedCombatState = await CombatService.executeAction(combatState, action);
+      // Execute player action
+      let currentState = await CombatService.executeAction(combatState, action);
       
-      // Update cache
-      activeCombatStates.set(combatStateId, updatedCombatState);
+      // Auto-execute enemy turns until it's a player's turn or combat ends
+      while (currentState.phase === 'enemy') {
+        const enemyAction = await CombatService.makeAIDecision(currentState, currentState.currentActorId);
+        currentState = await CombatService.executeAction(currentState, enemyAction);
+        
+        // Prevent infinite loops
+        if (currentState.turn > 1000) {
+          break;
+        }
+      }
       
-      // Log the action to database
-      const lastLogEntry = updatedCombatState.log[updatedCombatState.log.length - 1];
+      // Update cache with final state
+      activeCombatStates.set(combatStateId, currentState);
+      
+      // Log the action to database (use the last log entry)
+      const lastLogEntry = currentState.log[currentState.log.length - 1];
       await db.insert(gameCombatLogs).values({
-        playerId: updatedCombatState.playerFormation.find(c => c !== null)?.entityId,
-        encounterId: updatedCombatState.encounterId,
-        turnNumber: updatedCombatState.turn,
+        playerId: currentState.playerFormation.find(c => c !== null)?.entityId,
+        encounterId: currentState.encounterId,
+        turnNumber: currentState.turn,
         action: lastLogEntry.message,
-        combatState: updatedCombatState as any,
+        combatState: currentState as any,
         timestamp: Math.floor(Date.now() / 1000),
       });
       
       // Check if combat ended
-      const combatEnded = updatedCombatState.phase === 'victory' || updatedCombatState.phase === 'defeat';
-      const victory = updatedCombatState.phase === 'victory';
+      const combatEnded = currentState.phase === 'victory' || currentState.phase === 'defeat';
+      const victory = currentState.phase === 'victory';
       
       res.json({ 
-        updatedCombatState, 
+        updatedCombatState: currentState, 
         combatEnded,
         victory: combatEnded ? victory : undefined,
       });
