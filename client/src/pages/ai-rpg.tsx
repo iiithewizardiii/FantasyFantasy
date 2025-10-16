@@ -551,9 +551,29 @@ function CombatView({ character, onResurrect }: { character: Character; onResurr
     },
   });
 
+  const resurrectMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", `/api/ai-rpg/combat/resurrect`, {
+        playerId: character.id,
+      });
+      return response.json();
+    },
+    onSuccess: async () => {
+      toast({
+        title: "Resurrected!",
+        description: "Your HP has been fully restored.",
+      });
+      
+      // Refetch character data before navigating
+      await queryClient.refetchQueries({ queryKey: ["/api/characters", character.id] });
+      
+      setActiveCombat(null);
+      onResurrect();
+    },
+  });
+
   const handleResurrect = () => {
-    setActiveCombat(null);
-    onResurrect();
+    resurrectMutation.mutate();
   };
 
   const handleAbilityUse = () => {
@@ -829,8 +849,13 @@ function CombatView({ character, onResurrect }: { character: Character; onResurr
               <Skull className="h-16 w-16 mx-auto text-destructive mb-4" />
               <h3 className="text-2xl font-bold text-destructive mb-2">You have been defeated!</h3>
               <p className="text-muted-foreground mb-6">Your journey ends here, but you can rise again.</p>
-              <Button onClick={handleResurrect} className="w-full" data-testid="button-resurrect">
-                Resurrect
+              <Button 
+                onClick={handleResurrect} 
+                className="w-full" 
+                disabled={resurrectMutation.isPending}
+                data-testid="button-resurrect"
+              >
+                {resurrectMutation.isPending ? "Resurrecting..." : "Resurrect"}
               </Button>
             </CardContent>
           </Card>
