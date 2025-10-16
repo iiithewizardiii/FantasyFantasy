@@ -6,7 +6,8 @@ import {
   Swords, 
   MessageSquare, 
   Trophy,
-  LayoutDashboard
+  LayoutDashboard,
+  ArrowLeft
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -41,6 +42,21 @@ function AdminSidebar() {
   return (
     <Sidebar>
       <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <Link href="/ai-rpg" data-testid="nav-back-to-ai-rpg">
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back to AI RPG</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        
         <SidebarGroup>
           <SidebarGroupLabel className="text-lg font-medieval">CMS Admin</SidebarGroupLabel>
           <SidebarGroupContent>
