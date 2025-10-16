@@ -1955,12 +1955,12 @@ export function registerAiRpgRoutes(app: Express) {
       const count = messageCount[0]?.count || 0;
       
       if (count > 100) {
-        // Get oldest messages to delete
+        // Get IDs of oldest messages to delete (keep only most recent 100)
         const oldestMessages = await db
           .select({ id: gameChatMessages.id })
           .from(gameChatMessages)
           .where(eq(gameChatMessages.playerId, messageData.playerId))
-          .orderBy(gameChatMessages.timestamp)
+          .orderBy(sql`${gameChatMessages.timestamp} ASC`)
           .limit(count - 100);
 
         const idsToDelete = oldestMessages.map(m => m.id);
@@ -1968,12 +1968,7 @@ export function registerAiRpgRoutes(app: Express) {
         if (idsToDelete.length > 0) {
           await db
             .delete(gameChatMessages)
-            .where(
-              and(
-                eq(gameChatMessages.playerId, messageData.playerId),
-                sql`${gameChatMessages.id} = ANY(${idsToDelete})`
-              )
-            );
+            .where(sql`${gameChatMessages.id} = ANY(${idsToDelete})`);
         }
       }
 
