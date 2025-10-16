@@ -496,8 +496,8 @@ export function AdminEncounters() {
                         type="number" 
                         min={0}
                         max={5}
-                        {...field} 
-                        onChange={e => field.onChange(parseInt(e.target.value))}
+                        value={field.value}
+                        onChange={e => field.onChange(parseInt(e.target.value) || 0)}
                         data-testid="input-enemy-position"
                       />
                     </FormControl>
@@ -515,8 +515,9 @@ export function AdminEncounters() {
                     <FormControl>
                       <Input 
                         type="number" 
-                        {...field} 
-                        onChange={e => field.onChange(parseInt(e.target.value))}
+                        min={1}
+                        value={field.value}
+                        onChange={e => field.onChange(parseInt(e.target.value) || 1)}
                         data-testid="input-enemy-quantity"
                       />
                     </FormControl>

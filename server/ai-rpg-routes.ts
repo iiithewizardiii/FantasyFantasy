@@ -754,6 +754,56 @@ export function registerAiRpgRoutes(app: Express) {
     }
   });
   
+  // Add enemy to encounter (CMS)
+  app.post("/api/ai-rpg/encounters/:encounterId/enemies", async (req, res) => {
+    try {
+      const encounterId = parseInt(req.params.encounterId);
+      if (isNaN(encounterId)) {
+        return res.status(400).json({ error: "Invalid encounter ID format" });
+      }
+      
+      const validatedEnemy = insertGameEncounterEnemySchema.parse({
+        encounterId,
+        ...req.body,
+      });
+      
+      const [enemy] = await db
+        .insert(gameEncounterEnemies)
+        .values(validatedEnemy)
+        .returning();
+      
+      res.json(enemy);
+    } catch (error: any) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ error: fromZodError(error).message });
+      }
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
+  // Remove enemy from encounter (CMS)
+  app.delete("/api/ai-rpg/encounters/:encounterId/enemies/:enemyId", async (req, res) => {
+    try {
+      const enemyId = parseInt(req.params.enemyId);
+      if (isNaN(enemyId)) {
+        return res.status(400).json({ error: "Invalid enemy ID format" });
+      }
+      
+      const result = await db
+        .delete(gameEncounterEnemies)
+        .where(eq(gameEncounterEnemies.id, enemyId))
+        .returning();
+      
+      if (result.length === 0) {
+        return res.status(404).json({ error: "Enemy not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+  
   // ==================== SAVE/PROGRESS ROUTES ====================
   
   // List player saves
