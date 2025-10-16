@@ -153,7 +153,9 @@ export class CombatService {
       currentHp: player.currentHp,
       initiative: this.calculateInitiative(player.speed, player.awareness),
       actionPoints: 2,
-      abilities: (player.abilities as number[]) || [],
+      abilities: Array.isArray(player.abilities) 
+        ? (player.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id).filter(id => !isNaN(id))
+        : [],
       traits: (player.traits as string[]) || [],
       statusEffects: [],
     };
@@ -179,7 +181,9 @@ export class CombatService {
       currentHp: enemy.currentHp!,
       initiative: this.calculateInitiative(enemy.speed!, enemy.awareness!),
       actionPoints: 2,
-      abilities: (enemy.abilities as number[]) || [],
+      abilities: Array.isArray(enemy.abilities)
+        ? (enemy.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id).filter(id => !isNaN(id))
+        : [],
       traits: (enemy.traits as string[]) || [],
       statusEffects: [],
     }));
