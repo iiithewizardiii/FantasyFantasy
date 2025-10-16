@@ -165,6 +165,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get character's assigned OpenAI Assistant
+  app.get("/api/characters/:id/assistant", async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const assistantMapping = await storage.getCharacterAssistant(id);
+      
+      if (assistantMapping) {
+        res.json({ hasAssistant: true, assistantId: assistantMapping.assistantId });
+      } else {
+        res.json({ hasAssistant: false, assistantId: null });
+      }
+    } catch (error) {
+      console.error("Error fetching character assistant:", error);
+      res.status(500).json({ message: "Failed to fetch character assistant" });
+    }
+  });
+
   // Character AI Chat endpoint with streaming
   app.post("/api/characters/:id/chat", async (req: Request, res: Response) => {
     try {
