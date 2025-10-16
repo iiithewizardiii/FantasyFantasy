@@ -81,6 +81,20 @@ export default function AiRpgPage() {
   const { data: characterData, isLoading: loadingCharacter } = useQuery<Character & { progress?: PlayerProgress }>({
     queryKey: [`/api/characters/${selectedCharacterId}`],
     enabled: !!selectedCharacterId,
+    select: (data) => {
+      // Ensure abilities and traits are arrays of the correct type
+      return {
+        ...data,
+        abilities: Array.isArray(data.abilities) 
+          ? data.abilities
+              .map(id => typeof id === 'string' ? parseInt(id) : id)
+              .filter(id => !isNaN(id))
+          : [],
+        traits: Array.isArray(data.traits) 
+          ? data.traits 
+          : [],
+      };
+    },
   });
 
   const saveMutation = useMutation({
@@ -1031,12 +1045,21 @@ function AbilitiesPanel({ characterId, abilities }: { characterId: number; abili
           className="border rounded-lg p-3 hover:border-primary transition-colors"
           data-testid={`ability-${ability.id}`}
         >
-          <div className="flex items-start justify-between">
-            <div>
-              <h4 className="font-semibold">{ability.name}</h4>
+          <div className="flex items-start gap-3">
+            {ability.thumbnail && (
+              <img 
+                src={ability.thumbnail} 
+                alt={ability.name}
+                className="w-12 h-12 rounded object-cover flex-shrink-0"
+              />
+            )}
+            <div className="flex-1">
+              <div className="flex items-start justify-between">
+                <h4 className="font-semibold">{ability.name}</h4>
+                <Badge variant={ability.type === 'melee' ? 'destructive' : 'default'}>{ability.type}</Badge>
+              </div>
               <p className="text-sm text-muted-foreground mt-1">{ability.description}</p>
             </div>
-            <Badge variant={ability.type === 'melee' ? 'destructive' : 'default'}>{ability.type}</Badge>
           </div>
         </div>
       ))}
