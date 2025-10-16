@@ -79,7 +79,7 @@ export default function AiRpgPage() {
   });
 
   const { data: characterData, isLoading: loadingCharacter } = useQuery<Character & { progress?: PlayerProgress }>({
-    queryKey: ["/api/characters", selectedCharacterId],
+    queryKey: [`/api/characters/${selectedCharacterId}`],
     enabled: !!selectedCharacterId,
   });
 
