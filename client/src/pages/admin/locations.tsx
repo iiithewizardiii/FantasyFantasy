@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,6 +8,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { CampaignPicker } from "@/components/admin/CampaignPicker";
 import { LocationPicker } from "@/components/admin/LocationPicker";
+import { InteractiveMap } from "@/components/InteractiveMap";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -53,8 +54,15 @@ export function AdminLocations() {
       campaignId: selectedCampaign,
       hasShop: false,
       hasInn: false,
+      mapX: undefined,
+      mapY: undefined,
     },
   });
+
+  const handleMapClick = (x: number, y: number) => {
+    form.setValue('mapX', x);
+    form.setValue('mapY', y);
+  };
 
   const connectionForm = useForm<LocationConnectionFormValues>({
     resolver: zodResolver(locationConnectionSchema),
@@ -142,6 +150,8 @@ export function AdminLocations() {
       campaignId: location.campaignId ?? undefined,
       hasShop: location.hasShop ?? false,
       hasInn: location.hasInn ?? false,
+      mapX: location.mapX ?? undefined,
+      mapY: location.mapY ?? undefined,
     });
     setIsFormOpen(true);
   };
@@ -391,6 +401,27 @@ export function AdminLocations() {
                     </FormItem>
                   )}
                 />
+              </div>
+
+              <div className="space-y-2">
+                <FormLabel>Map Position (Optional)</FormLabel>
+                <div className="h-[400px] border rounded-lg overflow-hidden">
+                  <InteractiveMap
+                    mode="edit"
+                    onMapClick={handleMapClick}
+                    locations={form.watch('mapX') !== undefined && form.watch('mapY') !== undefined ? [{
+                      id: editingLocation?.id || 0,
+                      name: form.watch('name') || 'New Location',
+                      mapX: form.watch('mapX'),
+                      mapY: form.watch('mapY')
+                    }] : []}
+                  />
+                </div>
+                {form.watch('mapX') !== undefined && form.watch('mapY') !== undefined && (
+                  <p className="text-sm text-muted-foreground">
+                    Position: X={form.watch('mapX')}, Y={form.watch('mapY')}
+                  </p>
+                )}
               </div>
 
               <div className="flex justify-end gap-2">

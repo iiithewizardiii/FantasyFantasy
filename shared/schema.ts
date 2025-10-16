@@ -737,6 +737,8 @@ export const gameLocationSchema = z.object({
   campaignId: z.number().optional(),
   hasShop: z.boolean().default(false),
   hasInn: z.boolean().default(false),
+  mapX: z.number().optional(),
+  mapY: z.number().optional(),
 });
 
 export const locationConnectionSchema = z.object({
