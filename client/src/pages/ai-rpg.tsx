@@ -546,9 +546,18 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
                       data-testid={`message-${message.role}-${index}`}
                     >
                       {message.role === "assistant" && (
-                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
-                          <Bot className="h-5 w-5 text-primary-foreground" />
-                        </div>
+                        character.portrait ? (
+                          <img 
+                            src={character.portrait} 
+                            alt={character.name}
+                            className="w-8 h-8 rounded-full object-cover flex-shrink-0 border-2 border-primary"
+                            data-testid="assistant-avatar"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+                            <Bot className="h-5 w-5 text-primary-foreground" />
+                          </div>
+                        )
                       )}
                       <div
                         className={`rounded-lg px-4 py-2 max-w-[80%] ${
