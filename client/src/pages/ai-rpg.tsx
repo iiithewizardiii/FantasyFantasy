@@ -323,7 +323,6 @@ export default function AiRpgPage() {
 
 function DashboardView({ character, progress, onTabChange }: { character: Character; progress?: PlayerProgress; onTabChange?: (tab: string) => void }) {
   const { toast } = useToast();
-  const [messages, setMessages] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -337,25 +336,44 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
     },
   });
 
+  const { data: messages = [] } = useQuery<Array<{ id: number; playerId: number; role: "user" | "assistant"; content: string; timestamp: number }>>({
+    queryKey: ["/api/ai-rpg/chat", character.id],
+    queryFn: async () => {
+      const response = await fetch(`/api/ai-rpg/chat/${character.id}`);
+      if (!response.ok) throw new Error("Failed to fetch chat messages");
+      return response.json();
+    },
+  });
+
+  const [streamingMessage, setStreamingMessage] = useState<{ role: "assistant"; content: string } | null>(null);
+
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages]);
+  }, [messages, streamingMessage]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || isLoading) return;
 
     const userMessage = input.trim();
     setInput("");
-    
-    const newUserMessage = { role: "user" as const, content: userMessage };
-    setMessages(prev => [...prev, newUserMessage]);
     setIsLoading(true);
 
     try {
+      // Save user message to database
+      await apiRequest("/api/ai-rpg/chat", "POST", {
+        playerId: character.id,
+        role: "user",
+        content: userMessage,
+        timestamp: Math.floor(Date.now() / 1000),
+      });
+
+      // Invalidate to show user message immediately
+      await queryClient.invalidateQueries({ queryKey: ["/api/ai-rpg/chat", character.id] });
+
       const response = await fetch(`/api/characters/${character.id}/chat`, {
         method: "POST",
         headers: {
@@ -363,7 +381,7 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
         },
         body: JSON.stringify({
           message: userMessage,
-          conversationHistory: messages,
+          conversationHistory: messages.map(m => ({ role: m.role, content: m.content })),
         }),
       });
 
@@ -375,7 +393,7 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
       const decoder = new TextDecoder();
       let assistantMessage = "";
 
-      setMessages(prev => [...prev, { role: "assistant", content: "" }]);
+      setStreamingMessage({ role: "assistant", content: "" });
 
       if (reader) {
         while (true) {
@@ -394,14 +412,7 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
               try {
                 const parsed = JSON.parse(data);
                 assistantMessage += parsed.content;
-                setMessages(prev => {
-                  const newMessages = [...prev];
-                  newMessages[newMessages.length - 1] = {
-                    role: "assistant",
-                    content: assistantMessage,
-                  };
-                  return newMessages;
-                });
+                setStreamingMessage({ role: "assistant", content: assistantMessage });
               } catch (e) {
                 console.error("Failed to parse chunk:", e);
               }
@@ -409,15 +420,28 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
           }
         }
       }
+
+      // Save assistant message to database
+      if (assistantMessage) {
+        await apiRequest("/api/ai-rpg/chat", "POST", {
+          playerId: character.id,
+          role: "assistant",
+          content: assistantMessage,
+          timestamp: Math.floor(Date.now() / 1000),
+        });
+
+        // Invalidate to refresh with saved message
+        await queryClient.invalidateQueries({ queryKey: ["/api/ai-rpg/chat", character.id] });
+      }
+
+      setStreamingMessage(null);
     } catch (error) {
       console.error("Error sending message:", error);
-      setMessages(prev => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "I apologize, but I'm having trouble responding right now. Please try again.",
-        },
-      ]);
+      setStreamingMessage({
+        role: "assistant",
+        content: "I apologize, but I'm having trouble responding right now. Please try again.",
+      });
+      setTimeout(() => setStreamingMessage(null), 3000);
     } finally {
       setIsLoading(false);
     }
@@ -528,7 +552,7 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
             <>
               <ScrollArea className="flex-1 pr-4">
                 <div className="space-y-4">
-                  {messages.length === 0 && (
+                  {messages.length === 0 && !streamingMessage && (
                     <div className="text-center text-muted-foreground py-8">
                       <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
                       <p className="text-lg font-medium">Start a conversation with {character.name}</p>
@@ -575,6 +599,25 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
                       )}
                     </div>
                   ))}
+                  {streamingMessage && (
+                    <div className="flex gap-3 justify-start" data-testid="message-streaming">
+                      {character.portrait ? (
+                        <img 
+                          src={character.portrait} 
+                          alt={character.name}
+                          className="w-8 h-8 rounded-full object-cover flex-shrink-0 border-2 border-primary"
+                          data-testid="assistant-avatar"
+                        />
+                      ) : (
+                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+                          <Bot className="h-5 w-5 text-primary-foreground" />
+                        </div>
+                      )}
+                      <div className="rounded-lg px-4 py-2 max-w-[80%] bg-muted">
+                        <p className="whitespace-pre-wrap break-words">{streamingMessage.content}</p>
+                      </div>
+                    </div>
+                  )}
                   <div ref={messagesEndRef} />
                 </div>
               </ScrollArea>
