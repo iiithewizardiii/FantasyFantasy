@@ -377,7 +377,7 @@ function CharacterView({ character, progress }: { character: Character; progress
             </TabsContent>
             
             <TabsContent value="abilities" className="mt-4">
-              <AbilitiesPanel characterId={character.id} abilities={character.abilities as number[]} />
+              <AbilitiesPanel characterId={character.id} abilities={(character.abilities ?? []) as number[]} />
             </TabsContent>
             
             <TabsContent value="traits" className="mt-4">
@@ -997,7 +997,7 @@ function AbilitiesPanel({ characterId, abilities }: { characterId: number; abili
     queryKey: ["/api/abilities"],
   });
 
-  const characterAbilities = abilitiesList?.filter(a => abilities.includes(a.id!)) ?? [];
+  const characterAbilities = abilitiesList?.filter(a => (abilities || []).includes(a.id!)) ?? [];
 
   if (isLoading) return <Skeleton className="h-32 w-full" />;
 
