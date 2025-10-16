@@ -364,7 +364,7 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
 
     try {
       // Save user message to database
-      await apiRequest("/api/ai-rpg/chat", "POST", {
+      await apiRequest("POST", "/api/ai-rpg/chat", {
         playerId: character.id,
         role: "user",
         content: userMessage,
@@ -423,7 +423,7 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
 
       // Save assistant message to database
       if (assistantMessage) {
-        await apiRequest("/api/ai-rpg/chat", "POST", {
+        await apiRequest("POST", "/api/ai-rpg/chat", {
           playerId: character.id,
           role: "assistant",
           content: assistantMessage,
