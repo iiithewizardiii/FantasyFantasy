@@ -17,6 +17,7 @@ import {
   playerQuestProgress,
   playerAchievements,
   gameCombatLogs,
+  gameChatMessages,
   npcs,
   abilities,
   abilityEffects,
@@ -35,6 +36,7 @@ import {
   insertPlayerQuestProgressSchema,
   insertPlayerAchievementSchema,
   insertCharacterSchema,
+  insertGameChatMessageSchema,
 } from "@shared/schema";
 import { eq, and, desc, or, sql } from "drizzle-orm";
 import { ZodError, z } from "zod";
@@ -1905,6 +1907,46 @@ export function registerAiRpgRoutes(app: Express) {
         .where(eq(characters.id, playerId));
       
       res.json({ success: true, restoredHp: character.maxHp });
+    } catch (error: any) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ error: fromZodError(error).message });
+      }
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // ==================== CHAT ROUTES ====================
+
+  // Get chat messages for a player
+  app.get("/api/ai-rpg/chat/:playerId", async (req, res) => {
+    try {
+      const playerId = parseInt(req.params.playerId);
+      if (isNaN(playerId)) {
+        return res.status(400).json({ error: "Invalid player ID" });
+      }
+
+      const messages = await db.query.gameChatMessages.findMany({
+        where: eq(gameChatMessages.playerId, playerId),
+        orderBy: (gameChatMessages, { asc }) => [asc(gameChatMessages.timestamp)],
+      });
+
+      res.json(messages);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Save a chat message
+  app.post("/api/ai-rpg/chat", async (req, res) => {
+    try {
+      const messageData = insertGameChatMessageSchema.parse(req.body);
+
+      const [newMessage] = await db
+        .insert(gameChatMessages)
+        .values(messageData)
+        .returning();
+
+      res.json(newMessage);
     } catch (error: any) {
       if (error instanceof ZodError) {
         return res.status(400).json({ error: fromZodError(error).message });
