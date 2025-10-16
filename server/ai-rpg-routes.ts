@@ -1196,7 +1196,7 @@ export function registerAiRpgRoutes(app: Express) {
   // Unlock achievement
   app.post("/api/ai-rpg/achievements/unlock", async (req, res) => {
     try {
-      const validatedData = insertPlayerAchievementSchema.omit({ id: true, unlockedAt: true }).parse(req.body);
+      const validatedData = insertPlayerAchievementSchema.omit({ unlockedAt: true }).parse(req.body);
       const { playerId, achievementId } = validatedData;
       
       // Check if already unlocked

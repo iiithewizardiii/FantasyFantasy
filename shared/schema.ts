@@ -496,6 +496,8 @@ export const gameLocations = pgTable("game_locations", {
   }),
   hasShop: boolean("has_shop").default(false),
   hasInn: boolean("has_inn").default(false),
+  mapX: integer("map_x"), // X coordinate on map image (pixels)
+  mapY: integer("map_y"), // Y coordinate on map image (pixels)
 });
 
 // Location Connections - Travel routes between locations
