@@ -76,11 +76,15 @@ export default function AiRpgPage() {
 
   const { data: characters, isLoading: loadingCharacters } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
+    refetchOnMount: 'always', // Always fetch fresh data when component mounts
+    staleTime: 0, // Consider data immediately stale
   });
 
   const { data: characterData, isLoading: loadingCharacter } = useQuery<Character & { progress?: PlayerProgress }>({
     queryKey: [`/api/characters/${selectedCharacterId}`],
     enabled: !!selectedCharacterId,
+    refetchOnMount: 'always', // Always fetch fresh data when component mounts
+    staleTime: 0, // Consider data immediately stale
     select: (data) => {
       // Ensure abilities and traits are arrays of the correct type
       return {
