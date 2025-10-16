@@ -14,6 +14,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
+import { InteractiveMap } from "@/components/InteractiveMap";
 import { 
   Sword, Shield, Map, Package, ScrollText, User, Sparkles, 
   Heart, Zap, Brain, Eye, Users, Target, Star, Activity,
@@ -1155,26 +1156,39 @@ function MapView({ character }: { character: Character }) {
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <Skeleton className="h-64 w-full" />
+            <Skeleton className="h-[600px] w-full" />
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {locations?.map((location) => (
-                <Card
-                  key={location.id}
-                  className={`cursor-pointer transition-colors ${
-                    selectedLocation?.id === location.id ? 'border-primary' : 'hover:border-primary'
-                  }`}
-                  onClick={() => setSelectedLocation(location)}
-                  data-testid={`card-location-${location.id}`}
-                >
-                  <CardContent className="p-4">
-                    <MapPin className="h-6 w-6 mb-2 text-primary" />
-                    <h3 className="font-semibold truncate">{location.name}</h3>
-                    <Badge variant="outline" className="mt-2">{location.type}</Badge>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <>
+              <div className="h-[500px] mb-4">
+                <InteractiveMap
+                  mode="view"
+                  locations={locations || []}
+                  onLocationClick={(location) => {
+                    const fullLocation = locations?.find(l => l.id === location.id);
+                    if (fullLocation) setSelectedLocation(fullLocation);
+                  }}
+                  selectedLocationId={selectedLocation?.id}
+                />
+              </div>
+              {locations?.filter(loc => loc.mapX == null || loc.mapY == null).length > 0 && (
+                <div className="mt-4">
+                  <h4 className="text-sm font-semibold mb-2 text-muted-foreground">Unmapped Locations:</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {locations?.filter(loc => loc.mapX == null || loc.mapY == null).map((location) => (
+                      <Badge 
+                        key={location.id}
+                        variant={selectedLocation?.id === location.id ? "default" : "outline"}
+                        className="cursor-pointer"
+                        onClick={() => setSelectedLocation(location)}
+                        data-testid={`badge-unmapped-location-${location.id}`}
+                      >
+                        {location.name}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

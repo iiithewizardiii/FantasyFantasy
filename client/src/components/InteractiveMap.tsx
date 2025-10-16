@@ -49,7 +49,7 @@ export function InteractiveMap({
         style={{ backgroundImage: `url(${mapImage})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
         data-testid="interactive-map"
       >
-        {locations.filter(loc => loc.mapX !== null && loc.mapY !== null).map((location) => (
+        {locations.filter(loc => loc.mapX != null && loc.mapY != null).map((location) => (
           <div
             key={location.id}
             className={`absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-all ${
