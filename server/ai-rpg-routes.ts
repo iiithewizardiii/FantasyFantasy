@@ -1946,6 +1946,37 @@ export function registerAiRpgRoutes(app: Express) {
         .values(messageData)
         .returning();
 
+      // Enforce 100 message limit per character
+      const messageCount = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(gameChatMessages)
+        .where(eq(gameChatMessages.playerId, messageData.playerId));
+
+      const count = messageCount[0]?.count || 0;
+      
+      if (count > 100) {
+        // Get oldest messages to delete
+        const oldestMessages = await db
+          .select({ id: gameChatMessages.id })
+          .from(gameChatMessages)
+          .where(eq(gameChatMessages.playerId, messageData.playerId))
+          .orderBy(gameChatMessages.timestamp)
+          .limit(count - 100);
+
+        const idsToDelete = oldestMessages.map(m => m.id);
+        
+        if (idsToDelete.length > 0) {
+          await db
+            .delete(gameChatMessages)
+            .where(
+              and(
+                eq(gameChatMessages.playerId, messageData.playerId),
+                sql`${gameChatMessages.id} = ANY(${idsToDelete})`
+              )
+            );
+        }
+      }
+
       res.json(newMessage);
     } catch (error: any) {
       if (error instanceof ZodError) {
