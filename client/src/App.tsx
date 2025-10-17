@@ -29,6 +29,7 @@ import GamesPage from "@/pages/games";
 import AiRpgPage from "@/pages/ai-rpg";
 import TavernGamesPage from "@/pages/tavern-games";
 import EmbersPage from "@/pages/embers";
+import ChasePage from "@/pages/chase";
 import AdminPage from "@/pages/admin";
 
 function Router() {
@@ -66,6 +67,7 @@ function Router() {
           <Route path="/games" component={GamesPage} />
           <Route path="/ai-rpg" component={AiRpgPage} />
           <Route path="/tavern-games/embers" component={EmbersPage} />
+          <Route path="/tavern-games/chase" component={ChasePage} />
           <Route path="/tavern-games" component={TavernGamesPage} />
           <Route path="/settings" component={SettingsPage} />
           <Route path="/images" component={ImagesPage} />
