@@ -12,7 +12,8 @@ import {
   lootTableRewards, type LootTableReward, type InsertLootTableReward,
   characterAssistants, type CharacterAssistant, type InsertCharacterAssistant,
   factions, type Faction, type InsertFaction,
-  images, type Image, type InsertImage
+  images, type Image, type InsertImage,
+  mapSettings, type MapSettings, type InsertMapSettings
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -123,6 +124,10 @@ export interface IStorage {
   updateImage(id: number, image: Partial<InsertImage>): Promise<Image | undefined>;
   deleteImage(id: number): Promise<boolean>;
   searchImages(query: string): Promise<Image[]>;
+  
+  // Map Settings methods
+  getMapSettings(): Promise<MapSettings | null>;
+  updateMapSettings(settings: InsertMapSettings): Promise<MapSettings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1190,6 +1195,37 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .orderBy(desc(images.id));
+  }
+
+  // Map Settings methods
+  async getMapSettings(): Promise<MapSettings | null> {
+    const [settings] = await db
+      .select()
+      .from(mapSettings)
+      .limit(1);
+    return settings || null;
+  }
+
+  async updateMapSettings(settingsData: InsertMapSettings): Promise<MapSettings> {
+    // Check if settings exist
+    const existing = await this.getMapSettings();
+    
+    if (existing) {
+      // Update existing settings
+      const [updated] = await db
+        .update(mapSettings)
+        .set(settingsData)
+        .where(eq(mapSettings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      // Create new settings
+      const [created] = await db
+        .insert(mapSettings)
+        .values(settingsData)
+        .returning();
+      return created;
+    }
   }
 }
 

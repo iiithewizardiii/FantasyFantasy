@@ -16,7 +16,9 @@ import {
   insertLootTableSchema,
   insertLootTableRewardSchema,
   insertFactionSchema,
-  insertImageSchema
+  insertImageSchema,
+  insertMapSettingsSchema,
+  mapSettingsSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -1920,6 +1922,35 @@ Roleplay as this character. Stay in character, respond based on your personality
         message: "Failed to generate gear",
         error: error instanceof Error ? error.message : "Unknown error"
       });
+    }
+  });
+
+  // Map Settings routes
+  
+  // Get current map settings
+  app.get("/api/map-settings", async (_req: Request, res: Response) => {
+    try {
+      const settings = await storage.getMapSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching map settings:", error);
+      res.status(500).json({ message: "Failed to fetch map settings" });
+    }
+  });
+
+  // Update map settings (create or update)
+  app.post("/api/map-settings", async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertMapSettingsSchema.parse(req.body);
+      const settings = await storage.updateMapSettings(validatedData);
+      res.json(settings);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating map settings:", error);
+      res.status(500).json({ message: "Failed to update map settings" });
     }
   });
 
