@@ -1930,7 +1930,27 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Get current map settings
   app.get("/api/map-settings", async (_req: Request, res: Response) => {
     try {
-      const settings = await storage.getMapSettings();
+      let settings = await storage.getMapSettings();
+      
+      // If no map exists, initialize with default Thornveil map
+      if (!settings) {
+        const fs = await import('fs/promises');
+        const path = await import('path');
+        
+        try {
+          const mapPath = path.join(process.cwd(), 'attached_assets', 'FF_Map6sm_1760662868755.png');
+          const imageBuffer = await fs.readFile(mapPath);
+          const base64Image = `data:image/png;base64,${imageBuffer.toString('base64')}`;
+          
+          settings = await storage.updateMapSettings({ mapImage: base64Image });
+          console.log('Initialized default map in database');
+        } catch (fileError) {
+          console.error('Failed to load default map file:', fileError);
+          // Return null if we can't load the default map
+          return res.json(null);
+        }
+      }
+      
       res.json(settings);
     } catch (error) {
       console.error("Error fetching map settings:", error);

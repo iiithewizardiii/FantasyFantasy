@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { MapSettings } from '@shared/schema';
 import mapImage from '@assets/FF_Map6sm_1760662868755.png';
 
 interface Location {
@@ -25,6 +27,14 @@ export function InteractiveMap({
 }: InteractiveMapProps) {
   const [hoveredLocation, setHoveredLocation] = useState<number | null>(null);
 
+  // Fetch map settings from the backend
+  const { data: mapSettings } = useQuery<MapSettings | null>({
+    queryKey: ['/api/map-settings'],
+  });
+
+  // Use custom map if available, otherwise use default
+  const currentMapImage = mapSettings?.mapImage || mapImage;
+
   const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (mode === 'edit' && onMapClick) {
       const rect = e.currentTarget.getBoundingClientRect();
@@ -46,7 +56,7 @@ export function InteractiveMap({
       <div 
         className="relative w-full h-full cursor-crosshair"
         onClick={handleMapClick}
-        style={{ backgroundImage: `url(${mapImage})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
+        style={{ backgroundImage: `url(${currentMapImage})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
         data-testid="interactive-map"
       >
         {locations.filter(loc => loc.mapX != null && loc.mapY != null).map((location) => (
