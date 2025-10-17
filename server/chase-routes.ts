@@ -1,0 +1,262 @@
+import type { Express, Request, Response } from "express";
+import { storage } from "./storage";
+
+// Define the 20 runes in Chase
+export type RuneCategory = 'pursuit' | 'evasion' | 'elemental' | 'agent';
+
+export interface Rune {
+  name: string;
+  symbol: string;
+  category: RuneCategory;
+  description: string;
+}
+
+// All 20 runes
+export const RUNES: Rune[] = [
+  // Runes of Pursuit (8)
+  { name: "Fehu's Horn", symbol: "ᚠ", category: 'pursuit', description: "The Prize" },
+  { name: "Wunjo's Embrace", symbol: "ᚹ", category: 'pursuit', description: "Closing In" },
+  { name: "Gebo's Gift", symbol: "ᚷ", category: 'pursuit', description: "Opportunity" },
+  { name: "Sowilo's Sun", symbol: "ᛋ", category: 'pursuit', description: "Clarity" },
+  { name: "Berkano's Growth", symbol: "ᛒ", category: 'pursuit', description: "Binding" },
+  { name: "Jera's Harvest", symbol: "ᛃ", category: 'pursuit', description: "Patience Rewarded" },
+  { name: "Ansuz's Whisper", symbol: "ᚫ", category: 'pursuit', description: "Insight" },
+  { name: "Ehwaz's Steed", symbol: "ᛖ", category: 'pursuit', description: "Swiftness" },
+  
+  // Runes of Evasion (4)
+  { name: "Hagalaz's Fury", symbol: "ᚺ", category: 'evasion', description: "Magical Storm" },
+  { name: "Thurisaz's Thorn", symbol: "ᚦ", category: 'evasion', description: "Counter-Attack" },
+  { name: "Nauthiz's Need", symbol: "ᚾ", category: 'evasion', description: "Exhaustion" },
+  { name: "Isa's Ice", symbol: "ᛁ", category: 'evasion', description: "Illusion" },
+  
+  // Elemental Runes (4)
+  { name: "Dragon's Heart", symbol: "🐉", category: 'elemental', description: "The Quarry" },
+  { name: "Kraken's Coil", symbol: "🦑", category: 'elemental', description: "Over the Sea" },
+  { name: "Gryphon's Wing", symbol: "🦅", category: 'elemental', description: "Into the Sky" },
+  { name: "Golem's Fist", symbol: "🗿", category: 'elemental', description: "Through the Mountains" },
+  
+  // Agent Runes (4)
+  { name: "The Wizard's Eye", symbol: "🔮", category: 'agent', description: "Focus" },
+  { name: "The Warrior's Shield", symbol: "🛡️", category: 'agent', description: "Magical Ward" },
+  { name: "The Elf's Arrow", symbol: "🏹", category: 'agent', description: "Seeking Spell" },
+  { name: "The Rogue's Coin", symbol: "🪙", category: 'agent', description: "A Cunning Ploy" }
+];
+
+// Roll a single 20-sided die (returns index 0-19)
+function rollD20(): number {
+  return Math.floor(Math.random() * 20);
+}
+
+// Roll two dice and return the runes
+function rollDice(): [Rune, Rune] {
+  const die1 = rollD20();
+  const die2 = rollD20();
+  return [RUNES[die1], RUNES[die2]];
+}
+
+// Check if two runes match (order doesn't matter for matching)
+function runesMatch(rune1: Rune, rune2: Rune, trail1: Rune, trail2: Rune): boolean {
+  return (
+    (rune1.name === trail1.name && rune2.name === trail2.name) ||
+    (rune1.name === trail2.name && rune2.name === trail1.name)
+  );
+}
+
+// Check if roll is a Capture (two Pursuit runes)
+function isCapture(rune1: Rune, rune2: Rune): boolean {
+  return rune1.category === 'pursuit' && rune2.category === 'pursuit';
+}
+
+// Check if roll is an Escape (two Evasion runes)
+function isEscape(rune1: Rune, rune2: Rune): boolean {
+  return rune1.category === 'evasion' && rune2.category === 'evasion';
+}
+
+// Check if Trail Goes Cold (one Pursuit + one Evasion)
+function isTrailCold(rune1: Rune, rune2: Rune): boolean {
+  return (
+    (rune1.category === 'pursuit' && rune2.category === 'evasion') ||
+    (rune1.category === 'evasion' && rune2.category === 'pursuit')
+  );
+}
+
+// Calculate Focus Bet payout (0% house edge bet)
+function calculateFocusPayout(trail1: Rune, trail2: Rune, focusBet: number): number {
+  // Non-matching trail (e.g., Dragon-Wizard): 32:1
+  // Matching trail (e.g., Dragon-Dragon): 64:1
+  if (trail1.name === trail2.name) {
+    return focusBet * 64;
+  } else {
+    return focusBet * 32;
+  }
+}
+
+export function registerChaseRoutes(app: Express) {
+  // Start a new Chase game
+  app.post("/api/chase/start", async (req: Request, res: Response) => {
+    try {
+      const { anteBet, userId } = req.body;
+      
+      if (!anteBet || anteBet <= 0) {
+        return res.status(400).json({ message: "Invalid ante bet" });
+      }
+      
+      if (!userId) {
+        return res.status(400).json({ message: "User ID required" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (user.gold < anteBet) {
+        return res.status(400).json({ message: "Insufficient gold" });
+      }
+      
+      // Deduct ante bet from user's gold
+      await storage.updateUser(userId, { gold: user.gold - anteBet });
+      
+      // Roll the dice for The Casting
+      const [rune1, rune2] = rollDice();
+      
+      // Check for instant outcomes
+      if (isCapture(rune1, rune2)) {
+        // Instant win - return ante + payout
+        const payout = anteBet * 2; // 1:1 payout means they get their bet back + winnings
+        await storage.updateUser(userId, { gold: user.gold - anteBet + payout });
+        
+        return res.json({
+          outcome: 'capture',
+          rune1,
+          rune2,
+          payout,
+          message: `The Capture! You cornered the Dragon immediately! +${anteBet} gold`
+        });
+      }
+      
+      if (isEscape(rune1, rune2)) {
+        // Instant loss
+        return res.json({
+          outcome: 'escape',
+          rune1,
+          rune2,
+          payout: 0,
+          message: `The Escape! The Dragon vanished before you could cast your spell. -${anteBet} gold`
+        });
+      }
+      
+      // Trail established
+      return res.json({
+        outcome: 'trail',
+        rune1,
+        rune2,
+        trail: [rune1, rune2],
+        message: `Trail established: ${rune1.symbol} ${rune2.symbol}. The chase begins!`
+      });
+    } catch (error) {
+      console.error("Error starting Chase game:", error);
+      res.status(500).json({ message: "Failed to start game" });
+    }
+  });
+  
+  // Place a Focus Bet after trail is established
+  app.post("/api/chase/focus-bet", async (req: Request, res: Response) => {
+    try {
+      const { focusBet, userId } = req.body;
+      
+      if (!focusBet || focusBet <= 0) {
+        return res.status(400).json({ message: "Invalid focus bet" });
+      }
+      
+      if (!userId) {
+        return res.status(400).json({ message: "User ID required" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (user.gold < focusBet) {
+        return res.status(400).json({ message: "Insufficient gold" });
+      }
+      
+      // Deduct focus bet from user's gold
+      await storage.updateUser(userId, { gold: user.gold - focusBet });
+      
+      res.json({
+        success: true,
+        remainingGold: user.gold - focusBet
+      });
+    } catch (error) {
+      console.error("Error placing Focus Bet:", error);
+      res.status(500).json({ message: "Failed to place Focus Bet" });
+    }
+  });
+  
+  // Roll during the trail phase
+  app.post("/api/chase/roll", async (req: Request, res: Response) => {
+    try {
+      const { trail, anteBet, focusBet = 0, userId } = req.body;
+      
+      if (!trail || !Array.isArray(trail) || trail.length !== 2) {
+        return res.status(400).json({ message: "Invalid trail" });
+      }
+      
+      if (!userId) {
+        return res.status(400).json({ message: "User ID required" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Roll the dice
+      const [rune1, rune2] = rollDice();
+      
+      // Check if we matched the trail
+      if (runesMatch(rune1, rune2, trail[0], trail[1])) {
+        // Win! Pay out ante and focus bet
+        const antePayout = anteBet * 2; // 1:1 payout
+        const focusPayout = focusBet > 0 ? calculateFocusPayout(trail[0], trail[1], focusBet) : 0;
+        const totalPayout = antePayout + focusPayout;
+        
+        await storage.updateUser(userId, { gold: user.gold + totalPayout });
+        
+        return res.json({
+          outcome: 'cornered',
+          rune1,
+          rune2,
+          payout: totalPayout,
+          antePayout,
+          focusPayout,
+          message: `Cornered the Dragon! You matched the trail! +${totalPayout - anteBet - focusBet} gold`
+        });
+      }
+      
+      // Check if trail goes cold
+      if (isTrailCold(rune1, rune2)) {
+        return res.json({
+          outcome: 'trail-cold',
+          rune1,
+          rune2,
+          payout: 0,
+          message: `Trail Goes Cold! The Dragon's counter-magic shattered your spell. -${anteBet + focusBet} gold`
+        });
+      }
+      
+      // Continue the chase
+      return res.json({
+        outcome: 'continue',
+        rune1,
+        rune2,
+        message: 'The chase continues...'
+      });
+    } catch (error) {
+      console.error("Error rolling in Chase:", error);
+      res.status(500).json({ message: "Failed to roll" });
+    }
+  });
+}

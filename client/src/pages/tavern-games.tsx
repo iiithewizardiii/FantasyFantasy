@@ -10,7 +10,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
-import { Flame, Coins, User, Plus } from "lucide-react";
+import { Flame, Coins, User, Plus, Sparkles } from "lucide-react";
 import type { User as UserType } from "@shared/schema";
 
 export default function TavernGamesPage() {
@@ -224,6 +224,25 @@ export default function TavernGamesPage() {
             <Link href={`/tavern-games/embers?userId=${selectedUserId}`}>
               <Button className="w-full" data-testid="button-play-embers">
                 Play Embers
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-purple-500" />
+              Chase
+            </CardTitle>
+            <CardDescription>
+              A high-fantasy dice game where you track and capture a cunning dragon using magical runes
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href={`/tavern-games/chase?userId=${selectedUserId}`}>
+              <Button className="w-full" data-testid="button-play-chase">
+                Play Chase
               </Button>
             </Link>
           </CardContent>

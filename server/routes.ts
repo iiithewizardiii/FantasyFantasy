@@ -2052,6 +2052,10 @@ Roleplay as this character. Stay in character, respond based on your personality
   const { registerEmbersRoutes } = await import("./embers-routes");
   registerEmbersRoutes(app);
 
+  // Register Chase routes
+  const { registerChaseRoutes } = await import("./chase-routes");
+  registerChaseRoutes(app);
+
   const httpServer = createServer(app);
   return httpServer;
 }
