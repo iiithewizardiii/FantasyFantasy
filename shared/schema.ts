@@ -948,3 +948,22 @@ export type GameCombatLogFormValues = z.infer<typeof gameCombatLogSchema>;
 export type GameChatMessage = typeof gameChatMessages.$inferSelect;
 export type InsertGameChatMessage = z.infer<typeof insertGameChatMessageSchema>;
 export type GameChatMessageFormValues = z.infer<typeof gameChatMessageSchema>;
+
+// Map Settings table - stores the current world map image
+export const mapSettings = pgTable("map_settings", {
+  id: serial("id").primaryKey(),
+  mapImage: text("map_image").notNull(),
+});
+
+export const insertMapSettingsSchema = createInsertSchema(mapSettings).omit({
+  id: true,
+});
+
+export const mapSettingsSchema = z.object({
+  id: z.number().optional(),
+  mapImage: z.string(),
+});
+
+export type MapSettings = typeof mapSettings.$inferSelect;
+export type InsertMapSettings = z.infer<typeof insertMapSettingsSchema>;
+export type MapSettingsFormValues = z.infer<typeof mapSettingsSchema>;
