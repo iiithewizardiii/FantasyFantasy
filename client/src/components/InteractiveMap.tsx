@@ -129,9 +129,6 @@ export function InteractiveMap({
         style={{ 
           width: `${MAP_SCALE * 100}%`,
           height: `${MAP_SCALE * 100}%`,
-          backgroundImage: `url(${currentMapImage})`, 
-          backgroundSize: 'cover', 
-          backgroundPosition: 'center',
           transform: `translate(${panOffset.x}px, ${panOffset.y}px)`,
           transition: isDragging ? 'none' : 'transform 0.1s ease-out'
         }}
@@ -142,6 +139,12 @@ export function InteractiveMap({
         onClick={handleMapClick}
         data-testid="interactive-map"
       >
+        <img 
+          src={currentMapImage} 
+          alt="World Map" 
+          className="w-full h-full object-cover pointer-events-none select-none"
+          draggable={false}
+        />
         {locations.filter(loc => loc.mapX != null && loc.mapY != null).map((location) => (
           <div
             key={location.id}
