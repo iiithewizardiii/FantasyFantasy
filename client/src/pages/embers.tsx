@@ -40,6 +40,7 @@ export default function EmbersPage() {
   const [greenDragonProtection, setGreenDragonProtection] = useState<boolean>(false);
   const [topCard, setTopCard] = useState<CardType | null>(null);
   const [abilityMessage, setAbilityMessage] = useState<string>('');
+  const [selectedDiscardIndex, setSelectedDiscardIndex] = useState<number | null>(null);
 
   const { data: user, isLoading: loadingUser } = useQuery<User>({
     queryKey: [`/api/users/${userId}`],
@@ -223,8 +224,15 @@ export default function EmbersPage() {
     holdMutation.mutate();
   };
 
-  const handleDiscard = (index: number) => {
-    discardMutation.mutate(index);
+  const handleSelectDiscard = (index: number) => {
+    setSelectedDiscardIndex(index);
+  };
+
+  const handleConfirmDiscard = () => {
+    if (selectedDiscardIndex !== null) {
+      discardMutation.mutate(selectedDiscardIndex);
+      setSelectedDiscardIndex(null);
+    }
   };
 
   const handleBlueDragonDecision = (moveToBottom: boolean) => {
@@ -244,6 +252,7 @@ export default function EmbersPage() {
     setGreenDragonProtection(false);
     setTopCard(null);
     setAbilityMessage('');
+    setSelectedDiscardIndex(null);
   };
 
   const nonDragonCards = playerHand
@@ -429,9 +438,9 @@ export default function EmbersPage() {
                   {nonDragonCards.map(({ card, idx }) => (
                     <Button
                       key={idx}
-                      variant="outline"
-                      onClick={() => handleDiscard(idx)}
-                      data-testid={`button-discard-${idx}`}
+                      variant={selectedDiscardIndex === idx ? "default" : "outline"}
+                      onClick={() => handleSelectDiscard(idx)}
+                      data-testid={`button-select-${idx}`}
                       className="min-w-[120px] h-auto py-3 flex flex-col items-start"
                     >
                       <div className="font-bold">{card.name}</div>
@@ -440,6 +449,16 @@ export default function EmbersPage() {
                     </Button>
                   ))}
                 </div>
+                {selectedDiscardIndex !== null && (
+                  <Button 
+                    onClick={handleConfirmDiscard}
+                    disabled={discardMutation.isPending}
+                    data-testid="button-confirm-discard"
+                    className="w-full"
+                  >
+                    {discardMutation.isPending ? "Discarding..." : "Discard Selected Card"}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           )}
