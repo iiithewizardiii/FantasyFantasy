@@ -114,8 +114,6 @@ export function InteractiveMap({
       <div 
         className={`absolute ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{ 
-          width: `${MAP_SCALE * 100}%`,
-          height: `${MAP_SCALE * 100}%`,
           transform: `translate(${panOffset.x}px, ${panOffset.y}px)`,
           transition: isDragging ? 'none' : 'transform 0.1s ease-out'
         }}
@@ -129,7 +127,8 @@ export function InteractiveMap({
         <img 
           src={currentMapImage} 
           alt="World Map" 
-          className="w-full h-full object-cover pointer-events-none select-none"
+          className="pointer-events-none select-none"
+          style={{ maxWidth: 'none', height: 'auto' }}
           draggable={false}
         />
         {locations.filter(loc => loc.mapX != null && loc.mapY != null).map((location) => (
