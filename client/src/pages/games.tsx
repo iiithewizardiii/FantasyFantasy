@@ -21,7 +21,7 @@ export default function GamesPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <Button 
               variant="outline" 
               size="lg" 
@@ -48,6 +48,17 @@ export default function GamesPage() {
                 data-testid="button-ai-rpg"
               >
                 AI RPG
+              </Button>
+            </Link>
+
+            <Link href="/tavern-games">
+              <Button 
+                variant="outline" 
+                size="lg" 
+                className="h-24 w-full text-lg font-medieval"
+                data-testid="button-tavern-games"
+              >
+                Tavern Games
               </Button>
             </Link>
           </div>
