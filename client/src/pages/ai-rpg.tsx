@@ -1159,7 +1159,7 @@ function MapView({ character }: { character: Character }) {
             <Skeleton className="h-[600px] w-full" />
           ) : (
             <>
-              <div className="h-[500px] mb-4">
+              <div className="mb-4">
                 <InteractiveMap
                   mode="view"
                   locations={locations || []}

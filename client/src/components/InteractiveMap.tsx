@@ -52,7 +52,7 @@ export function InteractiveMap({
   };
 
   return (
-    <div className="relative w-full h-full min-h-[500px] bg-gray-900 rounded-lg overflow-hidden">
+    <div className="relative w-full h-[500px] bg-gray-900 rounded-lg overflow-hidden">
       <div 
         className="relative w-full h-full cursor-crosshair"
         onClick={handleMapClick}
