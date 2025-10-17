@@ -26,7 +26,7 @@ export default function TavernGamesPage() {
   });
 
   const { data: selectedUser } = useQuery<UserType>({
-    queryKey: ["/api/users", selectedUserId],
+    queryKey: [`/api/users/${selectedUserId}`],
     enabled: !!selectedUserId,
   });
 
