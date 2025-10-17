@@ -28,12 +28,13 @@ export function InteractiveMap({
   const [hoveredLocation, setHoveredLocation] = useState<number | null>(null);
 
   // Fetch map settings from the backend
-  const { data: mapSettings } = useQuery<MapSettings | null>({
+  const { data: mapSettings, isLoading: isLoadingMap } = useQuery<MapSettings | null>({
     queryKey: ['/api/map-settings'],
   });
 
   // Use custom map if available, otherwise use default
-  const currentMapImage = mapSettings?.mapImage || mapImage;
+  // Important: Always use the static import as fallback to ensure map is always visible
+  const currentMapImage = (mapSettings?.mapImage && !isLoadingMap) ? mapSettings.mapImage : mapImage;
 
   const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (mode === 'edit' && onMapClick) {

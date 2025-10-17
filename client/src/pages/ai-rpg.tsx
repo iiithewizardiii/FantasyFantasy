@@ -1140,6 +1140,7 @@ function MapView({ character }: { character: Character }) {
 
   const { data: locations, isLoading } = useQuery<GameLocation[]>({
     queryKey: ["/api/ai-rpg/locations"],
+    staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
   const { data: locationDetails } = useQuery<any>({
