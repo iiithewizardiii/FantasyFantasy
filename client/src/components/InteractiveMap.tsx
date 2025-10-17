@@ -30,6 +30,7 @@ export function InteractiveMap({
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const mapImageRef = useRef<HTMLImageElement>(null);
   const hasDraggedRef = useRef(false);
 
   const { data: mapSettings } = useQuery<MapSettings | null>({
@@ -64,8 +65,25 @@ export function InteractiveMap({
         hasDraggedRef.current = true;
       }
 
-      // No boundary restrictions - allow free panning across entire map
-      setPanOffset({ x: newX, y: newY });
+      // Clamp panning to image boundaries
+      if (mapContainerRef.current && mapImageRef.current) {
+        const containerRect = mapContainerRef.current.getBoundingClientRect();
+        const imgWidth = mapImageRef.current.naturalWidth || mapImageRef.current.width;
+        const imgHeight = mapImageRef.current.naturalHeight || mapImageRef.current.height;
+
+        // Calculate boundaries: map can't pan beyond its edges
+        const maxX = 0;
+        const minX = Math.min(0, containerRect.width - imgWidth);
+        const maxY = 0;
+        const minY = Math.min(0, containerRect.height - imgHeight);
+
+        const clampedX = Math.max(minX, Math.min(maxX, newX));
+        const clampedY = Math.max(minY, Math.min(maxY, newY));
+
+        setPanOffset({ x: clampedX, y: clampedY });
+      } else {
+        setPanOffset({ x: newX, y: newY });
+      }
     }
   };
 
@@ -125,6 +143,7 @@ export function InteractiveMap({
         data-testid="interactive-map"
       >
         <img 
+          ref={mapImageRef}
           src={currentMapImage} 
           alt="World Map" 
           className="pointer-events-none select-none"
