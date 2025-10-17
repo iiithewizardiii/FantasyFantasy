@@ -7,7 +7,8 @@ import {
   MessageSquare, 
   Trophy,
   LayoutDashboard,
-  ArrowLeft
+  ArrowLeft,
+  MapPinned
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -26,6 +27,7 @@ import { AdminQuests } from "@/pages/admin/quests";
 import { AdminEncounters } from "@/pages/admin/encounters";
 import { AdminDialogues } from "@/pages/admin/dialogues";
 import { AdminAchievements } from "@/pages/admin/achievements";
+import { AdminMapSettings } from "@/pages/admin/map-settings";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -34,6 +36,7 @@ const adminSections = [
   { title: "Encounters", path: "/admin/encounters", icon: Swords },
   { title: "Dialogues", path: "/admin/dialogues", icon: MessageSquare },
   { title: "Achievements", path: "/admin/achievements", icon: Trophy },
+  { title: "Map Settings", path: "/admin/map-settings", icon: MapPinned },
 ];
 
 function AdminSidebar() {
@@ -124,6 +127,7 @@ export default function AdminPage() {
             <Route path="/admin/encounters" component={AdminEncounters} />
             <Route path="/admin/dialogues" component={AdminDialogues} />
             <Route path="/admin/achievements" component={AdminAchievements} />
+            <Route path="/admin/map-settings" component={AdminMapSettings} />
           </Switch>
         </main>
       </div>
