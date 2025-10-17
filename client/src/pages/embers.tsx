@@ -3,10 +3,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Flame, ArrowLeft } from "lucide-react";
+import { Flame, ArrowLeft, Shield, Swords, Eye } from "lucide-react";
 import { Link } from "wouter";
 
 type CardType = {
@@ -16,7 +17,7 @@ type CardType = {
   ability?: string;
 };
 
-type GameState = 'betting' | 'player-turn' | 'house-turn' | 'resolved';
+type GameState = 'betting' | 'player-turn' | 'black-dragon-discard' | 'blue-dragon-peek' | 'resolved';
 
 export default function EmbersPage() {
   const { toast } = useToast();
@@ -29,6 +30,11 @@ export default function EmbersPage() {
   const [outcome, setOutcome] = useState<string>('');
   const [payout, setPayout] = useState<number>(0);
   const [houseCardRevealed, setHouseCardRevealed] = useState<boolean>(false);
+  const [deck, setDeck] = useState<CardType[]>([]);
+  const [redDragonBonus, setRedDragonBonus] = useState<number>(0);
+  const [greenDragonProtection, setGreenDragonProtection] = useState<boolean>(false);
+  const [topCard, setTopCard] = useState<CardType | null>(null);
+  const [abilityMessage, setAbilityMessage] = useState<string>('');
 
   const startGameMutation = useMutation({
     mutationFn: async () => {
@@ -40,10 +46,14 @@ export default function EmbersPage() {
       setHouseHand(data.houseHand);
       setPlayerTotal(data.playerTotal);
       setHouseTotal(data.houseTotal);
+      setDeck(data.deck);
+      setRedDragonBonus(data.redDragonBonus);
+      setGreenDragonProtection(data.greenDragonProtection);
       setGameState('player-turn');
       setHouseCardRevealed(false);
       setOutcome('');
       setPayout(0);
+      setAbilityMessage('');
     },
     onError: () => {
       toast({
@@ -56,15 +66,52 @@ export default function EmbersPage() {
 
   const recruitMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/embers/recruit', { playerHand });
+      const res = await apiRequest('POST', '/api/embers/recruit', { 
+        playerHand, 
+        deck,
+        redDragonBonus,
+        greenDragonProtection
+      });
       return await res.json();
     },
     onSuccess: (data: any) => {
       const newHand = [...playerHand, data.card];
       setPlayerHand(newHand);
       setPlayerTotal(data.playerTotal);
+      setDeck(data.deck);
       
-      if (data.busted) {
+      let message = `Recruited ${data.card.name}!`;
+      
+      if (greenDragonProtection) {
+        message += ' (Protected by Green Dragon - Cannot Bust)';
+        setGreenDragonProtection(false);
+      }
+      
+      if (redDragonBonus > 0) {
+        message += ` (Red Dragon Bonus: +${redDragonBonus} value applied)`;
+        setRedDragonBonus(0);
+      }
+      
+      setAbilityMessage(message);
+      
+      if (data.redDragonBonus > 0) {
+        setRedDragonBonus(data.redDragonBonus);
+        setAbilityMessage(prev => prev + ' | Red Dragon: Next recruit gets +1 value!');
+      }
+      
+      if (data.greenDragonProtection) {
+        setGreenDragonProtection(true);
+        setAbilityMessage(prev => prev + ' | Green Dragon: Next recruit cannot bust!');
+      }
+      
+      if (data.triggerBlackDragon) {
+        setGameState('black-dragon-discard');
+        setAbilityMessage(prev => prev + ' | Black Dragon: Choose a non-Dragon card to discard!');
+      } else if (data.triggerBlueDragon && data.topCard) {
+        setTopCard(data.topCard);
+        setGameState('blue-dragon-peek');
+        setAbilityMessage(prev => prev + ' | Blue Dragon: Peeking at next card...');
+      } else if (data.busted) {
         setGameState('resolved');
         setOutcome('Player Busted!');
         setPayout(-bet);
@@ -72,9 +119,48 @@ export default function EmbersPage() {
     }
   });
 
+  const discardMutation = useMutation({
+    mutationFn: async (cardIndex: number) => {
+      const res = await apiRequest('POST', '/api/embers/discard', { 
+        playerHand, 
+        cardIndex,
+        deck
+      });
+      return await res.json();
+    },
+    onSuccess: (data: any) => {
+      setPlayerHand(data.playerHand);
+      setPlayerTotal(data.playerTotal);
+      setDeck(data.deck);
+      setGameState('player-turn');
+      setAbilityMessage('Card discarded. Black Dragon ability complete.');
+    }
+  });
+
+  const blueDragonMutation = useMutation({
+    mutationFn: async (moveToBottom: boolean) => {
+      const res = await apiRequest('POST', '/api/embers/blue-dragon', { 
+        deck,
+        moveToBottom
+      });
+      return await res.json();
+    },
+    onSuccess: (data: any, variables: boolean) => {
+      setDeck(data.deck);
+      setTopCard(null);
+      setGameState('player-turn');
+      setAbilityMessage(variables ? 'Card moved to bottom of deck.' : 'Kept card on top.');
+    }
+  });
+
   const holdMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/embers/hold', { playerHand, houseHand, bet });
+      const res = await apiRequest('POST', '/api/embers/hold', { 
+        playerHand, 
+        houseHand, 
+        bet,
+        deck
+      });
       return await res.json();
     },
     onSuccess: (data: any) => {
@@ -82,6 +168,7 @@ export default function EmbersPage() {
       setHouseTotal(data.houseTotal);
       setOutcome(data.outcome);
       setPayout(data.payout);
+      setDeck(data.deck);
       setGameState('resolved');
       setHouseCardRevealed(true);
     }
@@ -107,6 +194,14 @@ export default function EmbersPage() {
     holdMutation.mutate();
   };
 
+  const handleDiscard = (index: number) => {
+    discardMutation.mutate(index);
+  };
+
+  const handleBlueDragonDecision = (moveToBottom: boolean) => {
+    blueDragonMutation.mutate(moveToBottom);
+  };
+
   const handleNewGame = () => {
     setGameState('betting');
     setPlayerHand([]);
@@ -115,7 +210,16 @@ export default function EmbersPage() {
     setHouseTotal(0);
     setOutcome('');
     setPayout(0);
+    setDeck([]);
+    setRedDragonBonus(0);
+    setGreenDragonProtection(false);
+    setTopCard(null);
+    setAbilityMessage('');
   };
+
+  const nonDragonCards = playerHand
+    .map((card, idx) => ({ card, idx }))
+    .filter(({ card }) => !card.name.includes('Dragon'));
 
   return (
     <div className="container mx-auto p-6 max-w-6xl">
@@ -136,7 +240,6 @@ export default function EmbersPage() {
         <p className="text-muted-foreground">Beat the House without exceeding 21</p>
       </div>
 
-      {/* Betting Phase */}
       {gameState === 'betting' && (
         <Card>
           <CardHeader>
@@ -161,10 +264,34 @@ export default function EmbersPage() {
         </Card>
       )}
 
-      {/* Game Phase */}
-      {(gameState === 'player-turn' || gameState === 'house-turn' || gameState === 'resolved') && (
+      {(gameState === 'player-turn' || gameState === 'black-dragon-discard' || gameState === 'blue-dragon-peek' || gameState === 'resolved') && (
         <div className="space-y-6">
-          {/* House Hand */}
+          {abilityMessage && (
+            <Alert data-testid="alert-ability">
+              <AlertDescription className="flex items-center gap-2">
+                <Flame className="h-4 w-4" />
+                {abilityMessage}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {(redDragonBonus > 0 || greenDragonProtection) && gameState === 'player-turn' && (
+            <div className="flex gap-2">
+              {redDragonBonus > 0 && (
+                <Badge variant="destructive" className="flex items-center gap-1" data-testid="badge-red-dragon">
+                  <Swords className="h-3 w-3" />
+                  Red Dragon Active: +{redDragonBonus} next recruit
+                </Badge>
+              )}
+              {greenDragonProtection && (
+                <Badge variant="default" className="flex items-center gap-1" data-testid="badge-green-dragon">
+                  <Shield className="h-3 w-3" />
+                  Green Dragon Active: Cannot bust next recruit
+                </Badge>
+              )}
+            </div>
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
@@ -193,7 +320,6 @@ export default function EmbersPage() {
             </CardContent>
           </Card>
 
-          {/* Player Hand */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
@@ -217,7 +343,6 @@ export default function EmbersPage() {
             </CardContent>
           </Card>
 
-          {/* Actions */}
           {gameState === 'player-turn' && (
             <Card>
               <CardContent className="pt-6">
@@ -233,7 +358,63 @@ export default function EmbersPage() {
             </Card>
           )}
 
-          {/* Results */}
+          {gameState === 'black-dragon-discard' && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Black Dragon: Cull the Weak</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  Choose one non-Dragon card to discard from your party:
+                </p>
+                <div className="flex gap-2 flex-wrap">
+                  {nonDragonCards.map(({ card, idx }) => (
+                    <Button
+                      key={idx}
+                      variant="outline"
+                      onClick={() => handleDiscard(idx)}
+                      data-testid={`button-discard-${idx}`}
+                      className="min-w-[120px] h-auto py-3 flex flex-col items-start"
+                    >
+                      <div className="font-bold">{card.name}</div>
+                      <div className="text-xs text-muted-foreground">{card.suit}</div>
+                      <div className="text-xs">Value: {card.value}</div>
+                    </Button>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {gameState === 'blue-dragon-peek' && topCard && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Eye className="h-5 w-5" />
+                  Blue Dragon: Foresight
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  The top card of the deck is:
+                </p>
+                <div className="border rounded p-4 max-w-[200px]" data-testid="card-peek">
+                  <div className="font-bold text-lg">{topCard.name}</div>
+                  <div className="text-sm text-muted-foreground">{topCard.suit}</div>
+                  <div className="text-sm mt-1">Value: {topCard.value}</div>
+                </div>
+                <div className="flex gap-4">
+                  <Button onClick={() => handleBlueDragonDecision(false)} data-testid="button-keep-top">
+                    Keep on Top
+                  </Button>
+                  <Button onClick={() => handleBlueDragonDecision(true)} variant="outline" data-testid="button-move-bottom">
+                    Move to Bottom
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {gameState === 'resolved' && (
             <Card className={payout > 0 ? 'border-green-500' : payout < 0 ? 'border-red-500' : 'border-yellow-500'}>
               <CardHeader>

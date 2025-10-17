@@ -1978,6 +1978,10 @@ Roleplay as this character. Stay in character, respond based on your personality
   const { registerAiRpgRoutes } = await import("./ai-rpg-routes");
   registerAiRpgRoutes(app);
 
+  // Register Embers routes
+  const { registerEmbersRoutes } = await import("./embers-routes");
+  registerEmbersRoutes(app);
+
   const httpServer = createServer(app);
   return httpServer;
 }
