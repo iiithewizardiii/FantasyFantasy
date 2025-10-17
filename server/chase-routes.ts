@@ -1,6 +1,17 @@
 import type { Express, Request, Response } from "express";
 import { storage } from "./storage";
 
+// Game session tracking to prevent bet manipulation
+interface GameSession {
+  userId: number;
+  anteBet: number;
+  focusBet: number;
+  trail: [Rune, Rune];
+}
+
+// In-memory storage for active game sessions
+const gameSessions = new Map<number, GameSession>();
+
 // Define the 20 runes in Chase
 export type RuneCategory = 'pursuit' | 'evasion' | 'elemental' | 'agent';
 
@@ -146,7 +157,14 @@ export function registerChaseRoutes(app: Express) {
         });
       }
       
-      // Trail established
+      // Trail established - store session to prevent bet manipulation
+      gameSessions.set(userId, {
+        userId,
+        anteBet,
+        focusBet: 0,
+        trail: [rune1, rune2]
+      });
+      
       return res.json({
         outcome: 'trail',
         rune1,
@@ -173,6 +191,12 @@ export function registerChaseRoutes(app: Express) {
         return res.status(400).json({ message: "User ID required" });
       }
       
+      // Verify session exists
+      const session = gameSessions.get(userId);
+      if (!session) {
+        return res.status(400).json({ message: "No active game session" });
+      }
+      
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
@@ -184,6 +208,10 @@ export function registerChaseRoutes(app: Express) {
       
       // Deduct focus bet from user's gold
       await storage.updateUser(userId, { gold: user.gold - focusBet });
+      
+      // Store focus bet in session to prevent manipulation
+      session.focusBet = focusBet;
+      gameSessions.set(userId, session);
       
       res.json({
         success: true,
@@ -198,15 +226,20 @@ export function registerChaseRoutes(app: Express) {
   // Roll during the trail phase
   app.post("/api/chase/roll", async (req: Request, res: Response) => {
     try {
-      const { trail, anteBet, focusBet = 0, userId } = req.body;
-      
-      if (!trail || !Array.isArray(trail) || trail.length !== 2) {
-        return res.status(400).json({ message: "Invalid trail" });
-      }
+      const { userId } = req.body;
       
       if (!userId) {
         return res.status(400).json({ message: "User ID required" });
       }
+      
+      // SECURITY FIX: Retrieve session instead of trusting client-provided values
+      const session = gameSessions.get(userId);
+      if (!session) {
+        return res.status(400).json({ message: "No active game session" });
+      }
+      
+      // Use ONLY server-stored values for bet amounts and trail
+      const { anteBet, focusBet, trail } = session;
       
       const user = await storage.getUser(userId);
       if (!user) {
@@ -225,6 +258,9 @@ export function registerChaseRoutes(app: Express) {
         
         await storage.updateUser(userId, { gold: user.gold + totalPayout });
         
+        // Clear session on game end
+        gameSessions.delete(userId);
+        
         return res.json({
           outcome: 'cornered',
           rune1,
@@ -238,6 +274,9 @@ export function registerChaseRoutes(app: Express) {
       
       // Check if trail goes cold
       if (isTrailCold(rune1, rune2)) {
+        // Clear session on game end
+        gameSessions.delete(userId);
+        
         return res.json({
           outcome: 'trail-cold',
           rune1,

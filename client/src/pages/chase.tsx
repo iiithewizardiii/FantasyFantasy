@@ -102,9 +102,6 @@ export default function ChasePage() {
   const rollMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest('POST', '/api/chase/roll', {
-        trail,
-        anteBet,
-        focusBet: focusBetPlaced ? focusBet : 0,
         userId
       });
       return await res.json();
