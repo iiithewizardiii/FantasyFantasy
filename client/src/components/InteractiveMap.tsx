@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MapSettings } from '@shared/schema';
 import mapImage from '@assets/FF_Map6sm_1760662868755.png';
@@ -26,38 +26,116 @@ export function InteractiveMap({
   mode = 'view'
 }: InteractiveMapProps) {
   const [hoveredLocation, setHoveredLocation] = useState<number | null>(null);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const hasDraggedRef = useRef(false);
 
-  // Fetch map settings from the backend
   const { data: mapSettings, isLoading: isLoadingMap } = useQuery<MapSettings | null>({
     queryKey: ['/api/map-settings'],
   });
 
-  // Use custom map if available, otherwise use default
-  // Important: Always use the static import as fallback to ensure map is always visible
   const currentMapImage = (mapSettings?.mapImage && !isLoadingMap) ? mapSettings.mapImage : mapImage;
 
+  const MAP_SCALE = 2;
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button === 0) {
+      setIsDragging(true);
+      setDragStart({ x: e.clientX - panOffset.x, y: e.clientY - panOffset.y });
+      hasDraggedRef.current = false;
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isDragging) {
+      const newX = e.clientX - dragStart.x;
+      const newY = e.clientY - dragStart.y;
+
+      const deltaX = Math.abs(newX - panOffset.x);
+      const deltaY = Math.abs(newY - panOffset.y);
+      
+      if (deltaX > 3 || deltaY > 3) {
+        hasDraggedRef.current = true;
+      }
+
+      if (mapContainerRef.current) {
+        const containerRect = mapContainerRef.current.getBoundingClientRect();
+        const mapWidth = containerRect.width * MAP_SCALE;
+        const mapHeight = containerRect.height * MAP_SCALE;
+
+        const maxX = 0;
+        const minX = -(mapWidth - containerRect.width);
+        const maxY = 0;
+        const minY = -(mapHeight - containerRect.height);
+
+        const clampedX = Math.max(minX, Math.min(maxX, newX));
+        const clampedY = Math.max(minY, Math.min(maxY, newY));
+
+        setPanOffset({ x: clampedX, y: clampedY });
+      }
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseLeave = () => {
+    setIsDragging(false);
+  };
+
   const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (mode === 'edit' && onMapClick) {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const x = Math.round(e.clientX - rect.left);
-      const y = Math.round(e.clientY - rect.top);
-      onMapClick(x, y);
+    if (hasDraggedRef.current) {
+      return;
+    }
+    
+    if (mode === 'edit' && onMapClick && mapContainerRef.current) {
+      const rect = mapContainerRef.current.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+      
+      const actualX = Math.round(clickX - panOffset.x);
+      const actualY = Math.round(clickY - panOffset.y);
+      
+      onMapClick(actualX, actualY);
     }
   };
 
   const handleLocationMarkerClick = (e: React.MouseEvent, location: Location) => {
     e.stopPropagation();
+    if (hasDraggedRef.current) {
+      return;
+    }
+    
     if (onLocationClick) {
       onLocationClick(location);
     }
   };
 
   return (
-    <div className="relative w-full h-[500px] bg-gray-900 rounded-lg overflow-hidden">
+    <div 
+      ref={mapContainerRef}
+      className="relative w-full h-[500px] bg-gray-900 rounded-lg overflow-hidden"
+      data-testid="interactive-map-container"
+    >
       <div 
-        className="relative w-full h-full cursor-crosshair"
+        className={`absolute ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        style={{ 
+          width: `${MAP_SCALE * 100}%`,
+          height: `${MAP_SCALE * 100}%`,
+          backgroundImage: `url(${currentMapImage})`, 
+          backgroundSize: 'cover', 
+          backgroundPosition: 'center',
+          transform: `translate(${panOffset.x}px, ${panOffset.y}px)`,
+          transition: isDragging ? 'none' : 'transform 0.1s ease-out'
+        }}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onMouseLeave={handleMouseLeave}
         onClick={handleMapClick}
-        style={{ backgroundImage: `url(${currentMapImage})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
         data-testid="interactive-map"
       >
         {locations.filter(loc => loc.mapX != null && loc.mapY != null).map((location) => (
@@ -85,17 +163,21 @@ export function InteractiveMap({
                 : 'bg-red-500 border-red-300'
             } shadow-lg`} />
             {(hoveredLocation === location.id || selectedLocationId === location.id) && (
-              <div className="absolute top-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap bg-black/90 text-white px-2 py-1 rounded text-sm">
+              <div className="absolute top-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap bg-black/90 text-white px-2 py-1 rounded text-sm pointer-events-none">
                 {location.name}
               </div>
             )}
           </div>
         ))}
         {mode === 'edit' && (
-          <div className="absolute top-4 right-4 bg-black/80 text-white px-4 py-2 rounded-lg text-sm">
+          <div className="absolute top-4 right-4 bg-black/80 text-white px-4 py-2 rounded-lg text-sm pointer-events-none">
             Click on map to place location marker
           </div>
         )}
+      </div>
+      
+      <div className="absolute bottom-4 left-4 bg-black/80 text-white px-3 py-1 rounded text-xs pointer-events-none">
+        Click and drag to pan the map
       </div>
     </div>
   );
