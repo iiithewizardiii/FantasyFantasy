@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import mapImage from '@assets/stock_images/fantasy_world_map_a81cb353.jpg';
+import mapImage from '@assets/FF_Map6sm_1760662868755.png';
 
 interface Location {
   id: number;
