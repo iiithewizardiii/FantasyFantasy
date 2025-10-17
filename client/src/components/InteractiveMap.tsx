@@ -64,23 +64,8 @@ export function InteractiveMap({
         hasDraggedRef.current = true;
       }
 
-      if (mapContainerRef.current) {
-        const containerRect = mapContainerRef.current.getBoundingClientRect();
-        const mapWidth = containerRect.width * MAP_SCALE;
-        const mapHeight = containerRect.height * MAP_SCALE;
-
-        // Allow panning slightly beyond edges to ensure edges are fully visible
-        const edgeMargin = 50; // pixels of margin to allow beyond edges
-        const maxX = edgeMargin;
-        const minX = -(mapWidth - containerRect.width) - edgeMargin;
-        const maxY = edgeMargin;
-        const minY = -(mapHeight - containerRect.height) - edgeMargin;
-
-        const clampedX = Math.max(minX, Math.min(maxX, newX));
-        const clampedY = Math.max(minY, Math.min(maxY, newY));
-
-        setPanOffset({ x: clampedX, y: clampedY });
-      }
+      // No boundary restrictions - allow free panning across entire map
+      setPanOffset({ x: newX, y: newY });
     }
   };
 
