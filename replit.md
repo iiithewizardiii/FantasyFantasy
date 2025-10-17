@@ -122,6 +122,13 @@ The frontend follows a modular component architecture:
   - **Turn-Based Tactical Combat**: Strategic positioning (0-5 slots), action economy, status effects, ability synergies
   - **Character Progression**: XP/Leveling system with ability point unlocks, stat increases, and skill progression
   - **World Exploration**: Node-based world map with towns, dungeons, wilderness areas, and travel routes
+  - **Interactive Map System**: Pannable oversized map (2x viewport size) with click-and-drag navigation
+    - Database-backed custom map images via admin Map Settings page
+    - Fixed viewport window (500px height) with larger explorable map area
+    - Location markers with hover tooltips and click selection
+    - Smart drag detection (3px threshold) prevents accidental marker placement
+    - Permanent caching (Infinity staleTime/gcTime) prevents map blinking
+    - Boundary clamping ensures map edges stay within viewport
   - **Quest System**: Main/side quests with branching objectives (kill, collect, talk, explore)
   - **Inventory & Loot**: Equipment system integrated with Gear Generator for randomized loot
   - **Achievement System**: Combat, exploration, quest, and collection achievements with rewards

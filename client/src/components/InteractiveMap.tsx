@@ -32,11 +32,15 @@ export function InteractiveMap({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const hasDraggedRef = useRef(false);
 
-  const { data: mapSettings, isLoading: isLoadingMap } = useQuery<MapSettings | null>({
+  const { data: mapSettings } = useQuery<MapSettings | null>({
     queryKey: ['/api/map-settings'],
+    staleTime: Infinity, // Cache forever - map rarely changes
+    gcTime: Infinity,     // Keep in memory
   });
 
-  const currentMapImage = (mapSettings?.mapImage && !isLoadingMap) ? mapSettings.mapImage : mapImage;
+  // Use database map if available, otherwise static fallback
+  // Simplified: no loading checks to prevent image switching
+  const currentMapImage = mapSettings?.mapImage || mapImage;
 
   const MAP_SCALE = 2;
 
