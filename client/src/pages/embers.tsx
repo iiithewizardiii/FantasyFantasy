@@ -22,9 +22,9 @@ type GameState = 'betting' | 'player-turn' | 'black-dragon-discard' | 'blue-drag
 
 export default function EmbersPage() {
   const { toast } = useToast();
-  const [location] = useLocation();
-  const urlParams = new URLSearchParams(location.split('?')[1]);
-  const userId = parseInt(urlParams.get('userId') || '0');
+  const urlParams = new URLSearchParams(window.location.search);
+  const userIdParam = urlParams.get('userId');
+  const userId = parseInt(userIdParam || '0');
   
   const [gameState, setGameState] = useState<GameState>('betting');
   const [bet, setBet] = useState<number>(10);
@@ -42,8 +42,8 @@ export default function EmbersPage() {
   const [abilityMessage, setAbilityMessage] = useState<string>('');
 
   const { data: user, isLoading: loadingUser } = useQuery<User>({
-    queryKey: ["/api/users", userId],
-    enabled: !!userId,
+    queryKey: [`/api/users/${userId}`],
+    enabled: !!userId && userId > 0,
   });
 
   const startGameMutation = useMutation({
@@ -64,7 +64,7 @@ export default function EmbersPage() {
       setOutcome('');
       setPayout(0);
       setAbilityMessage('');
-      queryClient.invalidateQueries({ queryKey: ["/api/users", userId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
     },
     onError: (error: any) => {
       toast({
@@ -183,7 +183,7 @@ export default function EmbersPage() {
       setDeck(data.deck);
       setGameState('resolved');
       setHouseCardRevealed(true);
-      queryClient.invalidateQueries({ queryKey: ["/api/users", userId] });
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
     }
   });
 
@@ -250,7 +250,7 @@ export default function EmbersPage() {
     .map((card, idx) => ({ card, idx }))
     .filter(({ card }) => !card.name.includes('Dragon'));
 
-  if (!userId || loadingUser) {
+  if (!userId || loadingUser || !user) {
     return (
       <div className="container mx-auto p-6">
         <div className="mb-6">
