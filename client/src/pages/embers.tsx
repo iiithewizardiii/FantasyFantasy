@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Flame, ArrowLeft, Shield, Swords, Eye } from "lucide-react";
-import { Link } from "wouter";
+import { Flame, ArrowLeft, Shield, Swords, Eye, Coins } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import type { User } from "@shared/schema";
 
 type CardType = {
   name: string;
@@ -21,6 +22,10 @@ type GameState = 'betting' | 'player-turn' | 'black-dragon-discard' | 'blue-drag
 
 export default function EmbersPage() {
   const { toast } = useToast();
+  const [location] = useLocation();
+  const urlParams = new URLSearchParams(location.split('?')[1]);
+  const userId = parseInt(urlParams.get('userId') || '0');
+  
   const [gameState, setGameState] = useState<GameState>('betting');
   const [bet, setBet] = useState<number>(10);
   const [playerHand, setPlayerHand] = useState<CardType[]>([]);
@@ -36,9 +41,14 @@ export default function EmbersPage() {
   const [topCard, setTopCard] = useState<CardType | null>(null);
   const [abilityMessage, setAbilityMessage] = useState<string>('');
 
+  const { data: user, isLoading: loadingUser } = useQuery<User>({
+    queryKey: ["/api/users", userId],
+    enabled: !!userId,
+  });
+
   const startGameMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/embers/start', { bet });
+      const res = await apiRequest('POST', '/api/embers/start', { bet, userId });
       return await res.json();
     },
     onSuccess: (data: any) => {
@@ -54,11 +64,12 @@ export default function EmbersPage() {
       setOutcome('');
       setPayout(0);
       setAbilityMessage('');
+      queryClient.invalidateQueries({ queryKey: ["/api/users", userId] });
     },
-    onError: () => {
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: "Failed to start game",
+        description: error.message || "Failed to start game",
         variant: "destructive"
       });
     }
@@ -159,7 +170,8 @@ export default function EmbersPage() {
         playerHand, 
         houseHand, 
         bet,
-        deck
+        deck,
+        userId
       });
       return await res.json();
     },
@@ -171,6 +183,7 @@ export default function EmbersPage() {
       setDeck(data.deck);
       setGameState('resolved');
       setHouseCardRevealed(true);
+      queryClient.invalidateQueries({ queryKey: ["/api/users", userId] });
     }
   });
 
@@ -179,6 +192,22 @@ export default function EmbersPage() {
       toast({
         title: "Invalid Bet",
         description: "Bet must be greater than 0",
+        variant: "destructive"
+      });
+      return;
+    }
+    if (!user) {
+      toast({
+        title: "Error",
+        description: "User not found",
+        variant: "destructive"
+      });
+      return;
+    }
+    if (user.gold < bet) {
+      toast({
+        title: "Insufficient Gold",
+        description: `You only have ${user.gold} gold. Lower your bet.`,
         variant: "destructive"
       });
       return;
@@ -221,15 +250,44 @@ export default function EmbersPage() {
     .map((card, idx) => ({ card, idx }))
     .filter(({ card }) => !card.name.includes('Dragon'));
 
+  if (!userId || loadingUser) {
+    return (
+      <div className="container mx-auto p-6">
+        <div className="mb-6">
+          <Link href="/tavern-games">
+            <Button variant="ghost" size="sm">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Tavern Games
+            </Button>
+          </Link>
+        </div>
+        <Card>
+          <CardContent className="p-6">
+            <p className="text-muted-foreground">
+              {loadingUser ? "Loading user..." : "Please select a user from the Tavern Games page."}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto p-6 max-w-6xl">
-      <div className="mb-6 flex items-center gap-4">
+      <div className="mb-6 flex items-center justify-between">
         <Link href="/tavern-games">
           <Button variant="ghost" size="sm" data-testid="button-back">
             <ArrowLeft className="h-4 w-4 mr-2" />
             Back to Tavern Games
           </Button>
         </Link>
+        <div className="flex items-center gap-2">
+          <Coins className="h-6 w-6 text-yellow-500" />
+          <span className="text-2xl font-bold" data-testid="text-user-gold">
+            {user?.gold ?? 0}
+          </span>
+          <span className="text-muted-foreground">gold</span>
+        </div>
       </div>
 
       <div className="mb-6">

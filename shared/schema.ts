@@ -131,6 +131,7 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  gold: integer("gold").notNull().default(500),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({

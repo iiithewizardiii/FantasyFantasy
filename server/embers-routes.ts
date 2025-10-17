@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from "express";
+import { storage } from "./storage";
 
 type CardName = 'Knight' | 'Dwarf' | 'Elf' | 'Ogre' | 'Black Dragon' | 'Red Dragon' | 'Blue Dragon' | 'Green Dragon' | 'Golden Dragon' | 'Orange Dragon';
 type Suit = 'of Thorns' | 'of Storms' | 'of Dreams' | 'of Crowns';
@@ -128,12 +129,30 @@ function checkDragonsHoard(hand: Card[]): boolean {
 }
 
 export function registerEmbersRoutes(app: Express) {
-  app.post("/api/embers/start", (req: Request, res: Response) => {
+  app.post("/api/embers/start", async (req: Request, res: Response) => {
     try {
-      const { bet } = req.body;
+      const { bet, userId } = req.body;
       
       if (!bet || bet <= 0) {
         return res.status(400).json({ message: "Invalid bet amount" });
+      }
+      
+      if (!userId) {
+        return res.status(400).json({ message: "User ID is required" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (user.gold < bet) {
+        return res.status(400).json({ message: "Insufficient gold" });
+      }
+      
+      const updatedUser = await storage.updateUser(userId, { gold: user.gold - bet });
+      if (!updatedUser) {
+        return res.status(500).json({ message: "Failed to update user gold" });
       }
       
       const deck = createDeck();
@@ -151,7 +170,8 @@ export function registerEmbersRoutes(app: Express) {
         houseTotal,
         deck,
         redDragonBonus: 0,
-        greenDragonProtection: false
+        greenDragonProtection: false,
+        gold: updatedUser.gold
       });
     } catch (error) {
       console.error("Error starting Embers game:", error);
@@ -264,12 +284,21 @@ export function registerEmbersRoutes(app: Express) {
     }
   });
   
-  app.post("/api/embers/hold", (req: Request, res: Response) => {
+  app.post("/api/embers/hold", async (req: Request, res: Response) => {
     try {
-      const { playerHand, houseHand, bet, deck } = req.body;
+      const { playerHand, houseHand, bet, deck, userId } = req.body;
       
       if (!playerHand || !houseHand || !bet || !deck) {
         return res.status(400).json({ message: "Invalid game state" });
+      }
+      
+      if (!userId) {
+        return res.status(400).json({ message: "User ID is required" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
       }
       
       const updatedDeck = [...deck];
@@ -296,35 +325,41 @@ export function registerEmbersRoutes(app: Express) {
       
       if (playerHasDragonsHoard && houseHasDragonsHoard) {
         outcome = "Dragon's Hoard - Push!";
-        payout = 0;
+        payout = bet;
       } else if (playerHasDragonsHoard) {
         outcome = "Dragon's Hoard!";
-        payout = bet * 2;
+        payout = bet + (bet * 2);
       } else if (hasFiveCardParty) {
         outcome = "Five Card Party!";
-        payout = bet * 2;
+        payout = bet + (bet * 2);
       } else if (hasPerfectParty) {
         outcome = "Perfect Party!";
-        payout = Math.floor(bet * 1.5);
+        payout = bet + Math.floor(bet * 1.5);
       } else if (houseBusted) {
         outcome = "House Busted - You Win!";
-        payout = bet;
+        payout = bet + bet;
       } else if (playerTotal > houseTotal) {
         outcome = "You Win!";
-        payout = bet;
+        payout = bet + bet;
       } else if (playerTotal < houseTotal) {
         outcome = "House Wins";
-        payout = -bet;
+        payout = 0;
       } else {
         outcome = "Push - Tie";
-        payout = 0;
+        payout = bet;
+      }
+      
+      const updatedUser = await storage.updateUser(userId, { gold: user.gold + payout });
+      if (!updatedUser) {
+        return res.status(500).json({ message: "Failed to update user gold" });
       }
       
       res.json({
         houseHand: currentHouseHand,
         houseTotal,
         outcome,
-        payout,
+        payout: payout - bet,
+        gold: updatedUser.gold,
         deck: updatedDeck
       });
     } catch (error) {

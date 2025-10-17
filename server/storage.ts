@@ -22,9 +22,11 @@ import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
 // you might need
 export interface IStorage {
   // User methods
+  getUsers(): Promise<User[]>;
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, updates: Partial<User>): Promise<User | undefined>;
   
   // Character methods
   getCharacters(): Promise<Character[]>;
@@ -146,6 +148,19 @@ export class DatabaseStorage implements IStorage {
     const [user] = await db
       .insert(users)
       .values(insertUser)
+      .returning();
+    return user;
+  }
+
+  async getUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+
+  async updateUser(id: number, updates: Partial<User>): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set(updates)
+      .where(eq(users.id, id))
       .returning();
     return user;
   }
@@ -934,7 +949,7 @@ export class DatabaseStorage implements IStorage {
         lootTableId: newLootTable.id,
         rewardId: rewardEntry.rewardId,
         quantity: rewardEntry.quantity,
-        dropChance: parseFloat(rewardEntry.dropChance.toString())
+        dropChance: rewardEntry.dropChance.toString()
       });
     }
     
