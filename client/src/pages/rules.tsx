@@ -4,12 +4,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { RefreshCw, Book, Calculator, Users, Zap, Gift, Box, Crown } from "lucide-react";
+import { RefreshCw, Book, Calculator, Users, Zap, Gift, Box, Crown, Flame, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function RulesPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
+  const [lastRefreshed, setLastRefreshed] = useState<number>(Date.now());
   const { toast } = useToast();
 
   const handleRefreshRules = async () => {
@@ -18,12 +18,12 @@ export default function RulesPage() {
     // Simulate refresh delay
     await new Promise(resolve => setTimeout(resolve, 1000));
     
-    setLastRefreshed(new Date());
+    setLastRefreshed(Date.now());
     setIsRefreshing(false);
     
     toast({
       title: "Rules Updated",
-      description: "Documentation has been refreshed with the latest system information.",
+      description: "Documentation refreshed with latest system information, including Embers and Chase tavern game rules.",
     });
   };
 
@@ -182,6 +182,73 @@ export default function RulesPage() {
         ],
         dataFlow: "Parent selection → Compatibility check → Genetic calculation → Offspring generation → Character creation"
       }
+    },
+    {
+      id: "embers",
+      title: "Embers (Tavern Game)",
+      icon: Flame,
+      color: "bg-amber-100 text-amber-800",
+      content: {
+        overview: "A fantasy variant of blackjack where players try to reach 21 (or close) without busting. Features special Dragon cards with unique abilities that can change the course of the game.",
+        mechanics: [
+          "Two-Step Betting: Click 'Bet' to place your wager (gold deducted immediately), then 'Deal' to start the game",
+          "Card Values: Number cards worth face value, Face cards (Jack/Queen/King) worth 10, Aces worth 1 or 11",
+          "Player Turn: Choose to 'Recruit' (hit) for another card or 'Stand' to keep your current total",
+          "House Rules: Dealer must stand on 17 or higher, must hit on 16 or lower",
+          "Dragon Card Abilities: Five special Dragon cards trigger unique effects when drawn",
+          "Red Dragon: Your next recruited card gets +1 to its value",
+          "Green Dragon: Your next recruited card cannot bust you (if total > 21, it's capped at 21)",
+          "Black Dragon: Choose to discard any non-Dragon card from your hand (reduce total strategically)",
+          "Blue Dragon: Peek at the next card in the deck before deciding to recruit or stand",
+          "Gold Dragon: Instantly win the hand with a 2:1 blackjack payout",
+          "Blackjack: Reaching exactly 21 with your first two cards pays 2:1 instead of 1:1"
+        ],
+        formulas: [
+          "Standard Win Payout: bet × 2 (1:1 profit, your bet is returned)",
+          "Blackjack Payout: bet × 3 (2:1 profit, your bet is returned)",
+          "Gold Dragon Payout: bet × 3 (same as blackjack, instant win)",
+          "Push (Tie): bet × 1 (your bet is returned, no profit)",
+          "Loss: bet × 0 (you lose your wager, already deducted)",
+          "Bust Condition: total > 21 (automatic loss, unless Green Dragon protected)",
+          "Ace Value: 11 if total ≤ 21, otherwise 1 (auto-adjusts to prevent bust)"
+        ],
+        dataFlow: "Bet placement → Gold deduction → Deal cards → Player decisions (Recruit/Stand/Dragon abilities) → Dealer plays → Compare totals → Payout calculation → Gold update"
+      }
+    },
+    {
+      id: "chase",
+      title: "Chase (Tavern Game)",
+      icon: Sparkles,
+      color: "bg-violet-100 text-violet-800",
+      content: {
+        overview: "A rune-based dice game where you track a cunning dragon using magical runes. Roll two runes and try to match the dragon's trail to corner it and win. Features a two-step betting process and an optional Focus Bet with 0% house edge.",
+        mechanics: [
+          "Two-Step Betting: Click 'Bet' to place ante (gold deducted immediately), then 'Roll' to begin The Casting",
+          "The Casting (First Roll): Roll two runes to establish the outcome - capture, escape, or trail",
+          "Instant Capture: Both runes are Pursuit runes → You win immediately (2:1 payout)",
+          "Instant Escape: Both runes are Evasion runes → Dragon escapes, you lose",
+          "Trail Established: One Pursuit + One Evasion → The chase continues",
+          "Focus Bet (Optional): After trail established, place additional bet on matching the trail (0% house edge)",
+          "Focus Bet Payouts: True odds based on trail difficulty - harder trails pay more",
+          "Chasing Phase: Continue rolling until you match the trail (capture) or roll counter-trail (escape)",
+          "Trail Match: Roll the exact combination → You win (ante pays 1:1, focus bet pays true odds)",
+          "Counter-Trail: Roll opposite of your trail → Dragon escapes, you lose both bets",
+          "Trail Goes Cold: 10+ rolls without resolution → Dragon's magic shatters, you lose"
+        ],
+        formulas: [
+          "Instant Capture Payout (Ante): bet × 3 (2:1 profit)",
+          "Trail Match Payout (Ante): bet × 2 (1:1 profit)",
+          "Focus Bet Payout Formula: focusBet × (1 + trailOdds)",
+          "Trail Odds - Easy (2 Pursuit + 2 Evasion): 4:1 payout",
+          "Trail Odds - Medium (3 Pursuit + 1 Evasion or vice versa): 3:1 payout",
+          "Trail Odds - Hard (4+ same type): 2:1 payout",
+          "House Edge on Ante: ~2.5% (built into instant capture vs escape probabilities)",
+          "House Edge on Focus Bet: 0% (pays true mathematical odds)",
+          "Loss Condition: Bets forfeited (already deducted when placed)",
+          "Maximum Rolls: 10 rolls before trail goes cold (automatic loss)"
+        ],
+        dataFlow: "Ante bet → Gold deduction → First roll (The Casting) → Trail or instant result → Optional focus bet → Gold deduction → Chasing rolls → Match trail or counter-trail → Payout calculation → Gold update"
+      }
     }
   ];
 
@@ -199,13 +266,14 @@ export default function RulesPage() {
           </p>
         </div>
         <div className="flex items-center gap-4">
-          <div className="text-sm text-muted-foreground">
-            Last updated: {lastRefreshed.toLocaleString()}
+          <div className="text-sm text-muted-foreground" data-testid="text-last-updated">
+            Last updated: {new Date(lastRefreshed).toLocaleString()}
           </div>
           <Button 
             onClick={handleRefreshRules}
             disabled={isRefreshing}
             className="bg-primary text-primary-foreground hover:bg-primary/80"
+            data-testid="button-refresh-rules"
           >
             <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
             {isRefreshing ? 'Refreshing...' : 'Refresh Rules'}

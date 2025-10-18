@@ -34,7 +34,7 @@ Preferred communication style: Simple, everyday language.
 - **Loot Tables & Rewards**: Defines reward systems and drop tables for game mechanics.
 - **Images Management System**: Centralized library for reusable image assets (portraits, icons) stored as base64 in the database, browsable by category.
 - **Gear Generator**: Generates random fantasy gear by combining modifiers, prefixes, items, and suffixes from an external Google Sheet, with configurable affix percentages and rarity-based color coding.
-- **Tavern Games & Gold System**: Casino-style mini-games (e.g., Embers Card Game - fantasy blackjack) with a user-based gold currency economy. Features user selection (no auth) and database integration for gold balance.
+- **Tavern Games & Gold System**: Casino-style mini-games (Embers - fantasy blackjack with Dragon abilities, Chase - rune-based dice game) with a user-based gold currency economy. Features user selection (no auth), two-step betting flow, and database integration for gold balance. Comprehensive rules documented on the Rules page.
 - **AI RPG Game System**: A full-featured old-school CRPG with turn-based tactical combat, XP/leveling, item-centric progression, node-based world exploration with an interactive map, quest system, inventory, achievements, and dialogue system. Utilizes existing game components and has its own dedicated database architecture.
 - **Database Schema**: Core entity tables for Characters/NPCs, normalized abilities, simple traits, junction tables for loot and character-assistant mappings, images table, and a users table with gold currency.
 - **API Patterns**: Standard REST CRUD operations with query parameter-based search, Zod validation, and consistent error handling.
