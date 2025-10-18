@@ -103,8 +103,8 @@ function calculateFocusPayout(trail1: Rune, trail2: Rune, focusBet: number): num
 }
 
 export function registerChaseRoutes(app: Express) {
-  // Start a new Chase game
-  app.post("/api/chase/start", async (req: Request, res: Response) => {
+  // Place the ante bet (new step - just deducts gold)
+  app.post("/api/chase/bet", async (req: Request, res: Response) => {
     try {
       const { anteBet, userId } = req.body;
       
@@ -128,14 +128,57 @@ export function registerChaseRoutes(app: Express) {
       // Deduct ante bet from user's gold
       await storage.updateUser(userId, { gold: user.gold - anteBet });
       
+      // Create initial session with ante bet stored
+      gameSessions.set(userId, {
+        userId,
+        anteBet,
+        focusBet: 0,
+        trail: [RUNES[0], RUNES[0]] // placeholder, will be set on first roll
+      });
+      
+      res.json({
+        success: true,
+        remainingGold: user.gold - anteBet
+      });
+    } catch (error) {
+      console.error("Error placing bet:", error);
+      res.status(500).json({ message: "Failed to place bet" });
+    }
+  });
+  
+  // Perform the first roll (The Casting)
+  app.post("/api/chase/start", async (req: Request, res: Response) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ message: "User ID required" });
+      }
+      
+      // Verify session exists with ante bet
+      const session = gameSessions.get(userId);
+      if (!session) {
+        return res.status(400).json({ message: "No bet placed. Place your bet first." });
+      }
+      
+      const { anteBet } = session;
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
       // Roll the dice for The Casting
       const [rune1, rune2] = rollDice();
       
       // Check for instant outcomes
       if (isCapture(rune1, rune2)) {
-        // Instant win - return ante + payout
+        // Instant win - return ante + payout (ante was already deducted)
         const payout = anteBet * 2; // 1:1 payout means they get their bet back + winnings
-        await storage.updateUser(userId, { gold: user.gold - anteBet + payout });
+        await storage.updateUser(userId, { gold: user.gold + payout });
+        
+        // Clear session
+        gameSessions.delete(userId);
         
         return res.json({
           outcome: 'capture',
@@ -147,7 +190,11 @@ export function registerChaseRoutes(app: Express) {
       }
       
       if (isEscape(rune1, rune2)) {
-        // Instant loss
+        // Instant loss (ante was already deducted)
+        
+        // Clear session
+        gameSessions.delete(userId);
+        
         return res.json({
           outcome: 'escape',
           rune1,
@@ -157,13 +204,9 @@ export function registerChaseRoutes(app: Express) {
         });
       }
       
-      // Trail established - store session to prevent bet manipulation
-      gameSessions.set(userId, {
-        userId,
-        anteBet,
-        focusBet: 0,
-        trail: [rune1, rune2]
-      });
+      // Trail established - update session with trail
+      session.trail = [rune1, rune2];
+      gameSessions.set(userId, session);
       
       return res.json({
         outcome: 'trail',

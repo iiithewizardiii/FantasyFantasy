@@ -18,7 +18,7 @@ type Rune = {
   description: string;
 };
 
-type GameState = 'betting' | 'trail-established' | 'chasing' | 'resolved';
+type GameState = 'betting' | 'bet-placed' | 'trail-established' | 'chasing' | 'resolved';
 
 export default function ChasePage() {
   const { toast } = useToast();
@@ -43,9 +43,31 @@ export default function ChasePage() {
     enabled: !!userId && userId > 0,
   });
 
+  const placeBetMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest('POST', '/api/chase/bet', { anteBet, userId });
+      return await res.json();
+    },
+    onSuccess: () => {
+      setGameState('bet-placed');
+      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
+      toast({
+        title: "Bet Placed",
+        description: `Ante bet of ${anteBet} gold placed. Roll to begin!`
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to place bet",
+        variant: "destructive"
+      });
+    }
+  });
+
   const startGameMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/chase/start', { anteBet, userId });
+      const res = await apiRequest('POST', '/api/chase/start', { userId });
       return await res.json();
     },
     onSuccess: (data: any) => {
@@ -135,7 +157,7 @@ export default function ChasePage() {
     }
   });
 
-  const handleStartGame = () => {
+  const handlePlaceBet = () => {
     if (!user) {
       toast({
         title: "Error",
@@ -152,6 +174,10 @@ export default function ChasePage() {
       });
       return;
     }
+    placeBetMutation.mutate();
+  };
+
+  const handleFirstRoll = () => {
     startGameMutation.mutate();
   };
 
@@ -271,8 +297,24 @@ export default function ChasePage() {
               />
               <span className="text-sm text-muted-foreground">coins</span>
             </div>
-            <Button onClick={handleStartGame} data-testid="button-start-game">
-              Begin The Casting
+            <Button onClick={handlePlaceBet} data-testid="button-place-bet" disabled={placeBetMutation.isPending}>
+              {placeBetMutation.isPending ? "Placing Bet..." : "Bet"}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {gameState === 'bet-placed' && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Ready to Roll</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Ante bet of {anteBet} gold placed. Click Roll to begin The Casting!
+            </p>
+            <Button onClick={handleFirstRoll} data-testid="button-start-game" disabled={startGameMutation.isPending}>
+              {startGameMutation.isPending ? "Rolling..." : "Roll"}
             </Button>
           </CardContent>
         </Card>
@@ -403,12 +445,12 @@ export default function ChasePage() {
                 <div className="text-xl">
                   {outcome === 'win' ? (
                     <>
-                      <p className="text-green-600">You cornered the Dragon! Payout: +{payout - anteBet - (focusBetPlaced ? focusBet : 0)} gold</p>
+                      <p className="text-green-600">You cornered the Dragon! Won: +{payout - anteBet - (focusBetPlaced ? focusBet : 0)} gold</p>
                       <p className="text-sm text-muted-foreground mt-2">Chase completed in {rollCount} {rollCount === 1 ? 'roll' : 'rolls'}</p>
                     </>
                   ) : (
                     <>
-                      <p className="text-red-600">The Dragon escaped! Lost: -{anteBet + (focusBetPlaced ? focusBet : 0)} gold</p>
+                      <p className="text-red-600">The Dragon escaped! Bets forfeited (already deducted)</p>
                       <p className="text-sm text-muted-foreground mt-2">Chase ended after {rollCount} {rollCount === 1 ? 'roll' : 'rolls'}</p>
                     </>
                   )}
