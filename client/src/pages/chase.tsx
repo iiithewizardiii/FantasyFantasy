@@ -36,6 +36,7 @@ export default function ChasePage() {
   const [payout, setPayout] = useState<number>(0);
   const [message, setMessage] = useState<string>('');
   const [rollHistory, setRollHistory] = useState<[Rune, Rune][]>([]);
+  const [rollCount, setRollCount] = useState<number>(0);
 
   const { data: user, isLoading: loadingUser } = useQuery<User>({
     queryKey: [`/api/users/${userId}`],
@@ -51,6 +52,7 @@ export default function ChasePage() {
       setLastRoll([data.rune1, data.rune2]);
       setMessage(data.message);
       setRollHistory([[data.rune1, data.rune2]]);
+      setRollCount(1);
       
       if (data.outcome === 'capture') {
         setOutcome('win');
@@ -110,6 +112,7 @@ export default function ChasePage() {
       setLastRoll([data.rune1, data.rune2]);
       setMessage(data.message);
       setRollHistory(prev => [...prev, [data.rune1, data.rune2]]);
+      setRollCount(prev => prev + 1);
       
       if (data.outcome === 'cornered') {
         setOutcome('win');
@@ -190,6 +193,7 @@ export default function ChasePage() {
     setFocusBet(0);
     setFocusBetPlaced(false);
     setRollHistory([]);
+    setRollCount(0);
   };
 
   const getRuneColor = (category: string) => {
@@ -306,7 +310,14 @@ export default function ChasePage() {
           {lastRoll && (
             <Card>
               <CardHeader>
-                <CardTitle>Last Roll</CardTitle>
+                <CardTitle className="flex items-center justify-between">
+                  <span>Last Roll</span>
+                  {rollCount > 0 && (
+                    <Badge variant="secondary" data-testid="text-roll-count">
+                      Roll #{rollCount}
+                    </Badge>
+                  )}
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="flex gap-6">
@@ -391,9 +402,15 @@ export default function ChasePage() {
               <CardContent className="space-y-4">
                 <div className="text-xl">
                   {outcome === 'win' ? (
-                    <p className="text-green-600">You cornered the Dragon! Payout: +{payout - anteBet - (focusBetPlaced ? focusBet : 0)} gold</p>
+                    <>
+                      <p className="text-green-600">You cornered the Dragon! Payout: +{payout - anteBet - (focusBetPlaced ? focusBet : 0)} gold</p>
+                      <p className="text-sm text-muted-foreground mt-2">Chase completed in {rollCount} {rollCount === 1 ? 'roll' : 'rolls'}</p>
+                    </>
                   ) : (
-                    <p className="text-red-600">The Dragon escaped! Lost: -{anteBet + (focusBetPlaced ? focusBet : 0)} gold</p>
+                    <>
+                      <p className="text-red-600">The Dragon escaped! Lost: -{anteBet + (focusBetPlaced ? focusBet : 0)} gold</p>
+                      <p className="text-sm text-muted-foreground mt-2">Chase ended after {rollCount} {rollCount === 1 ? 'roll' : 'rolls'}</p>
+                    </>
                   )}
                 </div>
                 <Button onClick={handleNewGame} data-testid="button-new-game">
