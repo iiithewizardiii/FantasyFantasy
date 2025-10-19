@@ -2056,6 +2056,36 @@ Roleplay as this character. Stay in character, respond based on your personality
   const { registerChaseRoutes } = await import("./chase-routes");
   registerChaseRoutes(app);
 
+  // Initialize default images (Tavern Header)
+  try {
+    const existingImages = await storage.getImages();
+    const tavernHeaderExists = existingImages.some(img => img.name === "Tavern Games Header");
+    
+    if (!tavernHeaderExists) {
+      const fs = await import('fs/promises');
+      const path = await import('path');
+      
+      try {
+        const imagePath = path.join(process.cwd(), 'attached_assets', 'image_1760718915527.png');
+        const imageBuffer = await fs.readFile(imagePath);
+        const base64Image = `data:image/png;base64,${imageBuffer.toString('base64')}`;
+        
+        await storage.createImage({
+          name: "Tavern Games Header",
+          description: "Header image for the Tavern Games page featuring a fantasy tavern scene",
+          imageData: base64Image,
+          category: "Header"
+        });
+        
+        console.log('Initialized Tavern Games Header image in database');
+      } catch (fileError) {
+        console.error('Failed to load tavern header image file:', fileError);
+      }
+    }
+  } catch (error) {
+    console.error('Error initializing default images:', error);
+  }
+
   const httpServer = createServer(app);
   return httpServer;
 }

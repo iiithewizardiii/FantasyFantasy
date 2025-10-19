@@ -33,6 +33,7 @@ const IMAGE_CATEGORIES = [
   "Item",
   "Location",
   "Faction",
+  "Header",
   "Other"
 ];
 

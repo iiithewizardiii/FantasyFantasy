@@ -12,6 +12,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Link } from "wouter";
 import { Flame, Coins, User, Plus, Sparkles } from "lucide-react";
 import type { User as UserType } from "@shared/schema";
+import tavernHeaderImage from "@assets/image_1760718915527.png";
 
 export default function TavernGamesPage() {
   const { toast } = useToast();
@@ -178,6 +179,16 @@ export default function TavernGamesPage() {
 
   return (
     <div className="container mx-auto p-6">
+      {/* Header Image */}
+      <div className="mb-6 rounded-lg overflow-hidden">
+        <img 
+          src={tavernHeaderImage} 
+          alt="Tavern Games Header" 
+          className="w-full h-auto object-cover"
+          data-testid="img-tavern-header"
+        />
+      </div>
+
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-4xl font-bold text-primary mb-2">Tavern Games</h1>
