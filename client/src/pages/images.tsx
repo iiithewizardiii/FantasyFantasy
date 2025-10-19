@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useState, useRef } from "react";
-import { PlusCircle, Search, Trash2, Upload } from "lucide-react";
+import { PlusCircle, Search, Trash2, Upload, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Image } from "@shared/schema";
@@ -51,6 +51,12 @@ export default function ImagesPage() {
   const [newImageData, setNewImageData] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Replace image dialog state
+  const [isReplaceDialogOpen, setIsReplaceDialogOpen] = useState(false);
+  const [imageToReplace, setImageToReplace] = useState<Image | null>(null);
+  const [replaceImageData, setReplaceImageData] = useState("");
+  const replaceFileInputRef = useRef<HTMLInputElement>(null);
+
   // Query all images
   const {
     data: images = [],
@@ -90,6 +96,32 @@ export default function ImagesPage() {
       toast({
         title: "Error",
         description: "Failed to upload image. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Replace image mutation
+  const replaceImageMutation = useMutation({
+    mutationFn: async ({ id, imageData }: { id: number; imageData: string }) => {
+      return await apiRequest("PATCH", `/api/images/${id}`, { imageData });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      toast({
+        title: "Image replaced",
+        description: "Image has been updated successfully. All references will show the new image.",
+      });
+      // Reset form
+      setReplaceImageData("");
+      setImageToReplace(null);
+      setIsReplaceDialogOpen(false);
+    },
+    onError: (error) => {
+      console.error("Failed to replace image:", error);
+      toast({
+        title: "Error",
+        description: "Failed to replace image. Please try again.",
         variant: "destructive",
       });
     },
@@ -159,6 +191,63 @@ export default function ImagesPage() {
       description: newImageDescription,
       category: newImageCategory,
       imageData: newImageData,
+    });
+  };
+
+  // Handle replace image click
+  const handleReplaceClick = (image: Image) => {
+    setImageToReplace(image);
+    setReplaceImageData("");
+    setIsReplaceDialogOpen(true);
+  };
+
+  // Handle replace file selection
+  const handleReplaceFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith("image/")) {
+      toast({
+        title: "Invalid file",
+        description: "Please select an image file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Convert to base64
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const base64 = e.target?.result as string;
+      setReplaceImageData(base64);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Handle replace image submission
+  const handleReplaceImage = () => {
+    if (!imageToReplace) {
+      toast({
+        title: "Error",
+        description: "No image selected to replace.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!replaceImageData) {
+      toast({
+        title: "Image required",
+        description: "Please select a new image file.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    replaceImageMutation.mutate({
+      id: imageToReplace.id,
+      imageData: replaceImageData,
     });
   };
 
@@ -315,6 +404,74 @@ export default function ImagesPage() {
         </Dialog>
       </div>
 
+      {/* Replace Image Dialog */}
+      <Dialog open={isReplaceDialogOpen} onOpenChange={setIsReplaceDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Replace Image</DialogTitle>
+            <DialogDescription>
+              Upload a new image to replace "{imageToReplace?.name}". All places this image appears will be updated.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            {imageToReplace && (
+              <div className="space-y-2">
+                <Label>Current Image</Label>
+                <div className="border rounded p-2 bg-muted">
+                  <img
+                    src={imageToReplace.imageData}
+                    alt={imageToReplace.name}
+                    className="max-h-40 mx-auto rounded"
+                  />
+                  <p className="text-sm text-center mt-2 font-medium">{imageToReplace.name}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="replace-image-file">New Image File</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="replace-image-file"
+                  type="file"
+                  accept="image/*"
+                  ref={replaceFileInputRef}
+                  onChange={handleReplaceFileSelect}
+                  data-testid="input-replace-image-file"
+                />
+              </div>
+              {replaceImageData && (
+                <div className="border rounded p-2 bg-muted">
+                  <img
+                    src={replaceImageData}
+                    alt="New preview"
+                    className="max-h-40 mx-auto rounded"
+                  />
+                  <p className="text-sm text-center mt-2 text-muted-foreground">New image preview</p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-4">
+              <Button
+                variant="outline"
+                onClick={() => setIsReplaceDialogOpen(false)}
+                data-testid="button-cancel-replace"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleReplaceImage}
+                disabled={replaceImageMutation.isPending || !replaceImageData}
+                data-testid="button-confirm-replace"
+              >
+                {replaceImageMutation.isPending ? "Replacing..." : "Replace Image"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Card>
         <CardHeader>
           <CardTitle>Manage Images</CardTitle>
@@ -399,14 +556,26 @@ export default function ImagesPage() {
                         <Badge variant="secondary" data-testid={`badge-image-category-${image.id}`}>
                           {image.category}
                         </Badge>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteClick(image)}
-                          data-testid={`button-delete-image-${image.id}`}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
+                        <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleReplaceClick(image)}
+                            data-testid={`button-replace-image-${image.id}`}
+                            title="Replace this image"
+                          >
+                            <RefreshCw className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteClick(image)}
+                            data-testid={`button-delete-image-${image.id}`}
+                            title="Delete this image"
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </CardContent>
