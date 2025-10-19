@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { RefreshCw, Book, Calculator, Users, Zap, Gift, Box, Crown, Flame, Sparkles } from "lucide-react";
+import { RefreshCw, Book, Calculator, Users, Zap, Gift, Box, Crown, Flame, Sparkles, Printer } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function RulesPage() {
@@ -24,6 +24,24 @@ export default function RulesPage() {
     toast({
       title: "Rules Updated",
       description: "Documentation refreshed with latest system information, including Embers and Chase tavern game rules.",
+    });
+  };
+
+  const handlePrintSection = (sectionId: string, sectionTitle: string) => {
+    // Mark the section to print
+    document.body.setAttribute('data-print-section', sectionId);
+    
+    // Trigger print dialog
+    window.print();
+    
+    // Clean up after print dialog closes
+    setTimeout(() => {
+      document.body.removeAttribute('data-print-section');
+    }, 100);
+
+    toast({
+      title: "Print Dialog Opened",
+      description: `Printing ${sectionTitle} section`,
     });
   };
 
@@ -255,7 +273,7 @@ export default function RulesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center no-print">
         <div>
           <h1 className="text-3xl font-medieval text-secondary flex items-center gap-2">
             <Book className="h-8 w-8" />
@@ -282,7 +300,7 @@ export default function RulesPage() {
       </div>
 
       {/* System Overview */}
-      <Card>
+      <Card className="no-print">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Calculator className="h-5 w-5" />
@@ -316,20 +334,32 @@ export default function RulesPage() {
       {/* Detailed Sections */}
       <div className="space-y-6">
         {sections.map((section) => (
-          <Card key={section.id} className="fantasy-border p-[2px]">
+          <Card key={section.id} className="fantasy-border p-[2px]" data-section-id={section.id}>
             <div className="bg-background rounded-lg">
               <CardHeader>
-                <CardTitle className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center border border-secondary">
-                    {React.createElement(section.icon, { className: "h-5 w-5" })}
-                  </div>
-                  <div>
-                    <span className="font-medieval text-xl">{section.title}</span>
-                    <Badge className={`${section.color} text-xs ml-3`}>
-                      System Component
-                    </Badge>
-                  </div>
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center border border-secondary">
+                      {React.createElement(section.icon, { className: "h-5 w-5" })}
+                    </div>
+                    <div>
+                      <span className="font-medieval text-xl">{section.title}</span>
+                      <Badge className={`${section.color} text-xs ml-3`}>
+                        System Component
+                      </Badge>
+                    </div>
+                  </CardTitle>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePrintSection(section.id, section.title)}
+                    className="no-print"
+                    data-testid={`button-print-${section.id}`}
+                  >
+                    <Printer className="h-4 w-4 mr-2" />
+                    Print Section
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 {/* Overview */}
@@ -382,7 +412,7 @@ export default function RulesPage() {
       </div>
 
       {/* Integration Notes */}
-      <Card>
+      <Card className="no-print">
         <CardHeader>
           <CardTitle>System Integration & Cross-References</CardTitle>
         </CardHeader>

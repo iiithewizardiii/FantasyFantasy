@@ -152,3 +152,90 @@
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-secondary;
 }
+
+/* Print styles for individual sections */
+@media print {
+  /* Hide everything by default when printing with section selection */
+  body[data-print-section] * {
+    display: none !important;
+  }
+
+  /* Show only the selected section and its children */
+  body[data-print-section] [data-section-id] {
+    display: none !important;
+  }
+
+  body[data-print-section] [data-section-id][data-section-id] * {
+    display: block !important;
+  }
+
+  /* Show the specific section being printed */
+  body[data-print-section='characters'] [data-section-id='characters'],
+  body[data-print-section='abilities'] [data-section-id='abilities'],
+  body[data-print-section='traits'] [data-section-id='traits'],
+  body[data-print-section='npcs'] [data-section-id='npcs'],
+  body[data-print-section='rewards'] [data-section-id='rewards'],
+  body[data-print-section='loot-tables'] [data-section-id='loot-tables'],
+  body[data-print-section='breeding'] [data-section-id='breeding'],
+  body[data-print-section='embers'] [data-section-id='embers'],
+  body[data-print-section='chase'] [data-section-id='chase'] {
+    display: block !important;
+    page-break-after: avoid;
+  }
+
+  /* Show children of the section being printed */
+  body[data-print-section='characters'] [data-section-id='characters'] *,
+  body[data-print-section='abilities'] [data-section-id='abilities'] *,
+  body[data-print-section='traits'] [data-section-id='traits'] *,
+  body[data-print-section='npcs'] [data-section-id='npcs'] *,
+  body[data-print-section='rewards'] [data-section-id='rewards'] *,
+  body[data-print-section='loot-tables'] [data-section-id='loot-tables'] *,
+  body[data-print-section='breeding'] [data-section-id='breeding'] *,
+  body[data-print-section='embers'] [data-section-id='embers'] *,
+  body[data-print-section='chase'] [data-section-id='chase'] * {
+    display: revert !important;
+  }
+
+  /* Hide no-print elements */
+  .no-print,
+  body[data-print-section] .no-print {
+    display: none !important;
+  }
+
+  /* Ensure proper spacing and layout for print */
+  body[data-print-section] {
+    background: white !important;
+  }
+
+  /* Make cards print-friendly */
+  [data-section-id] {
+    border: 1px solid #000 !important;
+    padding: 1rem !important;
+    background: white !important;
+    color: black !important;
+  }
+
+  /* Code blocks */
+  code {
+    background: #f5f5f5 !important;
+    color: black !important;
+    padding: 0.25rem 0.5rem !important;
+    border: 1px solid #ddd !important;
+  }
+
+  /* Headings */
+  h1, h2, h3, h4, h5, h6 {
+    color: black !important;
+    page-break-after: avoid;
+  }
+
+  /* Lists */
+  ul, ol {
+    color: black !important;
+  }
+
+  /* Separators */
+  hr {
+    border-color: #000 !important;
+  }
+}
