@@ -155,18 +155,9 @@
 
 /* Print styles for individual sections */
 @media print {
-  /* Hide everything by default when printing with section selection */
-  body[data-print-section] * {
-    display: none !important;
-  }
-
-  /* Show only the selected section and its children */
+  /* When printing a specific section, hide all other sections */
   body[data-print-section] [data-section-id] {
     display: none !important;
-  }
-
-  body[data-print-section] [data-section-id][data-section-id] * {
-    display: block !important;
   }
 
   /* Show the specific section being printed */
@@ -197,8 +188,7 @@
   }
 
   /* Hide no-print elements */
-  .no-print,
-  body[data-print-section] .no-print {
+  .no-print {
     display: none !important;
   }
 
@@ -208,7 +198,7 @@
   }
 
   /* Make cards print-friendly */
-  [data-section-id] {
+  body[data-print-section] [data-section-id] {
     border: 1px solid #000 !important;
     padding: 1rem !important;
     background: white !important;
