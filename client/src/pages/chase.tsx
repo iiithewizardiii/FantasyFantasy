@@ -428,7 +428,7 @@ export default function ChasePage() {
             <Card>
               <CardContent className="pt-6">
                 <Button onClick={handleRoll} data-testid="button-roll">
-                  Cast Your Spell (Roll Dice)
+                  Cast Your Spell (Roll {rollCount + 1})
                 </Button>
               </CardContent>
             </Card>
@@ -465,7 +465,12 @@ export default function ChasePage() {
           {rollHistory.length > 1 && (
             <Card>
               <CardHeader>
-                <CardTitle>Roll History</CardTitle>
+                <CardTitle className="flex items-center justify-between">
+                  <span>Roll History</span>
+                  <Badge variant="secondary" data-testid="text-total-rolls">
+                    {rollCount} {rollCount === 1 ? 'Roll' : 'Rolls'}
+                  </Badge>
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2">
