@@ -355,7 +355,7 @@ export default function ChasePage() {
                 <CardTitle className="flex items-center justify-between">
                   <span>Last Roll</span>
                   {rollCount > 0 && (
-                    <Badge variant="secondary" data-testid="text-roll-count">
+                    <Badge variant="secondary" className="text-black dark:text-black" data-testid="text-roll-count">
                       Roll #{rollCount}
                     </Badge>
                   )}
@@ -467,7 +467,7 @@ export default function ChasePage() {
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   <span>Roll History</span>
-                  <Badge variant="secondary" data-testid="text-total-rolls">
+                  <Badge variant="secondary" className="text-black dark:text-black" data-testid="text-total-rolls">
                     {rollCount} {rollCount === 1 ? 'Roll' : 'Rolls'}
                   </Badge>
                 </CardTitle>
