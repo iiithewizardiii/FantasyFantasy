@@ -495,27 +495,23 @@ function DashboardView({ character, progress, onTabChange }: { character: Charac
             <CardTitle>Progress</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            {progress && (
-              <>
-                <div>
-                  <div className="flex justify-between text-sm mb-2">
-                    <span>Experience</span>
-                    <span>{progress.currentXp ?? 0} XP</span>
-                  </div>
-                  <Progress value={((progress.currentXp ?? 0) % 100)} />
-                </div>
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <p className="text-muted-foreground">Kills</p>
-                    <p className="text-xl font-bold">{progress.killCount}</p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">Quests</p>
-                    <p className="text-xl font-bold">{progress.questsCompleted}</p>
-                  </div>
-                </div>
-              </>
-            )}
+            <div>
+              <div className="flex justify-between text-sm mb-2">
+                <span>Experience</span>
+                <span data-testid="text-xp">{progress?.currentXp ?? 0} XP</span>
+              </div>
+              <Progress value={((progress?.currentXp ?? 0) % 100)} />
+            </div>
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <p className="text-muted-foreground">Kills</p>
+                <p className="text-xl font-bold" data-testid="text-kills">{progress?.killCount ?? 0}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Quests</p>
+                <p className="text-xl font-bold" data-testid="text-quests">{progress?.questsCompleted ?? 0}</p>
+              </div>
+            </div>
           </CardContent>
         </Card>
 

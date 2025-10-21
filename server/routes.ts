@@ -315,7 +315,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log("Final character abilities:", JSON.stringify(character.abilities));
 
-      res.json(character);
+      // Fetch and include player progress
+      const progress = await storage.ensurePlayerProgress(id);
+
+      res.json({ ...character, progress });
     } catch (error) {
       console.error("Error fetching character:", error);
       res.status(500).json({ message: "Failed to fetch character" });
@@ -327,7 +330,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertCharacterSchema.parse(req.body);
       const character = await storage.createCharacter(validatedData);
-      res.status(201).json(character);
+      
+      // Create initial progress record for the new character
+      const progress = await storage.createPlayerProgress({
+        playerId: character.id,
+        currentXp: 0,
+        totalXp: 0,
+        unspentAbilityPoints: 0,
+        unspentStatPoints: 0,
+        killCount: 0,
+        questsCompleted: 0
+      });
+      
+      res.status(201).json({ ...character, progress });
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);

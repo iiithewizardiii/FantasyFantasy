@@ -14,7 +14,8 @@ import {
   characterAssistants, type CharacterAssistant, type InsertCharacterAssistant,
   factions, type Faction, type InsertFaction,
   images, type Image, type InsertImage,
-  mapSettings, type MapSettings, type InsertMapSettings
+  mapSettings, type MapSettings, type InsertMapSettings,
+  playerProgress, type PlayerProgress, type InsertPlayerProgress
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -139,6 +140,11 @@ export interface IStorage {
   // Map Settings methods
   getMapSettings(): Promise<MapSettings | null>;
   updateMapSettings(settings: InsertMapSettings): Promise<MapSettings>;
+  
+  // Player Progress methods
+  getPlayerProgress(characterId: number): Promise<PlayerProgress | undefined>;
+  createPlayerProgress(data: InsertPlayerProgress): Promise<PlayerProgress>;
+  ensurePlayerProgress(characterId: number): Promise<PlayerProgress>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1290,6 +1296,42 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  // Player Progress methods
+  async getPlayerProgress(characterId: number): Promise<PlayerProgress | undefined> {
+    const [progress] = await db
+      .select()
+      .from(playerProgress)
+      .where(eq(playerProgress.playerId, characterId));
+    return progress;
+  }
+
+  async createPlayerProgress(data: InsertPlayerProgress): Promise<PlayerProgress> {
+    const [progress] = await db
+      .insert(playerProgress)
+      .values(data)
+      .returning();
+    return progress;
+  }
+
+  async ensurePlayerProgress(characterId: number): Promise<PlayerProgress> {
+    // Try to get existing progress
+    const existing = await this.getPlayerProgress(characterId);
+    if (existing) {
+      return existing;
+    }
+
+    // Create default progress if it doesn't exist
+    return await this.createPlayerProgress({
+      playerId: characterId,
+      currentXp: 0,
+      totalXp: 0,
+      unspentAbilityPoints: 0,
+      unspentStatPoints: 0,
+      killCount: 0,
+      questsCompleted: 0
+    });
   }
 }
 
