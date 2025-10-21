@@ -13,13 +13,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import { InteractiveMap } from "@/components/InteractiveMap";
 import { 
   Sword, Shield, Map, Package, ScrollText, User, Sparkles, 
   Heart, Zap, Brain, Eye, Users, Target, Star, Activity,
   Plus, Play, Save, Trophy, ArrowRight, Swords, MapPin, 
-  Clock, ChevronRight, X, Circle, Skull, Bot, Loader2, Send
+  Clock, ChevronRight, X, Circle, Skull, Bot, Loader2, Send, Settings
 } from "lucide-react";
 import type { Character, PlayerProgress, Ability, Trait, GameLocation, GameQuest, PlayerInventory, GameEncounter } from "@shared/schema";
 
@@ -59,6 +60,7 @@ interface CombatLogEntry {
 
 export default function AiRpgPage() {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [showCharacterSelect, setShowCharacterSelect] = useState(true);
   const [showCharacterCreate, setShowCharacterCreate] = useState(false);
@@ -136,9 +138,19 @@ export default function AiRpgPage() {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto p-6">
-          <div className="mb-6">
-            <h1 className="text-4xl font-bold text-primary mb-2">AI RPG</h1>
-            <p className="text-muted-foreground">Select or create your character to begin your adventure</p>
+          <div className="mb-6 flex items-start justify-between">
+            <div>
+              <h1 className="text-4xl font-bold text-primary mb-2">AI RPG</h1>
+              <p className="text-muted-foreground">Select or create your character to begin your adventure</p>
+            </div>
+            {isAdmin && (
+              <Link href="/admin">
+                <Button variant="outline" data-testid="button-cms-admin">
+                  <Settings className="h-4 w-4 mr-2" />
+                  CMS Admin
+                </Button>
+              </Link>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

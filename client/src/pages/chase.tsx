@@ -7,7 +7,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, ArrowLeft, Coins } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { Sparkles, ArrowLeft, Coins, Settings } from "lucide-react";
 import { Link } from "wouter";
 import type { User } from "@shared/schema";
 
@@ -22,6 +23,7 @@ type GameState = 'betting' | 'bet-placed' | 'trail-established' | 'chasing' | 'r
 
 export default function ChasePage() {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
   const urlParams = new URLSearchParams(window.location.search);
   const userIdParam = urlParams.get('userId');
   const userId = parseInt(userIdParam || '0');
@@ -272,12 +274,22 @@ export default function ChasePage() {
         </div>
       </div>
 
-      <div className="mb-6">
-        <h1 className="text-4xl font-bold text-primary mb-2 flex items-center gap-3">
-          <Sparkles className="h-8 w-8 text-purple-500" />
-          Chase
-        </h1>
-        <p className="text-muted-foreground">Track and capture the cunning dragon using your magical runes</p>
+      <div className="mb-6 flex items-start justify-between">
+        <div>
+          <h1 className="text-4xl font-bold text-primary mb-2 flex items-center gap-3">
+            <Sparkles className="h-8 w-8 text-purple-500" />
+            Chase
+          </h1>
+          <p className="text-muted-foreground">Track and capture the cunning dragon using your magical runes</p>
+        </div>
+        {isAdmin && (
+          <Link href="/admin">
+            <Button variant="outline" data-testid="button-cms-admin">
+              <Settings className="h-4 w-4 mr-2" />
+              CMS Admin
+            </Button>
+          </Link>
+        )}
       </div>
 
       {gameState === 'betting' && (

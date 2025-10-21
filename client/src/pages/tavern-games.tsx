@@ -9,12 +9,14 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
-import { Flame, Coins, User, Plus, Sparkles } from "lucide-react";
+import { Flame, Coins, User, Plus, Sparkles, Settings } from "lucide-react";
 import type { User as UserType, Image } from "@shared/schema";
 
 export default function TavernGamesPage() {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [showUserSelect, setShowUserSelect] = useState(true);
   const [createUserOpen, setCreateUserOpen] = useState(false);
@@ -98,9 +100,19 @@ export default function TavernGamesPage() {
           </div>
         )}
 
-        <div className="mb-6">
-          <h1 className="text-4xl font-bold text-primary mb-2">Tavern Games</h1>
-          <p className="text-muted-foreground">Select or create a user to start playing</p>
+        <div className="mb-6 flex items-start justify-between">
+          <div>
+            <h1 className="text-4xl font-bold text-primary mb-2">Tavern Games</h1>
+            <p className="text-muted-foreground">Select or create a user to start playing</p>
+          </div>
+          {isAdmin && (
+            <Link href="/admin">
+              <Button variant="outline" data-testid="button-cms-admin">
+                <Settings className="h-4 w-4 mr-2" />
+                CMS Admin
+              </Button>
+            </Link>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -214,29 +226,39 @@ export default function TavernGamesPage() {
           <h1 className="text-4xl font-bold text-primary mb-2">Tavern Games</h1>
           <p className="text-muted-foreground">Test your luck and skill with these tavern favorites</p>
         </div>
-        <div className="text-right">
-          <div className="flex items-center gap-2 mb-2">
-            <User className="h-5 w-5" />
-            <span className="font-semibold" data-testid="text-current-username">
-              {selectedUser?.username}
-            </span>
+        <div className="flex items-start gap-4">
+          {isAdmin && (
+            <Link href="/admin">
+              <Button variant="outline" data-testid="button-cms-admin">
+                <Settings className="h-4 w-4 mr-2" />
+                CMS Admin
+              </Button>
+            </Link>
+          )}
+          <div className="text-right">
+            <div className="flex items-center gap-2 mb-2">
+              <User className="h-5 w-5" />
+              <span className="font-semibold" data-testid="text-current-username">
+                {selectedUser?.username}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 justify-end">
+              <Coins className="h-6 w-6 text-yellow-500" />
+              <span className="text-3xl font-bold" data-testid="text-current-gold">
+                {selectedUser?.gold}
+              </span>
+              <span className="text-muted-foreground">gold</span>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowUserSelect(true)}
+              className="mt-2"
+              data-testid="button-change-user"
+            >
+              Change User
+            </Button>
           </div>
-          <div className="flex items-center gap-2 justify-end">
-            <Coins className="h-6 w-6 text-yellow-500" />
-            <span className="text-3xl font-bold" data-testid="text-current-gold">
-              {selectedUser?.gold}
-            </span>
-            <span className="text-muted-foreground">gold</span>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowUserSelect(true)}
-            className="mt-2"
-            data-testid="button-change-user"
-          >
-            Change User
-          </Button>
         </div>
       </div>
 

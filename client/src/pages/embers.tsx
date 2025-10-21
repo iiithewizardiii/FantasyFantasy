@@ -7,7 +7,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Flame, ArrowLeft, Shield, Swords, Eye, Coins } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { Flame, ArrowLeft, Shield, Swords, Eye, Coins, Settings } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import type { User } from "@shared/schema";
 
@@ -22,6 +23,7 @@ type GameState = 'betting' | 'player-turn' | 'black-dragon-discard' | 'blue-drag
 
 export default function EmbersPage() {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
   const urlParams = new URLSearchParams(window.location.search);
   const userIdParam = urlParams.get('userId');
   const userId = parseInt(userIdParam || '0');
@@ -299,12 +301,22 @@ export default function EmbersPage() {
         </div>
       </div>
 
-      <div className="mb-6">
-        <h1 className="text-4xl font-bold text-primary mb-2 flex items-center gap-3">
-          <Flame className="h-8 w-8 text-orange-500" />
-          Embers
-        </h1>
-        <p className="text-muted-foreground">Beat the House without exceeding 21</p>
+      <div className="mb-6 flex items-start justify-between">
+        <div>
+          <h1 className="text-4xl font-bold text-primary mb-2 flex items-center gap-3">
+            <Flame className="h-8 w-8 text-orange-500" />
+            Embers
+          </h1>
+          <p className="text-muted-foreground">Beat the House without exceeding 21</p>
+        </div>
+        {isAdmin && (
+          <Link href="/admin">
+            <Button variant="outline" data-testid="button-cms-admin">
+              <Settings className="h-4 w-4 mr-2" />
+              CMS Admin
+            </Button>
+          </Link>
+        )}
       </div>
 
       {gameState === 'betting' && (
