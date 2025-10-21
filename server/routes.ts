@@ -2030,10 +2030,10 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Gear generation route
   app.post("/api/gear/generate", async (req: Request, res: Response) => {
     try {
-      const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 40 } = req.body;
+      const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 35, legendPercent = 5 } = req.body;
       
       // Validate percentages
-      const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent;
+      const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
       if (total !== 100) {
         return res.status(400).json({ 
           message: "Affix percentages must total 100",
@@ -2064,23 +2064,25 @@ Roleplay as this character. Stay in character, respond based on your personality
       console.log("Found headers:", headers);
       console.log("Number of columns:", headers.length);
       
-      // According to user, columns should be: Prefix, Gear, Suffix, Modifier (ignore Rules)
-      // From the sheet we see: prefix (0), rules (1), gear (2), rules (3), suffix (4), rules (5), modifier (6)
+      // According to user, columns should be: Prefix, Gear, Suffix, Modifier, Legend (ignore Rules)
+      // From the sheet we see: prefix (0), rules (1), gear (2), rules (3), suffix (4), rules (5), modifier (6), rules (7), legend (8)
       // Sample data shows: "Ancient" (0), empty (1), "Battleaxe" (2), ?, ?, ?
-      // So the correct mapping is: Prefix=0, Gear=2, Suffix=4, Modifier=6
+      // So the correct mapping is: Prefix=0, Gear=2, Suffix=4, Modifier=6, Legend=8
       const prefixIndex = 0; // Column A - Prefix
       const gearIndex = 2;   // Column C - Gear  
       const suffixIndex = 4; // Column E - Suffix
       const modifierIndex = 6; // Column G - Modifier
+      const legendIndex = headers.findIndex(h => h === 'legend'); // Find Legend column dynamically
       
-      console.log("Using fixed column indices - Prefix:", prefixIndex, "Gear:", gearIndex, "Suffix:", suffixIndex, "Modifier:", modifierIndex);
-      console.log("Sample data from row 2:", rows[1]?.[prefixIndex], rows[1]?.[gearIndex], rows[1]?.[suffixIndex], rows[1]?.[modifierIndex]);
+      console.log("Using fixed column indices - Prefix:", prefixIndex, "Gear:", gearIndex, "Suffix:", suffixIndex, "Modifier:", modifierIndex, "Legend:", legendIndex);
+      console.log("Sample data from row 2:", rows[1]?.[prefixIndex], rows[1]?.[gearIndex], rows[1]?.[suffixIndex], rows[1]?.[modifierIndex], rows[1]?.[legendIndex]);
 
       // Extract values from each column (skip header row)
       const prefixes: string[] = [];
       const gears: string[] = [];
       const suffixes: string[] = [];
       const modifiers: string[] = [];
+      const legends: string[] = [];
 
       for (let i = 1; i < rows.length; i++) {
         const row = rows[i];
@@ -2097,15 +2099,26 @@ Roleplay as this character. Stay in character, respond based on your personality
         if (row[modifierIndex] && row[modifierIndex].trim() !== '') {
           modifiers.push(row[modifierIndex].trim());
         }
+        if (legendIndex >= 0 && row[legendIndex] && row[legendIndex].trim() !== '') {
+          legends.push(row[legendIndex].trim());
+        }
       }
 
       if (gears.length === 0) {
         throw new Error("Gear column is empty");
       }
 
+      // Validate that Legend column exists and has data if legendPercent > 0
+      if (legendPercent > 0 && legends.length === 0) {
+        return res.status(400).json({ 
+          message: "Cannot use Legend percentage: Legend column is empty or missing in the spreadsheet",
+          error: "Please ensure the spreadsheet has a 'Legend' column header with at least one item"
+        });
+      }
+
       // Roll 1-100 to determine affix count
       const roll = Math.floor(Math.random() * 100) + 1;
-      let affixCount: 1 | 2 | 3 | 4;
+      let affixCount: 1 | 2 | 3 | 4 | 5;
       
       if (roll <= oneAffixPercent) {
         affixCount = 1;
@@ -2113,8 +2126,10 @@ Roleplay as this character. Stay in character, respond based on your personality
         affixCount = 2;
       } else if (roll <= oneAffixPercent + twoAffixPercent + threeAffixPercent) {
         affixCount = 3;
-      } else {
+      } else if (roll <= oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent) {
         affixCount = 4;
+      } else {
+        affixCount = 5; // Legend
       }
 
       console.log(`Rolled ${roll}, affix count: ${affixCount}`);
@@ -2154,7 +2169,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
         const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
         generatedGear = `${randomPrefix} ${randomGear} ${randomSuffix}`;
-      } else {
+      } else if (affixCount === 4) {
         // 4 affixes: +modifier + prefix + gear + suffix
         if (prefixes.length === 0 || suffixes.length === 0 || modifiers.length === 0) {
           return res.status(500).json({ 
@@ -2167,6 +2182,16 @@ Roleplay as this character. Stay in character, respond based on your personality
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
         const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
         generatedGear = `+${randomModifier} ${randomPrefix} ${randomGear} ${randomSuffix}`;
+      } else {
+        // 5 = Legend: use only the Legend column
+        if (legends.length === 0) {
+          return res.status(500).json({ 
+            message: "Cannot generate Legend gear: Legend column is empty"
+          });
+        }
+        
+        const randomLegend = legends[Math.floor(Math.random() * legends.length)];
+        generatedGear = randomLegend;
       }
 
       res.json({ gear: generatedGear, affixCount });
