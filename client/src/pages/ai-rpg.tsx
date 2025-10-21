@@ -271,6 +271,14 @@ export default function AiRpgPage() {
                 <Save className="h-4 w-4 mr-2" />
                 Save
               </Button>
+              {isAdmin && (
+                <Link href="/admin">
+                  <Button size="sm" variant="outline" data-testid="button-cms-admin">
+                    <Settings className="h-4 w-4 mr-2" />
+                    CMS Admin
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
           
