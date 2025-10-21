@@ -26,6 +26,7 @@ import LootTableEditorPage from "@/pages/loot-table-editor";
 import RulesPage from "@/pages/rules";
 import SettingsPage from "@/pages/settings";
 import ImagesPage from "@/pages/images";
+import UsersPage from "@/pages/users";
 import GamesPage from "@/pages/games";
 import AiRpgPage from "@/pages/ai-rpg";
 import TavernGamesPage from "@/pages/tavern-games";
@@ -137,6 +138,9 @@ function Router() {
           <Route path="/settings" component={SettingsPage} />
           <Route path="/images">
             {() => <ProtectedRoute component={ImagesPage} requireAdmin />}
+          </Route>
+          <Route path="/users">
+            {() => <ProtectedRoute component={UsersPage} requireAdmin />}
           </Route>
           <Route component={NotFound} />
         </Switch>

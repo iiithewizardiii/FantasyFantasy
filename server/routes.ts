@@ -128,6 +128,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Auth user management routes (admin only)
+  app.get("/api/auth/users", requireRole("admin"), async (_req: Request, res: Response) => {
+    try {
+      const authUsers = await storage.getAuthUsers();
+      // Remove password hashes from all users
+      const usersWithoutPasswords = authUsers.map(({ passwordHash, ...user }) => user);
+      res.json(usersWithoutPasswords);
+    } catch (error) {
+      console.error("Error fetching auth users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.patch("/api/auth/users/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid user ID" });
+      }
+
+      // Prevent changing your own role
+      if (req.user?.id === id) {
+        return res.status(400).json({ message: "Cannot change your own role" });
+      }
+
+      // Only allow updating role
+      const { role } = req.body;
+      if (!role || (role !== "admin" && role !== "default")) {
+        return res.status(400).json({ message: "Invalid role. Must be 'admin' or 'default'" });
+      }
+
+      const updatedUser = await storage.updateAuthUser(id, { role });
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const { passwordHash, ...userWithoutPassword } = updatedUser;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error updating user role:", error);
+      res.status(500).json({ message: "Failed to update user role" });
+    }
+  });
+
+  app.delete("/api/auth/users/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid user ID" });
+      }
+
+      // Prevent deleting yourself
+      if (req.user?.id === id) {
+        return res.status(400).json({ message: "Cannot delete your own account" });
+      }
+
+      const deleted = await storage.deleteAuthUser(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      res.json({ message: "User deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting user:", error);
+      res.status(500).json({ message: "Failed to delete user" });
+    }
+  });
+
   // User routes
   
   // Get all users

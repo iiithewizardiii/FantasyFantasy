@@ -128,7 +128,7 @@ export function Layout({ children }: LayoutProps) {
               </li>
               <li>
                 <DropdownMenu>
-                  <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/settings') || location.startsWith('/images') ? 'text-primary font-bold' : ''}`}>
+                  <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/settings') || location.startsWith('/images') || location.startsWith('/users') ? 'text-primary font-bold' : ''}`}>
                     Settings <ChevronDown className="h-4 w-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
@@ -138,11 +138,18 @@ export function Layout({ children }: LayoutProps) {
                       </Link>
                     </DropdownMenuItem>
                     {isAdmin && (
-                      <DropdownMenuItem asChild>
-                        <Link href="/images" className="w-full cursor-pointer" data-testid="link-images">
-                          Images
-                        </Link>
-                      </DropdownMenuItem>
+                      <>
+                        <DropdownMenuItem asChild>
+                          <Link href="/images" className="w-full cursor-pointer" data-testid="link-images">
+                            Images
+                          </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                          <Link href="/users" className="w-full cursor-pointer" data-testid="link-users">
+                            Users
+                          </Link>
+                        </DropdownMenuItem>
+                      </>
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
