@@ -1,19 +1,41 @@
 import { Link, useLocation } from "wouter";
 import { ReactNode } from "react";
+import { useMutation } from "@tanstack/react-query";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LogOut, User } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
 
 interface LayoutProps {
   children: ReactNode;
 }
 
 export function Layout({ children }: LayoutProps) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const { user, isAuthenticated, isAdmin } = useAuth();
+  const { toast } = useToast();
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/auth/logout");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
+      toast({
+        title: "Success",
+        description: "Logged out successfully",
+      });
+      setLocation("/login");
+    },
+  });
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -25,41 +47,43 @@ export function Layout({ children }: LayoutProps) {
             <h1 className="text-2xl md:text-3xl font-medieval text-primary">Fantasy Fantasy</h1>
           </div>
           <nav>
-            <ul className="flex space-x-6 font-ui">
+            <ul className="flex space-x-6 font-ui items-center">
               <li>
                 <Link href="/" className={`text-foreground hover:text-secondary transition ${location === '/' ? 'text-primary font-bold' : ''}`}>
                   Dashboard
                 </Link>
               </li>
-              <li>
-                <DropdownMenu>
-                  <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters') || location.startsWith('/abilities') || location.startsWith('/traits') || location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
-                    Characters <ChevronDown className="h-4 w-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem asChild>
-                      <Link href="/characters" className="w-full cursor-pointer">
-                        Characters
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/abilities" className="w-full cursor-pointer">
-                        Abilities
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/traits" className="w-full cursor-pointer">
-                        Traits
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/npcs" className="w-full cursor-pointer">
-                        NPCs
-                      </Link>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </li>
+              {isAdmin && (
+                <li>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters') || location.startsWith('/abilities') || location.startsWith('/traits') || location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
+                      CMS Admin <ChevronDown className="h-4 w-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem asChild>
+                        <Link href="/characters" className="w-full cursor-pointer">
+                          Characters
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/abilities" className="w-full cursor-pointer">
+                          Abilities
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/traits" className="w-full cursor-pointer">
+                          Traits
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/npcs" className="w-full cursor-pointer">
+                          NPCs
+                        </Link>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              )}
               <li>
                 <Link href="/factions" className={`text-foreground hover:text-secondary transition ${location.startsWith('/factions') ? 'text-primary font-bold' : ''}`} data-testid="link-factions">
                   Factions
@@ -80,11 +104,13 @@ export function Layout({ children }: LayoutProps) {
                   Rewards
                 </Link>
               </li>
-              <li>
-                <Link href="/loot-tables" className={`text-foreground hover:text-secondary transition ${location.startsWith('/loot-tables') || location.startsWith('/loot-table-editor') ? 'text-primary font-bold' : ''}`}>
-                  Loot Tables
-                </Link>
-              </li>
+              {isAdmin && (
+                <li>
+                  <Link href="/loot-tables" className={`text-foreground hover:text-secondary transition ${location.startsWith('/loot-tables') || location.startsWith('/loot-table-editor') ? 'text-primary font-bold' : ''}`}>
+                    Loot Tables
+                  </Link>
+                </li>
+              )}
               <li>
                 <Link href="/rules" className={`text-foreground hover:text-secondary transition ${location.startsWith('/rules') ? 'text-primary font-bold' : ''}`}>
                   Rules
@@ -111,14 +137,60 @@ export function Layout({ children }: LayoutProps) {
                         AI Assistants
                       </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/images" className="w-full cursor-pointer" data-testid="link-images">
-                        Images
-                      </Link>
-                    </DropdownMenuItem>
+                    {isAdmin && (
+                      <DropdownMenuItem asChild>
+                        <Link href="/images" className="w-full cursor-pointer" data-testid="link-images">
+                          Images
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               </li>
+              {isAuthenticated ? (
+                <li>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger className="flex items-center gap-1 text-foreground hover:text-secondary transition">
+                      <User className="h-4 w-4" />
+                      {user?.username} <ChevronDown className="h-4 w-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem disabled>
+                        <span className="text-xs text-muted-foreground">{user?.email}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem disabled>
+                        <span className="text-xs text-muted-foreground capitalize">Role: {user?.role}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        onClick={() => logoutMutation.mutate()}
+                        disabled={logoutMutation.isPending}
+                        data-testid="button-logout"
+                      >
+                        <LogOut className="h-4 w-4 mr-2" />
+                        {logoutMutation.isPending ? "Logging out..." : "Logout"}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              ) : (
+                <>
+                  <li>
+                    <Link href="/login">
+                      <Button variant="ghost" size="sm" data-testid="button-nav-login">
+                        Login
+                      </Button>
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/signup">
+                      <Button variant="default" size="sm" data-testid="button-nav-signup">
+                        Sign Up
+                      </Button>
+                    </Link>
+                  </li>
+                </>
+              )}
             </ul>
           </nav>
         </div>

@@ -1,10 +1,68 @@
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
+import passport from "passport";
+import { Strategy as LocalStrategy } from "passport-local";
+import bcrypt from "bcrypt";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { storage } from "./storage";
+import type { AuthUser } from "@shared/schema";
 
 const app = express();
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: false, limit: '50mb' }));
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "fantasy-fantasy-secret-key-change-in-production",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: process.env.NODE_ENV === "production",
+      httpOnly: true,
+      maxAge: 1000 * 60 * 60 * 24 * 7,
+    },
+  })
+);
+
+app.use(passport.initialize());
+app.use(passport.session());
+
+passport.use(
+  new LocalStrategy(
+    { usernameField: "email" },
+    async (email, password, done) => {
+      try {
+        const user = await storage.getAuthUserByEmail(email);
+        if (!user) {
+          return done(null, false, { message: "Invalid email or password" });
+        }
+
+        const isValidPassword = await bcrypt.compare(password, user.passwordHash);
+        if (!isValidPassword) {
+          return done(null, false, { message: "Invalid email or password" });
+        }
+
+        return done(null, user);
+      } catch (error) {
+        return done(error);
+      }
+    }
+  )
+);
+
+passport.serializeUser((user: any, done) => {
+  done(null, user.id);
+});
+
+passport.deserializeUser(async (id: number, done) => {
+  try {
+    const user = await storage.getAuthUser(id);
+    done(null, user);
+  } catch (error) {
+    done(error);
+  }
+});
 
 app.use((req, res, next) => {
   const start = Date.now();
@@ -38,6 +96,26 @@ app.use((req, res, next) => {
 
 (async () => {
   const server = await registerRoutes(app);
+
+  async function createInitialAdminUser() {
+    try {
+      const existingAdmin = await storage.getAuthUserByEmail("admin@fantasy.com");
+      if (!existingAdmin) {
+        const hashedPassword = await bcrypt.hash("admin123", 10);
+        await storage.createAuthUser({
+          email: "admin@fantasy.com",
+          username: "admin",
+          passwordHash: hashedPassword,
+          role: "admin",
+        });
+        log("Initial admin user created (admin@fantasy.com / admin123)");
+      }
+    } catch (error) {
+      console.error("Error creating initial admin user:", error);
+    }
+  }
+
+  await createInitialAdminUser();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

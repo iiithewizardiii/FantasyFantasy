@@ -1,9 +1,10 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/Layout";
+import { useAuth } from "@/lib/auth";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import CharactersPage from "@/pages/characters";
@@ -31,38 +32,102 @@ import TavernGamesPage from "@/pages/tavern-games";
 import EmbersPage from "@/pages/embers";
 import ChasePage from "@/pages/chase";
 import AdminPage from "@/pages/admin";
+import LoginPage from "@/pages/login";
+import SignupPage from "@/pages/signup";
+
+function ProtectedRoute({ component: Component, requireAdmin = false }: { component: any; requireAdmin?: boolean }) {
+  const { isAuthenticated, isAdmin, isLoading } = useAuth();
+  const [location] = useLocation();
+
+  if (isLoading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  }
+
+  if (!isAuthenticated) {
+    return <Redirect to="/login" />;
+  }
+
+  if (requireAdmin && !isAdmin) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-destructive">Access Denied</h1>
+          <p className="text-muted-foreground mt-2">You don't have permission to access this page.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <Component />;
+}
 
 function Router() {
   return (
     <Switch>
-      <Route path="/admin/:rest*" component={AdminPage} />
-      <Route path="/admin" component={AdminPage} />
+      <Route path="/login" component={LoginPage} />
+      <Route path="/signup" component={SignupPage} />
+      <Route path="/admin/:rest*">
+        {() => <ProtectedRoute component={AdminPage} requireAdmin />}
+      </Route>
+      <Route path="/admin">
+        {() => <ProtectedRoute component={AdminPage} requireAdmin />}
+      </Route>
       <Layout>
         <Switch>
           <Route path="/" component={HomePage} />
-          <Route path="/characters" component={CharactersPage} />
-          <Route path="/characters/new" component={CharacterEditorPage} />
-          <Route path="/characters/:id" component={CharacterEditorPage} />
-          <Route path="/abilities" component={AbilitiesPage} />
-          <Route path="/abilities/new" component={AbilityEditorPage} />
-          <Route path="/abilities/:id" component={AbilityEditorPage} />
-          <Route path="/traits" component={TraitsPage} />
-          <Route path="/traits/new" component={TraitEditorPage} />
-          <Route path="/traits/:id" component={TraitEditorPage} />
+          <Route path="/characters">
+            {() => <ProtectedRoute component={CharactersPage} requireAdmin />}
+          </Route>
+          <Route path="/characters/new">
+            {() => <ProtectedRoute component={CharacterEditorPage} requireAdmin />}
+          </Route>
+          <Route path="/characters/:id">
+            {() => <ProtectedRoute component={CharacterEditorPage} requireAdmin />}
+          </Route>
+          <Route path="/abilities">
+            {() => <ProtectedRoute component={AbilitiesPage} requireAdmin />}
+          </Route>
+          <Route path="/abilities/new">
+            {() => <ProtectedRoute component={AbilityEditorPage} requireAdmin />}
+          </Route>
+          <Route path="/abilities/:id">
+            {() => <ProtectedRoute component={AbilityEditorPage} requireAdmin />}
+          </Route>
+          <Route path="/traits">
+            {() => <ProtectedRoute component={TraitsPage} requireAdmin />}
+          </Route>
+          <Route path="/traits/new">
+            {() => <ProtectedRoute component={TraitEditorPage} requireAdmin />}
+          </Route>
+          <Route path="/traits/:id">
+            {() => <ProtectedRoute component={TraitEditorPage} requireAdmin />}
+          </Route>
           <Route path="/factions" component={FactionsPage} />
           <Route path="/factions/new" component={FactionEditorPage} />
           <Route path="/factions/:id" component={FactionEditorPage} />
           <Route path="/gear" component={GearPage} />
           <Route path="/breeding" component={BreedingPage} />
-          <Route path="/npcs" component={NpcsPage} />
-          <Route path="/npc-editor" component={NpcEditorPage} />
-          <Route path="/npc-editor/:id" component={NpcEditorPage} />
+          <Route path="/npcs">
+            {() => <ProtectedRoute component={NpcsPage} requireAdmin />}
+          </Route>
+          <Route path="/npc-editor">
+            {() => <ProtectedRoute component={NpcEditorPage} requireAdmin />}
+          </Route>
+          <Route path="/npc-editor/:id">
+            {() => <ProtectedRoute component={NpcEditorPage} requireAdmin />}
+          </Route>
           <Route path="/rewards" component={RewardsPage} />
           <Route path="/reward-editor" component={RewardEditorPage} />
           <Route path="/reward-editor/:id" component={RewardEditorPage} />
-          <Route path="/loot-tables" component={LootTablesPage} />
-          <Route path="/loot-table-editor" component={LootTableEditorPage} />
-          <Route path="/loot-table-editor/:id" component={LootTableEditorPage} />
+          <Route path="/loot-tables">
+            {() => <ProtectedRoute component={LootTablesPage} requireAdmin />}
+          </Route>
+          <Route path="/loot-table-editor">
+            {() => <ProtectedRoute component={LootTableEditorPage} requireAdmin />}
+          </Route>
+          <Route path="/loot-table-editor/:id">
+            {() => <ProtectedRoute component={LootTableEditorPage} requireAdmin />}
+          </Route>
           <Route path="/rules" component={RulesPage} />
           <Route path="/games" component={GamesPage} />
           <Route path="/ai-rpg" component={AiRpgPage} />
@@ -70,7 +135,9 @@ function Router() {
           <Route path="/tavern-games/chase" component={ChasePage} />
           <Route path="/tavern-games" component={TavernGamesPage} />
           <Route path="/settings" component={SettingsPage} />
-          <Route path="/images" component={ImagesPage} />
+          <Route path="/images">
+            {() => <ProtectedRoute component={ImagesPage} requireAdmin />}
+          </Route>
           <Route component={NotFound} />
         </Switch>
       </Layout>

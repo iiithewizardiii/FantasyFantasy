@@ -1,8 +1,12 @@
-import type { Express, Request, Response } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import passport from "passport";
+import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { 
   insertUserSchema,
+  insertAuthUserSchema,
+  loginAuthUserSchema,
   characterSchema, 
   insertCharacterSchema,
   npcSchema,
@@ -25,8 +29,105 @@ import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { openai, AI_MODEL } from "./openai";
 import { getUncachableGoogleSheetClient } from "./googleSheets";
+import "./types";
+
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Authentication required" });
+  }
+  next();
+}
+
+function requireRole(role: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    if (req.user?.role !== role) {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    next();
+  };
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.post("/api/auth/signup", async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertAuthUserSchema.parse(req.body);
+      
+      const existingUser = await storage.getAuthUserByEmail(validatedData.email);
+      if (existingUser) {
+        return res.status(400).json({ message: "Email already in use" });
+      }
+
+      const hashedPassword = await bcrypt.hash(validatedData.password, 10);
+      
+      const user = await storage.createAuthUser({
+        email: validatedData.email,
+        username: validatedData.username,
+        passwordHash: hashedPassword,
+        role: "default",
+      });
+
+      const { passwordHash, ...userWithoutPassword } = user;
+      res.status(201).json(userWithoutPassword);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating auth user:", error);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  app.post("/api/auth/login", (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const validatedData = loginAuthUserSchema.parse(req.body);
+      
+      passport.authenticate("local", (err: any, user: any, info: any) => {
+        if (err) {
+          return res.status(500).json({ message: "Authentication error" });
+        }
+        if (!user) {
+          return res.status(401).json({ message: info?.message || "Invalid credentials" });
+        }
+        
+        req.logIn(user, (err) => {
+          if (err) {
+            return res.status(500).json({ message: "Login failed" });
+          }
+          const { passwordHash, ...userWithoutPassword } = user;
+          res.json(userWithoutPassword);
+        });
+      })(req, res, next);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      res.status(500).json({ message: "Login error" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req: Request, res: Response) => {
+    req.logout((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Logout failed" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
+  });
+
+  app.get("/api/auth/session", (req: Request, res: Response) => {
+    if (req.user) {
+      const { passwordHash, ...userWithoutPassword } = req.user;
+      res.json(userWithoutPassword);
+    } else {
+      res.status(401).json({ message: "Not authenticated" });
+    }
+  });
+
   // User routes
   
   // Get all users
@@ -99,7 +200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Character routes
 
   // Get all characters
-  app.get("/api/characters", async (_req: Request, res: Response) => {
+  app.get("/api/characters", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
       const characters = await storage.getCharacters();
       res.json(characters);
@@ -110,7 +211,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get character by ID
-  app.get("/api/characters/:id", async (req: Request, res: Response) => {
+  app.get("/api/characters/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -154,7 +255,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Create new character
-  app.post("/api/characters", async (req: Request, res: Response) => {
+  app.post("/api/characters", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const validatedData = insertCharacterSchema.parse(req.body);
       const character = await storage.createCharacter(validatedData);
@@ -170,7 +271,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update character
-  app.patch("/api/characters/:id", async (req: Request, res: Response) => {
+  app.patch("/api/characters/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -206,7 +307,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete character
-  app.delete("/api/characters/:id", async (req: Request, res: Response) => {
+  app.delete("/api/characters/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -226,7 +327,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Search characters
-  app.get("/api/characters/search/:query", async (req: Request, res: Response) => {
+  app.get("/api/characters/search/:query", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const query = req.params.query || "";
       const characters = await storage.searchCharacters(query);
@@ -484,7 +585,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Ability routes
 
   // Get all abilities
-  app.get("/api/abilities", async (_req: Request, res: Response) => {
+  app.get("/api/abilities", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
       const abilities = await storage.getAbilities();
       res.json(abilities);
@@ -495,7 +596,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Get ability by ID with its effects
-  app.get("/api/abilities/:id", async (req: Request, res: Response) => {
+  app.get("/api/abilities/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -515,7 +616,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Create new ability
-  app.post("/api/abilities", async (req: Request, res: Response) => {
+  app.post("/api/abilities", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const validatedData = insertAbilitySchema.parse(req.body);
       const ability = await storage.createAbility(validatedData);
@@ -531,7 +632,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Update ability
-  app.patch("/api/abilities/:id", async (req: Request, res: Response) => {
+  app.patch("/api/abilities/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -557,7 +658,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Delete ability
-  app.delete("/api/abilities/:id", async (req: Request, res: Response) => {
+  app.delete("/api/abilities/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -711,7 +812,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Trait routes
 
   // Get all traits
-  app.get("/api/traits", async (_req: Request, res: Response) => {
+  app.get("/api/traits", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
       const traits = await storage.getTraits();
       res.json(traits);
@@ -722,7 +823,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Get trait by ID
-  app.get("/api/traits/:id", async (req: Request, res: Response) => {
+  app.get("/api/traits/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -742,7 +843,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Create new trait
-  app.post("/api/traits", async (req: Request, res: Response) => {
+  app.post("/api/traits", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const validatedData = insertTraitSchema.parse(req.body);
       const trait = await storage.createTrait(validatedData);
@@ -758,7 +859,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Update trait
-  app.patch("/api/traits/:id", async (req: Request, res: Response) => {
+  app.patch("/api/traits/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -784,7 +885,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Delete trait
-  app.delete("/api/traits/:id", async (req: Request, res: Response) => {
+  app.delete("/api/traits/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -925,7 +1026,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Image routes
   
   // Get all images
-  app.get("/api/images", async (_req: Request, res: Response) => {
+  app.get("/api/images", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
       const images = await storage.getImages();
       res.json(images);
@@ -936,7 +1037,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Get images by category
-  app.get("/api/images/category/:category", async (req: Request, res: Response) => {
+  app.get("/api/images/category/:category", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const category = req.params.category;
       const images = await storage.getImagesByCategory(category);
@@ -948,7 +1049,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Get image by ID
-  app.get("/api/images/:id", async (req: Request, res: Response) => {
+  app.get("/api/images/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -968,7 +1069,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Create new image
-  app.post("/api/images", async (req: Request, res: Response) => {
+  app.post("/api/images", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const validatedData = insertImageSchema.parse(req.body);
       const image = await storage.createImage(validatedData);
@@ -984,7 +1085,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Update image
-  app.patch("/api/images/:id", async (req: Request, res: Response) => {
+  app.patch("/api/images/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1009,7 +1110,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Delete image
-  app.delete("/api/images/:id", async (req: Request, res: Response) => {
+  app.delete("/api/images/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1043,7 +1144,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // NPC routes
   
   // Get all NPCs
-  app.get("/api/npcs", async (_req: Request, res: Response) => {
+  app.get("/api/npcs", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
       // Use the storage to fetch NPCs
       const npcs = await storage.getNpcs();
@@ -1086,7 +1187,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Get NPC by ID
-  app.get("/api/npcs/:id", async (req: Request, res: Response) => {
+  app.get("/api/npcs/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1107,7 +1208,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Create NPC
-  app.post("/api/npcs", async (req: Request, res: Response) => {
+  app.post("/api/npcs", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       console.log("Received NPC creation request with data:", JSON.stringify(req.body));
       
@@ -1145,7 +1246,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Update NPC
-  app.patch("/api/npcs/:id", async (req: Request, res: Response) => {
+  app.patch("/api/npcs/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1175,7 +1276,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Delete NPC
-  app.delete("/api/npcs/:id", async (req: Request, res: Response) => {
+  app.delete("/api/npcs/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1482,7 +1583,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // =============================================================================
 
   // Get all loot tables
-  app.get("/api/loot-tables", async (req, res) => {
+  app.get("/api/loot-tables", requireRole('admin'), async (req, res) => {
     try {
       const lootTables = await storage.getLootTables();
       res.json(lootTables);
@@ -1493,7 +1594,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Get loot table by ID with rewards
-  app.get("/api/loot-tables/:id", async (req, res) => {
+  app.get("/api/loot-tables/:id", requireRole('admin'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1520,7 +1621,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Create new loot table
-  app.post("/api/loot-tables", async (req, res) => {
+  app.post("/api/loot-tables", requireRole('admin'), async (req, res) => {
     try {
       const { success, data, error } = insertLootTableSchema.safeParse(req.body);
       if (!success) {
@@ -1540,7 +1641,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Update loot table
-  app.patch("/api/loot-tables/:id", async (req, res) => {
+  app.patch("/api/loot-tables/:id", requireRole('admin'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1560,7 +1661,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Delete loot table
-  app.delete("/api/loot-tables/:id", async (req, res) => {
+  app.delete("/api/loot-tables/:id", requireRole('admin'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1580,7 +1681,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Duplicate loot table
-  app.post("/api/loot-tables/:id/duplicate", async (req, res) => {
+  app.post("/api/loot-tables/:id/duplicate", requireRole('admin'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1600,7 +1701,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Search loot tables
-  app.get("/api/loot-tables/search/:query", async (req, res) => {
+  app.get("/api/loot-tables/search/:query", requireRole('admin'), async (req, res) => {
     try {
       const query = req.params.query;
       const lootTables = await storage.searchLootTables(query);
@@ -1612,7 +1713,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Roll on loot table
-  app.post("/api/loot-tables/:id/roll", async (req, res) => {
+  app.post("/api/loot-tables/:id/roll", requireRole('admin'), async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {

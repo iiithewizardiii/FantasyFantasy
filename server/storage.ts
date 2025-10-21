@@ -1,5 +1,6 @@
 import { 
-  users, type User, type InsertUser, 
+  users, type User, type InsertUser,
+  authUsers, type AuthUser, type InsertAuthUser,
   characters, type Character, type InsertCharacter,
   npcs, type Npc, type InsertNpc,
   abilities, type Ability, type InsertAbility,
@@ -21,7 +22,15 @@ import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
 // modify the interface with any CRUD methods
 // you might need
 export interface IStorage {
-  // User methods
+  // Auth User methods (for authentication system)
+  getAuthUsers(): Promise<AuthUser[]>;
+  getAuthUser(id: number): Promise<AuthUser | undefined>;
+  getAuthUserByEmail(email: string): Promise<AuthUser | undefined>;
+  createAuthUser(user: Omit<AuthUser, 'id'>): Promise<AuthUser>;
+  updateAuthUser(id: number, updates: Partial<AuthUser>): Promise<AuthUser | undefined>;
+  deleteAuthUser(id: number): Promise<boolean>;
+  
+  // User methods (tavern games users)
   getUsers(): Promise<User[]>;
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
@@ -133,7 +142,47 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
-  // User methods
+  // Auth User methods
+  async getAuthUsers(): Promise<AuthUser[]> {
+    return await db.select().from(authUsers);
+  }
+
+  async getAuthUser(id: number): Promise<AuthUser | undefined> {
+    const [user] = await db.select().from(authUsers).where(eq(authUsers.id, id));
+    return user;
+  }
+
+  async getAuthUserByEmail(email: string): Promise<AuthUser | undefined> {
+    const [user] = await db.select().from(authUsers).where(eq(authUsers.email, email));
+    return user;
+  }
+
+  async createAuthUser(user: Omit<AuthUser, 'id'>): Promise<AuthUser> {
+    const [authUser] = await db
+      .insert(authUsers)
+      .values(user)
+      .returning();
+    return authUser;
+  }
+
+  async updateAuthUser(id: number, updates: Partial<AuthUser>): Promise<AuthUser | undefined> {
+    const [user] = await db
+      .update(authUsers)
+      .set(updates)
+      .where(eq(authUsers.id, id))
+      .returning();
+    return user;
+  }
+
+  async deleteAuthUser(id: number): Promise<boolean> {
+    const result = await db
+      .delete(authUsers)
+      .where(eq(authUsers.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  // User methods (tavern games users)
   async getUser(id: number): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
