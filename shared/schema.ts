@@ -3,6 +3,34 @@ import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Auth Role Enum
+export const authRoleEnum = pgEnum('auth_role', ['admin', 'default']);
+
+// Auth Users table - separate from tavern games users
+export const authUsers = pgTable("auth_users", {
+  id: serial("id").primaryKey(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  username: varchar("username", { length: 50 }).notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  role: authRoleEnum("role").notNull().default('default'),
+});
+
+export const insertAuthUserSchema = createInsertSchema(authUsers).omit({
+  id: true,
+  passwordHash: true,
+}).extend({
+  password: z.string().min(6, "Password must be at least 6 characters"),
+});
+
+export const loginAuthUserSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(1, "Password is required"),
+});
+
+export type AuthUser = typeof authUsers.$inferSelect;
+export type InsertAuthUser = z.infer<typeof insertAuthUserSchema>;
+export type LoginAuthUser = z.infer<typeof loginAuthUserSchema>;
+
 export const characters = pgTable("characters", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 30 }).notNull(),
