@@ -153,7 +153,7 @@ export function InteractiveMap({
         {locations.filter(loc => loc.mapX != null && loc.mapY != null).map((location) => (
           <div
             key={location.id}
-            className={`absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-all ${
+            className={`absolute flex items-center gap-2 cursor-pointer transition-all ${
               selectedLocationId === location.id
                 ? 'scale-125 z-20'
                 : hoveredLocation === location.id
@@ -163,6 +163,7 @@ export function InteractiveMap({
             style={{
               left: `${location.mapX}px`,
               top: `${location.mapY}px`,
+              transform: 'translate(-12px, -12px)', // Center the pip
             }}
             onClick={(e) => handleLocationMarkerClick(e, location)}
             onMouseEnter={() => setHoveredLocation(location.id)}
@@ -173,12 +174,10 @@ export function InteractiveMap({
               selectedLocationId === location.id
                 ? 'bg-yellow-500 border-yellow-300'
                 : 'bg-red-500 border-red-300'
-            } shadow-lg`} />
-            {(hoveredLocation === location.id || selectedLocationId === location.id) && (
-              <div className="absolute top-8 left-1/2 transform -translate-x-1/2 whitespace-nowrap bg-black/90 text-white px-2 py-1 rounded text-sm pointer-events-none">
-                {location.name}
-              </div>
-            )}
+            } shadow-lg flex-shrink-0`} />
+            <div className="whitespace-nowrap bg-black/80 text-white px-2 py-1 rounded text-sm pointer-events-none shadow-lg">
+              {location.name}
+            </div>
           </div>
         ))}
         {mode === 'edit' && (
