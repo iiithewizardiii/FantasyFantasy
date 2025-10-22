@@ -14,6 +14,7 @@ import CharacterPreview from "./CharacterPreview";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient, refreshCharacterData } from "@/lib/queryClient";
 import { useLocation } from "wouter";
+import { useAuth } from "@/lib/auth";
 
 type TabType = "identity" | "stats" | "abilities" | "traits" | "backstory" | "chat";
 
@@ -27,6 +28,7 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
   const [portraitPreview, setPortraitPreview] = useState<string>(defaultValues?.portrait || '');
   const { toast } = useToast();
   const [, navigate] = useLocation();
+  const { isAdmin } = useAuth();
 
   const form = useForm<CharacterFormValues>({
     resolver: zodResolver(characterSchema),
@@ -89,7 +91,13 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
         // Refresh all characters data
         await refreshCharacterData();
       }
-      navigate("/characters");
+      
+      // Redirect based on user role
+      if (isAdmin) {
+        navigate("/characters");
+      } else {
+        navigate("/");
+      }
     } catch (error) {
       toast({
         title: "Error",
