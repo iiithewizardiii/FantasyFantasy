@@ -279,6 +279,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         characters = characters.filter(c => c.createdBy === user.id);
       }
       
+      // For admins, add creator role information to help with tab filtering
+      if (user.role === 'admin') {
+        const authUsersList = await storage.getAuthUsers();
+        const charactersWithRoles = characters.map(char => {
+          if (char.createdBy === null) {
+            return { ...char, createdByRole: 'admin' as const };
+          }
+          const creator = authUsersList.find(u => u.id === char.createdBy);
+          return { ...char, createdByRole: creator?.role || 'default' as const };
+        });
+        return res.json(charactersWithRoles);
+      }
+      
       res.json(characters);
     } catch (error) {
       console.error("Error fetching characters:", error);

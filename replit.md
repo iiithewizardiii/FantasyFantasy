@@ -33,7 +33,13 @@ Preferred communication style: Simple, everyday language.
   - Session management with secure HTTP-only cookies
   - Login/Signup pages with form validation
   - Initial admin account: admin@fantasy.com / admin123
-- **Character Management**: Core feature for creating and managing player characters with identity profiles, stat allocation, ability/trait assignment, portrait uploads, and backstory creation. Includes an AI Assistant feature for roleplaying, configurable with custom system prompts or OpenAI Assistant mode, and optional world data enrichment. (Admin-only access)
+- **Character Management & Ownership**: Core feature for creating and managing player characters with identity profiles, stat allocation, ability/trait assignment, portrait uploads, and backstory creation. Includes an AI Assistant feature for roleplaying, configurable with custom system prompts or OpenAI Assistant mode, and optional world data enrichment. Ownership-based access control:
+  - **All authenticated users** can create characters (stored with createdBy field)
+  - **Non-admin users** can only view, edit, and delete their own characters
+  - **Admin users** can view, edit, and delete all characters
+  - **Characters page** (admin-only): Two tabs separate "Admin Characters" (created by admins) from "Player Characters" (created by non-admin users)
+  - **AI RPG access**: All authenticated users can use the AI RPG with characters they own
+  - Backend enriches character data with `createdByRole` for proper admin/player tab filtering
 - **Settings Page**: Manages application-wide settings and maps characters to specific OpenAI Assistants.
 - **Abilities System**: Manages character abilities with effects and targeting. (Admin-only access)
 - **Traits System**: Manages character traits that modify stats or provide passive effects. (Admin-only access)

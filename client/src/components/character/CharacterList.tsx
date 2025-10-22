@@ -68,15 +68,21 @@ export function CharacterList({ filterByCreator }: CharacterListProps = {}) {
   const filteredCharacters = characters
     .filter((character) => {
       // Filter by creator type (admin vs player)
-      if (filterByCreator && user) {
-        if (filterByCreator === "admin") {
-          // Admin characters: created by admins (createdBy === null OR createdBy === current admin user ID)
-          const isAdminCreated = character.createdBy === null || character.createdBy === user.id;
-          if (!isAdminCreated) return false;
-        } else if (filterByCreator === "player") {
-          // Player characters: created by non-admin users (createdBy !== null AND createdBy !== current admin user ID)
-          const isPlayerCreated = character.createdBy !== null && character.createdBy !== user.id;
-          if (!isPlayerCreated) return false;
+      if (filterByCreator) {
+        // Use createdByRole if available (for admins), otherwise fallback to old logic
+        const createdByRole = (character as any).createdByRole;
+        if (createdByRole) {
+          if (filterByCreator === "admin" && createdByRole !== 'admin') return false;
+          if (filterByCreator === "player" && createdByRole === 'admin') return false;
+        } else {
+          // Fallback for non-admin users (shouldn't need this, but just in case)
+          if (filterByCreator === "admin") {
+            const isAdminCreated = character.createdBy === null || (user && character.createdBy === user.id);
+            if (!isAdminCreated) return false;
+          } else if (filterByCreator === "player") {
+            const isPlayerCreated = character.createdBy !== null && (user && character.createdBy !== user.id);
+            if (!isPlayerCreated) return false;
+          }
         }
       }
       
