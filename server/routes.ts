@@ -7,6 +7,7 @@ import {
   insertUserSchema,
   insertAuthUserSchema,
   loginAuthUserSchema,
+  type AuthUser,
   characterSchema, 
   insertCharacterSchema,
   npcSchema,
