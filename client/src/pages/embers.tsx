@@ -417,7 +417,11 @@ export default function EmbersPage() {
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 <span>House's Party</span>
-                <Badge variant="secondary" data-testid="text-house-total">
+                <Badge 
+                  variant="secondary" 
+                  className={houseCardRevealed && houseTotal === 21 ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
+                  data-testid="text-house-total"
+                >
                   Total: {houseCardRevealed ? houseTotal : '?'}
                 </Badge>
               </CardTitle>
@@ -439,7 +443,12 @@ export default function EmbersPage() {
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 <span>Your Party</span>
-                <Badge data-testid="text-player-total">Total: {playerTotal}</Badge>
+                <Badge 
+                  className={playerTotal === 21 ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
+                  data-testid="text-player-total"
+                >
+                  Total: {playerTotal}
+                </Badge>
               </CardTitle>
             </CardHeader>
             <CardContent>
