@@ -267,10 +267,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Character routes
 
-  // Get all characters (readable by all authenticated users for AI RPG)
-  app.get("/api/characters", requireAuth, async (_req: Request, res: Response) => {
+  // Get all characters (filtered by ownership for non-admins)
+  app.get("/api/characters", requireAuth, async (req: Request, res: Response) => {
     try {
-      const characters = await storage.getCharacters();
+      const user = req.user as AuthUser;
+      let characters = await storage.getCharacters();
+      
+      // Non-admins can only see their own characters
+      if (user.role !== 'admin') {
+        characters = characters.filter(c => c.createdBy === user.id);
+      }
+      
       res.json(characters);
     } catch (error) {
       console.error("Error fetching characters:", error);
@@ -278,9 +285,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get character by ID (readable by all authenticated users for AI RPG)
+  // Get character by ID (check ownership for non-admins)
   app.get("/api/characters/:id", requireAuth, async (req: Request, res: Response) => {
     try {
+      const user = req.user as AuthUser;
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid character ID" });
@@ -289,6 +297,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const character = await storage.getCharacter(id);
       if (!character) {
         return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Non-admins can only access their own characters
+      if (user.role !== 'admin' && character.createdBy !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
       }
 
       console.log("Retrieved character:", JSON.stringify(character));
@@ -325,11 +338,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create new character
-  app.post("/api/characters", requireRole('admin'), async (req: Request, res: Response) => {
+  // Create new character (all authenticated users can create)
+  app.post("/api/characters", requireAuth, async (req: Request, res: Response) => {
     try {
+      const user = req.user as AuthUser;
       const validatedData = insertCharacterSchema.parse(req.body);
-      const character = await storage.createCharacter(validatedData);
+      
+      // Set createdBy to current user
+      const character = await storage.createCharacter({
+        ...validatedData,
+        createdBy: user.id
+      });
       
       // Create initial progress record for the new character
       const progress = await storage.createPlayerProgress({
@@ -353,12 +372,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Update character
-  app.patch("/api/characters/:id", requireRole('admin'), async (req: Request, res: Response) => {
+  // Update character (owner or admin only)
+  app.patch("/api/characters/:id", requireAuth, async (req: Request, res: Response) => {
     try {
+      const user = req.user as AuthUser;
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      // Check ownership
+      const existingCharacter = await storage.getCharacter(id);
+      if (!existingCharacter) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Non-admins can only update their own characters
+      if (user.role !== 'admin' && existingCharacter.createdBy !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
       }
 
       // Log the incoming data to debug
@@ -389,12 +420,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Delete character
-  app.delete("/api/characters/:id", requireRole('admin'), async (req: Request, res: Response) => {
+  // Delete character (owner or admin only)
+  app.delete("/api/characters/:id", requireAuth, async (req: Request, res: Response) => {
     try {
+      const user = req.user as AuthUser;
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      // Check ownership
+      const existingCharacter = await storage.getCharacter(id);
+      if (!existingCharacter) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Non-admins can only delete their own characters
+      if (user.role !== 'admin' && existingCharacter.createdBy !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
       }
 
       const success = await storage.deleteCharacter(id);
@@ -409,11 +452,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Search characters
-  app.get("/api/characters/search/:query", requireRole('admin'), async (req: Request, res: Response) => {
+  // Search characters (filtered by ownership for non-admins)
+  app.get("/api/characters/search/:query", requireAuth, async (req: Request, res: Response) => {
     try {
+      const user = req.user as AuthUser;
       const query = req.params.query || "";
-      const characters = await storage.searchCharacters(query);
+      let characters = await storage.searchCharacters(query);
+      
+      // Non-admins can only search their own characters
+      if (user.role !== 'admin') {
+        characters = characters.filter(c => c.createdBy === user.id);
+      }
+      
       res.json(characters);
     } catch (error) {
       console.error("Error searching characters:", error);
