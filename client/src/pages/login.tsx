@@ -28,7 +28,8 @@ export default function LoginPage() {
       return await apiRequest("POST", "/api/auth/login", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
+      // Clear all queries to ensure fresh data for the new user
+      queryClient.clear();
       toast({
         title: "Success",
         description: "Logged in successfully!",

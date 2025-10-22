@@ -28,7 +28,8 @@ export function Layout({ children }: LayoutProps) {
       return await apiRequest("POST", "/api/auth/logout");
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
+      // Clear all queries to ensure no data persists after logout
+      queryClient.clear();
       toast({
         title: "Success",
         description: "Logged out successfully",
