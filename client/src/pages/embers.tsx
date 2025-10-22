@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,6 +43,10 @@ export default function EmbersPage() {
   const [topCard, setTopCard] = useState<CardType | null>(null);
   const [abilityMessage, setAbilityMessage] = useState<string>('');
   const [selectedDiscardIndex, setSelectedDiscardIndex] = useState<number | null>(null);
+  const [dealerRevealIndex, setDealerRevealIndex] = useState<number>(1);
+  const [isDealerRevealing, setIsDealerRevealing] = useState<boolean>(false);
+  const [finalOutcome, setFinalOutcome] = useState<string>('');
+  const [finalPayout, setFinalPayout] = useState<number>(0);
 
   const { data: user, isLoading: loadingUser } = useQuery<User>({
     queryKey: [`/api/users/${userId}`],
@@ -67,6 +71,10 @@ export default function EmbersPage() {
       setOutcome('');
       setPayout(0);
       setAbilityMessage('');
+      setDealerRevealIndex(1);
+      setIsDealerRevealing(false);
+      setFinalOutcome('');
+      setFinalPayout(0);
       queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
     },
     onError: (error: any) => {
@@ -179,16 +187,46 @@ export default function EmbersPage() {
       return await res.json();
     },
     onSuccess: (data: any) => {
+      // Store the final dealer hand and outcome, but don't reveal yet
       setHouseHand(data.houseHand);
       setHouseTotal(data.houseTotal);
-      setOutcome(data.outcome);
-      setPayout(data.payout);
+      setFinalOutcome(data.outcome);
+      setFinalPayout(data.payout);
       setDeck(data.deck);
-      setGameState('resolved');
-      setHouseCardRevealed(true);
+      
+      // Start the dealer card reveal animation
+      setDealerRevealIndex(1); // First card is already shown
+      setIsDealerRevealing(true);
+      setHouseCardRevealed(false);
+      setGameState('resolved'); // Immediately hide player action buttons
       queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
     }
   });
+
+  // Progressive dealer card reveal effect
+  useEffect(() => {
+    if (!isDealerRevealing || houseHand.length === 0) return;
+
+    // If we still have cards to reveal
+    if (dealerRevealIndex < houseHand.length) {
+      const timer = setTimeout(() => {
+        setDealerRevealIndex(prev => prev + 1);
+      }, 800); // 800ms delay between each card
+
+      return () => clearTimeout(timer);
+    } else {
+      // All cards revealed, show final outcome
+      const finalTimer = setTimeout(() => {
+        setHouseCardRevealed(true);
+        setOutcome(finalOutcome);
+        setPayout(finalPayout);
+        setGameState('resolved');
+        setIsDealerRevealing(false);
+      }, 600); // Small delay before showing outcome
+
+      return () => clearTimeout(finalTimer);
+    }
+  }, [isDealerRevealing, dealerRevealIndex, houseHand.length, finalOutcome, finalPayout]);
 
   const handleStartGame = () => {
     if (bet <= 0) {
@@ -255,6 +293,10 @@ export default function EmbersPage() {
     setTopCard(null);
     setAbilityMessage('');
     setSelectedDiscardIndex(null);
+    setDealerRevealIndex(1);
+    setIsDealerRevealing(false);
+    setFinalOutcome('');
+    setFinalPayout(0);
   };
 
   const nonDragonCards = playerHand
@@ -384,7 +426,7 @@ export default function EmbersPage() {
               <div className="flex gap-2 flex-wrap">
                 {houseHand.map((card, idx) => (
                   <div key={idx} className="border rounded p-3 min-w-[120px]" data-testid={`card-house-${idx}`}>
-                    {(idx === 0 || houseCardRevealed) ? (
+                    {(idx === 0 || houseCardRevealed || (isDealerRevealing && idx < dealerRevealIndex)) ? (
                       <>
                         <div className="font-bold text-lg">{card.name}</div>
                         <div className="text-sm text-muted-foreground">{card.suit}</div>
@@ -504,7 +546,7 @@ export default function EmbersPage() {
             </Card>
           )}
 
-          {gameState === 'resolved' && (
+          {gameState === 'resolved' && !isDealerRevealing && (
             <Card className={payout > 0 ? 'border-green-500' : payout < 0 ? 'border-red-500' : 'border-yellow-500'}>
               <CardHeader>
                 <CardTitle data-testid="text-outcome">{outcome}</CardTitle>
