@@ -86,11 +86,11 @@ export default function CharacterEditorPage() {
         )}
         <div className="flex-1">
           <h1 className="text-3xl font-medieval text-secondary">{title}</h1>
-          {/* Show creator email for player-created characters (admin view only) */}
-          {isAdmin && isEditing && (character as any)?.createdByEmail && (
+          {/* Show creator username for player-created characters (admin view only) */}
+          {isAdmin && isEditing && (character as any)?.createdByUsername && (
             <p className="text-sm text-foreground/60 mt-1">
               <i className="fas fa-user mr-1"></i>
-              Created by: {(character as any).createdByEmail}
+              Created by: {(character as any).createdByUsername}
             </p>
           )}
         </div>
