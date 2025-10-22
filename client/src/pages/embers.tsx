@@ -424,17 +424,11 @@ export default function EmbersPage() {
             </CardHeader>
             <CardContent>
               <div className="flex gap-2 flex-wrap">
-                {houseHand.map((card, idx) => (
+                {houseHand.slice(0, houseCardRevealed ? houseHand.length : (isDealerRevealing ? dealerRevealIndex : 1)).map((card, idx) => (
                   <div key={idx} className="border rounded p-3 min-w-[120px]" data-testid={`card-house-${idx}`}>
-                    {(idx === 0 || houseCardRevealed || (isDealerRevealing && idx < dealerRevealIndex)) ? (
-                      <>
-                        <div className="font-bold text-lg">{card.name}</div>
-                        <div className="text-sm text-muted-foreground">{card.suit}</div>
-                        <div className="text-sm mt-1">Value: {card.value}</div>
-                      </>
-                    ) : (
-                      <div className="font-bold text-lg text-muted-foreground">???</div>
-                    )}
+                    <div className="font-bold text-lg">{card.name}</div>
+                    <div className="text-sm text-muted-foreground">{card.suit}</div>
+                    <div className="text-sm mt-1">Value: {card.value}</div>
                   </div>
                 ))}
               </div>
