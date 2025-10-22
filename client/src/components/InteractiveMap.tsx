@@ -126,7 +126,7 @@ export function InteractiveMap({
   return (
     <div 
       ref={mapContainerRef}
-      className="relative w-full h-[500px] bg-gray-900 rounded-lg overflow-hidden"
+      className="relative w-full h-[750px] bg-gray-900 rounded-lg overflow-hidden"
       data-testid="interactive-map-container"
     >
       <div 

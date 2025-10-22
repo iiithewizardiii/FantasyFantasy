@@ -1165,15 +1165,15 @@ function MapView({ character }: { character: Character }) {
   });
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <Card className="lg:col-span-2" data-testid="card-world-map">
+    <div className="space-y-4">
+      <Card data-testid="card-world-map">
         <CardHeader>
           <CardTitle>World Map</CardTitle>
           <CardDescription>Explore locations and travel the world</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <Skeleton className="h-[600px] w-full" />
+            <Skeleton className="h-[750px] w-full" />
           ) : (
             <>
               <div className="mb-4">
