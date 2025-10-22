@@ -221,6 +221,15 @@ export function CharacterList({ filterByCreator }: CharacterListProps = {}) {
                       {character.faction}
                     </span>
                   </div>
+                  {/* Show creator email for player-created characters (admin view only) */}
+                  {user?.role === 'admin' && (character as any).createdByEmail && (
+                    <div className="mt-1">
+                      <span className="text-xs text-foreground/60 font-ui">
+                        <i className="fas fa-user mr-1"></i>
+                        {(character as any).createdByEmail}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="px-3 pb-3 flex justify-end gap-2">

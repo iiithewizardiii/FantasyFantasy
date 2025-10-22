@@ -279,15 +279,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         characters = characters.filter(c => c.createdBy === user.id);
       }
       
-      // For admins, add creator role information to help with tab filtering
+      // For admins, add creator role and email information to help with tab filtering
       if (user.role === 'admin') {
         const authUsersList = await storage.getAuthUsers();
         const charactersWithRoles = characters.map(char => {
           if (char.createdBy === null) {
-            return { ...char, createdByRole: 'admin' as const };
+            return { ...char, createdByRole: 'admin' as const, createdByEmail: null };
           }
           const creator = authUsersList.find(u => u.id === char.createdBy);
-          return { ...char, createdByRole: creator?.role || 'default' as const };
+          return { 
+            ...char, 
+            createdByRole: creator?.role || 'default' as const,
+            createdByEmail: creator?.email || null
+          };
         });
         return res.json(charactersWithRoles);
       }
@@ -344,6 +348,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Fetch and include player progress
       const progress = await storage.ensurePlayerProgress(id);
+
+      // For admins, add creator email information
+      if (user.role === 'admin' && character.createdBy) {
+        const authUsersList = await storage.getAuthUsers();
+        const creator = authUsersList.find(u => u.id === character.createdBy);
+        return res.json({ 
+          ...character, 
+          progress,
+          createdByEmail: creator?.email || null,
+          createdByRole: creator?.role || 'default'
+        });
+      }
 
       res.json({ ...character, progress });
     } catch (error) {
