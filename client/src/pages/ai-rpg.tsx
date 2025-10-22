@@ -938,7 +938,18 @@ function CombatView({ character, onResurrect }: { character: Character; onResurr
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <Card className="lg:col-span-2" data-testid="card-combat-battlefield">
+      <Card className="lg:col-span-2 relative" data-testid="card-combat-battlefield">
+        {executeCombatActionMutation.isPending && (
+          <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center rounded-lg" data-testid="combat-loading-overlay">
+            <div className="text-center space-y-4">
+              <Loader2 className="h-12 w-12 animate-spin mx-auto text-primary" />
+              <div className="space-y-2">
+                <p className="text-lg font-semibold">Processing Combat Round...</p>
+                <p className="text-sm text-muted-foreground">Please wait while the action is executed</p>
+              </div>
+            </div>
+          </div>
+        )}
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle>Battlefield - Round {activeCombat.round}</CardTitle>
@@ -1058,17 +1069,32 @@ function CombatView({ character, onResurrect }: { character: Character; onResurr
                 <Button
                   className="flex-1"
                   onClick={handleAbilityUse}
-                  disabled={!selectedAbility || !selectedTarget}
+                  disabled={!selectedAbility || !selectedTarget || executeCombatActionMutation.isPending}
                   data-testid="button-use-ability"
                 >
-                  {!selectedAbility ? 'Select Ability' : !selectedTarget ? 'Select Target' : 'Use Ability'}
+                  {executeCombatActionMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    !selectedAbility ? 'Select Ability' : !selectedTarget ? 'Select Target' : 'Use Ability'
+                  )}
                 </Button>
                 <Button
                   variant="outline"
                   onClick={() => executeCombatActionMutation.mutate({ type: 'pass' })}
+                  disabled={executeCombatActionMutation.isPending}
                   data-testid="button-pass-turn"
                 >
-                  Pass
+                  {executeCombatActionMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    'Pass'
+                  )}
                 </Button>
               </div>
             </div>
