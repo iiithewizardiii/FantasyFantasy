@@ -80,10 +80,10 @@ function Router() {
             {() => <ProtectedRoute component={CharactersPage} requireAdmin />}
           </Route>
           <Route path="/characters/new">
-            {() => <ProtectedRoute component={CharacterEditorPage} requireAdmin />}
+            {() => <ProtectedRoute component={CharacterEditorPage} />}
           </Route>
           <Route path="/characters/:id">
-            {() => <ProtectedRoute component={CharacterEditorPage} requireAdmin />}
+            {() => <ProtectedRoute component={CharacterEditorPage} />}
           </Route>
           <Route path="/abilities">
             {() => <ProtectedRoute component={AbilitiesPage} requireAdmin />}
