@@ -57,6 +57,8 @@ export const characters = pgTable("characters", {
   traits: json("traits").default([]).notNull(),
   // Backstory
   backstory: text("backstory").default(""),
+  // Ownership tracking
+  createdBy: integer("created_by").references(() => authUsers.id),
 });
 
 // NPCs table - mirrors the characters table structure
@@ -90,6 +92,7 @@ export const npcs = pgTable("npcs", {
 
 export const insertCharacterSchema = createInsertSchema(characters).omit({
   id: true,
+  createdBy: true, // Set automatically from authenticated user
 });
 
 export const insertNpcSchema = createInsertSchema(npcs).omit({
