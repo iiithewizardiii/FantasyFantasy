@@ -267,8 +267,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Character routes
 
-  // Get all characters
-  app.get("/api/characters", requireRole('admin'), async (_req: Request, res: Response) => {
+  // Get all characters (readable by all authenticated users for AI RPG)
+  app.get("/api/characters", requireAuth, async (_req: Request, res: Response) => {
     try {
       const characters = await storage.getCharacters();
       res.json(characters);
@@ -278,8 +278,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get character by ID
-  app.get("/api/characters/:id", requireRole('admin'), async (req: Request, res: Response) => {
+  // Get character by ID (readable by all authenticated users for AI RPG)
+  app.get("/api/characters/:id", requireAuth, async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
