@@ -1172,8 +1172,8 @@ Roleplay as this character. Stay in character, respond based on your personality
 
   // Image routes
   
-  // Get all images
-  app.get("/api/images", requireRole('admin'), async (_req: Request, res: Response) => {
+  // Get all images (all authenticated users can view)
+  app.get("/api/images", requireAuth, async (_req: Request, res: Response) => {
     try {
       const images = await storage.getImages();
       res.json(images);
@@ -1183,8 +1183,8 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Get images by category
-  app.get("/api/images/category/:category", requireRole('admin'), async (req: Request, res: Response) => {
+  // Get images by category (all authenticated users can view)
+  app.get("/api/images/category/:category", requireAuth, async (req: Request, res: Response) => {
     try {
       const category = req.params.category;
       const images = await storage.getImagesByCategory(category);
@@ -1195,8 +1195,8 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Get image by ID
-  app.get("/api/images/:id", requireRole('admin'), async (req: Request, res: Response) => {
+  // Get image by ID (all authenticated users can view)
+  app.get("/api/images/:id", requireAuth, async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
@@ -1276,8 +1276,8 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Search images
-  app.get("/api/images/search/:query", async (req: Request, res: Response) => {
+  // Search images (all authenticated users can search)
+  app.get("/api/images/search/:query", requireAuth, async (req: Request, res: Response) => {
     try {
       const query = req.params.query || "";
       const images = await storage.searchImages(query);
