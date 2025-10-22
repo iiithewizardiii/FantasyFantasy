@@ -211,11 +211,13 @@ export function registerEmbersRoutes(app: Express) {
         newGreenDragonProtection = true;
       }
       
-      if (card.name === 'Black Dragon' && newHand.filter(c => !c.name.includes('Dragon')).length > 0) {
+      // Dragon abilities should only trigger if total is 21 or less
+      // Even if protected from busting by Green Dragon, abilities don't trigger when over 21
+      if (card.name === 'Black Dragon' && newHand.filter(c => !c.name.includes('Dragon')).length > 0 && playerTotal <= 21) {
         triggerBlackDragon = true;
       }
       
-      if (card.name === 'Blue Dragon' && updatedDeck.length > 0) {
+      if (card.name === 'Blue Dragon' && updatedDeck.length > 0 && playerTotal <= 21) {
         triggerBlueDragon = true;
       }
       
