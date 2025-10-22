@@ -13,6 +13,7 @@ import { CLASSES, RACES } from "@/lib/constants";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ImageSelector } from "@/components/ImageSelector";
+import { useAuth } from "@/lib/auth";
 
 interface IdentityTabProps {
   form: UseFormReturn<CharacterFormValues>;
@@ -22,6 +23,7 @@ interface IdentityTabProps {
 
 export function IdentityTab({ form, portraitPreview, setPortraitPreview }: IdentityTabProps) {
   const [nameChars, setNameChars] = useState(form.getValues("name")?.length || 0);
+  const { isAdmin } = useAuth();
 
   const { data: factions = [] } = useQuery<Faction[]>({
     queryKey: ["/api/factions"],
@@ -46,6 +48,7 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
             onChange={handlePortraitChange}
             category="Character"
             label="Character Portrait"
+            allowUpload={isAdmin}
           />
         </div>
 

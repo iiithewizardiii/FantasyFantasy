@@ -32,6 +32,7 @@ interface ImageSelectorProps {
   onChange: (imageData: string) => void;
   category?: string;
   label?: string;
+  allowUpload?: boolean; // Controls whether upload functionality is available
 }
 
 const IMAGE_CATEGORIES = [
@@ -43,7 +44,7 @@ const IMAGE_CATEGORIES = [
   "Other"
 ];
 
-export function ImageSelector({ value, onChange, category, label = "Portrait" }: ImageSelectorProps) {
+export function ImageSelector({ value, onChange, category, label = "Portrait", allowUpload = true }: ImageSelectorProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedImage, setSelectedImage] = useState<Image | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -246,10 +247,16 @@ export function ImageSelector({ value, onChange, category, label = "Portrait" }:
               </DialogHeader>
 
               <Tabs defaultValue="library" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="library">From Library</TabsTrigger>
-                  <TabsTrigger value="upload">Upload New</TabsTrigger>
-                </TabsList>
+                {allowUpload ? (
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="library">From Library</TabsTrigger>
+                    <TabsTrigger value="upload">Upload New</TabsTrigger>
+                  </TabsList>
+                ) : (
+                  <TabsList className="grid w-full grid-cols-1">
+                    <TabsTrigger value="library">From Library</TabsTrigger>
+                  </TabsList>
+                )}
 
                 <TabsContent value="library" className="space-y-4">
                   {isLoading ? (
@@ -296,7 +303,8 @@ export function ImageSelector({ value, onChange, category, label = "Portrait" }:
                   )}
                 </TabsContent>
 
-                <TabsContent value="upload" className="space-y-4">
+                {allowUpload && (
+                  <TabsContent value="upload" className="space-y-4">
                   <div className="space-y-4 pt-4">
                     <div className="space-y-2">
                       <Label htmlFor="library-image-file">Image File</Label>
@@ -373,29 +381,32 @@ export function ImageSelector({ value, onChange, category, label = "Portrait" }:
                     </div>
                   </div>
                 </TabsContent>
+                )}
               </Tabs>
             </DialogContent>
           </Dialog>
 
-          <div className="relative">
-            <Input
-              type="file"
-              accept="image/*"
-              ref={fileInputRef}
-              onChange={handleDirectUpload}
-              className="hidden"
-              data-testid="input-direct-upload"
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fileInputRef.current?.click()}
-              data-testid="button-upload-direct"
-            >
-              <Upload className="mr-2 h-4 w-4" />
-              Upload Directly
-            </Button>
-          </div>
+          {allowUpload && (
+            <div className="relative">
+              <Input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                onChange={handleDirectUpload}
+                className="hidden"
+                data-testid="input-direct-upload"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+                data-testid="button-upload-direct"
+              >
+                <Upload className="mr-2 h-4 w-4" />
+                Upload Directly
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>
