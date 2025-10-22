@@ -1,8 +1,20 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CharacterList } from "@/components/character/CharacterList";
 import { Link } from "wouter";
+import type { AuthUser } from "@shared/schema";
 
 export default function CharactersPage() {
+  const [activeTab, setActiveTab] = useState("admin");
+  
+  const { data: user } = useQuery<AuthUser>({
+    queryKey: ["/api/auth/session"],
+  });
+
+  const isAdmin = user?.role === 'admin';
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -14,7 +26,22 @@ export default function CharactersPage() {
         </Link>
       </div>
       
-      <CharacterList />
+      {isAdmin ? (
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full max-w-md grid-cols-2 mb-6">
+            <TabsTrigger value="admin" data-testid="tab-admin-characters">Admin Characters</TabsTrigger>
+            <TabsTrigger value="player" data-testid="tab-player-characters">Player Characters</TabsTrigger>
+          </TabsList>
+          <TabsContent value="admin">
+            <CharacterList filterByCreator="admin" />
+          </TabsContent>
+          <TabsContent value="player">
+            <CharacterList filterByCreator="player" />
+          </TabsContent>
+        </Tabs>
+      ) : (
+        <CharacterList />
+      )}
     </div>
   );
 }

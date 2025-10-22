@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Character } from "@shared/schema";
+import { Character, AuthUser } from "@shared/schema";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,11 @@ import { useToast } from "@/hooks/use-toast";
 
 const DEFAULT_PORTRAIT = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
 
-export function CharacterList() {
+interface CharacterListProps {
+  filterByCreator?: "admin" | "player";
+}
+
+export function CharacterList({ filterByCreator }: CharacterListProps = {}) {
   const [searchQuery, setSearchQuery] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [factionFilter, setFactionFilter] = useState("");
@@ -22,6 +26,10 @@ export function CharacterList() {
   const [characterToDelete, setCharacterToDelete] = useState<Character | null>(null);
   const [, navigate] = useLocation();
   const { toast } = useToast();
+
+  const { data: user } = useQuery<AuthUser>({
+    queryKey: ["/api/auth/session"],
+  });
 
   const { data: characters = [], isLoading, isError } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
@@ -59,6 +67,19 @@ export function CharacterList() {
   // Filter and sort characters
   const filteredCharacters = characters
     .filter((character) => {
+      // Filter by creator type (admin vs player)
+      if (filterByCreator && user) {
+        if (filterByCreator === "admin") {
+          // Admin characters: created by admins (createdBy === null OR createdBy === current admin user ID)
+          const isAdminCreated = character.createdBy === null || character.createdBy === user.id;
+          if (!isAdminCreated) return false;
+        } else if (filterByCreator === "player") {
+          // Player characters: created by non-admin users (createdBy !== null AND createdBy !== current admin user ID)
+          const isPlayerCreated = character.createdBy !== null && character.createdBy !== user.id;
+          if (!isPlayerCreated) return false;
+        }
+      }
+      
       const matchesSearch = 
         character.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         character.race.toLowerCase().includes(searchQuery.toLowerCase()) ||
