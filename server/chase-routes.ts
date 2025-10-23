@@ -120,12 +120,18 @@ export function registerChaseRoutes(app: Express) {
         return res.status(400).json({ message: "Invalid ante bet" });
       }
       
-      if (user.gold < anteBet) {
+      // Reload user to get current balance
+      const currentUser = await storage.getAuthUser(user.id);
+      if (!currentUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (currentUser.gold < anteBet) {
         return res.status(400).json({ message: "Insufficient gold" });
       }
       
       // Deduct ante bet from user's gold
-      await storage.updateAuthUser(user.id, { gold: user.gold - anteBet });
+      await storage.updateAuthUser(user.id, { gold: currentUser.gold - anteBet });
       
       // Create initial session with ante bet stored
       gameSessions.set(user.id, {
@@ -137,7 +143,7 @@ export function registerChaseRoutes(app: Express) {
       
       res.json({
         success: true,
-        remainingGold: user.gold - anteBet
+        remainingGold: currentUser.gold - anteBet
       });
     } catch (error) {
       console.error("Error placing bet:", error);
@@ -165,7 +171,14 @@ export function registerChaseRoutes(app: Express) {
       if (isCapture(rune1, rune2)) {
         // Instant win - return ante + payout (ante was already deducted)
         const payout = anteBet * 2; // 1:1 payout means they get their bet back + winnings
-        await storage.updateAuthUser(user.id, { gold: user.gold + payout });
+        
+        // Reload user to get current balance after ante deduction
+        const currentUser = await storage.getAuthUser(user.id);
+        if (!currentUser) {
+          return res.status(404).json({ message: "User not found" });
+        }
+        
+        await storage.updateAuthUser(user.id, { gold: currentUser.gold + payout });
         
         // Clear session
         gameSessions.delete(user.id);
@@ -227,12 +240,18 @@ export function registerChaseRoutes(app: Express) {
         return res.status(400).json({ message: "No active game session" });
       }
       
-      if (user.gold < focusBet) {
+      // Reload user to get current balance after ante deduction
+      const currentUser = await storage.getAuthUser(user.id);
+      if (!currentUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (currentUser.gold < focusBet) {
         return res.status(400).json({ message: "Insufficient gold" });
       }
       
       // Deduct focus bet from user's gold
-      await storage.updateAuthUser(user.id, { gold: user.gold - focusBet });
+      await storage.updateAuthUser(user.id, { gold: currentUser.gold - focusBet });
       
       // Store focus bet in session to prevent manipulation
       session.focusBet = focusBet;
@@ -240,7 +259,7 @@ export function registerChaseRoutes(app: Express) {
       
       res.json({
         success: true,
-        remainingGold: user.gold - focusBet
+        remainingGold: currentUser.gold - focusBet
       });
     } catch (error) {
       console.error("Error placing Focus Bet:", error);
@@ -272,7 +291,13 @@ export function registerChaseRoutes(app: Express) {
         const focusPayout = focusBet > 0 ? calculateFocusPayout(trail[0], trail[1], focusBet) : 0;
         const totalPayout = antePayout + focusPayout;
         
-        await storage.updateAuthUser(user.id, { gold: user.gold + totalPayout });
+        // Reload user to get current balance after ante and focus bet deductions
+        const currentUser = await storage.getAuthUser(user.id);
+        if (!currentUser) {
+          return res.status(404).json({ message: "User not found" });
+        }
+        
+        await storage.updateAuthUser(user.id, { gold: currentUser.gold + totalPayout });
         
         // Clear session on game end
         gameSessions.delete(user.id);

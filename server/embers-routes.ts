@@ -145,11 +145,17 @@ export function registerEmbersRoutes(app: Express) {
         return res.status(400).json({ message: "Invalid bet amount" });
       }
       
-      if (user.gold < bet) {
+      // Reload user to get current balance
+      const currentUser = await storage.getAuthUser(user.id);
+      if (!currentUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (currentUser.gold < bet) {
         return res.status(400).json({ message: "Insufficient gold" });
       }
       
-      const updatedUser = await storage.updateAuthUser(user.id, { gold: user.gold - bet });
+      const updatedUser = await storage.updateAuthUser(user.id, { gold: currentUser.gold - bet });
       if (!updatedUser) {
         return res.status(500).json({ message: "Failed to update user gold" });
       }
@@ -342,7 +348,13 @@ export function registerEmbersRoutes(app: Express) {
         payout = bet;
       }
       
-      const updatedUser = await storage.updateAuthUser(user.id, { gold: user.gold + payout });
+      // Reload user to get current balance after bet deduction
+      const currentUser = await storage.getAuthUser(user.id);
+      if (!currentUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      const updatedUser = await storage.updateAuthUser(user.id, { gold: currentUser.gold + payout });
       if (!updatedUser) {
         return res.status(500).json({ message: "Failed to update user gold" });
       }

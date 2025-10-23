@@ -8,7 +8,8 @@ import {
   Trophy,
   LayoutDashboard,
   ArrowLeft,
-  MapPinned
+  MapPinned,
+  Coins
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -21,6 +22,12 @@ import {
   SidebarMenuItem, 
   SidebarProvider 
 } from "@/components/ui/sidebar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { AuthUser } from "@shared/schema";
 import { AdminCampaigns } from "@/pages/admin/campaigns";
 import { AdminLocations } from "@/pages/admin/locations";
 import { AdminQuests } from "@/pages/admin/quests";
@@ -88,12 +95,74 @@ function AdminSidebar() {
 }
 
 function AdminDashboard() {
+  const { toast } = useToast();
+
+  const { data: currentUser, isLoading } = useQuery<AuthUser>({
+    queryKey: ["/api/auth/session"],
+  });
+
+  const addGoldMutation = useMutation({
+    mutationFn: async () => {
+      if (!currentUser) return;
+      return await apiRequest("PATCH", `/api/auth/users/${currentUser.id}`, {
+        gold: currentUser.gold + 1000
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
+      toast({
+        title: "Gold Added!",
+        description: "1,000 gold has been added to your account.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to add gold",
+        variant: "destructive",
+      });
+    },
+  });
+
   return (
     <div className="p-6">
       <h1 className="text-3xl font-medieval text-primary mb-4">CMS Admin Dashboard</h1>
       <p className="text-muted-foreground mb-6">
         Manage your game content using the navigation on the left.
       </p>
+
+      {/* Gold Management Card */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Coins className="h-6 w-6 text-yellow-500" />
+            Gold Balance
+          </CardTitle>
+          <CardDescription>Manage your gold for tavern games</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Coins className="h-10 w-10 text-yellow-500" />
+              <div>
+                <p className="text-sm text-muted-foreground">Current Balance</p>
+                <p className="text-3xl font-bold" data-testid="text-admin-gold">
+                  {isLoading ? "..." : currentUser?.gold}
+                </p>
+              </div>
+            </div>
+            <Button 
+              onClick={() => addGoldMutation.mutate()}
+              disabled={addGoldMutation.isPending}
+              className="bg-primary text-primary-foreground"
+              data-testid="button-add-gold"
+            >
+              <Coins className="h-4 w-4 mr-2" />
+              {addGoldMutation.isPending ? "Adding..." : "Add 1,000 Gold"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {adminSections.map((section) => {
