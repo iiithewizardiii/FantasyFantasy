@@ -427,7 +427,7 @@ export default function EmbersPage() {
                   <div key={idx} className="border rounded p-3 min-w-[120px]" data-testid={`card-house-${idx}`}>
                     <div className="font-bold text-lg">{card.name}</div>
                     <div className="text-sm text-muted-foreground">{card.suit}</div>
-                    <div className="text-sm mt-1">Value: {card.value}</div>
+                    <div className="text-sm mt-1">Value: {card.name === 'Orange Dragon' ? '1 or 11' : card.value}</div>
                   </div>
                 ))}
               </div>
@@ -452,7 +452,7 @@ export default function EmbersPage() {
                   <div key={idx} className="border rounded p-3 min-w-[120px]" data-testid={`card-player-${idx}`}>
                     <div className="font-bold text-lg">{card.name}</div>
                     <div className="text-sm text-muted-foreground">{card.suit}</div>
-                    <div className="text-sm mt-1">Value: {card.value}</div>
+                    <div className="text-sm mt-1">Value: {card.name === 'Orange Dragon' ? '1 or 11' : card.value}</div>
                     {card.ability && (
                       <div className="text-xs text-primary mt-1">{card.ability}</div>
                     )}
@@ -497,7 +497,7 @@ export default function EmbersPage() {
                     >
                       <div className="font-bold">{card.name}</div>
                       <div className="text-xs text-muted-foreground">{card.suit}</div>
-                      <div className="text-xs">Value: {card.value}</div>
+                      <div className="text-xs">Value: {card.name === 'Orange Dragon' ? '1 or 11' : card.value}</div>
                     </Button>
                   ))}
                 </div>
@@ -530,7 +530,7 @@ export default function EmbersPage() {
                 <div className="border rounded p-4 max-w-[200px]" data-testid="card-peek">
                   <div className="font-bold text-lg">{topCard.name}</div>
                   <div className="text-sm text-muted-foreground">{topCard.suit}</div>
-                  <div className="text-sm mt-1">Value: {topCard.value}</div>
+                  <div className="text-sm mt-1">Value: {topCard.name === 'Orange Dragon' ? '1 or 11' : topCard.value}</div>
                 </div>
                 <div className="flex gap-4">
                   <Button onClick={() => handleBlueDragonDecision(false)} data-testid="button-keep-top">
