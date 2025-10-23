@@ -13,11 +13,16 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { useState } from "react";
-import { PlusCircle, Search, Trash2, Edit, ArrowDown, ArrowUp } from "lucide-react";
+import { PlusCircle, Search, Trash2, Edit, ArrowDown, ArrowUp, Image as ImageIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { truncateText } from "@/lib/utils";
 import type { Faction } from "@shared/schema";
+
+// Extended Faction type to include thumbnail data
+interface FactionWithThumbnail extends Faction {
+  thumbnailData?: string | null;
+}
 
 // Define sort directions
 type SortDirection = "asc" | "desc";
@@ -38,7 +43,7 @@ export default function FactionsPage() {
     isLoading,
     isError,
     error,
-  } = useQuery<Faction[]>({
+  } = useQuery<FactionWithThumbnail[]>({
     queryKey: ["/api/factions"],
     staleTime: 1000 * 60, // 1 minute
   });
@@ -162,6 +167,7 @@ export default function FactionsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                    <TableHead className="w-20">Thumbnail</TableHead>
                     <TableHead 
                       className="cursor-pointer select-none"
                       onClick={() => handleSortClick("name")}
@@ -194,6 +200,23 @@ export default function FactionsPage() {
                 <TableBody>
                   {sortedFactions.map((faction) => (
                     <TableRow key={faction.id} data-testid={`row-faction-${faction.id}`}>
+                      <TableCell>
+                        {faction.thumbnailData ? (
+                          <img
+                            src={faction.thumbnailData}
+                            alt={`${faction.name} thumbnail`}
+                            className="w-12 h-12 object-cover rounded border"
+                            data-testid={`img-faction-thumbnail-${faction.id}`}
+                          />
+                        ) : (
+                          <div 
+                            className="w-12 h-12 bg-muted rounded border flex items-center justify-center"
+                            data-testid={`div-no-thumbnail-${faction.id}`}
+                          >
+                            <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                          </div>
+                        )}
+                      </TableCell>
                       <TableCell className="font-medium">
                         <Link href={`/factions/${faction.id}`}>
                           <span className="hover:underline cursor-pointer" data-testid={`text-faction-name-${faction.id}`}>
