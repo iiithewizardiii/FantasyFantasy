@@ -38,6 +38,8 @@ type AuthUser = {
   email: string;
   username: string;
   role: "admin" | "default";
+  gold: number;
+  characterCount: number;
 };
 
 export default function UsersPage() {
@@ -134,6 +136,8 @@ export default function UsersPage() {
                 <TableHead>Email</TableHead>
                 <TableHead>Username</TableHead>
                 <TableHead>Role</TableHead>
+                <TableHead className="text-right">Gold</TableHead>
+                <TableHead className="text-right">Characters</TableHead>
                 <TableHead className="w-24">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -153,6 +157,12 @@ export default function UsersPage() {
                   </TableCell>
                   <TableCell data-testid={`text-user-username-${user.id}`}>
                     {user.username}
+                  </TableCell>
+                  <TableCell className="text-right" data-testid={`text-user-gold-${user.id}`}>
+                    {user.gold}
+                  </TableCell>
+                  <TableCell className="text-right" data-testid={`text-user-characters-${user.id}`}>
+                    {user.characterCount}
                   </TableCell>
                   <TableCell>
                     <Select
