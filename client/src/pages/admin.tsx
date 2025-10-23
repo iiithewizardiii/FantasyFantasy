@@ -68,7 +68,7 @@ function AdminSidebar() {
         </SidebarGroup>
         
         <SidebarGroup>
-          <SidebarGroupLabel className="text-lg font-medieval">CMS Admin</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-lg font-medieval">AI RPG</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {adminSections.map((section) => {
@@ -86,6 +86,15 @@ function AdminSidebar() {
                   </SidebarMenuItem>
                 );
               })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-lg font-medieval">Tavern Games</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {/* Tavern games items will go here */}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
