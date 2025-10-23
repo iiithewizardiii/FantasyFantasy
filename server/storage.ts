@@ -1099,16 +1099,35 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Faction methods
-  async getFactions(): Promise<Faction[]> {
-    return await db.select().from(factions);
+  async getFactions(): Promise<any[]> {
+    const results = await db
+      .select({
+        id: factions.id,
+        name: factions.name,
+        description: factions.description,
+        thumbnailId: factions.thumbnailId,
+        thumbnailData: images.imageData,
+      })
+      .from(factions)
+      .leftJoin(images, eq(factions.thumbnailId, images.id));
+    
+    return results;
   }
 
-  async getFaction(id: number): Promise<Faction | undefined> {
-    const [faction] = await db
-      .select()
+  async getFaction(id: number): Promise<any | undefined> {
+    const [result] = await db
+      .select({
+        id: factions.id,
+        name: factions.name,
+        description: factions.description,
+        thumbnailId: factions.thumbnailId,
+        thumbnailData: images.imageData,
+      })
       .from(factions)
+      .leftJoin(images, eq(factions.thumbnailId, images.id))
       .where(eq(factions.id, id));
-    return faction;
+    
+    return result;
   }
 
   async createFaction(faction: InsertFaction): Promise<Faction> {
@@ -1138,7 +1157,7 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  async searchFactions(query: string): Promise<Faction[]> {
+  async searchFactions(query: string): Promise<any[]> {
     if (!query) {
       return await this.getFactions();
     }
@@ -1146,8 +1165,15 @@ export class DatabaseStorage implements IStorage {
     const searchPattern = `%${query.toLowerCase()}%`;
     
     return await db
-      .select()
+      .select({
+        id: factions.id,
+        name: factions.name,
+        description: factions.description,
+        thumbnailId: factions.thumbnailId,
+        thumbnailData: images.imageData,
+      })
       .from(factions)
+      .leftJoin(images, eq(factions.thumbnailId, images.id))
       .where(
         or(
           like(sql`lower(${factions.name})`, searchPattern),
