@@ -1138,8 +1138,10 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/factions", async (req: Request, res: Response) => {
     try {
       const validatedData = insertFactionSchema.parse(req.body);
-      const faction = await storage.createFaction(validatedData);
-      res.status(201).json(faction);
+      const newFaction = await storage.createFaction(validatedData);
+      // Refetch to include thumbnail data
+      const factionWithThumbnail = await storage.getFaction(newFaction.id);
+      res.status(201).json(factionWithThumbnail);
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);
@@ -1165,7 +1167,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(404).json({ message: "Faction not found" });
       }
 
-      res.json(faction);
+      // Refetch to include thumbnail data
+      const factionWithThumbnail = await storage.getFaction(id);
+      res.json(factionWithThumbnail);
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);
