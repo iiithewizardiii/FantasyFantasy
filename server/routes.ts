@@ -3,6 +3,9 @@ import { createServer, type Server } from "http";
 import passport from "passport";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
+import { db } from "./db";
+import { characters } from "@shared/schema";
+import { sql, eq } from "drizzle-orm";
 import { 
   insertUserSchema,
   insertAuthUserSchema,
@@ -68,6 +71,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username: validatedData.username,
         passwordHash: hashedPassword,
         role: "default",
+        gold: 500, // Default starting gold
       });
 
       const { passwordHash, ...userWithoutPassword } = user;
@@ -133,9 +137,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/auth/users", requireRole("admin"), async (_req: Request, res: Response) => {
     try {
       const authUsers = await storage.getAuthUsers();
-      // Remove password hashes from all users
-      const usersWithoutPasswords = authUsers.map(({ passwordHash, ...user }) => user);
-      res.json(usersWithoutPasswords);
+      
+      // Get character counts for each user
+      const usersWithStats = await Promise.all(
+        authUsers.map(async (user) => {
+          const { passwordHash, ...userWithoutPassword } = user;
+          
+          // Count characters created by this user
+          const characterCount = await db
+            .select({ count: sql<number>`count(*)` })
+            .from(characters)
+            .where(eq(characters.createdBy, user.id))
+            .then(result => Number(result[0]?.count || 0));
+          
+          return {
+            ...userWithoutPassword,
+            characterCount
+          };
+        })
+      );
+      
+      res.json(usersWithStats);
     } catch (error) {
       console.error("Error fetching auth users:", error);
       res.status(500).json({ message: "Failed to fetch users" });
