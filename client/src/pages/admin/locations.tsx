@@ -415,6 +415,11 @@ export function AdminLocations() {
                       mapX: form.watch('mapX'),
                       mapY: form.watch('mapY')
                     }] : []}
+                    centerOn={
+                      form.watch('mapX') !== undefined && form.watch('mapY') !== undefined
+                        ? { x: form.watch('mapX')!, y: form.watch('mapY')! }
+                        : null
+                    }
                   />
                 </div>
                 {form.watch('mapX') !== undefined && form.watch('mapY') !== undefined && (

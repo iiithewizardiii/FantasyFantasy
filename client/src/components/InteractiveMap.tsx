@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MapSettings } from '@shared/schema';
 import mapImage from '@assets/FF_Map6sm_1760662868755.png';
@@ -16,6 +16,7 @@ interface InteractiveMapProps {
   onMapClick?: (x: number, y: number) => void;
   selectedLocationId?: number;
   mode?: 'view' | 'edit';
+  centerOn?: { x: number; y: number } | null;
 }
 
 export function InteractiveMap({
@@ -23,7 +24,8 @@ export function InteractiveMap({
   onLocationClick,
   onMapClick,
   selectedLocationId,
-  mode = 'view'
+  mode = 'view',
+  centerOn = null
 }: InteractiveMapProps) {
   const [hoveredLocation, setHoveredLocation] = useState<number | null>(null);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
@@ -44,6 +46,19 @@ export function InteractiveMap({
   const currentMapImage = mapSettings?.mapImage || mapImage;
 
   const MAP_SCALE = 2;
+
+  // Center map on a specific position when centerOn prop changes
+  useEffect(() => {
+    if (centerOn && mapContainerRef.current) {
+      const containerRect = mapContainerRef.current.getBoundingClientRect();
+      
+      // Calculate offset to center the position in the viewport
+      const offsetX = (containerRect.width / 2) - centerOn.x;
+      const offsetY = (containerRect.height / 2) - centerOn.y;
+      
+      setPanOffset({ x: offsetX, y: offsetY });
+    }
+  }, [centerOn]);
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button === 0) {
