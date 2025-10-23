@@ -474,7 +474,7 @@ export const factionSchema = z.object({
   id: z.number().optional(),
   name: z.string().max(50),
   description: z.string().max(200),
-  thumbnailId: z.number().optional(),
+  thumbnailId: z.number().nullable().optional(),
 });
 
 export type Faction = typeof factions.$inferSelect;

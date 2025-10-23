@@ -255,15 +255,15 @@ export default function FactionEditorPage() {
                       <div className="flex-1">
                         <FormControl>
                           <Select
-                            value={field.value?.toString() || ""}
-                            onValueChange={(value) => field.onChange(value ? parseInt(value) : undefined)}
+                            value={field.value?.toString() || "none"}
+                            onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))}
                             data-testid="select-faction-thumbnail"
                           >
                             <SelectTrigger>
                               <SelectValue placeholder="Select a thumbnail from Faction images" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">No thumbnail</SelectItem>
+                              <SelectItem value="none">No thumbnail</SelectItem>
                               {factionImages.map((image) => (
                                 <SelectItem key={image.id} value={image.id!.toString()}>
                                   {image.name}
