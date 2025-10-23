@@ -23,9 +23,16 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ArrowLeft } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ArrowLeft, Image as ImageIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { factionSchema, type FactionFormValues } from "@shared/schema";
+import { factionSchema, type FactionFormValues, type Image } from "@shared/schema";
 
 export default function FactionEditorPage() {
   const params = useParams<{ id: string }>();
@@ -39,7 +46,13 @@ export default function FactionEditorPage() {
     defaultValues: {
       name: "",
       description: "",
+      thumbnailId: undefined,
     },
+  });
+
+  // Query images for the Faction category
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
   });
 
   // Fetch existing faction if editing
@@ -57,6 +70,9 @@ export default function FactionEditorPage() {
     enabled: isEditing,
   });
 
+  // Filter images for Faction category
+  const factionImages = images.filter(img => img.category === "Faction");
+
   // Set form values when editing an existing faction
   useEffect(() => {
     if (isEditing && existingFaction) {
@@ -66,6 +82,7 @@ export default function FactionEditorPage() {
         id: existingFaction.id,
         name: existingFaction.name || '',
         description: existingFaction.description || '',
+        thumbnailId: existingFaction.thumbnailId || undefined,
       };
       
       console.log('Final form data being set:', formData);
@@ -204,6 +221,68 @@ export default function FactionEditorPage() {
                       Maximum 200 characters
                     </FormDescription>
                     <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="thumbnailId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Thumbnail</FormLabel>
+                    <div className="flex gap-4 items-start">
+                      {/* Display selected thumbnail */}
+                      <div className="flex-shrink-0">
+                        {field.value && factionImages.find(img => img.id === field.value) ? (
+                          <img
+                            src={factionImages.find(img => img.id === field.value)?.imageData}
+                            alt="Faction thumbnail"
+                            className="w-24 h-24 object-cover rounded border"
+                            data-testid="img-faction-thumbnail"
+                          />
+                        ) : (
+                          <div
+                            className="w-24 h-24 bg-muted rounded border flex items-center justify-center"
+                            data-testid="div-empty-thumbnail"
+                          >
+                            <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Select thumbnail */}
+                      <div className="flex-1">
+                        <FormControl>
+                          <Select
+                            value={field.value?.toString() || ""}
+                            onValueChange={(value) => field.onChange(value ? parseInt(value) : undefined)}
+                            data-testid="select-faction-thumbnail"
+                          >
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a thumbnail from Faction images" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="">No thumbnail</SelectItem>
+                              {factionImages.map((image) => (
+                                <SelectItem key={image.id} value={image.id!.toString()}>
+                                  {image.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </FormControl>
+                        <FormDescription>
+                          Select a thumbnail from the Faction category in the Images library.
+                          {factionImages.length === 0 && (
+                            <span className="text-orange-500">
+                              {" "}No Faction images available. Upload images in the Images page first.
+                            </span>
+                          )}
+                        </FormDescription>
+                        <FormMessage />
+                      </div>
+                    </div>
                   </FormItem>
                 )}
               />
