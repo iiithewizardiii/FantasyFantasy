@@ -24,9 +24,6 @@ type GameState = 'betting' | 'player-turn' | 'black-dragon-discard' | 'blue-drag
 export default function EmbersPage() {
   const { toast } = useToast();
   const { isAdmin } = useAuth();
-  const urlParams = new URLSearchParams(window.location.search);
-  const userIdParam = urlParams.get('userId');
-  const userId = parseInt(userIdParam || '0');
   
   const [gameState, setGameState] = useState<GameState>('betting');
   const [bet, setBet] = useState<number>(10);
@@ -49,13 +46,12 @@ export default function EmbersPage() {
   const [finalPayout, setFinalPayout] = useState<number>(0);
 
   const { data: user, isLoading: loadingUser } = useQuery<User>({
-    queryKey: [`/api/users/${userId}`],
-    enabled: !!userId && userId > 0,
+    queryKey: ['/api/auth/session'],
   });
 
   const startGameMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/embers/start', { bet, userId });
+      const res = await apiRequest('POST', '/api/embers/start', { bet });
       return await res.json();
     },
     onSuccess: (data: any) => {
@@ -75,7 +71,7 @@ export default function EmbersPage() {
       setIsDealerRevealing(false);
       setFinalOutcome('');
       setFinalPayout(0);
-      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
     },
     onError: (error: any) => {
       toast({
@@ -181,8 +177,7 @@ export default function EmbersPage() {
         playerHand, 
         houseHand, 
         bet,
-        deck,
-        userId
+        deck
       });
       return await res.json();
     },
@@ -199,7 +194,7 @@ export default function EmbersPage() {
       setIsDealerRevealing(true);
       setHouseCardRevealed(false);
       setGameState('resolved'); // Immediately hide player action buttons
-      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
     }
   });
 
@@ -303,7 +298,7 @@ export default function EmbersPage() {
     .map((card, idx) => ({ card, idx }))
     .filter(({ card }) => !card.name.includes('Dragon'));
 
-  if (!userId || loadingUser || !user) {
+  if (loadingUser || !user) {
     return (
       <div className="container mx-auto p-6">
         <div className="mb-6">
@@ -317,7 +312,7 @@ export default function EmbersPage() {
         <Card>
           <CardContent className="p-6">
             <p className="text-muted-foreground">
-              {loadingUser ? "Loading user..." : "Please select a user from the Tavern Games page."}
+              {loadingUser ? "Loading user..." : "Please log in to play."}
             </p>
           </CardContent>
         </Card>

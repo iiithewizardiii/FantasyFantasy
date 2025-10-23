@@ -24,9 +24,6 @@ type GameState = 'betting' | 'bet-placed' | 'trail-established' | 'chasing' | 'r
 export default function ChasePage() {
   const { toast } = useToast();
   const { isAdmin } = useAuth();
-  const urlParams = new URLSearchParams(window.location.search);
-  const userIdParam = urlParams.get('userId');
-  const userId = parseInt(userIdParam || '0');
   
   const [gameState, setGameState] = useState<GameState>('betting');
   const [anteBet, setAnteBet] = useState<number>(10);
@@ -41,18 +38,17 @@ export default function ChasePage() {
   const [rollCount, setRollCount] = useState<number>(0);
 
   const { data: user, isLoading: loadingUser } = useQuery<User>({
-    queryKey: [`/api/users/${userId}`],
-    enabled: !!userId && userId > 0,
+    queryKey: ['/api/auth/session'],
   });
 
   const placeBetMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/chase/bet', { anteBet, userId });
+      const res = await apiRequest('POST', '/api/chase/bet', { anteBet });
       return await res.json();
     },
     onSuccess: () => {
       setGameState('bet-placed');
-      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
       toast({
         title: "Bet Placed",
         description: `Ante bet of ${anteBet} gold placed. Roll to begin!`
@@ -69,7 +65,7 @@ export default function ChasePage() {
 
   const startGameMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/chase/start', { userId });
+      const res = await apiRequest('POST', '/api/chase/start', {});
       return await res.json();
     },
     onSuccess: (data: any) => {
@@ -91,7 +87,7 @@ export default function ChasePage() {
         setGameState('trail-established');
       }
       
-      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
     },
     onError: (error: any) => {
       toast({
@@ -104,13 +100,13 @@ export default function ChasePage() {
 
   const focusBetMutation = useMutation({
     mutationFn: async (focusAmount: number) => {
-      const res = await apiRequest('POST', '/api/chase/focus-bet', { focusBet: focusAmount, userId });
+      const res = await apiRequest('POST', '/api/chase/focus-bet', { focusBet: focusAmount });
       return await res.json();
     },
     onSuccess: () => {
       setFocusBetPlaced(true);
       setGameState('chasing');
-      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
       toast({
         title: "Focus Bet Placed",
         description: `You placed a Focus Bet of ${focusBet} gold`
@@ -127,9 +123,7 @@ export default function ChasePage() {
 
   const rollMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest('POST', '/api/chase/roll', {
-        userId
-      });
+      const res = await apiRequest('POST', '/api/chase/roll', {});
       return await res.json();
     },
     onSuccess: (data: any) => {
@@ -148,7 +142,7 @@ export default function ChasePage() {
         setGameState('resolved');
       }
       
-      queryClient.invalidateQueries({ queryKey: [`/api/users/${userId}`] });
+      queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
     },
     onError: (error: any) => {
       toast({
@@ -234,7 +228,7 @@ export default function ChasePage() {
     }
   };
 
-  if (!userId || loadingUser || !user) {
+  if (loadingUser || !user) {
     return (
       <div className="container mx-auto p-6">
         <div className="mb-6">
@@ -248,7 +242,7 @@ export default function ChasePage() {
         <Card>
           <CardContent className="p-6">
             <p className="text-muted-foreground">
-              {loadingUser ? "Loading user..." : "Please select a user from the Tavern Games page."}
+              {loadingUser ? "Loading user..." : "Please log in to play."}
             </p>
           </CardContent>
         </Card>
