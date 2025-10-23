@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Coins, TrendingUp, DollarSign, BarChart3 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Coins, TrendingUp, DollarSign, BarChart3, RefreshCw } from "lucide-react";
+import { queryClient } from "@/lib/queryClient";
 
 interface TavernAnalytics {
   totalGoldBet: number;
@@ -10,9 +12,16 @@ interface TavernAnalytics {
 }
 
 export function AdminTavernAnalytics() {
-  const { data: analytics, isLoading } = useQuery<TavernAnalytics>({
+  const { data: analytics, isLoading, isFetching } = useQuery<TavernAnalytics>({
     queryKey: ["/api/tavern-analytics"],
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    staleTime: 0,
   });
+
+  const handleRefresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/tavern-analytics"] });
+  };
 
   if (isLoading) {
     return (
@@ -25,10 +34,24 @@ export function AdminTavernAnalytics() {
 
   return (
     <div className="p-6">
-      <h1 className="text-3xl font-medieval text-primary mb-2">Tavern Games Analytics</h1>
-      <p className="text-muted-foreground mb-6">
-        Track betting patterns and house performance across all tavern games.
-      </p>
+      <div className="flex justify-between items-start mb-6">
+        <div>
+          <h1 className="text-3xl font-medieval text-primary mb-2">Tavern Games Analytics</h1>
+          <p className="text-muted-foreground">
+            Track betting patterns and house performance across all tavern games.
+          </p>
+        </div>
+        <Button 
+          onClick={handleRefresh}
+          disabled={isFetching}
+          variant="outline"
+          size="sm"
+          data-testid="button-refresh-analytics"
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
+          {isFetching ? 'Refreshing...' : 'Refresh Data'}
+        </Button>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Total Gold Bet */}
