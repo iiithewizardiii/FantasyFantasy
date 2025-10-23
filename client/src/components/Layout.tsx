@@ -58,7 +58,7 @@ export function Layout({ children }: LayoutProps) {
                 <li>
                   <DropdownMenu>
                     <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters') || location.startsWith('/abilities') || location.startsWith('/traits') || location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
-                      CMS Admin <ChevronDown className="h-4 w-4" />
+                      Characters <ChevronDown className="h-4 w-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
                       <DropdownMenuItem asChild>
