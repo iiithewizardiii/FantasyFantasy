@@ -463,6 +463,7 @@ export const factions = pgTable("factions", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 50 }).notNull(),
   description: varchar("description", { length: 200 }).notNull(),
+  thumbnailId: integer("thumbnail_id").references(() => images.id),
 });
 
 export const insertFactionSchema = createInsertSchema(factions).omit({
@@ -473,6 +474,7 @@ export const factionSchema = z.object({
   id: z.number().optional(),
   name: z.string().max(50),
   description: z.string().max(200),
+  thumbnailId: z.number().optional(),
 });
 
 export type Faction = typeof factions.$inferSelect;
