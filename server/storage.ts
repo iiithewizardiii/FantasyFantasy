@@ -15,7 +15,8 @@ import {
   factions, type Faction, type InsertFaction,
   images, type Image, type InsertImage,
   mapSettings, type MapSettings, type InsertMapSettings,
-  playerProgress, type PlayerProgress, type InsertPlayerProgress
+  playerProgress, type PlayerProgress, type InsertPlayerProgress,
+  tavernGameHistory, type TavernGameHistory, type InsertTavernGameHistory
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -145,6 +146,22 @@ export interface IStorage {
   getPlayerProgress(characterId: number): Promise<PlayerProgress | undefined>;
   createPlayerProgress(data: InsertPlayerProgress): Promise<PlayerProgress>;
   ensurePlayerProgress(characterId: number): Promise<PlayerProgress>;
+  
+  // Tavern Game History methods
+  createGameHistory(data: {
+    userId: number;
+    game: 'embers' | 'chase';
+    anteBet: number;
+    focusBet: number;
+    payout: number;
+    netProfit: number;
+  }): Promise<void>;
+  getTavernGameAnalytics(): Promise<{
+    totalGoldBet: number;
+    avgEmbersInitialBet: number;
+    avgChaseInitialBet: number;
+    totalWonByHouse: number;
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1358,6 +1375,70 @@ export class DatabaseStorage implements IStorage {
       killCount: 0,
       questsCompleted: 0
     });
+  }
+
+  // Tavern Game History methods
+  async createGameHistory(data: {
+    userId: number;
+    game: 'embers' | 'chase';
+    anteBet: number;
+    focusBet: number;
+    payout: number;
+    netProfit: number;
+  }): Promise<void> {
+    await db.insert(tavernGameHistory).values({
+      userId: data.userId,
+      game: data.game,
+      anteBet: data.anteBet,
+      focusBet: data.focusBet,
+      payout: data.payout,
+      netProfit: data.netProfit,
+      timestamp: Math.floor(Date.now() / 1000),
+    });
+  }
+
+  async getTavernGameAnalytics(): Promise<{
+    totalGoldBet: number;
+    avgEmbersInitialBet: number;
+    avgChaseInitialBet: number;
+    totalWonByHouse: number;
+  }> {
+    // Get total gold bet (sum of all ante bets + focus bets)
+    const totalBetResult = await db
+      .select({
+        total: sql<number>`COALESCE(SUM(${tavernGameHistory.anteBet} + ${tavernGameHistory.focusBet}), 0)`,
+      })
+      .from(tavernGameHistory);
+
+    // Get average initial bet for Embers (only ante bet)
+    const embersAvgResult = await db
+      .select({
+        avg: sql<number>`COALESCE(AVG(${tavernGameHistory.anteBet}), 0)`,
+      })
+      .from(tavernGameHistory)
+      .where(eq(tavernGameHistory.game, 'embers'));
+
+    // Get average initial bet for Chase (only ante bet, not focus bet)
+    const chaseAvgResult = await db
+      .select({
+        avg: sql<number>`COALESCE(AVG(${tavernGameHistory.anteBet}), 0)`,
+      })
+      .from(tavernGameHistory)
+      .where(eq(tavernGameHistory.game, 'chase'));
+
+    // Get total won by house (negative of sum of net profits)
+    const houseWinningsResult = await db
+      .select({
+        total: sql<number>`COALESCE(-SUM(${tavernGameHistory.netProfit}), 0)`,
+      })
+      .from(tavernGameHistory);
+
+    return {
+      totalGoldBet: Math.round(Number(totalBetResult[0]?.total) || 0),
+      avgEmbersInitialBet: Math.round(Number(embersAvgResult[0]?.avg) || 0),
+      avgChaseInitialBet: Math.round(Number(chaseAvgResult[0]?.avg) || 0),
+      totalWonByHouse: Math.round(Number(houseWinningsResult[0]?.total) || 0),
+    };
   }
 }
 

@@ -2371,6 +2371,10 @@ Roleplay as this character. Stay in character, respond based on your personality
   const { registerChaseRoutes } = await import("./chase-routes");
   registerChaseRoutes(app);
 
+  // Register Tavern Analytics routes
+  const { registerTavernAnalyticsRoutes } = await import("./tavern-analytics-routes");
+  registerTavernAnalyticsRoutes(app);
+
   // Initialize default images (Tavern Header)
   try {
     const existingImages = await storage.getImages();

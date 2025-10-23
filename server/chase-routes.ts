@@ -180,6 +180,16 @@ export function registerChaseRoutes(app: Express) {
         
         await storage.updateAuthUser(user.id, { gold: currentUser.gold + payout });
         
+        // Record game history
+        await storage.createGameHistory({
+          userId: user.id,
+          game: 'chase',
+          anteBet: anteBet,
+          focusBet: 0,
+          payout: payout,
+          netProfit: payout - anteBet
+        });
+        
         // Clear session
         gameSessions.delete(user.id);
         
@@ -194,6 +204,16 @@ export function registerChaseRoutes(app: Express) {
       
       if (isEscape(rune1, rune2)) {
         // Instant loss (ante was already deducted)
+        
+        // Record game history
+        await storage.createGameHistory({
+          userId: user.id,
+          game: 'chase',
+          anteBet: anteBet,
+          focusBet: 0,
+          payout: 0,
+          netProfit: -anteBet
+        });
         
         // Clear session
         gameSessions.delete(user.id);
@@ -299,6 +319,16 @@ export function registerChaseRoutes(app: Express) {
         
         await storage.updateAuthUser(user.id, { gold: currentUser.gold + totalPayout });
         
+        // Record game history
+        await storage.createGameHistory({
+          userId: user.id,
+          game: 'chase',
+          anteBet: anteBet,
+          focusBet: focusBet,
+          payout: totalPayout,
+          netProfit: totalPayout - anteBet - focusBet
+        });
+        
         // Clear session on game end
         gameSessions.delete(user.id);
         
@@ -315,6 +345,16 @@ export function registerChaseRoutes(app: Express) {
       
       // Check if trail goes cold
       if (isTrailCold(rune1, rune2)) {
+        // Record game history
+        await storage.createGameHistory({
+          userId: user.id,
+          game: 'chase',
+          anteBet: anteBet,
+          focusBet: focusBet,
+          payout: 0,
+          netProfit: -(anteBet + focusBet)
+        });
+        
         // Clear session on game end
         gameSessions.delete(user.id);
         

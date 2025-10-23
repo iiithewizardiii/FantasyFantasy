@@ -1002,3 +1002,34 @@ export const mapSettingsSchema = z.object({
 export type MapSettings = typeof mapSettings.$inferSelect;
 export type InsertMapSettings = z.infer<typeof insertMapSettingsSchema>;
 export type MapSettingsFormValues = z.infer<typeof mapSettingsSchema>;
+
+// Tavern Game History table - tracks all game bets and outcomes
+export const tavernGameHistory = pgTable("tavern_game_history", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id),
+  game: varchar("game", { length: 20 }).notNull(), // 'embers' or 'chase'
+  anteBet: integer("ante_bet").notNull(),
+  focusBet: integer("focus_bet").notNull().default(0), // only for Chase
+  payout: integer("payout").notNull(), // total amount returned to player
+  netProfit: integer("net_profit").notNull(), // payout - (anteBet + focusBet)
+  timestamp: integer("timestamp").notNull(), // Unix timestamp
+});
+
+export const insertTavernGameHistorySchema = createInsertSchema(tavernGameHistory).omit({
+  id: true,
+});
+
+export const tavernGameHistorySchema = z.object({
+  id: z.number().optional(),
+  userId: z.number(),
+  game: z.enum(['embers', 'chase']),
+  anteBet: z.number(),
+  focusBet: z.number().default(0),
+  payout: z.number(),
+  netProfit: z.number(),
+  timestamp: z.number(),
+});
+
+export type TavernGameHistory = typeof tavernGameHistory.$inferSelect;
+export type InsertTavernGameHistory = z.infer<typeof insertTavernGameHistorySchema>;
+export type TavernGameHistoryFormValues = z.infer<typeof tavernGameHistorySchema>;

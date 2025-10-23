@@ -359,6 +359,16 @@ export function registerEmbersRoutes(app: Express) {
         return res.status(500).json({ message: "Failed to update user gold" });
       }
       
+      // Record game history
+      await storage.createGameHistory({
+        userId: user.id,
+        game: 'embers',
+        anteBet: bet,
+        focusBet: 0,
+        payout: payout,
+        netProfit: payout - bet
+      });
+      
       res.json({
         houseHand: currentHouseHand,
         houseTotal,

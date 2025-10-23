@@ -9,7 +9,8 @@ import {
   LayoutDashboard,
   ArrowLeft,
   MapPinned,
-  Coins
+  Coins,
+  BarChart3
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -35,6 +36,7 @@ import { AdminEncounters } from "@/pages/admin/encounters";
 import { AdminDialogues } from "@/pages/admin/dialogues";
 import { AdminAchievements } from "@/pages/admin/achievements";
 import { AdminMapSettings } from "@/pages/admin/map-settings";
+import { AdminTavernAnalytics } from "@/pages/admin/tavern-analytics";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -94,7 +96,14 @@ function AdminSidebar() {
           <SidebarGroupLabel className="text-lg font-medieval">Tavern Games</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {/* Tavern games items will go here */}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/tavern-analytics'}>
+                  <Link href="/admin/tavern-analytics" data-testid="nav-tavern-analytics">
+                    <BarChart3 className="h-4 w-4" />
+                    <span>Analytics</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -206,6 +215,7 @@ export default function AdminPage() {
             <Route path="/admin/dialogues" component={AdminDialogues} />
             <Route path="/admin/achievements" component={AdminAchievements} />
             <Route path="/admin/map-settings" component={AdminMapSettings} />
+            <Route path="/admin/tavern-analytics" component={AdminTavernAnalytics} />
           </Switch>
         </main>
       </div>
