@@ -158,12 +158,6 @@ export default function UsersPage() {
                   <TableCell data-testid={`text-user-username-${user.id}`}>
                     {user.username}
                   </TableCell>
-                  <TableCell className="text-right" data-testid={`text-user-gold-${user.id}`}>
-                    {user.gold}
-                  </TableCell>
-                  <TableCell className="text-right" data-testid={`text-user-characters-${user.id}`}>
-                    {user.characterCount}
-                  </TableCell>
                   <TableCell>
                     <Select
                       value={user.role}
@@ -191,6 +185,12 @@ export default function UsersPage() {
                         </SelectItem>
                       </SelectContent>
                     </Select>
+                  </TableCell>
+                  <TableCell className="text-right" data-testid={`text-user-gold-${user.id}`}>
+                    {user.gold}
+                  </TableCell>
+                  <TableCell className="text-right" data-testid={`text-user-characters-${user.id}`}>
+                    {user.characterCount}
                   </TableCell>
                   <TableCell>
                     <Button
