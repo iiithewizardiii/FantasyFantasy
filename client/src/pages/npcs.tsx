@@ -64,9 +64,12 @@ function NpcList({ npcs, onEdit, onDelete }: {
                 <span className="mx-1">•</span>
                 <span>Lvl {npc.level || 1}</span>
               </div>
-              <div className="mt-1">
+              <div className="flex items-center gap-2 mt-1">
                 <span className="px-2 py-0.5 bg-primary/20 rounded text-primary text-xs font-ui">
                   {npc.faction || "Independent"}
+                </span>
+                <span className="px-2 py-0.5 bg-red-500/20 rounded text-red-500 text-xs font-ui" data-testid={`npc-hp-${npc.id}`}>
+                  HP: {npc.currentHp || 0}/{npc.maxHp || 0}
                 </span>
               </div>
             </div>
