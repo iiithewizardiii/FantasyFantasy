@@ -213,11 +213,12 @@ export default function RulesPage() {
           "Card Values: Number cards worth face value, Face cards (Jack/Queen/King) worth 10, Aces worth 1 or 11",
           "Player Turn: Choose to 'Recruit' (hit) for another card or 'Stand' to keep your current total",
           "House Rules: Dealer must stand on 17 or higher, must hit on 16 or lower",
-          "Dragon Card Abilities: Five special Dragon cards trigger unique effects when drawn",
+          "Dragon Card Abilities: Six special Dragon cards trigger unique effects when drawn",
           "Red Dragon: Your next recruited card gets +1 to its value",
           "Green Dragon: Your next recruited card cannot bust you (if total > 21, it's capped at 21)",
           "Black Dragon: Choose to discard any non-Dragon card from your hand (reduce total strategically)",
           "Blue Dragon: Peek at the next card in the deck before deciding to recruit or stand",
+          "Orange Dragon: Wild card worth 11 or 1 (automatically adjusts like an Ace to prevent busting)",
           "Gold Dragon: Instantly win the hand with a 2:1 blackjack payout",
           "Blackjack: Reaching exactly 21 with your first two cards pays 2:1 instead of 1:1"
         ],
