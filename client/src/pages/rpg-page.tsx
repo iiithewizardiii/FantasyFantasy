@@ -105,8 +105,8 @@ export default function RpgPage() {
 
       {/* 9:16 Portrait Image Display */}
       <div className="flex justify-center">
-        <Card className="overflow-hidden" style={{ maxHeight: 'calc(100vh - 200px)', width: 'auto', maxWidth: '100%' }}>
-          <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(100vh - 200px)' }}>
+        <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+          <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
             {currentImage ? (
               <img
                 src={currentImage.imageData}
