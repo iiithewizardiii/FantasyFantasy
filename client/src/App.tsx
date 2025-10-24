@@ -28,6 +28,7 @@ import SettingsPage from "@/pages/settings";
 import ImagesPage from "@/pages/images";
 import UsersPage from "@/pages/users";
 import GamesPage from "@/pages/games";
+import RpgPage from "@/pages/rpg-page";
 import AiRpgPage from "@/pages/ai-rpg";
 import TavernGamesPage from "@/pages/tavern-games";
 import EmbersPage from "@/pages/embers";
@@ -131,6 +132,9 @@ function Router() {
           </Route>
           <Route path="/rules" component={RulesPage} />
           <Route path="/games" component={GamesPage} />
+          <Route path="/rpg-page">
+            {() => <ProtectedRoute component={RpgPage} />}
+          </Route>
           <Route path="/ai-rpg" component={AiRpgPage} />
           <Route path="/tavern-games/embers" component={EmbersPage} />
           <Route path="/tavern-games/chase" component={ChasePage} />
