@@ -27,6 +27,7 @@ import {
   insertFactionSchema,
   insertImageSchema,
   insertMapSettingsSchema,
+  insertRpgPageSettingsSchema,
   mapSettingsSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
@@ -2356,6 +2357,35 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
       console.error("Error updating map settings:", error);
       res.status(500).json({ message: "Failed to update map settings" });
+    }
+  });
+
+  // RPG Page Settings routes
+  
+  // Get current RPG page settings
+  app.get("/api/rpg-page-settings", async (_req: Request, res: Response) => {
+    try {
+      const settings = await storage.getRpgPageSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching RPG page settings:", error);
+      res.status(500).json({ message: "Failed to fetch RPG page settings" });
+    }
+  });
+
+  // Update RPG page settings (create or update) - Admin only
+  app.post("/api/rpg-page-settings", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertRpgPageSettingsSchema.parse(req.body);
+      const settings = await storage.updateRpgPageSettings(validatedData);
+      res.json(settings);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating RPG page settings:", error);
+      res.status(500).json({ message: "Failed to update RPG page settings" });
     }
   });
 
