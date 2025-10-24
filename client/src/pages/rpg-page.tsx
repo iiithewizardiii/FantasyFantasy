@@ -1,0 +1,204 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { useState } from "react";
+import { Edit2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { RpgPageSettings, Image } from "@shared/schema";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+
+export default function RpgPage() {
+  const { toast } = useToast();
+  const [isImageSelectorOpen, setIsImageSelectorOpen] = useState(false);
+  const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
+
+  // Fetch current user to check admin status
+  const { data: user } = useQuery({
+    queryKey: ["/api/user"],
+  });
+
+  // Fetch RPG page settings
+  const {
+    data: settings,
+    isLoading: settingsLoading,
+  } = useQuery<RpgPageSettings | null>({
+    queryKey: ["/api/rpg-page-settings"],
+  });
+
+  // Fetch all images
+  const {
+    data: images = [],
+  } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
+  });
+
+  // Find the current image
+  const currentImage = images.find(img => img.id === settings?.imageId);
+
+  // Update settings mutation
+  const updateSettingsMutation = useMutation({
+    mutationFn: async (imageId: number) => {
+      return await apiRequest("POST", "/api/rpg-page-settings", { imageId });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rpg-page-settings"] });
+      toast({
+        title: "Image updated",
+        description: "The RPG page image has been updated successfully.",
+      });
+      setIsImageSelectorOpen(false);
+    },
+    onError: (error) => {
+      console.error("Failed to update RPG page image:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update image. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleImageUpdate = () => {
+    if (selectedImageId !== null) {
+      updateSettingsMutation.mutate(selectedImageId);
+    }
+  };
+
+  const isAdmin = user?.role === 'admin';
+
+  if (settingsLoading) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center">Loading...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-4xl font-bold">RPG</h1>
+        {isAdmin && (
+          <Button
+            onClick={() => {
+              setSelectedImageId(settings?.imageId || null);
+              setIsImageSelectorOpen(true);
+            }}
+            variant="outline"
+            data-testid="button-edit-rpg-image"
+          >
+            <Edit2 className="h-4 w-4 mr-2" />
+            Change Image
+          </Button>
+        )}
+      </div>
+
+      {/* 9:16 Portrait Image Display */}
+      <div className="flex justify-center">
+        <Card className="overflow-hidden w-full max-w-2xl">
+          <div className="relative w-full" style={{ paddingBottom: '177.78%' }}>
+            {currentImage ? (
+              <img
+                src={currentImage.imageData}
+                alt={currentImage.name}
+                className="absolute top-0 left-0 w-full h-full object-cover"
+                data-testid="img-rpg-portrait"
+              />
+            ) : (
+              <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image">
+                  No image selected
+                </p>
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      {/* Image Selector Dialog (Admin Only) */}
+      <Dialog open={isImageSelectorOpen} onOpenChange={setIsImageSelectorOpen}>
+        <DialogContent data-testid="dialog-rpg-image-selector">
+          <DialogHeader>
+            <DialogTitle>Select RPG Page Image</DialogTitle>
+            <DialogDescription>
+              Choose an image from your library to display on the RPG page.
+              The image will be displayed in a 9:16 portrait format.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="image-select">Select Image</Label>
+              <Select
+                value={selectedImageId?.toString() || ""}
+                onValueChange={(value) => setSelectedImageId(parseInt(value))}
+              >
+                <SelectTrigger id="image-select" data-testid="select-image">
+                  <SelectValue placeholder="Choose an image..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {images.map((image) => (
+                    <SelectItem
+                      key={image.id}
+                      value={image.id.toString()}
+                      data-testid={`select-item-${image.id}`}
+                    >
+                      {image.name} ({image.category})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Preview of selected image */}
+            {selectedImageId && images.find(img => img.id === selectedImageId) && (
+              <div className="mt-4">
+                <Label>Preview</Label>
+                <div className="relative w-full max-w-xs mx-auto mt-2" style={{ paddingBottom: '177.78%' }}>
+                  <img
+                    src={images.find(img => img.id === selectedImageId)?.imageData}
+                    alt="Preview"
+                    className="absolute top-0 left-0 w-full h-full object-cover rounded-md"
+                    data-testid="img-preview"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 mt-4">
+              <Button
+                variant="outline"
+                onClick={() => setIsImageSelectorOpen(false)}
+                data-testid="button-cancel"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleImageUpdate}
+                disabled={selectedImageId === null || updateSettingsMutation.isPending}
+                data-testid="button-save-image"
+              >
+                {updateSettingsMutation.isPending ? "Saving..." : "Save"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
