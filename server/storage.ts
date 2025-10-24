@@ -15,6 +15,7 @@ import {
   factions, type Faction, type InsertFaction,
   images, type Image, type InsertImage,
   mapSettings, type MapSettings, type InsertMapSettings,
+  rpgPageSettings, type RpgPageSettings, type InsertRpgPageSettings,
   playerProgress, type PlayerProgress, type InsertPlayerProgress,
   tavernGameHistory, type TavernGameHistory, type InsertTavernGameHistory
 } from "@shared/schema";
@@ -141,6 +142,10 @@ export interface IStorage {
   // Map Settings methods
   getMapSettings(): Promise<MapSettings | null>;
   updateMapSettings(settings: InsertMapSettings): Promise<MapSettings>;
+  
+  // RPG Page Settings methods
+  getRpgPageSettings(): Promise<RpgPageSettings | null>;
+  updateRpgPageSettings(settings: InsertRpgPageSettings): Promise<RpgPageSettings>;
   
   // Player Progress methods
   getPlayerProgress(characterId: number): Promise<PlayerProgress | undefined>;
@@ -1335,6 +1340,37 @@ export class DatabaseStorage implements IStorage {
       // Create new settings
       const [created] = await db
         .insert(mapSettings)
+        .values(settingsData)
+        .returning();
+      return created;
+    }
+  }
+
+  // RPG Page Settings methods
+  async getRpgPageSettings(): Promise<RpgPageSettings | null> {
+    const [settings] = await db
+      .select()
+      .from(rpgPageSettings)
+      .limit(1);
+    return settings || null;
+  }
+
+  async updateRpgPageSettings(settingsData: InsertRpgPageSettings): Promise<RpgPageSettings> {
+    // Check if settings exist
+    const existing = await this.getRpgPageSettings();
+    
+    if (existing) {
+      // Update existing settings
+      const [updated] = await db
+        .update(rpgPageSettings)
+        .set(settingsData)
+        .where(eq(rpgPageSettings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      // Create new settings
+      const [created] = await db
+        .insert(rpgPageSettings)
         .values(settingsData)
         .returning();
       return created;

@@ -1003,6 +1003,25 @@ export type MapSettings = typeof mapSettings.$inferSelect;
 export type InsertMapSettings = z.infer<typeof insertMapSettingsSchema>;
 export type MapSettingsFormValues = z.infer<typeof mapSettingsSchema>;
 
+// RPG Page Settings table - stores the RPG page hero image
+export const rpgPageSettings = pgTable("rpg_page_settings", {
+  id: serial("id").primaryKey(),
+  imageId: integer("image_id").references(() => images.id),
+});
+
+export const insertRpgPageSettingsSchema = createInsertSchema(rpgPageSettings).omit({
+  id: true,
+});
+
+export const rpgPageSettingsSchema = z.object({
+  id: z.number().optional(),
+  imageId: z.number().nullable(),
+});
+
+export type RpgPageSettings = typeof rpgPageSettings.$inferSelect;
+export type InsertRpgPageSettings = z.infer<typeof insertRpgPageSettingsSchema>;
+export type RpgPageSettingsFormValues = z.infer<typeof rpgPageSettingsSchema>;
+
 // Tavern Game History table - tracks all game bets and outcomes
 export const tavernGameHistory = pgTable("tavern_game_history", {
   id: serial("id").primaryKey(),
