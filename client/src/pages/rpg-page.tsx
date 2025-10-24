@@ -105,17 +105,17 @@ export default function RpgPage() {
 
       {/* 9:16 Portrait Image Display */}
       <div className="flex justify-center">
-        <Card className="overflow-hidden w-full max-w-2xl">
-          <div className="relative w-full" style={{ paddingBottom: '177.78%' }}>
+        <Card className="overflow-hidden" style={{ maxHeight: 'calc(100vh - 200px)', width: 'auto', maxWidth: '100%' }}>
+          <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(100vh - 200px)' }}>
             {currentImage ? (
               <img
                 src={currentImage.imageData}
                 alt={currentImage.name}
-                className="absolute top-0 left-0 w-full h-full object-cover"
+                className="w-full h-full object-cover"
                 data-testid="img-rpg-portrait"
               />
             ) : (
-              <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+              <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
                 <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image">
                   No image selected
                 </p>
