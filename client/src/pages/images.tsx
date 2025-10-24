@@ -57,6 +57,10 @@ export default function ImagesPage() {
   const [replaceImageData, setReplaceImageData] = useState("");
   const replaceFileInputRef = useRef<HTMLInputElement>(null);
 
+  // Full view dialog state
+  const [isFullViewOpen, setIsFullViewOpen] = useState(false);
+  const [imageToView, setImageToView] = useState<Image | null>(null);
+
   // Query all images
   const {
     data: images = [],
@@ -277,6 +281,12 @@ export default function ImagesPage() {
     }
   };
 
+  // Handle full view click
+  const handleFullViewClick = (image: Image) => {
+    setImageToView(image);
+    setIsFullViewOpen(true);
+  };
+
   // Filter images based on search query and category
   const filteredImages = images.filter((image) => {
     // Category filter
@@ -472,6 +482,32 @@ export default function ImagesPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Full View Dialog */}
+      <Dialog open={isFullViewOpen} onOpenChange={setIsFullViewOpen}>
+        <DialogContent className="sm:max-w-[90vw] max-h-[90vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>{imageToView?.name}</DialogTitle>
+            {imageToView?.description && (
+              <DialogDescription>
+                {imageToView.description}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          <div className="pt-4">
+            {imageToView && (
+              <div className="flex justify-center">
+                <img
+                  src={imageToView.imageData}
+                  alt={imageToView.name}
+                  className="max-w-full h-auto rounded"
+                  data-testid="img-full-view"
+                />
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Card>
         <CardHeader>
           <CardTitle>Manage Images</CardTitle>
@@ -532,7 +568,11 @@ export default function ImagesPage() {
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {filteredImages.map((image) => (
                 <Card key={image.id} className="overflow-hidden" data-testid={`card-image-${image.id}`}>
-                  <div className="aspect-square relative bg-muted">
+                  <div 
+                    className="aspect-square relative bg-muted cursor-pointer hover:opacity-90 transition-opacity"
+                    onClick={() => handleFullViewClick(image)}
+                    title="Click to view full image"
+                  >
                     <img
                       src={image.imageData}
                       alt={image.name}
