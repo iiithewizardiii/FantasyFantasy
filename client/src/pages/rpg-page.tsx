@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Edit2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { RpgPageSettings, Image, AuthUser } from "@shared/schema";
+import { useAuth } from "@/lib/auth";
+import type { RpgPageSettings, Image } from "@shared/schema";
 import {
   Dialog,
   DialogContent,
@@ -24,13 +25,9 @@ import { Label } from "@/components/ui/label";
 
 export default function RpgPage() {
   const { toast } = useToast();
+  const { isAdmin } = useAuth();
   const [isImageSelectorOpen, setIsImageSelectorOpen] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
-
-  // Fetch current user to check admin status
-  const { data: user } = useQuery<AuthUser>({
-    queryKey: ["/api/user"],
-  });
 
   // Fetch RPG page settings
   const {
@@ -78,8 +75,6 @@ export default function RpgPage() {
       updateSettingsMutation.mutate(selectedImageId);
     }
   };
-
-  const isAdmin = user?.role === 'admin';
 
   if (settingsLoading) {
     return (
