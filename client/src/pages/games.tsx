@@ -31,14 +31,16 @@ export default function GamesPage() {
               Stronghold
             </Button>
             
-            <Button 
-              variant="outline" 
-              size="lg" 
-              className="h-24 text-lg font-medieval"
-              data-testid="button-rpg"
-            >
-              RPG
-            </Button>
+            <Link href="/rpg-page">
+              <Button 
+                variant="outline" 
+                size="lg" 
+                className="h-24 w-full text-lg font-medieval"
+                data-testid="button-rpg"
+              >
+                RPG
+              </Button>
+            </Link>
             
             <Link href="/ai-rpg">
               <Button 

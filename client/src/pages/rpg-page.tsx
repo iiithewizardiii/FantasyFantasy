@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Edit2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { RpgPageSettings, Image } from "@shared/schema";
+import type { RpgPageSettings, Image, AuthUser } from "@shared/schema";
 import {
   Dialog,
   DialogContent,
@@ -28,7 +28,7 @@ export default function RpgPage() {
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
 
   // Fetch current user to check admin status
-  const { data: user } = useQuery({
+  const { data: user } = useQuery<AuthUser>({
     queryKey: ["/api/user"],
   });
 
