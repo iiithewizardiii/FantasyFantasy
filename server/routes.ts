@@ -2137,7 +2137,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Gear generation route
   app.post("/api/gear/generate", async (req: Request, res: Response) => {
     try {
-      const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 35, legendPercent = 5 } = req.body;
+      const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 35, legendPercent = 5, radiantPercent = 0 } = req.body;
       
       // Validate percentages
       const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
@@ -2301,7 +2301,17 @@ Roleplay as this character. Stay in character, respond based on your personality
         generatedGear = randomLegend;
       }
 
-      res.json({ gear: generatedGear, affixCount });
+      // Check for Radiant upgrade (only for Legend items)
+      let isRadiant = false;
+      if (affixCount === 5 && radiantPercent > 0) {
+        const radiantRoll = Math.random() * 100;
+        if (radiantRoll < radiantPercent) {
+          isRadiant = true;
+          generatedGear = `Radiant ${generatedGear}`;
+        }
+      }
+
+      res.json({ gear: generatedGear, affixCount, isRadiant });
     } catch (error) {
       console.error("Error generating gear:", error);
       res.status(500).json({ 

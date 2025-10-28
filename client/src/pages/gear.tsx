@@ -9,12 +9,14 @@ import { useToast } from "@/hooks/use-toast";
 export default function Gear() {
   const [generatedGear, setGeneratedGear] = useState<string>("");
   const [affixCount, setAffixCount] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
+  const [isRadiant, setIsRadiant] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [oneAffixPercent, setOneAffixPercent] = useState(10);
   const [twoAffixPercent, setTwoAffixPercent] = useState(20);
   const [threeAffixPercent, setThreeAffixPercent] = useState(30);
   const [fourAffixPercent, setFourAffixPercent] = useState(35);
   const [legendPercent, setLegendPercent] = useState(5);
+  const [radiantPercent, setRadiantPercent] = useState(0);
   const { toast } = useToast();
 
   const totalPercent = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
@@ -22,6 +24,7 @@ export default function Gear() {
 
   const getGearColorClass = () => {
     if (!affixCount) return "text-primary";
+    if (isRadiant) return "text-red-600 dark:text-red-400";
     if (affixCount === 1) return "text-gray-400 dark:text-gray-500";
     if (affixCount === 2) return "text-green-600 dark:text-green-400";
     if (affixCount === 3) return "text-blue-600 dark:text-blue-400";
@@ -52,6 +55,7 @@ export default function Gear() {
           threeAffixPercent,
           fourAffixPercent,
           legendPercent,
+          radiantPercent,
         }),
       });
       if (!response.ok) {
@@ -60,6 +64,7 @@ export default function Gear() {
       const data = await response.json();
       setGeneratedGear(data.gear);
       setAffixCount(data.affixCount);
+      setIsRadiant(data.isRadiant || false);
     } catch (error) {
       console.error("Error generating gear:", error);
       toast({
@@ -97,7 +102,7 @@ export default function Gear() {
               </p>
             </div>
 
-            <div className="grid grid-cols-5 gap-4">
+            <div className="grid grid-cols-6 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="one-affix">1 Affix %</Label>
                 <Input
@@ -162,10 +167,29 @@ export default function Gear() {
                   data-testid="input-legend"
                 />
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="radiant">Radiant %</Label>
+                <Input
+                  id="radiant"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.0001"
+                  value={radiantPercent}
+                  onChange={(e) => setRadiantPercent(Number(e.target.value))}
+                  data-testid="input-radiant"
+                />
+              </div>
             </div>
 
-            <div className={`text-sm ${isValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-              Total: {totalPercent}% {isValidTotal ? '✓' : '(Must equal 100%)'}
+            <div className="space-y-1">
+              <div className={`text-sm ${isValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                Total: {totalPercent}% {isValidTotal ? '✓' : '(Must equal 100%)'}
+              </div>
+              <div className="text-sm text-muted-foreground">
+                Radiant %: {radiantPercent}% (Applied only to Legend items, doesn't count toward total)
+              </div>
             </div>
           </div>
 
