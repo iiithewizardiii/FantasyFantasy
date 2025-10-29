@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,11 +7,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Loader2, Settings, Save } from "lucide-react";
-import type { StrongholdConfig } from "@shared/schema";
+import { Loader2, Settings, Save, ImageIcon } from "lucide-react";
+import type { StrongholdConfig, Image } from "@shared/schema";
 
 const configFormSchema = z.object({
   xpPerMinute: z.coerce.number().min(1, "Must be at least 1"),
@@ -44,6 +47,8 @@ const configFormSchema = z.object({
       return false;
     }
   }, "Must be valid JSON object"),
+  defaultImageId: z.number().nullable().optional(),
+  attackImageId: z.number().nullable().optional(),
   strongholdDefaultImageUrl: z.string(),
   attackImageUrl: z.string(),
 });
@@ -52,9 +57,15 @@ type ConfigFormValues = z.infer<typeof configFormSchema>;
 
 export default function StrongholdConfigPage() {
   const { toast } = useToast();
+  const [imagePickerOpen, setImagePickerOpen] = useState(false);
+  const [pickingFor, setPickingFor] = useState<'default' | 'attack' | null>(null);
 
   const { data: config, isLoading } = useQuery<StrongholdConfig>({
     queryKey: ["/api/stronghold-config"],
+  });
+
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
   });
 
   const form = useForm<ConfigFormValues>({
@@ -94,6 +105,8 @@ export default function StrongholdConfigPage() {
         "upgrade_success": "{itemName} upgraded to Level {level}!",
         "power_distributed": "Power distributed: Magic {magic}, Military {military}, Monetary {monetary}"
       }, null, 2),
+      defaultImageId: null,
+      attackImageId: null,
       strongholdDefaultImageUrl: "",
       attackImageUrl: "",
     },
@@ -114,11 +127,33 @@ export default function StrongholdConfigPage() {
         itemCosts: JSON.stringify(config.itemCosts, null, 2),
         xpLevelThresholds: JSON.stringify(config.xpLevelThresholds, null, 2),
         eventFeedMessages: JSON.stringify(config.eventFeedMessages, null, 2),
+        defaultImageId: config.defaultImageId || null,
+        attackImageId: config.attackImageId || null,
         strongholdDefaultImageUrl: config.strongholdDefaultImageUrl || "",
         attackImageUrl: config.attackImageUrl || "",
       });
     }
   }
+
+  const handleImagePick = (imageFor: 'default' | 'attack') => {
+    setPickingFor(imageFor);
+    setImagePickerOpen(true);
+  };
+
+  const handleImageSelect = (imageId: number) => {
+    if (pickingFor === 'default') {
+      form.setValue('defaultImageId', imageId);
+    } else if (pickingFor === 'attack') {
+      form.setValue('attackImageId', imageId);
+    }
+    setImagePickerOpen(false);
+    setPickingFor(null);
+  };
+
+  const getSelectedImage = (imageId: number | null | undefined): Image | undefined => {
+    if (!imageId) return undefined;
+    return images.find(img => img.id === imageId);
+  };
 
   const updateConfigMutation = useMutation({
     mutationFn: async (values: ConfigFormValues) => {
@@ -133,6 +168,8 @@ export default function StrongholdConfigPage() {
         itemCosts: JSON.parse(values.itemCosts),
         xpLevelThresholds: JSON.parse(values.xpLevelThresholds),
         eventFeedMessages: JSON.parse(values.eventFeedMessages),
+        defaultImageId: values.defaultImageId || null,
+        attackImageId: values.attackImageId || null,
         strongholdDefaultImageUrl: values.strongholdDefaultImageUrl,
         attackImageUrl: values.attackImageUrl,
       });
@@ -328,43 +365,67 @@ export default function StrongholdConfigPage() {
               </div>
 
               <div className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="strongholdDefaultImageUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Stronghold Default Image URL</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="https://example.com/stronghold.jpg"
-                          data-testid="input-stronghold-image-url"
-                          {...field}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Stronghold Default Image</label>
+                  <div className="space-y-2">
+                    {getSelectedImage(form.watch('defaultImageId')) ? (
+                      <div className="border rounded p-2 bg-muted">
+                        <img
+                          src={getSelectedImage(form.watch('defaultImageId'))?.imageData}
+                          alt="Default Stronghold"
+                          className="max-h-40 w-full object-contain rounded"
+                          data-testid="img-preview-default"
                         />
-                      </FormControl>
-                      <FormDescription>URL for the default stronghold image</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <p className="text-sm text-center mt-2 font-medium">
+                          {getSelectedImage(form.watch('defaultImageId'))?.name}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No image selected</p>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleImagePick('default')}
+                      data-testid="button-pick-default-image"
+                    >
+                      <ImageIcon className="mr-2 h-4 w-4" />
+                      Choose from Images Manager
+                    </Button>
+                  </div>
+                  <p className="text-sm text-muted-foreground">Select an image from the Images Manager for the default stronghold view</p>
+                </div>
 
-                <FormField
-                  control={form.control}
-                  name="attackImageUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Attack Image URL</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="https://example.com/attack.jpg"
-                          data-testid="input-attack-image-url"
-                          {...field}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Attack Phase Image</label>
+                  <div className="space-y-2">
+                    {getSelectedImage(form.watch('attackImageId')) ? (
+                      <div className="border rounded p-2 bg-muted">
+                        <img
+                          src={getSelectedImage(form.watch('attackImageId'))?.imageData}
+                          alt="Attack Phase"
+                          className="max-h-40 w-full object-contain rounded"
+                          data-testid="img-preview-attack"
                         />
-                      </FormControl>
-                      <FormDescription>URL for the attack phase image</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <p className="text-sm text-center mt-2 font-medium">
+                          {getSelectedImage(form.watch('attackImageId'))?.name}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">No image selected</p>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => handleImagePick('attack')}
+                      data-testid="button-pick-attack-image"
+                    >
+                      <ImageIcon className="mr-2 h-4 w-4" />
+                      Choose from Images Manager
+                    </Button>
+                  </div>
+                  <p className="text-sm text-muted-foreground">Select an image from the Images Manager for the attack phase view</p>
+                </div>
               </div>
 
               <div className="space-y-4">
@@ -458,6 +519,62 @@ export default function StrongholdConfigPage() {
           </Form>
         </CardContent>
       </Card>
+
+      {/* Image Picker Dialog */}
+      <Dialog open={imagePickerOpen} onOpenChange={setImagePickerOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle>Choose Image</DialogTitle>
+            <DialogDescription>
+              Select an image from the Images Manager for the {pickingFor === 'default' ? 'default stronghold view' : 'attack phase view'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="overflow-y-auto max-h-[60vh]">
+            {images.length === 0 ? (
+              <div className="text-center py-10">
+                <p className="text-muted-foreground">No images available. Please upload images in the Images Manager first.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4">
+                {images.map((image) => (
+                  <Card
+                    key={image.id}
+                    className={`overflow-hidden cursor-pointer transition-all hover:ring-2 hover:ring-primary ${
+                      form.watch(pickingFor === 'default' ? 'defaultImageId' : 'attackImageId') === image.id
+                        ? 'ring-2 ring-primary'
+                        : ''
+                    }`}
+                    onClick={() => handleImageSelect(image.id)}
+                    data-testid={`card-select-image-${image.id}`}
+                  >
+                    <div className="aspect-square relative bg-muted">
+                      <img
+                        src={image.imageData}
+                        alt={image.name}
+                        className="w-full h-full object-contain"
+                        data-testid={`img-select-image-${image.id}`}
+                      />
+                    </div>
+                    <CardContent className="p-3">
+                      <div>
+                        <h3 className="font-medium truncate text-sm">{image.name}</h3>
+                        {image.description && (
+                          <p className="text-xs text-muted-foreground line-clamp-2">
+                            {image.description}
+                          </p>
+                        )}
+                        <Badge variant="secondary" className="mt-2 text-xs">
+                          {image.category}
+                        </Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
