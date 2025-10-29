@@ -2762,13 +2762,32 @@ Roleplay as this character. Stay in character, respond based on your personality
             "9": 1800,
             "10": 2250
           },
+          defaultImageId: null,
+          attackImageId: null,
           strongholdDefaultImageUrl: "",
           attackImageUrl: "",
           eventFeedMessages: {}
         });
       }
       
-      res.json(config);
+      // Fetch image data if image IDs are set
+      let defaultImage = null;
+      let attackImage = null;
+      
+      if (config.defaultImageId) {
+        defaultImage = await storage.getImage(config.defaultImageId);
+      }
+      
+      if (config.attackImageId) {
+        attackImage = await storage.getImage(config.attackImageId);
+      }
+      
+      // Return config with image data included
+      res.json({
+        ...config,
+        defaultImage,
+        attackImage,
+      });
     } catch (error) {
       console.error("Error fetching stronghold config:", error);
       res.status(500).json({ message: "Failed to fetch stronghold config" });
