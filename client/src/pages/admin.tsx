@@ -10,7 +10,8 @@ import {
   ArrowLeft,
   MapPinned,
   Coins,
-  BarChart3
+  BarChart3,
+  Castle
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -37,6 +38,7 @@ import { AdminDialogues } from "@/pages/admin/dialogues";
 import { AdminAchievements } from "@/pages/admin/achievements";
 import { AdminMapSettings } from "@/pages/admin/map-settings";
 import { AdminTavernAnalytics } from "@/pages/admin/tavern-analytics";
+import StrongholdConfigPage from "@/pages/stronghold-config";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -101,6 +103,22 @@ function AdminSidebar() {
                   <Link href="/admin/tavern-analytics" data-testid="nav-tavern-analytics">
                     <BarChart3 className="h-4 w-4" />
                     <span>Analytics</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-lg font-medieval">Stronghold</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/stronghold-config'}>
+                  <Link href="/admin/stronghold-config" data-testid="nav-stronghold-config">
+                    <Castle className="h-4 w-4" />
+                    <span>Configuration</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -216,6 +234,7 @@ export default function AdminPage() {
             <Route path="/admin/achievements" component={AdminAchievements} />
             <Route path="/admin/map-settings" component={AdminMapSettings} />
             <Route path="/admin/tavern-analytics" component={AdminTavernAnalytics} />
+            <Route path="/admin/stronghold-config" component={StrongholdConfigPage} />
           </Switch>
         </main>
       </div>

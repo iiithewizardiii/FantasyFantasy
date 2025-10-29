@@ -33,6 +33,8 @@ import AiRpgPage from "@/pages/ai-rpg";
 import TavernGamesPage from "@/pages/tavern-games";
 import EmbersPage from "@/pages/embers";
 import ChasePage from "@/pages/chase";
+import StrongholdPage from "@/pages/stronghold";
+import StrongholdConfigPage from "@/pages/stronghold-config";
 import AdminPage from "@/pages/admin";
 import LoginPage from "@/pages/login";
 import SignupPage from "@/pages/signup";
@@ -139,6 +141,12 @@ function Router() {
           <Route path="/tavern-games/embers" component={EmbersPage} />
           <Route path="/tavern-games/chase" component={ChasePage} />
           <Route path="/tavern-games" component={TavernGamesPage} />
+          <Route path="/stronghold">
+            {() => <ProtectedRoute component={StrongholdPage} />}
+          </Route>
+          <Route path="/stronghold-config">
+            {() => <ProtectedRoute component={StrongholdConfigPage} requireAdmin />}
+          </Route>
           <Route path="/settings" component={SettingsPage} />
           <Route path="/images">
             {() => <ProtectedRoute component={ImagesPage} requireAdmin />}

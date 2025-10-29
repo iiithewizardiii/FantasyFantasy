@@ -22,14 +22,16 @@ export default function GamesPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Button 
-              variant="outline" 
-              size="lg" 
-              className="h-24 text-lg font-medieval"
-              data-testid="button-stronghold"
-            >
-              Stronghold
-            </Button>
+            <Link href="/stronghold">
+              <Button 
+                variant="outline" 
+                size="lg" 
+                className="h-24 w-full text-lg font-medieval"
+                data-testid="button-stronghold"
+              >
+                Stronghold
+              </Button>
+            </Link>
             
             <Link href="/rpg-page">
               <Button 

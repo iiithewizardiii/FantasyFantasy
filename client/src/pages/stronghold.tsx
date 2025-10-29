@@ -1,0 +1,567 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { AspectRatio } from "@/components/ui/aspect-ratio";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/lib/auth";
+import { Loader2, Castle, Coins, Wand2, Shield, Landmark, TrendingUp } from "lucide-react";
+import type { Stronghold, StrongholdConfig, AuthUser } from "@shared/schema";
+
+interface StrongholdState {
+  stronghold: Stronghold;
+  config: StrongholdConfig;
+  gamePhase: "Build" | "Attack";
+  timeSinceLastUpdate: number;
+}
+
+const ITEM_CATEGORIES = {
+  monetary: { name: "Monetary", items: ["mint", "granary"], icon: Coins, color: "text-yellow-500" },
+  military: { name: "Military", items: ["barracks", "armory"], icon: Shield, color: "text-red-500" },
+  magic: { name: "Magic", items: ["spells", "walls"], icon: Wand2, color: "text-purple-500" },
+};
+
+export default function StrongholdPage() {
+  const { toast } = useToast();
+  const { isAdmin } = useAuth();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [buyModalOpen, setBuyModalOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<keyof typeof ITEM_CATEGORIES | null>(null);
+  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<string | null>(null);
+  const [powerDialogOpen, setPowerDialogOpen] = useState(false);
+  const [powerValues, setPowerValues] = useState({ magic: 1, military: 1, monetary: 1 });
+
+  const { data: currentUser } = useQuery<AuthUser>({
+    queryKey: ["/api/auth/session"],
+  });
+
+  const { data: state, isLoading, isError } = useQuery<StrongholdState>({
+    queryKey: ["/api/stronghold/state", refreshKey],
+  });
+
+  // Auto-refresh every 10 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setRefreshKey((prev) => prev + 1);
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Update power values when stronghold loads
+  useEffect(() => {
+    if (state?.stronghold) {
+      setPowerValues({
+        magic: state.stronghold.powerMagic,
+        military: state.stronghold.powerMilitary,
+        monetary: state.stronghold.powerMonetary,
+      });
+    }
+  }, [state?.stronghold]);
+
+  const distributePowerMutation = useMutation({
+    mutationFn: async (values: { magic: number; military: number; monetary: number }) => {
+      return await apiRequest("POST", "/api/stronghold/distribute-power", {
+        powerMagic: values.magic,
+        powerMilitary: values.military,
+        powerMonetary: values.monetary,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
+      toast({
+        title: "Power Distributed",
+        description: "Your power distribution has been updated.",
+      });
+      setPowerDialogOpen(false);
+      setRefreshKey((prev) => prev + 1);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to distribute power",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const purchaseItemMutation = useMutation({
+    mutationFn: async (itemName: string) => {
+      return await apiRequest("POST", "/api/stronghold/purchase-item", { itemName });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
+      toast({
+        title: "Item Purchased",
+        description: "Your new item has been added to your stronghold.",
+      });
+      setBuyModalOpen(false);
+      setRefreshKey((prev) => prev + 1);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to purchase item",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const upgradeItemMutation = useMutation({
+    mutationFn: async (itemName: string) => {
+      return await apiRequest("POST", "/api/stronghold/upgrade-item", { itemName });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
+      toast({
+        title: "Item Upgraded",
+        description: "Your item has been upgraded successfully.",
+      });
+      setUpgradeDialogOpen(false);
+      setSelectedItem(null);
+      setRefreshKey((prev) => prev + 1);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to upgrade item",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleBuyClick = (category: keyof typeof ITEM_CATEGORIES) => {
+    setSelectedCategory(category);
+    setBuyModalOpen(true);
+  };
+
+  const handleItemClick = (itemName: string) => {
+    setSelectedItem(itemName);
+    setUpgradeDialogOpen(true);
+  };
+
+  const handlePurchase = (itemName: string) => {
+    purchaseItemMutation.mutate(itemName);
+  };
+
+  const handleUpgrade = () => {
+    if (selectedItem) {
+      upgradeItemMutation.mutate(selectedItem);
+    }
+  };
+
+  const handlePowerDistribute = () => {
+    const total = powerValues.magic + powerValues.military + powerValues.monetary;
+    if (!state?.stronghold) return;
+
+    if (total !== state.stronghold.powerTotal) {
+      toast({
+        title: "Invalid Distribution",
+        description: `Total must equal ${state.stronghold.powerTotal}, got ${total}`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    distributePowerMutation.mutate(powerValues);
+  };
+
+  const getResourceForCategory = (category: keyof typeof ITEM_CATEGORIES): string => {
+    if (!state?.stronghold) return "0";
+    const key = `resources${category.charAt(0).toUpperCase() + category.slice(1)}` as keyof Stronghold;
+    return state.stronghold[key] as string;
+  };
+
+  const getItemsForCategory = (category: keyof typeof ITEM_CATEGORIES) => {
+    const categoryData = ITEM_CATEGORIES[category];
+    return categoryData.items.map((itemName) => {
+      const items = state?.stronghold.items as Record<string, { count: number; level: number }> || {};
+      const item = items[itemName];
+      return {
+        name: itemName,
+        count: item?.count || 0,
+        level: item?.level || 0,
+      };
+    });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (isError || !state) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-destructive">Error</h1>
+          <p className="text-muted-foreground mt-2">Failed to load stronghold data</p>
+        </div>
+      </div>
+    );
+  }
+
+  const { stronghold, config, gamePhase } = state;
+
+  return (
+    <div className="container mx-auto py-6 max-w-6xl space-y-6">
+      {/* Header */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Castle className="h-8 w-8 text-primary" />
+              <div>
+                <CardTitle className="text-2xl font-medieval" data-testid="text-stronghold-title">
+                  {currentUser?.username}'s Stronghold
+                </CardTitle>
+                <div className="flex gap-4 mt-1">
+                  <Badge variant="outline" data-testid="text-stronghold-level">
+                    Level {stronghold.level}
+                  </Badge>
+                  <Badge variant="outline" data-testid="text-stronghold-power">
+                    Power: {stronghold.powerTotal}
+                  </Badge>
+                  <Badge variant="outline" className="flex items-center gap-1" data-testid="text-stronghold-element">
+                    <Wand2 className="h-3 w-3" />
+                    Element: {stronghold.currencyElement}
+                  </Badge>
+                </div>
+              </div>
+            </div>
+            <Button onClick={() => setPowerDialogOpen(true)} data-testid="button-distribute-power">
+              <TrendingUp className="mr-2 h-4 w-4" />
+              Distribute Power
+            </Button>
+          </div>
+        </CardHeader>
+      </Card>
+
+      {/* Main Image with Phase Overlay */}
+      <Card>
+        <CardContent className="p-0">
+          <div className="relative">
+            <AspectRatio ratio={16 / 9}>
+              {config.strongholdDefaultImageUrl ? (
+                <img
+                  src={gamePhase === "Attack" && config.attackImageUrl ? config.attackImageUrl : config.strongholdDefaultImageUrl}
+                  alt="Stronghold"
+                  className="rounded-md object-cover w-full h-full"
+                  data-testid="img-stronghold"
+                />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-primary/20 to-secondary/20 rounded-md flex items-center justify-center">
+                  <Castle className="h-24 w-24 text-primary/40" />
+                </div>
+              )}
+            </AspectRatio>
+            <Badge
+              className="absolute top-4 left-4 text-lg px-4 py-2"
+              variant={gamePhase === "Attack" ? "destructive" : "default"}
+              data-testid="text-game-phase"
+            >
+              {gamePhase} Phase
+            </Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Item Columns */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Monetary Column (Left) */}
+        <Card data-testid="card-monetary">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Coins className="h-5 w-5 text-yellow-500" />
+              Monetary
+            </CardTitle>
+            <CardDescription>
+              Resources: {parseFloat(getResourceForCategory("monetary")).toFixed(2)}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {getItemsForCategory("monetary").map((item) => (
+              <div
+                key={item.name}
+                className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent cursor-pointer transition"
+                onClick={() => handleItemClick(item.name)}
+                data-testid={`item-${item.name}`}
+              >
+                <div>
+                  <p className="font-medium capitalize">{item.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Count: {item.count} | Level: {item.level}
+                  </p>
+                </div>
+              </div>
+            ))}
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => handleBuyClick("monetary")}
+              data-testid="button-buy-monetary"
+            >
+              Buy Monetary Items
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Military Column (Right) */}
+        <Card data-testid="card-military">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-red-500" />
+              Military
+            </CardTitle>
+            <CardDescription>
+              Resources: {parseFloat(getResourceForCategory("military")).toFixed(2)}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {getItemsForCategory("military").map((item) => (
+              <div
+                key={item.name}
+                className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent cursor-pointer transition"
+                onClick={() => handleItemClick(item.name)}
+                data-testid={`item-${item.name}`}
+              >
+                <div>
+                  <p className="font-medium capitalize">{item.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Count: {item.count} | Level: {item.level}
+                  </p>
+                </div>
+              </div>
+            ))}
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => handleBuyClick("military")}
+              data-testid="button-buy-military"
+            >
+              Buy Military Items
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Magic Column (Below) */}
+      <Card data-testid="card-magic">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Wand2 className="h-5 w-5 text-purple-500" />
+            Magic
+          </CardTitle>
+          <CardDescription>
+            Resources: {parseFloat(getResourceForCategory("magic")).toFixed(2)}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+            {getItemsForCategory("magic").map((item) => (
+              <div
+                key={item.name}
+                className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent cursor-pointer transition"
+                onClick={() => handleItemClick(item.name)}
+                data-testid={`item-${item.name}`}
+              >
+                <div>
+                  <p className="font-medium capitalize">{item.name}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Count: {item.count} | Level: {item.level}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <Button
+            className="w-full"
+            variant="outline"
+            onClick={() => handleBuyClick("magic")}
+            data-testid="button-buy-magic"
+          >
+            Buy Magic Items
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Event Feed */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Event Feed</CardTitle>
+          <CardDescription>Recent stronghold events</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ScrollArea className="h-[200px]" data-testid="scroll-event-feed">
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">Welcome to your Stronghold!</p>
+              <p className="text-sm text-muted-foreground">
+                Current Phase: {gamePhase} - Level: {stronghold.level} - XP: {stronghold.xp}
+              </p>
+              <Separator className="my-2" />
+              <p className="text-xs text-muted-foreground">Event feed will populate as you play...</p>
+            </div>
+          </ScrollArea>
+        </CardContent>
+      </Card>
+
+      {/* Admin Debug Section */}
+      {isAdmin && (
+        <Card className="border-dashed">
+          <CardHeader>
+            <CardTitle className="text-sm">Admin Debug Info</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-xs font-mono space-y-1">
+              <p>Last Updated: {new Date(stronghold.lastUpdated * 1000).toLocaleString()}</p>
+              <p>XP: {stronghold.xp}</p>
+              <p>Power Distribution: Magic {stronghold.powerMagic} | Military {stronghold.powerMilitary} | Monetary {stronghold.powerMonetary}</p>
+              <p>Items: {JSON.stringify(stronghold.items)}</p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Buy Items Modal */}
+      <Dialog open={buyModalOpen} onOpenChange={setBuyModalOpen}>
+        <DialogContent data-testid="dialog-buy-items">
+          <DialogHeader>
+            <DialogTitle>
+              Buy {selectedCategory && ITEM_CATEGORIES[selectedCategory].name} Items
+            </DialogTitle>
+            <DialogDescription>
+              Select an item to purchase with your resources
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            {selectedCategory &&
+              ITEM_CATEGORIES[selectedCategory].items.map((itemName) => {
+                const itemCosts = config.itemCosts as Record<string, number> || {};
+                const cost = itemCosts[itemName] || 0;
+                return (
+                  <div
+                    key={itemName}
+                    className="flex items-center justify-between p-3 border rounded-lg"
+                  >
+                    <div>
+                      <p className="font-medium capitalize">{itemName}</p>
+                      <p className="text-sm text-muted-foreground">Cost: {cost} resources</p>
+                    </div>
+                    <Button
+                      onClick={() => handlePurchase(itemName)}
+                      disabled={purchaseItemMutation.isPending}
+                      data-testid={`button-purchase-${itemName}`}
+                    >
+                      {purchaseItemMutation.isPending ? "Buying..." : "Buy"}
+                    </Button>
+                  </div>
+                );
+              })}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upgrade Item Dialog */}
+      <AlertDialog open={upgradeDialogOpen} onOpenChange={setUpgradeDialogOpen}>
+        <AlertDialogContent data-testid="dialog-upgrade-item">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Upgrade {selectedItem}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will upgrade your {selectedItem} to the next level using Element currency.
+              Current Element: {stronghold.currencyElement}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-upgrade">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleUpgrade}
+              disabled={upgradeItemMutation.isPending}
+              data-testid="button-confirm-upgrade"
+            >
+              {upgradeItemMutation.isPending ? "Upgrading..." : "Upgrade"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Power Distribution Dialog */}
+      <Dialog open={powerDialogOpen} onOpenChange={setPowerDialogOpen}>
+        <DialogContent data-testid="dialog-distribute-power">
+          <DialogHeader>
+            <DialogTitle>Distribute Power</DialogTitle>
+            <DialogDescription>
+              Allocate your {stronghold.powerTotal} power points across the three categories
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Magic Power ({powerValues.magic})
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={powerValues.magic}
+                onChange={(e) =>
+                  setPowerValues({ ...powerValues, magic: parseInt(e.target.value) || 0 })
+                }
+                data-testid="input-power-magic"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Military Power ({powerValues.military})
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={powerValues.military}
+                onChange={(e) =>
+                  setPowerValues({ ...powerValues, military: parseInt(e.target.value) || 0 })
+                }
+                data-testid="input-power-military"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">
+                Monetary Power ({powerValues.monetary})
+              </label>
+              <Input
+                type="number"
+                min={0}
+                value={powerValues.monetary}
+                onChange={(e) =>
+                  setPowerValues({ ...powerValues, monetary: parseInt(e.target.value) || 0 })
+                }
+                data-testid="input-power-monetary"
+              />
+            </div>
+            <div className="flex items-center justify-between pt-2">
+              <p className="text-sm text-muted-foreground">
+                Total: {powerValues.magic + powerValues.military + powerValues.monetary} / {stronghold.powerTotal}
+              </p>
+              <Button
+                onClick={handlePowerDistribute}
+                disabled={distributePowerMutation.isPending}
+                data-testid="button-save-power"
+              >
+                {distributePowerMutation.isPending ? "Saving..." : "Save"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
