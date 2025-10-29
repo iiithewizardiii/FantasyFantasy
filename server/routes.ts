@@ -28,7 +28,9 @@ import {
   insertImageSchema,
   insertMapSettingsSchema,
   insertRpgPageSettingsSchema,
-  mapSettingsSchema
+  mapSettingsSchema,
+  type Stronghold,
+  type StrongholdConfig
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -2396,6 +2398,295 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
       console.error("Error updating RPG page settings:", error);
       res.status(500).json({ message: "Failed to update RPG page settings" });
+    }
+  });
+
+  // ========== STRONGHOLD ROUTES ==========
+
+  // Middleware to ensure stronghold exists for user
+  async function ensureStronghold(req: Request, res: Response, next: NextFunction) {
+    try {
+      const user = req.user as AuthUser;
+      await storage.ensureStronghold(user.id);
+      next();
+    } catch (error) {
+      console.error("Error ensuring stronghold:", error);
+      res.status(500).json({ message: "Failed to initialize stronghold" });
+    }
+  }
+
+  // GET /api/stronghold/state - Fetch user's stronghold + game phase
+  app.get("/api/stronghold/state", requireAuth, ensureStronghold, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const stronghold = await storage.getStronghold(user.id);
+      const config = await storage.getStrongholdConfig();
+
+      if (!stronghold) {
+        return res.status(404).json({ message: "Stronghold not found" });
+      }
+
+      if (!config) {
+        return res.status(500).json({ message: "Stronghold config not initialized" });
+      }
+
+      // Calculate game phase based on time intervals
+      const now = Math.floor(Date.now() / 1000);
+      const timeSinceLastUpdate = now - stronghold.lastUpdated;
+      const attackIntervalSeconds = config.attackIntervalMinutes * 60;
+      
+      // Determine if we're in attack phase
+      const minutesSinceUpdate = Math.floor(timeSinceLastUpdate / 60);
+      const isAttackPhase = minutesSinceUpdate > 0 && minutesSinceUpdate % config.attackIntervalMinutes === 0;
+
+      res.json({
+        stronghold,
+        config,
+        gamePhase: isAttackPhase ? 'Attack' : 'Build',
+        timeSinceLastUpdate
+      });
+    } catch (error) {
+      console.error("Error fetching stronghold state:", error);
+      res.status(500).json({ message: "Failed to fetch stronghold state" });
+    }
+  });
+
+  // POST /api/stronghold/distribute-power - Validate and update power distribution
+  app.post("/api/stronghold/distribute-power", requireAuth, ensureStronghold, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { powerMagic, powerMilitary, powerMonetary } = req.body;
+
+      // Validate that all values are numbers
+      if (typeof powerMagic !== 'number' || typeof powerMilitary !== 'number' || typeof powerMonetary !== 'number') {
+        return res.status(400).json({ message: "All power values must be numbers" });
+      }
+
+      // Get current stronghold
+      const stronghold = await storage.getStronghold(user.id);
+      if (!stronghold) {
+        return res.status(404).json({ message: "Stronghold not found" });
+      }
+
+      // Validate that sum equals powerTotal
+      const sum = powerMagic + powerMilitary + powerMonetary;
+      if (sum !== stronghold.powerTotal) {
+        return res.status(400).json({ 
+          message: `Power distribution must sum to ${stronghold.powerTotal}, got ${sum}` 
+        });
+      }
+
+      // Validate that all values are non-negative
+      if (powerMagic < 0 || powerMilitary < 0 || powerMonetary < 0) {
+        return res.status(400).json({ message: "Power values must be non-negative" });
+      }
+
+      // Update the stronghold
+      const updatedStronghold = await storage.updateStronghold(user.id, {
+        powerMagic,
+        powerMilitary,
+        powerMonetary
+      });
+
+      res.json(updatedStronghold);
+    } catch (error) {
+      console.error("Error distributing power:", error);
+      res.status(500).json({ message: "Failed to distribute power" });
+    }
+  });
+
+  // POST /api/stronghold/purchase-item - Validate resources, deduct cost, increment item count
+  app.post("/api/stronghold/purchase-item", requireAuth, ensureStronghold, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { itemName, resourceType } = req.body;
+
+      if (!itemName || !resourceType) {
+        return res.status(400).json({ message: "Item name and resource type are required" });
+      }
+
+      // Validate resource type
+      if (!['magic', 'military', 'monetary'].includes(resourceType)) {
+        return res.status(400).json({ message: "Invalid resource type" });
+      }
+
+      // Get stronghold and config
+      const stronghold = await storage.getStronghold(user.id);
+      const config = await storage.getStrongholdConfig();
+
+      if (!stronghold || !config) {
+        return res.status(500).json({ message: "Stronghold or config not found" });
+      }
+
+      // Get item cost from config
+      const itemCosts = config.itemCosts as Record<string, number>;
+      const cost = itemCosts[itemName];
+
+      if (cost === undefined) {
+        return res.status(400).json({ message: "Invalid item name" });
+      }
+
+      // Check if user has enough resources
+      const resourceField = `resources${resourceType.charAt(0).toUpperCase() + resourceType.slice(1)}` as keyof Stronghold;
+      const currentResources = parseFloat(String(stronghold[resourceField]));
+
+      if (currentResources < cost) {
+        return res.status(400).json({ 
+          message: `Insufficient ${resourceType} resources. Need ${cost}, have ${currentResources}` 
+        });
+      }
+
+      // Update items (increment count or create entry)
+      const items = stronghold.items as Record<string, any>;
+      const currentItem = items[itemName] || { count: 0, level: 1 };
+      const updatedItems = {
+        ...items,
+        [itemName]: {
+          ...currentItem,
+          count: currentItem.count + 1
+        }
+      };
+
+      // Deduct resources, increment powerTotal, update items
+      const newResources = currentResources - cost;
+      const updates: any = {
+        items: updatedItems,
+        powerTotal: stronghold.powerTotal + 1
+      };
+      updates[resourceField] = newResources.toFixed(2);
+
+      const updatedStronghold = await storage.updateStronghold(user.id, updates);
+      res.json(updatedStronghold);
+    } catch (error) {
+      console.error("Error purchasing item:", error);
+      res.status(500).json({ message: "Failed to purchase item" });
+    }
+  });
+
+  // POST /api/stronghold/upgrade-item - Validate Element currency, deduct cost, increment item level
+  app.post("/api/stronghold/upgrade-item", requireAuth, ensureStronghold, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { itemName } = req.body;
+
+      if (!itemName) {
+        return res.status(400).json({ message: "Item name is required" });
+      }
+
+      // Get stronghold
+      const stronghold = await storage.getStronghold(user.id);
+      if (!stronghold) {
+        return res.status(404).json({ message: "Stronghold not found" });
+      }
+
+      // Check if item exists
+      const items = stronghold.items as Record<string, any>;
+      const item = items[itemName];
+
+      if (!item || item.count === 0) {
+        return res.status(400).json({ message: "Item not owned" });
+      }
+
+      // Calculate upgrade cost (1 Element * item.level)
+      const upgradeCost = item.level;
+
+      // Check if user has enough Element currency
+      if (stronghold.currencyElement < upgradeCost) {
+        return res.status(400).json({ 
+          message: `Insufficient Element currency. Need ${upgradeCost}, have ${stronghold.currencyElement}` 
+        });
+      }
+
+      // Increment item level and deduct Element
+      const updatedItems = {
+        ...items,
+        [itemName]: {
+          ...item,
+          level: item.level + 1
+        }
+      };
+
+      const updatedStronghold = await storage.updateStronghold(user.id, {
+        items: updatedItems,
+        currencyElement: stronghold.currencyElement - upgradeCost
+      });
+
+      res.json(updatedStronghold);
+    } catch (error) {
+      console.error("Error upgrading item:", error);
+      res.status(500).json({ message: "Failed to upgrade item" });
+    }
+  });
+
+  // GET /api/stronghold-config - Fetch config (admin only)
+  app.get("/api/stronghold-config", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const config = await storage.getStrongholdConfig();
+      
+      if (!config) {
+        // Return default config if none exists
+        return res.json({
+          xpPerMinute: 1,
+          resourcePerPowerPerMinute: "1",
+          attackIntervalMinutes: 60,
+          elementPerLevelIntervalMinutes: 10,
+          attackerBasePower: 1,
+          attackerBaseHp: 100,
+          victoryXpAward: 50,
+          itemCosts: {
+            "spells": 10,
+            "walls": 10,
+            "barracks": 10,
+            "granary": 10,
+            "armory": 10,
+            "mint": 10
+          },
+          xpLevelThresholds: {
+            "2": 50,
+            "3": 150,
+            "4": 300,
+            "5": 500,
+            "6": 750,
+            "7": 1050,
+            "8": 1400,
+            "9": 1800,
+            "10": 2250
+          },
+          strongholdDefaultImageUrl: "",
+          attackImageUrl: "",
+          eventFeedMessages: {}
+        });
+      }
+      
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching stronghold config:", error);
+      res.status(500).json({ message: "Failed to fetch stronghold config" });
+    }
+  });
+
+  // POST /api/stronghold-config - Update config (admin only)
+  app.post("/api/stronghold-config", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const updates = req.body;
+      
+      // Validate that numeric fields are numbers if provided
+      const numericFields = [
+        'xpPerMinute', 'attackIntervalMinutes', 'elementPerLevelIntervalMinutes',
+        'attackerBasePower', 'attackerBaseHp', 'victoryXpAward'
+      ];
+      
+      for (const field of numericFields) {
+        if (updates[field] !== undefined && typeof updates[field] !== 'number') {
+          return res.status(400).json({ message: `${field} must be a number` });
+        }
+      }
+      
+      const config = await storage.updateStrongholdConfig(updates);
+      res.json(config);
+    } catch (error) {
+      console.error("Error updating stronghold config:", error);
+      res.status(500).json({ message: "Failed to update stronghold config" });
     }
   });
 

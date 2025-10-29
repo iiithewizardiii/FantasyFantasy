@@ -1,0 +1,59 @@
+Build a new game feature called 'The Stronghold' within the existing Fantasy Fantasy application. Use the existing Admin CMS for game configuration.
+Your task is to implement the entire Stronghold feature, including the backend logic, database schema, CMS integration, and frontend UI, following the detailed specifications below.
+Part 1: Backend - Database & CMS Integration
+Create the strongholds Table: In the existing PostgreSQL database, create a new table named strongholds. This table will store the state of each player's personal stronghold. It must have the following columns:
+id (Primary Key)
+user_id (Foreign Key linking to the users table, UNIQUE)
+level (Integer, default 1)
+xp (Integer, default 0)
+power_total (Integer, default 3)
+power_magic (Integer, default 1)
+power_military (Integer, default 1)
+power_monetary (Integer, default 1)
+resources_magic (Float, default 0)
+resources_military (Float, default 0)
+resources_monetary (Float, default 0)
+currency_element (Integer, default 10)
+items (JSONB, default '{}')
+last_updated (Timestamp)
+Integrate with the Admin CMS: Create a new section in the existing Admin CMS called "Stronghold Configuration." This section must allow an admin to view and edit all global game variables. Create a new table stronghold_config to store these key-value pairs. The CMS must provide a user-friendly interface to modify:
+Timers & Rates: xp_per_minute (default 1), resource_per_power_per_minute (default 1), attack_interval_minutes (default 60), element_per_level_interval_minutes (default 10).
+Battle Math: attacker_base_power (default 1), attacker_base_hp (default 100), victory_xp_award (default 50).
+Economy: A JSON object for item_costs (e.g., {"spells": 10, "walls": 10,...}).
+Progression: A JSON object for xp_level_thresholds (e.g., {"2": 50, "3": 150,...}).
+Images: Fields for stronghold_default_image_url and attack_image_url.
+Event Feed: A JSON object to configure messages for the event feed (e.g., {"purchase_success": "You have built new {itemName}!", "level_up": "Your Stronghold has reached Level {level}!"}).
+Part 2: Backend - Core Game Logic & API
+Implement the Game Loop: Create a persistent, server-side game loop using setInterval. This loop will run every minute and perform the following actions for every stronghold in the database:
+Accrue XP: Add xp_per_minute to each stronghold's xp.
+Accrue Resources: Calculate accrued resources for each category (power_magic * resource_per_power_per_minute, etc.) and add them to the player's totals.
+Accrue Element: On its own configurable interval, add stronghold.level * 1 to the player's currency_element.
+Trigger Attacks: On the configurable attack interval, initiate an attack for all strongholds.
+Implement the Attack Logic: When an attack is triggered, execute the round-based combat logic on the server:
+Create a temporary battle state for the stronghold with its current HP (power_total * level) and the attacker's HP from the CMS config.
+Loop through rounds:
+Calculate damage to both parties: Power * random(1-10).
+Check for win/loss conditions.
+If the battle ends, award XP based on the outcome (victory amount or rounds survived), update the player's xp in the database, and check for a level-up against the xp_level_thresholds.
+Create API Endpoints: Build the following API routes, ensuring they are protected and only accessible by the logged-in user for their own data.
+GET /api/stronghold/state: Fetches all data for the user's stronghold and the current game phase (Build/Attack).
+POST /api/stronghold/distribute-power: Accepts an object { magic, military, monetary }. Validate that the sum equals the user's power_total and update the database.
+POST /api/stronghold/purchase-item: Accepts { category, itemName }. Validate if the user has enough resources. If so, subtract the cost, add the item to the items JSONB object (incrementing count or creating the entry), add 1 to power_total, and return the new state.
+POST /api/stronghold/upgrade-item: Accepts { itemName }. Calculate the cost (1 Element * item.level). Validate if the user has enough Element. If so, subtract the cost, increment the item's level in the items JSONB, and return the new state.
+Part 3: Frontend - UI & Interactivity
+Create the Stronghold Page: Create a new page at the /stronghold route. On page load, it will call the /api/stronghold/state endpoint to get all the data needed to render the UI. The page should automatically refresh its data from the server every 10 seconds.
+Render the UI Layout:
+Header: Display "Username's Stronghold", "Level: [value]", "Power: [value]", and "Element: [value]".
+Main Image: A central 16:9 image container. The image URL will come from the CMS config.
+Phase Overlay: In the top-left corner of the image, display the current game phase ("Build" or "Attack"). During an attack, also display the configured attacker image below the main stronghold image.
+Item Columns:
+Left (Monetary): Display "Monetary Resources: [value]". Below it, a "Buy" button. Below that, list all purchased Monetary items, each with its count and level, e.g., "Granary: 5 (Level 2)".
+Right (Military): Same layout as Monetary for Military items.
+Below (Magic): A horizontal row with the same layout for Magic items.
+Event Feed: Below the Magic row, create a scrollable div that will act as a log for recent events (purchases, attacks, level-ups).
+Admin-Only Debug View: At the very bottom of the page, create a section that is only visible if the user has an 'admin' role. This section will display the raw round-by-round attack calculations. Include a "Clear Log" button for the admin.
+Implement Interactivity:
+Buy Buttons: Clicking a "Buy" button should open a modal/pop-up showing the available items in that category and their resource costs. Clicking an item in the modal sends a request to the /api/stronghold/purchase-item endpoint and refreshes the UI on success.
+Item Upgrades: Clicking on a purchased item in the list should open a confirmation dialog to upgrade it. Confirming sends a request to /api/stronghold/upgrade-item and refreshes the UI.
+Power Distribution: Include a simple interface (e.g., three input fields) for the user to distribute their total Power points. A "Save" button sends the new distribution to the /api/stronghold/distribute-power endpoint.
+Execute this prompt to build a fully functional, data-driven, and admin-configurable Stronghold game within the existing application.

@@ -17,7 +17,9 @@ import {
   mapSettings, type MapSettings, type InsertMapSettings,
   rpgPageSettings, type RpgPageSettings, type InsertRpgPageSettings,
   playerProgress, type PlayerProgress, type InsertPlayerProgress,
-  tavernGameHistory, type TavernGameHistory, type InsertTavernGameHistory
+  tavernGameHistory, type TavernGameHistory, type InsertTavernGameHistory,
+  strongholds, type Stronghold, type InsertStronghold,
+  strongholdConfig, type StrongholdConfig, type InsertStrongholdConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -167,6 +169,17 @@ export interface IStorage {
     avgChaseInitialBet: number;
     totalWonByHouse: number;
   }>;
+  
+  // Stronghold methods
+  getStronghold(userId: number): Promise<Stronghold | undefined>;
+  getAllStrongholds(): Promise<Stronghold[]>;
+  createStronghold(data: InsertStronghold): Promise<Stronghold>;
+  updateStronghold(userId: number, updates: Partial<Stronghold>): Promise<Stronghold | undefined>;
+  ensureStronghold(userId: number): Promise<Stronghold>;
+  
+  // Stronghold Config methods
+  getStrongholdConfig(): Promise<StrongholdConfig | null>;
+  updateStrongholdConfig(config: Partial<StrongholdConfig>): Promise<StrongholdConfig>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1475,6 +1488,91 @@ export class DatabaseStorage implements IStorage {
       avgChaseInitialBet: Math.round(Number(chaseAvgResult[0]?.avg) || 0),
       totalWonByHouse: Math.round(Number(houseWinningsResult[0]?.total) || 0),
     };
+  }
+  
+  // Stronghold methods
+  async getStronghold(userId: number): Promise<Stronghold | undefined> {
+    const [stronghold] = await db
+      .select()
+      .from(strongholds)
+      .where(eq(strongholds.userId, userId));
+    return stronghold;
+  }
+  
+  async getAllStrongholds(): Promise<Stronghold[]> {
+    return await db.select().from(strongholds);
+  }
+  
+  async createStronghold(data: InsertStronghold): Promise<Stronghold> {
+    const [stronghold] = await db
+      .insert(strongholds)
+      .values(data)
+      .returning();
+    return stronghold;
+  }
+  
+  async updateStronghold(userId: number, updates: Partial<Stronghold>): Promise<Stronghold | undefined> {
+    const [stronghold] = await db
+      .update(strongholds)
+      .set(updates)
+      .where(eq(strongholds.userId, userId))
+      .returning();
+    return stronghold;
+  }
+  
+  async ensureStronghold(userId: number): Promise<Stronghold> {
+    let stronghold = await this.getStronghold(userId);
+    
+    if (!stronghold) {
+      stronghold = await this.createStronghold({
+        userId,
+        level: 1,
+        xp: 0,
+        powerTotal: 3,
+        powerMagic: 1,
+        powerMilitary: 1,
+        powerMonetary: 1,
+        resourcesMagic: "0",
+        resourcesMilitary: "0",
+        resourcesMonetary: "0",
+        currencyElement: 10,
+        items: {},
+        lastUpdated: Math.floor(Date.now() / 1000),
+      });
+    }
+    
+    return stronghold;
+  }
+  
+  // Stronghold Config methods
+  async getStrongholdConfig(): Promise<StrongholdConfig | null> {
+    const [config] = await db
+      .select()
+      .from(strongholdConfig)
+      .limit(1);
+    return config || null;
+  }
+  
+  async updateStrongholdConfig(updates: Partial<StrongholdConfig>): Promise<StrongholdConfig> {
+    // Get existing config
+    const existing = await this.getStrongholdConfig();
+    
+    if (existing) {
+      // Update existing config
+      const [config] = await db
+        .update(strongholdConfig)
+        .set(updates)
+        .where(eq(strongholdConfig.id, existing.id))
+        .returning();
+      return config;
+    } else {
+      // Create new config with defaults + updates
+      const [config] = await db
+        .insert(strongholdConfig)
+        .values(updates as InsertStrongholdConfig)
+        .returning();
+      return config;
+    }
   }
 }
 

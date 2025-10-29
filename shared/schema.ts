@@ -1052,3 +1052,138 @@ export const tavernGameHistorySchema = z.object({
 export type TavernGameHistory = typeof tavernGameHistory.$inferSelect;
 export type InsertTavernGameHistory = z.infer<typeof insertTavernGameHistorySchema>;
 export type TavernGameHistoryFormValues = z.infer<typeof tavernGameHistorySchema>;
+
+// Strongholds table - player's personal stronghold state
+export const strongholds = pgTable("strongholds", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id).unique(),
+  level: integer("level").notNull().default(1),
+  xp: integer("xp").notNull().default(0),
+  powerTotal: integer("power_total").notNull().default(3),
+  powerMagic: integer("power_magic").notNull().default(1),
+  powerMilitary: integer("power_military").notNull().default(1),
+  powerMonetary: integer("power_monetary").notNull().default(1),
+  resourcesMagic: decimal("resources_magic", { precision: 10, scale: 2 }).notNull().default("0"),
+  resourcesMilitary: decimal("resources_military", { precision: 10, scale: 2 }).notNull().default("0"),
+  resourcesMonetary: decimal("resources_monetary", { precision: 10, scale: 2 }).notNull().default("0"),
+  currencyElement: integer("currency_element").notNull().default(10),
+  items: jsonb("items").notNull().default({}),
+  lastUpdated: integer("last_updated").notNull(),
+});
+
+export const insertStrongholdSchema = createInsertSchema(strongholds).omit({
+  id: true,
+});
+
+export const strongholdSchema = z.object({
+  id: z.number().optional(),
+  userId: z.number(),
+  level: z.number().default(1),
+  xp: z.number().default(0),
+  powerTotal: z.number().default(3),
+  powerMagic: z.number().default(1),
+  powerMilitary: z.number().default(1),
+  powerMonetary: z.number().default(1),
+  resourcesMagic: z.string().default("0"),
+  resourcesMilitary: z.string().default("0"),
+  resourcesMonetary: z.string().default("0"),
+  currencyElement: z.number().default(10),
+  items: z.record(z.object({
+    count: z.number(),
+    level: z.number(),
+  })).default({}),
+  lastUpdated: z.number(),
+});
+
+export type Stronghold = typeof strongholds.$inferSelect;
+export type InsertStronghold = z.infer<typeof insertStrongholdSchema>;
+export type StrongholdFormValues = z.infer<typeof strongholdSchema>;
+
+// Stronghold Config table - global game configuration
+export const strongholdConfig = pgTable("stronghold_config", {
+  id: serial("id").primaryKey(),
+  xpPerMinute: integer("xp_per_minute").notNull().default(1),
+  resourcePerPowerPerMinute: decimal("resource_per_power_per_minute", { precision: 10, scale: 2 }).notNull().default("1"),
+  attackIntervalMinutes: integer("attack_interval_minutes").notNull().default(60),
+  elementPerLevelIntervalMinutes: integer("element_per_level_interval_minutes").notNull().default(10),
+  attackerBasePower: integer("attacker_base_power").notNull().default(1),
+  attackerBaseHp: integer("attacker_base_hp").notNull().default(100),
+  victoryXpAward: integer("victory_xp_award").notNull().default(50),
+  itemCosts: jsonb("item_costs").notNull().default({
+    "spells": 10,
+    "walls": 10,
+    "barracks": 10,
+    "granary": 10,
+    "armory": 10,
+    "mint": 10
+  }),
+  xpLevelThresholds: jsonb("xp_level_thresholds").notNull().default({
+    "2": 50,
+    "3": 150,
+    "4": 300,
+    "5": 500,
+    "6": 750,
+    "7": 1050,
+    "8": 1400,
+    "9": 1800,
+    "10": 2250
+  }),
+  strongholdDefaultImageUrl: text("stronghold_default_image_url").default(""),
+  attackImageUrl: text("attack_image_url").default(""),
+  eventFeedMessages: jsonb("event_feed_messages").notNull().default({
+    "purchase_success": "You have built new {itemName}!",
+    "level_up": "Your Stronghold has reached Level {level}!",
+    "attack_victory": "You successfully defended against an attack! (+{xp} XP)",
+    "attack_defeat": "Your Stronghold was breached! (+{xp} XP for {rounds} rounds survived)",
+    "upgrade_success": "{itemName} upgraded to Level {level}!",
+    "power_distributed": "Power distributed: Magic {magic}, Military {military}, Monetary {monetary}"
+  }),
+});
+
+export const insertStrongholdConfigSchema = createInsertSchema(strongholdConfig).omit({
+  id: true,
+});
+
+export const strongholdConfigSchema = z.object({
+  id: z.number().optional(),
+  xpPerMinute: z.number().default(1),
+  resourcePerPowerPerMinute: z.string().default("1"),
+  attackIntervalMinutes: z.number().default(60),
+  elementPerLevelIntervalMinutes: z.number().default(10),
+  attackerBasePower: z.number().default(1),
+  attackerBaseHp: z.number().default(100),
+  victoryXpAward: z.number().default(50),
+  itemCosts: z.record(z.number()).default({
+    "spells": 10,
+    "walls": 10,
+    "barracks": 10,
+    "granary": 10,
+    "armory": 10,
+    "mint": 10
+  }),
+  xpLevelThresholds: z.record(z.number()).default({
+    "2": 50,
+    "3": 150,
+    "4": 300,
+    "5": 500,
+    "6": 750,
+    "7": 1050,
+    "8": 1400,
+    "9": 1800,
+    "10": 2250
+  }),
+  strongholdDefaultImageUrl: z.string().default(""),
+  attackImageUrl: z.string().default(""),
+  eventFeedMessages: z.record(z.string()).default({
+    "purchase_success": "You have built new {itemName}!",
+    "level_up": "Your Stronghold has reached Level {level}!",
+    "attack_victory": "You successfully defended against an attack! (+{xp} XP)",
+    "attack_defeat": "Your Stronghold was breached! (+{xp} XP for {rounds} rounds survived)",
+    "upgrade_success": "{itemName} upgraded to Level {level}!",
+    "power_distributed": "Power distributed: Magic {magic}, Military {military}, Monetary {monetary}"
+  }),
+});
+
+export type StrongholdConfig = typeof strongholdConfig.$inferSelect;
+export type InsertStrongholdConfig = z.infer<typeof insertStrongholdConfigSchema>;
+export type StrongholdConfigFormValues = z.infer<typeof strongholdConfigSchema>;

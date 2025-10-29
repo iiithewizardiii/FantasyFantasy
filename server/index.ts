@@ -107,6 +107,7 @@ app.use((req, res, next) => {
           username: "admin",
           passwordHash: hashedPassword,
           role: "admin",
+          gold: 500,
         });
         log("Initial admin user created (admin@fantasy.com / admin123)");
       }
@@ -116,6 +117,9 @@ app.use((req, res, next) => {
   }
 
   await createInitialAdminUser();
+
+  const { startGameLoop } = await import("./gameLoop");
+  await startGameLoop();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

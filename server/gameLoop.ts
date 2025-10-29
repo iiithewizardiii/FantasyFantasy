@@ -1,0 +1,184 @@
+import { storage } from "./storage";
+import type { Stronghold, StrongholdConfig } from "@shared/schema";
+
+interface AttackLog {
+  timestamp: number;
+  strongholdUserId: number;
+  strongholdLevel: number;
+  attackerHp: number;
+  defenderHp: number;
+  rounds: number;
+  victory: boolean;
+  xpAwarded: number;
+}
+
+const attackLogs: AttackLog[] = [];
+
+function randomDamage(power: number): number {
+  const multiplier = Math.floor(Math.random() * 10) + 1;
+  return power * multiplier;
+}
+
+async function executeAttack(
+  stronghold: Stronghold,
+  config: StrongholdConfig
+): Promise<{ victory: boolean; xpAwarded: number; rounds: number }> {
+  let defenderHp = stronghold.powerTotal * stronghold.level;
+  let attackerHp = config.attackerBaseHp;
+  let rounds = 0;
+  
+  const defenderPower = stronghold.powerTotal;
+  const attackerPower = config.attackerBasePower;
+
+  while (defenderHp > 0 && attackerHp > 0) {
+    rounds++;
+    
+    const defenderDamage = randomDamage(defenderPower);
+    const attackerDamage = randomDamage(attackerPower);
+    
+    attackerHp -= defenderDamage;
+    defenderHp -= attackerDamage;
+  }
+
+  const victory = defenderHp > 0;
+  let xpAwarded: number;
+
+  if (victory) {
+    xpAwarded = config.victoryXpAward;
+  } else {
+    xpAwarded = Math.floor(rounds * 2);
+  }
+
+  const attackLog: AttackLog = {
+    timestamp: Math.floor(Date.now() / 1000),
+    strongholdUserId: stronghold.userId,
+    strongholdLevel: stronghold.level,
+    attackerHp: config.attackerBaseHp,
+    defenderHp: stronghold.powerTotal * stronghold.level,
+    rounds,
+    victory,
+    xpAwarded
+  };
+  
+  attackLogs.push(attackLog);
+  if (attackLogs.length > 100) {
+    attackLogs.shift();
+  }
+
+  return { victory, xpAwarded, rounds };
+}
+
+function checkLevelUp(currentXp: number, currentLevel: number, config: StrongholdConfig): number {
+  const xpThresholds = config.xpLevelThresholds as Record<string, number>;
+  let newLevel = currentLevel;
+
+  for (let level = currentLevel + 1; level <= 10; level++) {
+    const threshold = xpThresholds[level.toString()];
+    if (threshold && currentXp >= threshold) {
+      newLevel = level;
+    } else {
+      break;
+    }
+  }
+
+  return newLevel;
+}
+
+async function processStronghold(stronghold: Stronghold, config: StrongholdConfig, now: number) {
+  const minutesElapsed = Math.floor((now - stronghold.lastUpdated) / 60);
+  
+  if (minutesElapsed === 0) {
+    return;
+  }
+
+  let updates: Partial<Stronghold> = {
+    lastUpdated: now
+  };
+
+  let xpAccrued = minutesElapsed * config.xpPerMinute;
+  const resourcePerPower = parseFloat(String(config.resourcePerPowerPerMinute));
+  
+  const magicAccrued = minutesElapsed * stronghold.powerMagic * resourcePerPower;
+  const militaryAccrued = minutesElapsed * stronghold.powerMilitary * resourcePerPower;
+  const monetaryAccrued = minutesElapsed * stronghold.powerMonetary * resourcePerPower;
+
+  updates.resourcesMagic = (parseFloat(String(stronghold.resourcesMagic)) + magicAccrued).toFixed(2);
+  updates.resourcesMilitary = (parseFloat(String(stronghold.resourcesMilitary)) + militaryAccrued).toFixed(2);
+  updates.resourcesMonetary = (parseFloat(String(stronghold.resourcesMonetary)) + monetaryAccrued).toFixed(2);
+
+  const elementIntervalMinutes = config.elementPerLevelIntervalMinutes;
+  const elementIntervalsPassed = Math.floor(minutesElapsed / elementIntervalMinutes);
+  if (elementIntervalsPassed > 0) {
+    const elementAccrued = elementIntervalsPassed * stronghold.level;
+    updates.currencyElement = stronghold.currencyElement + elementAccrued;
+  }
+
+  const attackIntervalMinutes = config.attackIntervalMinutes;
+  const attackIntervalsPassed = Math.floor(minutesElapsed / attackIntervalMinutes);
+  
+  if (attackIntervalsPassed > 0) {
+    for (let i = 0; i < attackIntervalsPassed; i++) {
+      const attackResult = await executeAttack(stronghold, config);
+      xpAccrued += attackResult.xpAwarded;
+    }
+  }
+
+  updates.xp = stronghold.xp + xpAccrued;
+
+  const newLevel = checkLevelUp(updates.xp, stronghold.level, config);
+  if (newLevel > stronghold.level) {
+    updates.level = newLevel;
+  }
+
+  await storage.updateStronghold(stronghold.userId, updates);
+}
+
+let gameLoopInterval: NodeJS.Timeout | null = null;
+
+export async function startGameLoop() {
+  if (gameLoopInterval) {
+    console.log("Game loop already running");
+    return;
+  }
+
+  console.log("Starting Stronghold game loop (running every minute)");
+
+  async function runGameLoop() {
+    try {
+      const config = await storage.getStrongholdConfig();
+      if (!config) {
+        console.error("Stronghold config not found, skipping game loop iteration");
+        return;
+      }
+
+      const strongholds = await storage.getAllStrongholds();
+      const now = Math.floor(Date.now() / 1000);
+
+      for (const stronghold of strongholds) {
+        try {
+          await processStronghold(stronghold, config, now);
+        } catch (error) {
+          console.error(`Error processing stronghold for user ${stronghold.userId}:`, error);
+        }
+      }
+    } catch (error) {
+      console.error("Error in game loop:", error);
+    }
+  }
+
+  gameLoopInterval = setInterval(runGameLoop, 60 * 1000);
+
+  await runGameLoop();
+}
+
+export function stopGameLoop() {
+  if (gameLoopInterval) {
+    clearInterval(gameLoopInterval);
+    gameLoopInterval = null;
+    console.log("Stronghold game loop stopped");
+  }
+}
+
+export function getAttackLogs(): AttackLog[] {
+  return [...attackLogs];
+}
