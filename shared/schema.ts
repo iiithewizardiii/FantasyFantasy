@@ -1110,12 +1110,21 @@ export const strongholdConfig = pgTable("stronghold_config", {
   attackerBaseHp: integer("attacker_base_hp").notNull().default(100),
   victoryXpAward: integer("victory_xp_award").notNull().default(50),
   itemCosts: jsonb("item_costs").notNull().default({
-    "spells": 10,
-    "walls": 10,
-    "barracks": 10,
     "granary": 10,
-    "armory": 10,
-    "mint": 10
+    "dungeon": 10,
+    "greathall": 10,
+    "tavern": 10,
+    "pool": 10,
+    "forge": 10,
+    "stables": 10,
+    "garrison": 10,
+    "walls": 10,
+    "towers": 10,
+    "battlements": 10,
+    "machines": 10,
+    "spells": 10,
+    "enchantments": 10,
+    "artifacts": 10
   }),
   xpLevelThresholds: jsonb("xp_level_thresholds").notNull().default({
     "2": 50,
@@ -1156,12 +1165,21 @@ export const strongholdConfigSchema = z.object({
   attackerBaseHp: z.number().default(100),
   victoryXpAward: z.number().default(50),
   itemCosts: z.record(z.number()).default({
-    "spells": 10,
-    "walls": 10,
-    "barracks": 10,
     "granary": 10,
-    "armory": 10,
-    "mint": 10
+    "dungeon": 10,
+    "greathall": 10,
+    "tavern": 10,
+    "pool": 10,
+    "forge": 10,
+    "stables": 10,
+    "garrison": 10,
+    "walls": 10,
+    "towers": 10,
+    "battlements": 10,
+    "machines": 10,
+    "spells": 10,
+    "enchantments": 10,
+    "artifacts": 10
   }),
   xpLevelThresholds: z.record(z.number()).default({
     "2": 50,
@@ -1192,5 +1210,9 @@ export type StrongholdConfig = typeof strongholdConfig.$inferSelect;
 export type InsertStrongholdConfig = z.infer<typeof insertStrongholdConfigSchema>;
 export type StrongholdConfigFormValues = z.infer<typeof strongholdConfigSchema>;
 
-export const VALID_STRONGHOLD_ITEMS = ['spells', 'walls', 'barracks', 'granary', 'armory', 'mint'] as const;
+export const VALID_STRONGHOLD_ITEMS = [
+  'granary', 'dungeon', 'greathall', 'tavern', 'pool', 'forge',
+  'stables', 'garrison', 'walls', 'towers', 'battlements', 'machines',
+  'spells', 'enchantments', 'artifacts'
+] as const;
 export type StrongholdItemName = typeof VALID_STRONGHOLD_ITEMS[number];
