@@ -2505,6 +2505,14 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(400).json({ message: "Item name and resource type are required" });
       }
 
+      // Validate item name against whitelist
+      const { VALID_STRONGHOLD_ITEMS } = await import("@shared/schema");
+      if (!VALID_STRONGHOLD_ITEMS.includes(itemName)) {
+        return res.status(400).json({ 
+          message: `Invalid item name. Must be one of: ${VALID_STRONGHOLD_ITEMS.join(', ')}` 
+        });
+      }
+
       // Validate resource type
       if (!['magic', 'military', 'monetary'].includes(resourceType)) {
         return res.status(400).json({ message: "Invalid resource type" });
@@ -2518,12 +2526,21 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(500).json({ message: "Stronghold or config not found" });
       }
 
-      // Get item cost from config
-      const itemCosts = config.itemCosts as Record<string, number>;
+      // Validate itemCosts exists and is an object
+      if (!config.itemCosts || typeof config.itemCosts !== 'object') {
+        return res.status(500).json({ message: "Invalid stronghold configuration" });
+      }
+
+      // Get item cost from config and validate it's a number
+      const itemCosts = config.itemCosts as Record<string, unknown>;
       const cost = itemCosts[itemName];
 
-      if (cost === undefined) {
-        return res.status(400).json({ message: "Invalid item name" });
+      if (cost === undefined || cost === null) {
+        return res.status(400).json({ message: "Item cost not configured" });
+      }
+
+      if (typeof cost !== 'number' || isNaN(cost) || cost < 0) {
+        return res.status(500).json({ message: "Invalid item cost in configuration" });
       }
 
       // Check if user has enough resources
@@ -2573,10 +2590,23 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(400).json({ message: "Item name is required" });
       }
 
+      // Validate item name against whitelist
+      const { VALID_STRONGHOLD_ITEMS } = await import("@shared/schema");
+      if (!VALID_STRONGHOLD_ITEMS.includes(itemName)) {
+        return res.status(400).json({ 
+          message: `Invalid item name. Must be one of: ${VALID_STRONGHOLD_ITEMS.join(', ')}` 
+        });
+      }
+
       // Get stronghold
       const stronghold = await storage.getStronghold(user.id);
       if (!stronghold) {
         return res.status(404).json({ message: "Stronghold not found" });
+      }
+
+      // Validate items exists and is an object
+      if (!stronghold.items || typeof stronghold.items !== 'object') {
+        return res.status(500).json({ message: "Invalid stronghold data" });
       }
 
       // Check if item exists
@@ -2585,6 +2615,11 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       if (!item || item.count === 0) {
         return res.status(400).json({ message: "Item not owned" });
+      }
+
+      // Validate item structure
+      if (typeof item.level !== 'number' || typeof item.count !== 'number') {
+        return res.status(500).json({ message: "Invalid item data" });
       }
 
       // Calculate upgrade cost (1 Element * item.level)

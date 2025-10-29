@@ -1187,3 +1187,6 @@ export const strongholdConfigSchema = z.object({
 export type StrongholdConfig = typeof strongholdConfig.$inferSelect;
 export type InsertStrongholdConfig = z.infer<typeof insertStrongholdConfigSchema>;
 export type StrongholdConfigFormValues = z.infer<typeof strongholdConfigSchema>;
+
+export const VALID_STRONGHOLD_ITEMS = ['spells', 'walls', 'barracks', 'granary', 'armory', 'mint'] as const;
+export type StrongholdItemName = typeof VALID_STRONGHOLD_ITEMS[number];
