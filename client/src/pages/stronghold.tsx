@@ -23,9 +23,9 @@ interface StrongholdState {
 }
 
 const ITEM_CATEGORIES = {
-  monetary: { name: "Monetary", items: ["mint", "granary"], icon: Coins, color: "text-yellow-500" },
-  military: { name: "Military", items: ["barracks", "armory"], icon: Shield, color: "text-red-500" },
-  magic: { name: "Magic", items: ["spells", "walls"], icon: Wand2, color: "text-purple-500" },
+  monetary: { name: "Monetary", items: ["granary", "dungeon", "greathall", "tavern", "pool", "forge"], icon: Coins, color: "text-yellow-500" },
+  military: { name: "Military", items: ["stables", "garrison", "walls", "towers", "battlements", "machines"], icon: Shield, color: "text-red-500" },
+  magic: { name: "Magic", items: ["spells", "enchantments", "artifacts"], icon: Wand2, color: "text-purple-500" },
 };
 
 export default function StrongholdPage() {
