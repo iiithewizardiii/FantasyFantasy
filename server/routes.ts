@@ -2744,12 +2744,21 @@ Roleplay as this character. Stay in character, respond based on your personality
           attackerBaseHp: 100,
           victoryXpAward: 50,
           itemCosts: {
-            "spells": 10,
-            "walls": 10,
-            "barracks": 10,
             "granary": 10,
-            "armory": 10,
-            "mint": 10
+            "dungeon": 10,
+            "greathall": 10,
+            "tavern": 10,
+            "pool": 10,
+            "forge": 10,
+            "stables": 10,
+            "garrison": 10,
+            "walls": 10,
+            "towers": 10,
+            "battlements": 10,
+            "machines": 10,
+            "spells": 10,
+            "enchantments": 10,
+            "artifacts": 10
           },
           xpLevelThresholds: {
             "2": 50,
