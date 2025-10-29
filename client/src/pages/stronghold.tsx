@@ -28,6 +28,14 @@ const ITEM_CATEGORIES = {
   magic: { name: "Magic", items: ["spells", "enchantments", "artifacts"], icon: Wand2, color: "text-purple-500" },
 };
 
+// Helper function to format item names for display
+const formatItemName = (itemName: string): string => {
+  const nameMap: Record<string, string> = {
+    greathall: "Great Hall",
+  };
+  return nameMap[itemName] || itemName.charAt(0).toUpperCase() + itemName.slice(1);
+};
+
 export default function StrongholdPage() {
   const { toast } = useToast();
   const { isAdmin } = useAuth();
@@ -422,7 +430,7 @@ export default function StrongholdPage() {
                 data-testid={`item-${item.name}`}
               >
                 <div>
-                  <p className="font-medium capitalize">{item.name}</p>
+                  <p className="font-medium">{formatItemName(item.name)}</p>
                   <p className="text-sm text-muted-foreground">
                     Count: {item.count} | Level: {item.level}
                   </p>
@@ -460,7 +468,7 @@ export default function StrongholdPage() {
                 data-testid={`item-${item.name}`}
               >
                 <div>
-                  <p className="font-medium capitalize">{item.name}</p>
+                  <p className="font-medium">{formatItemName(item.name)}</p>
                   <p className="text-sm text-muted-foreground">
                     Count: {item.count} | Level: {item.level}
                   </p>
@@ -500,7 +508,7 @@ export default function StrongholdPage() {
                 data-testid={`item-${item.name}`}
               >
                 <div>
-                  <p className="font-medium capitalize">{item.name}</p>
+                  <p className="font-medium">{formatItemName(item.name)}</p>
                   <p className="text-sm text-muted-foreground">
                     Count: {item.count} | Level: {item.level}
                   </p>
@@ -578,7 +586,7 @@ export default function StrongholdPage() {
                     className="flex items-center justify-between p-3 border rounded-lg"
                   >
                     <div>
-                      <p className="font-medium capitalize">{itemName}</p>
+                      <p className="font-medium">{formatItemName(itemName)}</p>
                       <p className="text-sm text-muted-foreground">Cost: {cost} resources</p>
                     </div>
                     <Button
@@ -599,9 +607,9 @@ export default function StrongholdPage() {
       <AlertDialog open={upgradeDialogOpen} onOpenChange={setUpgradeDialogOpen}>
         <AlertDialogContent data-testid="dialog-upgrade-item">
           <AlertDialogHeader>
-            <AlertDialogTitle>Upgrade {selectedItem}?</AlertDialogTitle>
+            <AlertDialogTitle>Upgrade {selectedItem && formatItemName(selectedItem)}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will upgrade your {selectedItem} to the next level using Element currency.
+              This will upgrade your {selectedItem && formatItemName(selectedItem)} to the next level using Element currency.
               Current Element: {stronghold.currencyElement}
             </AlertDialogDescription>
           </AlertDialogHeader>
