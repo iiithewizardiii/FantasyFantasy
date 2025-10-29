@@ -79,14 +79,17 @@ export default function StrongholdPage() {
     const lastUpdate = state.stronghold.lastUpdated * 1000; // Convert to milliseconds
     const now = Date.now();
     const secondsSinceUpdate = Math.floor((now - lastUpdate) / 1000);
-    const initialCountdown = Math.max(0, 60 - secondsSinceUpdate);
+    
+    // Calculate position in current 60-second cycle
+    const cyclePosition = secondsSinceUpdate % 60;
+    const initialCountdown = cyclePosition === 0 ? 60 : 60 - cyclePosition;
     
     setCountdown(initialCountdown);
 
     const interval = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
-          return 0;
+          return 60; // Restart at 60 when it hits 0
         }
         return prev - 1;
       });
