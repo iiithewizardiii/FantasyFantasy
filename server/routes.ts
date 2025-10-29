@@ -2430,10 +2430,25 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(500).json({ message: "Stronghold config not initialized" });
       }
 
+      // Fetch images if image IDs are set
+      let defaultImage = null;
+      let attackImage = null;
+      
+      if (config.defaultImageId) {
+        defaultImage = await storage.getImage(config.defaultImageId);
+      }
+      
+      if (config.attackImageId) {
+        attackImage = await storage.getImage(config.attackImageId);
+      }
+
+      // Determine image URLs (prefer image data from Images Manager, fallback to URL fields)
+      const strongholdDefaultImageUrl = defaultImage?.imageData || config.strongholdDefaultImageUrl || "";
+      const attackImageUrl = attackImage?.imageData || config.attackImageUrl || "";
+
       // Calculate game phase based on time intervals
       const now = Math.floor(Date.now() / 1000);
       const timeSinceLastUpdate = now - stronghold.lastUpdated;
-      const attackIntervalSeconds = config.attackIntervalMinutes * 60;
       
       // Determine if we're in attack phase
       const minutesSinceUpdate = Math.floor(timeSinceLastUpdate / 60);
@@ -2441,7 +2456,11 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       res.json({
         stronghold,
-        config,
+        config: {
+          ...config,
+          strongholdDefaultImageUrl,
+          attackImageUrl,
+        },
         gamePhase: isAttackPhase ? 'Attack' : 'Build',
         timeSinceLastUpdate
       });

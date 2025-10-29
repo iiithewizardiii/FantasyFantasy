@@ -1128,6 +1128,8 @@ export const strongholdConfig = pgTable("stronghold_config", {
     "9": 1800,
     "10": 2250
   }),
+  defaultImageId: integer("default_image_id").references(() => images.id),
+  attackImageId: integer("attack_image_id").references(() => images.id),
   strongholdDefaultImageUrl: text("stronghold_default_image_url").default(""),
   attackImageUrl: text("attack_image_url").default(""),
   eventFeedMessages: jsonb("event_feed_messages").notNull().default({
@@ -1172,6 +1174,8 @@ export const strongholdConfigSchema = z.object({
     "9": 1800,
     "10": 2250
   }),
+  defaultImageId: z.number().nullable().optional(),
+  attackImageId: z.number().nullable().optional(),
   strongholdDefaultImageUrl: z.string().default(""),
   attackImageUrl: z.string().default(""),
   eventFeedMessages: z.record(z.string()).default({
