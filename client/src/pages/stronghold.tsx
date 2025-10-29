@@ -31,7 +31,6 @@ const ITEM_CATEGORIES = {
 export default function StrongholdPage() {
   const { toast } = useToast();
   const { isAdmin } = useAuth();
-  const [refreshKey, setRefreshKey] = useState(0);
   const [buyModalOpen, setBuyModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<keyof typeof ITEM_CATEGORIES | null>(null);
   const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
@@ -48,17 +47,9 @@ export default function StrongholdPage() {
   });
 
   const { data: state, isLoading, isError } = useQuery<StrongholdState>({
-    queryKey: ["/api/stronghold/state", refreshKey],
+    queryKey: ["/api/stronghold/state"],
+    refetchInterval: 10000, // Auto-refresh every 10 seconds
   });
-
-  // Auto-refresh every 10 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setRefreshKey((prev) => prev + 1);
-    }, 10000);
-
-    return () => clearInterval(interval);
-  }, []);
 
   // Update power values when stronghold loads
   useEffect(() => {
@@ -96,7 +87,7 @@ export default function StrongholdPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [state?.stronghold, refreshKey]);
+  }, [state?.stronghold]);
 
   // Attack countdown timer
   useEffect(() => {
@@ -118,7 +109,7 @@ export default function StrongholdPage() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [state, refreshKey]);
+  }, [state]);
 
   const distributePowerMutation = useMutation({
     mutationFn: async (values: { magic: number; military: number; monetary: number }) => {
@@ -135,7 +126,6 @@ export default function StrongholdPage() {
         description: "Your power distribution has been updated.",
       });
       setPowerDialogOpen(false);
-      setRefreshKey((prev) => prev + 1);
     },
     onError: (error: any) => {
       toast({
@@ -157,7 +147,6 @@ export default function StrongholdPage() {
         description: "Your new item has been added to your stronghold.",
       });
       setBuyModalOpen(false);
-      setRefreshKey((prev) => prev + 1);
     },
     onError: (error: any) => {
       toast({
@@ -180,7 +169,6 @@ export default function StrongholdPage() {
       });
       setUpgradeDialogOpen(false);
       setSelectedItem(null);
-      setRefreshKey((prev) => prev + 1);
     },
     onError: (error: any) => {
       toast({
@@ -202,7 +190,6 @@ export default function StrongholdPage() {
         description: "Your stronghold has been reset to its default state.",
       });
       setResetDialogOpen(false);
-      setRefreshKey((prev) => prev + 1);
     },
     onError: (error: any) => {
       toast({
@@ -224,7 +211,6 @@ export default function StrongholdPage() {
         description: "An attack phase has been initiated. Your stronghold has been tested in battle.",
       });
       setAttackDialogOpen(false);
-      setRefreshKey((prev) => prev + 1);
     },
     onError: (error: any) => {
       toast({
@@ -296,7 +282,8 @@ export default function StrongholdPage() {
     return `${mins}m ${secs}s`;
   };
 
-  if (isLoading) {
+  // Only show full-page spinner on initial load (when there's no data yet)
+  if (isLoading && !state) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
