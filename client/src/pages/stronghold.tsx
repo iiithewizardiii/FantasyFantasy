@@ -386,7 +386,7 @@ export default function StrongholdPage() {
                 <img
                   src={gamePhase === "Attack" && config.attackImageUrl ? config.attackImageUrl : config.strongholdDefaultImageUrl}
                   alt="Stronghold"
-                  className="rounded-md object-cover w-full h-full"
+                  className="rounded-md object-contain w-full h-full"
                   data-testid="img-stronghold"
                 />
               ) : (
