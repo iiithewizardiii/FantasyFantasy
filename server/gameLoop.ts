@@ -19,7 +19,7 @@ function randomDamage(power: number): number {
   return power * multiplier;
 }
 
-async function executeAttack(
+export async function executeAttack(
   stronghold: Stronghold,
   config: StrongholdConfig
 ): Promise<{ victory: boolean; xpAwarded: number; rounds: number }> {
@@ -68,7 +68,7 @@ async function executeAttack(
   return { victory, xpAwarded, rounds };
 }
 
-function checkLevelUp(currentXp: number, currentLevel: number, config: StrongholdConfig): number {
+export function checkLevelUp(currentXp: number, currentLevel: number, config: StrongholdConfig): number {
   const xpThresholds = config.xpLevelThresholds as Record<string, number>;
   let newLevel = currentLevel;
 

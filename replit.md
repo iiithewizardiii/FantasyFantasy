@@ -64,6 +64,7 @@ Preferred communication style: Simple, everyday language.
   - **Power Distribution**: Players allocate total power across three categories (Magic, Military, Monetary) affecting resource generation and combat strength
   - **Admin Configuration**: Complete admin panel (CMS Admin → Stronghold → Configuration) for adjusting game mechanics, item costs, XP thresholds, attack intervals, and event messages
   - **Admin Reset**: Admin-only reset button in Stronghold UI that resets the user's stronghold to default state (Level 1, Power 3, all resources/Element at 0) with confirmation dialog
+  - **Admin Attack Trigger**: Admin-only "Attack" button in Stronghold UI that manually triggers an attack phase, bypassing the timer. Executes combat, awards XP, checks for level-up, and resets the attack timer. Game progression continues normally after the triggered attack.
   - **Countdown Timer**: Real-time countdown display showing seconds until next resource refresh (60-second cycle), locks at 0 until new data arrives from backend
   - **Image Overlays**: Two badge overlays on the stronghold image - phase indicator (top-left showing "Build Phase" or "Attack Phase") and attack countdown (bottom-right showing "Next Attack: Xm Ys" until next attack)
   - **Security**: Item name whitelist validation, JSONB shape checks, strict authorization using req.user.id from session

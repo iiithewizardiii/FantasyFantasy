@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import { Loader2, Castle, Coins, Wand2, Shield, Landmark, TrendingUp, RotateCcw, Clock } from "lucide-react";
+import { Loader2, Castle, Coins, Wand2, Shield, Landmark, TrendingUp, RotateCcw, Clock, Swords } from "lucide-react";
 import type { Stronghold, StrongholdConfig, AuthUser } from "@shared/schema";
 
 interface StrongholdState {
@@ -39,6 +39,7 @@ export default function StrongholdPage() {
   const [powerDialogOpen, setPowerDialogOpen] = useState(false);
   const [powerValues, setPowerValues] = useState({ magic: 1, military: 1, monetary: 1 });
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [attackDialogOpen, setAttackDialogOpen] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const [attackCountdown, setAttackCountdown] = useState(0);
 
@@ -209,6 +210,28 @@ export default function StrongholdPage() {
     },
   });
 
+  const triggerAttackMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/stronghold/trigger-attack", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
+      toast({
+        title: "Attack Triggered!",
+        description: "An attack phase has been initiated. Your stronghold has been tested in battle.",
+      });
+      setAttackDialogOpen(false);
+      setRefreshKey((prev) => prev + 1);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to trigger attack",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleBuyClick = (category: keyof typeof ITEM_CATEGORIES) => {
     setSelectedCategory(category);
     setBuyModalOpen(true);
@@ -327,14 +350,24 @@ export default function StrongholdPage() {
                 Distribute Power
               </Button>
               {isAdmin && (
-                <Button
-                  onClick={() => setResetDialogOpen(true)}
-                  variant="destructive"
-                  data-testid="button-reset-stronghold"
-                >
-                  <RotateCcw className="mr-2 h-4 w-4" />
-                  Reset
-                </Button>
+                <>
+                  <Button
+                    onClick={() => setAttackDialogOpen(true)}
+                    variant="destructive"
+                    data-testid="button-trigger-attack"
+                  >
+                    <Swords className="mr-2 h-4 w-4" />
+                    Attack
+                  </Button>
+                  <Button
+                    onClick={() => setResetDialogOpen(true)}
+                    variant="destructive"
+                    data-testid="button-reset-stronghold"
+                  >
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                    Reset
+                  </Button>
+                </>
               )}
             </div>
           </div>
@@ -662,6 +695,31 @@ export default function StrongholdPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Trigger Attack Dialog (Admin only) */}
+      {isAdmin && (
+        <AlertDialog open={attackDialogOpen} onOpenChange={setAttackDialogOpen}>
+          <AlertDialogContent data-testid="dialog-trigger-attack">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Trigger Attack Phase?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will immediately trigger an attack phase, bypassing the normal timer. Your stronghold will be tested in combat, and XP will be awarded based on the outcome. After the attack, a new timer will begin and the game will progress normally.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel data-testid="button-cancel-attack">Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => triggerAttackMutation.mutate()}
+                disabled={triggerAttackMutation.isPending}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                data-testid="button-confirm-attack"
+              >
+                {triggerAttackMutation.isPending ? "Triggering..." : "Trigger Attack"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
 
       {/* Reset Stronghold Dialog (Admin only) */}
       {isAdmin && (

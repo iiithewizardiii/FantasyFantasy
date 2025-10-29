@@ -2667,6 +2667,48 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // POST /api/stronghold/trigger-attack - Manually trigger an attack phase (admin only)
+  app.post("/api/stronghold/trigger-attack", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      
+      const stronghold = await storage.getStronghold(user.id);
+      if (!stronghold) {
+        return res.status(404).json({ message: "Stronghold not found" });
+      }
+
+      const config = await storage.getStrongholdConfig();
+      if (!config) {
+        return res.status(500).json({ message: "Stronghold config not found" });
+      }
+
+      // Execute the attack
+      const { executeAttack, checkLevelUp } = await import('./gameLoop');
+      const attackResult = await executeAttack(stronghold, config);
+      
+      // Calculate new XP and check for level up
+      const newXp = stronghold.xp + attackResult.xpAwarded;
+      const newLevel = checkLevelUp(newXp, stronghold.level, config);
+      
+      // Update stronghold: add XP, update level if needed, and reset lastUpdated to now
+      const now = Math.floor(Date.now() / 1000);
+      const updates: Partial<typeof stronghold> = {
+        xp: newXp,
+        lastUpdated: now
+      };
+      
+      if (newLevel > stronghold.level) {
+        updates.level = newLevel;
+      }
+
+      const updatedStronghold = await storage.updateStronghold(user.id, updates);
+      res.json(updatedStronghold);
+    } catch (error) {
+      console.error("Error triggering attack:", error);
+      res.status(500).json({ message: "Failed to trigger attack" });
+    }
+  });
+
   // GET /api/stronghold-config - Fetch config (admin only)
   app.get("/api/stronghold-config", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
