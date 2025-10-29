@@ -176,6 +176,7 @@ export interface IStorage {
   createStronghold(data: InsertStronghold): Promise<Stronghold>;
   updateStronghold(userId: number, updates: Partial<Stronghold>): Promise<Stronghold | undefined>;
   ensureStronghold(userId: number): Promise<Stronghold>;
+  resetStronghold(userId: number): Promise<Stronghold>;
   
   // Stronghold Config methods
   getStrongholdConfig(): Promise<StrongholdConfig | null>;
@@ -1542,6 +1543,31 @@ export class DatabaseStorage implements IStorage {
     }
     
     return stronghold;
+  }
+  
+  async resetStronghold(userId: number): Promise<Stronghold> {
+    const existingStronghold = await this.getStronghold(userId);
+    if (existingStronghold) {
+      await db.delete(strongholds).where(eq(strongholds.userId, userId));
+    }
+
+    const newStronghold = await this.createStronghold({
+      userId,
+      level: 1,
+      xp: 0,
+      powerTotal: 3,
+      powerMagic: 1,
+      powerMilitary: 1,
+      powerMonetary: 1,
+      resourcesMagic: "0",
+      resourcesMilitary: "0",
+      resourcesMonetary: "0",
+      currencyElement: 0,
+      items: {},
+      lastUpdated: Math.floor(Date.now() / 1000),
+    });
+
+    return newStronghold;
   }
   
   // Stronghold Config methods

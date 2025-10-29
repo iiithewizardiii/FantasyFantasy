@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import { Loader2, Castle, Coins, Wand2, Shield, Landmark, TrendingUp } from "lucide-react";
+import { Loader2, Castle, Coins, Wand2, Shield, Landmark, TrendingUp, RotateCcw, Clock } from "lucide-react";
 import type { Stronghold, StrongholdConfig, AuthUser } from "@shared/schema";
 
 interface StrongholdState {
@@ -38,6 +38,8 @@ export default function StrongholdPage() {
   const [selectedItem, setSelectedItem] = useState<string | null>(null);
   const [powerDialogOpen, setPowerDialogOpen] = useState(false);
   const [powerValues, setPowerValues] = useState({ magic: 1, military: 1, monetary: 1 });
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [countdown, setCountdown] = useState(60);
 
   const { data: currentUser } = useQuery<AuthUser>({
     queryKey: ["/api/auth/session"],
@@ -66,6 +68,30 @@ export default function StrongholdPage() {
       });
     }
   }, [state?.stronghold]);
+
+  // Countdown timer until next refresh (60 seconds)
+  useEffect(() => {
+    if (!state?.stronghold) return;
+    
+    // Calculate seconds since last update (lastUpdated is Unix timestamp in seconds)
+    const lastUpdate = state.stronghold.lastUpdated * 1000; // Convert to milliseconds
+    const now = Date.now();
+    const secondsSinceUpdate = Math.floor((now - lastUpdate) / 1000);
+    const initialCountdown = Math.max(0, 60 - secondsSinceUpdate);
+    
+    setCountdown(initialCountdown);
+
+    const interval = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [state?.stronghold, refreshKey]);
 
   const distributePowerMutation = useMutation({
     mutationFn: async (values: { magic: number; military: number; monetary: number }) => {
@@ -133,6 +159,28 @@ export default function StrongholdPage() {
       toast({
         title: "Error",
         description: error?.message || "Failed to upgrade item",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const resetStrongholdMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/stronghold/reset", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
+      toast({
+        title: "Stronghold Reset",
+        description: "Your stronghold has been reset to its default state.",
+      });
+      setResetDialogOpen(false);
+      setRefreshKey((prev) => prev + 1);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.message || "Failed to reset stronghold",
         variant: "destructive",
       });
     },
@@ -237,13 +285,29 @@ export default function StrongholdPage() {
                     <Wand2 className="h-3 w-3" />
                     Element: {stronghold.currencyElement}
                   </Badge>
+                  <Badge variant="outline" className="flex items-center gap-1" data-testid="text-countdown">
+                    <Clock className="h-3 w-3" />
+                    Next Refresh: {countdown}s
+                  </Badge>
                 </div>
               </div>
             </div>
-            <Button onClick={() => setPowerDialogOpen(true)} data-testid="button-distribute-power">
-              <TrendingUp className="mr-2 h-4 w-4" />
-              Distribute Power
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={() => setPowerDialogOpen(true)} data-testid="button-distribute-power">
+                <TrendingUp className="mr-2 h-4 w-4" />
+                Distribute Power
+              </Button>
+              {isAdmin && (
+                <Button
+                  onClick={() => setResetDialogOpen(true)}
+                  variant="destructive"
+                  data-testid="button-reset-stronghold"
+                >
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  Reset
+                </Button>
+              )}
+            </div>
           </div>
         </CardHeader>
       </Card>
@@ -562,6 +626,31 @@ export default function StrongholdPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Reset Stronghold Dialog (Admin only) */}
+      {isAdmin && (
+        <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
+          <AlertDialogContent data-testid="dialog-reset-stronghold">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Reset Stronghold?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently reset your stronghold to its default state. All progress, items, resources, and Element currency will be lost. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel data-testid="button-cancel-reset">Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => resetStrongholdMutation.mutate()}
+                disabled={resetStrongholdMutation.isPending}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                data-testid="button-confirm-reset"
+              >
+                {resetStrongholdMutation.isPending ? "Resetting..." : "Reset Stronghold"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }

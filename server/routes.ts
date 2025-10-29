@@ -4,7 +4,7 @@ import passport from "passport";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { db } from "./db";
-import { characters } from "@shared/schema";
+import { characters, strongholds } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
 import { 
   insertUserSchema,
@@ -2650,6 +2650,20 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error upgrading item:", error);
       res.status(500).json({ message: "Failed to upgrade item" });
+    }
+  });
+
+  // POST /api/stronghold/reset - Reset user's stronghold to default state (admin only)
+  app.post("/api/stronghold/reset", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      
+      const newStronghold = await storage.resetStronghold(user.id);
+
+      res.json(newStronghold);
+    } catch (error) {
+      console.error("Error resetting stronghold:", error);
+      res.status(500).json({ message: "Failed to reset stronghold" });
     }
   });
 
