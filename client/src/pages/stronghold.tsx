@@ -40,6 +40,7 @@ export default function StrongholdPage() {
   const [powerValues, setPowerValues] = useState({ magic: 1, military: 1, monetary: 1 });
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [countdown, setCountdown] = useState(60);
+  const [attackCountdown, setAttackCountdown] = useState(0);
 
   const { data: currentUser } = useQuery<AuthUser>({
     queryKey: ["/api/auth/session"],
@@ -92,6 +93,28 @@ export default function StrongholdPage() {
 
     return () => clearInterval(interval);
   }, [state?.stronghold, refreshKey]);
+
+  // Attack countdown timer
+  useEffect(() => {
+    if (!state) return;
+    
+    // Calculate seconds until next attack
+    const attackIntervalSeconds = state.config.attackIntervalMinutes * 60;
+    const timeUntilAttack = Math.max(0, attackIntervalSeconds - state.timeSinceLastUpdate);
+    
+    setAttackCountdown(timeUntilAttack);
+
+    const interval = setInterval(() => {
+      setAttackCountdown((prev) => {
+        if (prev <= 1) {
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [state, refreshKey]);
 
   const distributePowerMutation = useMutation({
     mutationFn: async (values: { magic: number; military: number; monetary: number }) => {
@@ -241,6 +264,12 @@ export default function StrongholdPage() {
     });
   };
 
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}m ${secs}s`;
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -336,6 +365,13 @@ export default function StrongholdPage() {
               data-testid="text-game-phase"
             >
               {gamePhase} Phase
+            </Badge>
+            <Badge
+              className="absolute bottom-4 right-4 text-lg px-4 py-2"
+              variant="destructive"
+              data-testid="text-attack-countdown"
+            >
+              Next Attack: {formatTime(attackCountdown)}
             </Badge>
           </div>
         </CardContent>
