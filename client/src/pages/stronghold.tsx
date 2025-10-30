@@ -145,8 +145,8 @@ export default function StrongholdPage() {
   });
 
   const purchaseItemMutation = useMutation({
-    mutationFn: async (itemName: string) => {
-      return await apiRequest("POST", "/api/stronghold/purchase-item", { itemName });
+    mutationFn: async ({ itemName, resourceType }: { itemName: string; resourceType: string }) => {
+      return await apiRequest("POST", "/api/stronghold/purchase-item", { itemName, resourceType });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
@@ -240,7 +240,11 @@ export default function StrongholdPage() {
   };
 
   const handlePurchase = (itemName: string) => {
-    purchaseItemMutation.mutate(itemName);
+    if (!selectedCategory) return;
+    
+    // Map category to resource type
+    const resourceType = selectedCategory; // monetary, military, or magic
+    purchaseItemMutation.mutate({ itemName, resourceType });
   };
 
   const handleUpgrade = () => {
