@@ -7,7 +7,7 @@ import {
   MessageSquare, 
   Trophy,
   LayoutDashboard,
-  ArrowLeft,
+  Home,
   MapPinned,
   Coins,
   BarChart3,
@@ -61,9 +61,9 @@ function AdminSidebar() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href="/ai-rpg" data-testid="nav-back-to-ai-rpg">
-                    <ArrowLeft className="h-4 w-4" />
-                    <span>Back to AI RPG</span>
+                  <Link href="/" data-testid="nav-dashboard">
+                    <Home className="h-4 w-4" />
+                    <span>Dashboard</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
