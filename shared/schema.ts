@@ -1110,6 +1110,7 @@ export const strongholdConfig = pgTable("stronghold_config", {
   attackerBaseHp: integer("attacker_base_hp").notNull().default(100),
   victoryXpAward: integer("victory_xp_award").notNull().default(50),
   upgradeItemCostMultiplier: integer("upgrade_item_cost_multiplier").notNull().default(1),
+  maxEventFeedMessages: integer("max_event_feed_messages").notNull().default(100),
   itemCosts: jsonb("item_costs").notNull().default({
     "granary": 10,
     "dungeon": 10,
@@ -1166,6 +1167,7 @@ export const strongholdConfigSchema = z.object({
   attackerBaseHp: z.number().default(100),
   victoryXpAward: z.number().default(50),
   upgradeItemCostMultiplier: z.number().default(1),
+  maxEventFeedMessages: z.number().default(100),
   itemCosts: z.record(z.number()).default({
     "granary": 10,
     "dungeon": 10,
@@ -1218,3 +1220,21 @@ export const VALID_STRONGHOLD_ITEMS = [
   'spells', 'enchantments', 'artifacts'
 ] as const;
 export type StrongholdItemName = typeof VALID_STRONGHOLD_ITEMS[number];
+
+// Stronghold Event Feed table - persists player action history
+export const strongholdEventFeed = pgTable("stronghold_event_feed", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  eventType: varchar("event_type", { length: 50 }).notNull(), // purchase, upgrade, attack, power, reset
+  message: text("message").notNull(),
+  timestamp: integer("timestamp").notNull(), // Unix timestamp
+});
+
+export const insertStrongholdEventFeedSchema = createInsertSchema(strongholdEventFeed).omit({
+  id: true,
+});
+
+export type StrongholdEventFeed = typeof strongholdEventFeed.$inferSelect;
+export type InsertStrongholdEventFeed = z.infer<typeof insertStrongholdEventFeedSchema>;

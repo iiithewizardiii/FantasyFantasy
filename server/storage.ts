@@ -19,7 +19,8 @@ import {
   playerProgress, type PlayerProgress, type InsertPlayerProgress,
   tavernGameHistory, type TavernGameHistory, type InsertTavernGameHistory,
   strongholds, type Stronghold, type InsertStronghold,
-  strongholdConfig, type StrongholdConfig, type InsertStrongholdConfig
+  strongholdConfig, type StrongholdConfig, type InsertStrongholdConfig,
+  strongholdEventFeed, type StrongholdEventFeed, type InsertStrongholdEventFeed
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -181,6 +182,11 @@ export interface IStorage {
   // Stronghold Config methods
   getStrongholdConfig(): Promise<StrongholdConfig | null>;
   updateStrongholdConfig(config: Partial<StrongholdConfig>): Promise<StrongholdConfig>;
+  
+  // Stronghold Event Feed methods
+  addStrongholdEvent(userId: number, eventType: string, message: string): Promise<StrongholdEventFeed>;
+  getStrongholdEvents(userId: number, limit?: number): Promise<StrongholdEventFeed[]>;
+  pruneStrongholdEvents(userId: number, maxMessages: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1598,6 +1604,51 @@ export class DatabaseStorage implements IStorage {
         .values(updates as InsertStrongholdConfig)
         .returning();
       return config;
+    }
+  }
+  
+  // Stronghold Event Feed methods
+  async addStrongholdEvent(userId: number, eventType: string, message: string): Promise<StrongholdEventFeed> {
+    const [event] = await db
+      .insert(strongholdEventFeed)
+      .values({
+        userId,
+        eventType,
+        message,
+        timestamp: Math.floor(Date.now() / 1000),
+      })
+      .returning();
+    return event;
+  }
+  
+  async getStrongholdEvents(userId: number, limit: number = 100): Promise<StrongholdEventFeed[]> {
+    const events = await db
+      .select()
+      .from(strongholdEventFeed)
+      .where(eq(strongholdEventFeed.userId, userId))
+      .orderBy(desc(strongholdEventFeed.timestamp))
+      .limit(limit);
+    return events;
+  }
+  
+  async pruneStrongholdEvents(userId: number, maxMessages: number): Promise<void> {
+    // Get all events for this user ordered by timestamp descending
+    const allEvents = await db
+      .select({ id: strongholdEventFeed.id })
+      .from(strongholdEventFeed)
+      .where(eq(strongholdEventFeed.userId, userId))
+      .orderBy(desc(strongholdEventFeed.timestamp));
+    
+    // If we have more than maxMessages, delete the oldest ones
+    if (allEvents.length > maxMessages) {
+      const eventsToDelete = allEvents.slice(maxMessages);
+      const idsToDelete = eventsToDelete.map(e => e.id);
+      
+      if (idsToDelete.length > 0) {
+        await db
+          .delete(strongholdEventFeed)
+          .where(inArray(strongholdEventFeed.id, idsToDelete));
+      }
     }
   }
 }
