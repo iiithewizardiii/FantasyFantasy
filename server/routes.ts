@@ -2415,6 +2415,18 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   }
 
+  // GET /api/stronghold/events - Fetch user's event feed
+  app.get("/api/stronghold/events", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const events = await storage.getStrongholdEvents(user.id);
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching stronghold events:", error);
+      res.status(500).json({ message: "Failed to fetch stronghold events" });
+    }
+  });
+
   // GET /api/stronghold/state - Fetch user's stronghold + game phase
   app.get("/api/stronghold/state", requireAuth, ensureStronghold, async (req: Request, res: Response) => {
     try {
@@ -2506,6 +2518,21 @@ Roleplay as this character. Stay in character, respond based on your personality
         powerMilitary,
         powerMonetary
       });
+      
+      // Add event feed entry
+      const config = await storage.getStrongholdConfig();
+      if (config?.eventFeedMessages?.power_distributed) {
+        const message = config.eventFeedMessages.power_distributed
+          .replace('{magic}', powerMagic.toString())
+          .replace('{military}', powerMilitary.toString())
+          .replace('{monetary}', powerMonetary.toString());
+        await storage.addStrongholdEvent(user.id, 'power', message);
+        
+        // Prune old events
+        if (config.maxEventFeedMessages) {
+          await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+        }
+      }
 
       res.json(updatedStronghold);
     } catch (error) {
@@ -2592,6 +2619,19 @@ Roleplay as this character. Stay in character, respond based on your personality
       updates[resourceField] = newResources.toFixed(2);
 
       const updatedStronghold = await storage.updateStronghold(user.id, updates);
+      
+      // Add event feed entry
+      if (config?.eventFeedMessages?.purchase_success) {
+        const message = config.eventFeedMessages.purchase_success
+          .replace('{itemName}', itemName);
+        await storage.addStrongholdEvent(user.id, 'purchase', message);
+        
+        // Prune old events
+        if (config.maxEventFeedMessages) {
+          await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+        }
+      }
+      
       res.json(updatedStronghold);
     } catch (error) {
       console.error("Error purchasing item:", error);
@@ -2665,11 +2705,26 @@ Roleplay as this character. Stay in character, respond based on your personality
           level: item.level + 1
         }
       };
+      
+      const newLevel = item.level + 1;
 
       const updatedStronghold = await storage.updateStronghold(user.id, {
         items: updatedItems,
         currencyElement: stronghold.currencyElement - upgradeCost
       });
+      
+      // Add event feed entry
+      if (config?.eventFeedMessages?.upgrade_success) {
+        const message = config.eventFeedMessages.upgrade_success
+          .replace('{itemName}', itemName)
+          .replace('{level}', newLevel.toString());
+        await storage.addStrongholdEvent(user.id, 'upgrade', message);
+        
+        // Prune old events
+        if (config.maxEventFeedMessages) {
+          await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+        }
+      }
 
       res.json(updatedStronghold);
     } catch (error) {
@@ -2684,6 +2739,15 @@ Roleplay as this character. Stay in character, respond based on your personality
       const user = req.user as AuthUser;
       
       const newStronghold = await storage.resetStronghold(user.id);
+      
+      // Add event feed entry
+      await storage.addStrongholdEvent(user.id, 'reset', 'Stronghold has been reset to default state');
+      
+      // Prune old events
+      const config = await storage.getStrongholdConfig();
+      if (config?.maxEventFeedMessages) {
+        await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+      }
 
       res.json(newStronghold);
     } catch (error) {

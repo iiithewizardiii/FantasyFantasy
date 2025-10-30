@@ -64,6 +64,34 @@ export async function executeAttack(
   if (attackLogs.length > 100) {
     attackLogs.shift();
   }
+  
+  // Add event feed entry for attack result
+  try {
+    const eventType = victory ? 'attack_victory' : 'attack_defeat';
+    let message = '';
+    
+    if (config.eventFeedMessages && typeof config.eventFeedMessages === 'object') {
+      const messages = config.eventFeedMessages as Record<string, string>;
+      if (victory && messages.attack_victory) {
+        message = messages.attack_victory.replace('{xp}', xpAwarded.toString());
+      } else if (!victory && messages.attack_defeat) {
+        message = messages.attack_defeat
+          .replace('{xp}', xpAwarded.toString())
+          .replace('{rounds}', rounds.toString());
+      }
+    }
+    
+    if (message) {
+      await storage.addStrongholdEvent(stronghold.userId, eventType, message);
+      
+      // Prune old events
+      if (config.maxEventFeedMessages) {
+        await storage.pruneStrongholdEvents(stronghold.userId, config.maxEventFeedMessages);
+      }
+    }
+  } catch (error) {
+    console.error('Error adding attack event to feed:', error);
+  }
 
   return { victory, xpAwarded, rounds };
 }
@@ -128,6 +156,24 @@ async function processStronghold(stronghold: Stronghold, config: StrongholdConfi
   const newLevel = checkLevelUp(updates.xp, stronghold.level, config);
   if (newLevel > stronghold.level) {
     updates.level = newLevel;
+    
+    // Add event feed entry for level up
+    try {
+      if (config.eventFeedMessages && typeof config.eventFeedMessages === 'object') {
+        const messages = config.eventFeedMessages as Record<string, string>;
+        if (messages.level_up) {
+          const message = messages.level_up.replace('{level}', newLevel.toString());
+          await storage.addStrongholdEvent(stronghold.userId, 'level_up', message);
+          
+          // Prune old events
+          if (config.maxEventFeedMessages) {
+            await storage.pruneStrongholdEvents(stronghold.userId, config.maxEventFeedMessages);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error adding level up event to feed:', error);
+    }
   }
 
   await storage.updateStronghold(stronghold.userId, updates);
