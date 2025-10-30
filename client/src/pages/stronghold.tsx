@@ -619,8 +619,27 @@ export default function StrongholdPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Upgrade {selectedItem && formatItemName(selectedItem)}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will upgrade your {selectedItem && formatItemName(selectedItem)} to the next level using Element currency.
-              Current Element: {stronghold.currencyElement}
+              {selectedItem && (() => {
+                const items = stronghold.items as Record<string, any>;
+                const item = items[selectedItem];
+                const upgradeCost = item?.level || 0;
+                return (
+                  <div className="space-y-2 mt-2">
+                    <p>This will upgrade your {formatItemName(selectedItem)} to level {item?.level ? item.level + 1 : 1} using Element currency.</p>
+                    <div className="flex justify-between items-center p-3 bg-accent/10 rounded-lg">
+                      <span className="font-medium">Upgrade Cost:</span>
+                      <span className="text-lg font-bold">{upgradeCost} Element</span>
+                    </div>
+                    <div className="flex justify-between items-center p-3 bg-accent/10 rounded-lg">
+                      <span className="font-medium">Current Element:</span>
+                      <span className="text-lg font-bold">{stronghold.currencyElement} Element</span>
+                    </div>
+                    {stronghold.currencyElement < upgradeCost && (
+                      <p className="text-sm text-destructive">Insufficient Element currency!</p>
+                    )}
+                  </div>
+                );
+              })()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
