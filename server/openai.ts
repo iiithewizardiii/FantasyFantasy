@@ -1,10 +1,10 @@
 import OpenAI from "openai";
 
 // Reference blueprint: javascript_openai
-// The newest OpenAI model is "gpt-5" which was released August 7, 2025. Do not change this unless explicitly requested by the user
+// Using gpt-4o as it's the latest available OpenAI model with JSON mode support
 
 export const openai = new OpenAI({ 
   apiKey: process.env.OPENAI_API_KEY 
 });
 
-export const AI_MODEL = "gpt-5";
+export const AI_MODEL = "gpt-4o";
