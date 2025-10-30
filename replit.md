@@ -68,11 +68,19 @@ Preferred communication style: Simple, everyday language.
   - **Admin Attack Trigger**: Admin-only "Attack" button in Stronghold UI that manually triggers an attack phase, bypassing the timer. Executes combat, awards XP, checks for level-up, and resets the attack timer. Game progression continues normally after the triggered attack.
   - **Countdown Timer**: Real-time countdown display showing seconds until next resource refresh (60-second cycle), locks at 0 until new data arrives from backend
   - **Image Overlays**: Two badge overlays on the stronghold image - phase indicator (top-left showing "Build Phase" or "Attack Phase") and attack countdown (bottom-right showing "Next Attack: Xm Ys" until next attack)
+  - **Event Feed System**: Persistent, scrollable event feed tracking all player actions with configurable retention:
+    - **Event Types**: Power distribution, item purchases, upgrades, attacks (victory/defeat), level-ups, and stronghold resets
+    - **Database**: stronghold_event_feed table with indexed user_id and timestamp for query performance
+    - **Pruning**: Automatic event pruning keeps only maxEventFeedMessages (default 100, range 1-500) per user
+    - **Display**: Scrollable container (h-[200px]) showing newest events first with timestamps (HH:MM:SS format)
+    - **Auto-refresh**: Frontend queries every 10 seconds for real-time updates
+    - **Configuration**: Admin-configurable retention limit via CMS Admin → Stronghold → Configuration
+    - **Message Templates**: All event messages support variable replacement (e.g., "You have built new {itemName}!")
   - **Security**: Item name whitelist validation, JSONB shape checks, strict authorization using req.user.id from session
-  - **UI Features**: Auto-refresh every 10 seconds, buy modals with category-specific item listings, upgrade dialogs showing cost and current Element balance, power distribution interface, event feed, admin debug view, countdown badges, dual image overlays
+  - **UI Features**: Auto-refresh every 10 seconds, buy modals with category-specific item listings, upgrade dialogs showing cost and current Element balance, power distribution interface, event feed with real-time updates, admin debug view, countdown badges, dual image overlays
   - **UX Improvements**: Unpurchased items (count=0) are dimmed and non-clickable; only owned items can be clicked to open upgrade dialog
   - Routes: `/stronghold` (player page), `/stronghold-config` (admin only)
-- **Database Schema**: Core entity tables for Characters/NPCs, normalized abilities, simple traits, junction tables for loot and character-assistant mappings, images table, auth_users table (authentication with gold column for Tavern Games currency), player_progress table (XP/leveling tracking for AI RPG), tavern_game_history table (stores all game results for analytics), strongholds table (player stronghold state with JSONB items), and stronghold_config table (global game configuration). The auth_users gold column defaults to 500 for all new accounts.
+- **Database Schema**: Core entity tables for Characters/NPCs, normalized abilities, simple traits, junction tables for loot and character-assistant mappings, images table, auth_users table (authentication with gold column for Tavern Games currency), player_progress table (XP/leveling tracking for AI RPG), tavern_game_history table (stores all game results for analytics), strongholds table (player stronghold state with JSONB items), stronghold_config table (global game configuration), and stronghold_event_feed table (user action history with indexed queries). The auth_users gold column defaults to 500 for all new accounts.
 - **API Patterns**: Standard REST CRUD operations with query parameter-based search, Zod validation, role-based middleware protection (requireAuth, requireRole), and consistent error handling. Character endpoints include progress data in responses. Stronghold endpoints enforce user-specific authorization and validate JSONB structures.
 - **Client-Server Communication**: TanStack Query for server state management, React Hook Form for client-side forms, Base64 encoding for image uploads, and session-based authentication state.
 
