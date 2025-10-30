@@ -147,13 +147,15 @@ export default function HomePage() {
                 <p className="text-sm text-foreground/60 font-ui">Create a new character</p>
               </div>
             </Link>
-            <a className="p-4 bg-accent/10 border border-accent/30 rounded-lg flex items-center hover:bg-accent/20 transition">
-              <i className="fas fa-dice-d20 text-accent text-2xl mr-3"></i>
-              <div>
-                <h3 className="font-medieval text-foreground">Game Rules</h3>
-                <p className="text-sm text-foreground/60 font-ui">View Fantasy Fantasy rulebook</p>
-              </div>
-            </a>
+            <Link href="/rules">
+              <a className="p-4 bg-accent/10 border border-accent/30 rounded-lg flex items-center hover:bg-accent/20 transition">
+                <i className="fas fa-dice-d20 text-accent text-2xl mr-3"></i>
+                <div>
+                  <h3 className="font-medieval text-foreground">Game Rules</h3>
+                  <p className="text-sm text-foreground/60 font-ui">View Fantasy Fantasy rulebook</p>
+                </div>
+              </a>
+            </Link>
           </div>
         </div>
       </div>
