@@ -2907,6 +2907,142 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // POST /api/rules/refresh - Regenerate rules documentation from codebase
+  app.post("/api/rules/refresh", async (_req: Request, res: Response) => {
+    try {
+      const fs = await import('fs/promises');
+      const path = await import('path');
+
+      // Helper function to read files
+      const readFile = async (filePath: string): Promise<string> => {
+        try {
+          return await fs.readFile(path.join(process.cwd(), filePath), 'utf-8');
+        } catch {
+          return '';
+        }
+      };
+
+      // Define file mappings for each section
+      const sectionFiles: Record<string, string[]> = {
+        characters: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/character-editor.tsx'],
+        abilities: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/abilities.tsx'],
+        traits: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/traits.tsx'],
+        npcs: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/npcs.tsx'],
+        rewards: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/rewards.tsx'],
+        'loot-tables': ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/loot-tables.tsx'],
+        breeding: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/breeding.tsx'],
+        embers: ['server/embers-routes.ts', 'client/src/pages/embers.tsx'],
+        chase: ['server/chase-routes.ts', 'client/src/pages/chase.tsx'],
+        stronghold: ['server/gameLoop.ts', 'server/storage.ts', 'client/src/pages/stronghold.tsx', 'shared/schema.ts']
+      };
+
+      // Generate documentation for each section
+      const generateSectionDocs = async (sectionId: string, files: string[]) => {
+        // Read all files for this section
+        const fileContents = await Promise.all(
+          files.map(async (file) => ({
+            path: file,
+            content: await readFile(file)
+          }))
+        );
+
+        const codeContext = fileContents
+          .filter(f => f.content)
+          .map(f => `File: ${f.path}\n\n${f.content}`)
+          .join('\n\n---\n\n');
+
+        if (!codeContext) {
+          return null;
+        }
+
+        // Create prompt for OpenAI
+        const prompt = `Analyze the following code and generate comprehensive game documentation in this exact JSON format:
+
+{
+  "overview": "A concise 1-2 sentence description of the system's purpose",
+  "mechanics": ["Mechanic 1: Description", "Mechanic 2: Description", ...],
+  "formulas": ["Formula 1: mathematical_expression", "Formula 2: calculation_details", ...],
+  "dataFlow": "Step-by-step data flow showing how the system works (use → arrows)"
+}
+
+Requirements:
+- Overview: Explain what the system does and its purpose in the game
+- Mechanics: List 10-15 key mechanics with clear descriptions (format: "Name: Description")
+- Formulas: List all mathematical formulas, calculations, and rules (format: "Description: formula or rule")
+- DataFlow: Show the complete flow from user action to final result using → arrows
+
+Code to analyze:
+
+${codeContext.slice(0, 25000)}
+
+Return ONLY valid JSON, no markdown formatting.`;
+
+        try {
+          const completion = await openai.chat.completions.create({
+            model: AI_MODEL,
+            messages: [
+              {
+                role: "system",
+                content: "You are a technical documentation expert who analyzes code and creates comprehensive game system documentation."
+              },
+              {
+                role: "user",
+                content: prompt
+              }
+            ],
+            temperature: 0.3,
+            response_format: { type: "json_object" }
+          });
+
+          const content = completion.choices[0]?.message?.content;
+          if (!content) {
+            return null;
+          }
+
+          return JSON.parse(content);
+        } catch (error) {
+          console.error(`Error generating docs for ${sectionId}:`, error);
+          return null;
+        }
+      };
+
+      // Process all sections
+      const sectionPromises = Object.entries(sectionFiles).map(async ([id, files]) => {
+        const docs = await generateSectionDocs(id, files);
+        return { id, docs };
+      });
+
+      const results = await Promise.all(sectionPromises);
+
+      // Build response with icon and color mappings
+      const iconColorMap: Record<string, { icon: string; color: string; title: string }> = {
+        characters: { icon: 'Users', color: 'bg-blue-100 text-blue-800', title: 'Character Management System' },
+        abilities: { icon: 'Zap', color: 'bg-purple-100 text-purple-800', title: 'Abilities System' },
+        traits: { icon: 'Crown', color: 'bg-green-100 text-green-800', title: 'Traits System' },
+        npcs: { icon: 'Users', color: 'bg-orange-100 text-orange-800', title: 'NPC Management' },
+        rewards: { icon: 'Gift', color: 'bg-yellow-100 text-yellow-800', title: 'Rewards System' },
+        'loot-tables': { icon: 'Box', color: 'bg-red-100 text-red-800', title: 'Loot Tables & Drop System' },
+        breeding: { icon: 'Calculator', color: 'bg-pink-100 text-pink-800', title: 'Breeding System' },
+        embers: { icon: 'Flame', color: 'bg-amber-100 text-amber-800', title: 'Embers (Tavern Game)' },
+        chase: { icon: 'Sparkles', color: 'bg-violet-100 text-violet-800', title: 'Chase (Tavern Game)' },
+        stronghold: { icon: 'Castle', color: 'bg-slate-100 text-slate-800', title: 'The Stronghold' }
+      };
+
+      const sections = results
+        .filter(r => r.docs)
+        .map(r => ({
+          id: r.id,
+          ...iconColorMap[r.id],
+          content: r.docs
+        }));
+
+      res.json({ sections });
+    } catch (error) {
+      console.error("Error refreshing rules:", error);
+      res.status(500).json({ message: "Failed to refresh rules documentation" });
+    }
+  });
+
   // Register AI RPG routes
   const { registerAiRpgRoutes } = await import("./ai-rpg-routes");
   registerAiRpgRoutes(app);
