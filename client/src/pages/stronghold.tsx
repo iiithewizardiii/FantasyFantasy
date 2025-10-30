@@ -142,7 +142,7 @@ export default function StrongholdPage() {
       setShowAttackImage(true);
     }
     
-    // When leaving Attack phase (Attack -> Build), show result overlay
+    // When leaving Attack phase (Attack -> Build), show notification then overlay
     if (currentPhase === "Build" && previousGamePhase === "Attack") {
       // Find the most recent attack event
       const attackEvent = events?.find(e => 
@@ -151,14 +151,25 @@ export default function StrongholdPage() {
       
       if (attackEvent) {
         setAttackResultMessage(attackEvent.message);
-        setShowAttackResult(true);
         // Keep attack image visible until user dismisses
         setShowAttackImage(true);
+        
+        // Show toast notification first
+        toast({
+          title: attackEvent.eventType === 'attack_victory' ? '⚔️ Victory!' : '💥 Defeated!',
+          description: attackEvent.message,
+          variant: attackEvent.eventType === 'attack_victory' ? 'default' : 'destructive',
+        });
+        
+        // Then show overlay after a 2-second delay
+        setTimeout(() => {
+          setShowAttackResult(true);
+        }, 2000);
       }
     }
     
     setPreviousGamePhase(currentPhase);
-  }, [state?.gamePhase, events, previousGamePhase]);
+  }, [state?.gamePhase, events, previousGamePhase, toast]);
 
   // Detect new attack events (for manual attack triggers)
   useEffect(() => {
@@ -173,14 +184,25 @@ export default function StrongholdPage() {
       // New attack event detected
       setLastAttackEventId(latestAttackEvent.id);
       
-      // Only show overlay if we already have a previous attack event ID (not on initial load)
+      // Only show notification and overlay if we already have a previous attack event ID (not on initial load)
       if (lastAttackEventId !== null) {
         setAttackResultMessage(latestAttackEvent.message);
-        setShowAttackResult(true);
         setShowAttackImage(true);
+        
+        // Show toast notification first
+        toast({
+          title: latestAttackEvent.eventType === 'attack_victory' ? '⚔️ Victory!' : '💥 Defeated!',
+          description: latestAttackEvent.message,
+          variant: latestAttackEvent.eventType === 'attack_victory' ? 'default' : 'destructive',
+        });
+        
+        // Then show overlay after a 2-second delay
+        setTimeout(() => {
+          setShowAttackResult(true);
+        }, 2000);
       }
     }
-  }, [events, lastAttackEventId]);
+  }, [events, lastAttackEventId, toast]);
 
   const handleDismissAttackResult = () => {
     setShowAttackResult(false);

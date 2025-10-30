@@ -66,11 +66,12 @@ Preferred communication style: Simple, everyday language.
   - **Admin Configuration**: Complete admin panel (CMS Admin → Stronghold → Configuration) for adjusting game mechanics, item costs, upgrade cost multiplier, XP thresholds, attack intervals, and event messages
   - **Admin Reset**: Admin-only reset button in Stronghold UI that resets the user's stronghold to default state (Level 1, Power 3, all resources/Element at 0) with confirmation dialog
   - **Admin Attack Trigger**: Admin-only "Attack" button in Stronghold UI that manually triggers an attack phase, bypassing the timer. Executes combat, awards XP, checks for level-up, and resets the attack timer. Game progression continues normally after the triggered attack.
-  - **Attack Phase Image Behavior**: Dynamic image switching based on game phase and attack state:
-    - **Attack Phase**: Main image switches to attack image when Attack phase begins and remains during combat
-    - **Attack Result Overlay**: After attack completes, displays centered overlay on attack image with victory/defeat message, XP awarded, and Build button
-    - **Build Phase Return**: Clicking Build button dismisses overlay and returns to default stronghold image
-    - **Automatic Detection**: Monitors both phase transitions and event feed for new attack events (supports manual and automatic attacks)
+  - **Attack Phase Image Behavior**: Dynamic image switching with sequential notification flow:
+    - **Step 1 - Attack Phase**: Main image immediately switches to attack image when Attack phase begins
+    - **Step 2 - Toast Notification**: After attack completes, shows toast notification with victory/defeat result and XP awarded
+    - **Step 3 - Result Overlay**: 2 seconds after toast, displays centered overlay on attack image with detailed results and Build button
+    - **Step 4 - Dismiss**: Clicking Build button dismisses overlay and returns to default stronghold image
+    - **Detection System**: Monitors both phase transitions and event feed for new attack events (supports manual and automatic attacks)
   - **Countdown Timer**: Real-time countdown display showing seconds until next resource refresh (60-second cycle), locks at 0 until new data arrives from backend
   - **Image Overlays**: Two badge overlays on the stronghold image - phase indicator (top-left showing "Build Phase" or "Attack Phase") and attack countdown (bottom-right showing "Next Attack: Xm Ys" until next attack)
   - **Event Feed System**: Persistent, scrollable event feed tracking all player actions with configurable retention:
