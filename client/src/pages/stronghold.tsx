@@ -64,6 +64,8 @@ export default function StrongholdPage() {
   const { data: state, isLoading, isError } = useQuery<StrongholdState>({
     queryKey: ["/api/stronghold/state"],
     refetchInterval: 10000, // Auto-refresh every 10 seconds
+    gcTime: 0, // Don't cache data after component unmounts - ensures fresh data on page refresh
+    refetchOnMount: true, // Always fetch fresh data when component mounts
   });
   
   const { data: events } = useQuery<StrongholdEventFeed[]>({
@@ -109,25 +111,46 @@ export default function StrongholdPage() {
     return () => clearInterval(interval);
   }, [state?.stronghold]);
 
-  // Attack countdown timer
+  // Attack countdown timer - calculate next attack time as absolute timestamp
   useEffect(() => {
-    if (!state) return;
+    if (!state?.stronghold || !state?.config) return;
     
-    // Calculate seconds until next attack
-    const attackIntervalSeconds = state.config.attackIntervalMinutes * 60;
-    const timeUntilAttack = Math.max(0, attackIntervalSeconds - state.timeSinceLastUpdate);
+    const attackIntervalMinutes = state.config.attackIntervalMinutes;
+    const attackIntervalSeconds = attackIntervalMinutes * 60;
     
-    setAttackCountdown(timeUntilAttack);
-
-    const interval = setInterval(() => {
-      setAttackCountdown((prev) => {
-        if (prev <= 1) {
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
+    const updateCountdown = () => {
+      const now = Math.floor(Date.now() / 1000); // Current time in seconds
+      const lastUpdated = state.stronghold.lastUpdated;
+      const timeSinceLastUpdate = now - lastUpdated;
+      
+      // Calculate current minute since last update
+      const currentMinute = Math.floor(timeSinceLastUpdate / 60);
+      
+      // Find the next attack minute (next multiple of attackIntervalMinutes)
+      let nextAttackMinute;
+      if (currentMinute > 0 && currentMinute % attackIntervalMinutes === 0) {
+        // We're exactly on an attack minute, next one is one full interval away
+        nextAttackMinute = currentMinute + attackIntervalMinutes;
+      } else {
+        // Calculate next multiple
+        nextAttackMinute = Math.ceil((currentMinute + 1) / attackIntervalMinutes) * attackIntervalMinutes;
+      }
+      
+      // Calculate absolute timestamp for next attack
+      const nextAttackTimestamp = lastUpdated + (nextAttackMinute * 60);
+      
+      // Calculate seconds until that timestamp
+      const secondsUntilAttack = Math.max(0, nextAttackTimestamp - now);
+      
+      setAttackCountdown(secondsUntilAttack);
+    };
+    
+    // Update immediately
+    updateCountdown();
+    
+    // Then update every second
+    const interval = setInterval(updateCountdown, 1000);
+    
     return () => clearInterval(interval);
   }, [state]);
 
