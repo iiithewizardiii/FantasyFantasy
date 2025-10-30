@@ -455,6 +455,7 @@ export default function StrongholdPage() {
   const { stronghold, config, gamePhase } = state;
 
   return (
+    <TooltipProvider>
     <div className="container mx-auto py-6 max-w-6xl space-y-6">
       {/* Header */}
       <Card>
@@ -470,23 +471,21 @@ export default function StrongholdPage() {
                   <Badge variant="outline" data-testid="text-stronghold-level">
                     Level {stronghold.level}
                   </Badge>
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Badge variant="outline" data-testid="text-stronghold-power" className="cursor-help">
-                          Power: {stronghold.powerTotal}
-                        </Badge>
-                      </TooltipTrigger>
-                      <TooltipContent>
-                        <div className="text-sm space-y-1">
-                          <p className="font-semibold">Power Distribution</p>
-                          <p>Magic: {stronghold.powerMagic}</p>
-                          <p>Military: {stronghold.powerMilitary}</p>
-                          <p>Monetary: {stronghold.powerMonetary}</p>
-                        </div>
-                      </TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Badge variant="outline" data-testid="text-stronghold-power" className="cursor-help">
+                        Power: {stronghold.powerTotal}
+                      </Badge>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <div className="text-sm space-y-1">
+                        <p className="font-semibold">Power Distribution</p>
+                        <p>Magic: {stronghold.powerMagic}</p>
+                        <p>Military: {stronghold.powerMilitary}</p>
+                        <p>Monetary: {stronghold.powerMonetary}</p>
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
                   <Badge variant="outline" className="flex items-center gap-1" data-testid="text-stronghold-element">
                     <Wand2 className="h-3 w-3" />
                     Element: {stronghold.currencyElement}
@@ -497,24 +496,22 @@ export default function StrongholdPage() {
                   </Badge>
                 </div>
                 {/* XP Progress Bar */}
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <div className="mt-3 max-w-md" data-testid="xp-progress-container">
-                        <Progress 
-                          value={getXpProgress().percentage} 
-                          className="h-2"
-                          data-testid="progress-xp"
-                        />
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <p data-testid="text-xp-tooltip">
-                        {getXpProgress().current} / {getXpProgress().needed} XP
-                      </p>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <div className="mt-3 max-w-md" data-testid="xp-progress-container">
+                      <Progress 
+                        value={getXpProgress().percentage} 
+                        className="h-2"
+                        data-testid="progress-xp"
+                      />
+                    </div>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p data-testid="text-xp-tooltip">
+                      {getXpProgress().current} / {getXpProgress().needed} XP
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
               </div>
             </div>
             <div className="flex gap-2">
@@ -987,5 +984,6 @@ export default function StrongholdPage() {
         </AlertDialog>
       )}
     </div>
+    </TooltipProvider>
   );
 }
