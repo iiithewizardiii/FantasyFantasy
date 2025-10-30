@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -124,9 +124,8 @@ export default function StrongholdConfigPage() {
   });
 
   // Update form when config loads
-  if (config && !isLoading) {
-    const formValues = form.getValues();
-    if (formValues.xpPerMinute !== config.xpPerMinute) {
+  useEffect(() => {
+    if (config && !isLoading) {
       form.reset({
         xpPerMinute: config.xpPerMinute,
         resourcePerPowerPerMinute: config.resourcePerPowerPerMinute,
@@ -145,7 +144,7 @@ export default function StrongholdConfigPage() {
         attackImageUrl: config.attackImageUrl || "",
       });
     }
-  }
+  }, [config, isLoading, form]);
 
   const handleImagePick = (imageFor: 'default' | 'attack') => {
     setPickingFor(imageFor);
