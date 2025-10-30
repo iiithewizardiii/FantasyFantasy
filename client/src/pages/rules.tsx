@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
-import { RefreshCw, Book, Calculator, Users, Zap, Gift, Box, Crown, Flame, Sparkles, Printer } from "lucide-react";
+import { RefreshCw, Book, Calculator, Users, Zap, Gift, Box, Crown, Flame, Sparkles, Printer, Castle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function RulesPage() {
@@ -32,7 +32,7 @@ export default function RulesPage() {
     
     toast({
       title: "Rules Updated",
-      description: "Documentation refreshed with latest system information, including Embers and Chase tavern game rules.",
+      description: "Documentation refreshed with latest system information, including Embers, Chase, and Stronghold game rules.",
     });
   };
 
@@ -276,6 +276,45 @@ export default function RulesPage() {
           "Maximum Rolls: 10 rolls before trail goes cold (automatic loss)"
         ],
         dataFlow: "Ante bet → Gold deduction → First roll (The Casting) → Trail or instant result → Optional focus bet → Gold deduction → Chasing rolls → Match trail or counter-trail → Payout calculation → Gold update"
+      }
+    },
+    {
+      id: "stronghold",
+      title: "The Stronghold",
+      icon: Castle,
+      color: "bg-slate-100 text-slate-800",
+      content: {
+        overview: "A persistent idle game where players build and defend their stronghold through resource management, strategic power distribution, and tactical combat. The game runs continuously with a 60-second loop that generates resources, awards XP, and triggers periodic attacks - even when you're offline!",
+        mechanics: [
+          "Resource Types: Three categories (Magic, Military, Monetary) generated passively based on power distribution",
+          "Building System: 15 purchasable items across three tiers - Monetary (granary, dungeon, great hall, tavern, pool, forge), Military (stables, garrison, walls, towers, battlements, machines), Magic (spells, enchantments, artifacts)",
+          "Power Distribution: Allocate total power points across Magic/Military/Monetary to determine resource generation rates",
+          "Power Growth: Each item purchased increases total power by 1 (starting power: 3)",
+          "Upgrade System: Spend Element currency to upgrade owned items, increasing their level",
+          "Element Currency: Premium currency earned periodically based on your level (1 Element per level per interval)",
+          "Game Loop: Server processes your stronghold every 60 seconds, accruing resources, XP, and Element",
+          "Attack System: Periodic round-based combat occurs at configurable intervals (default: every 10 minutes)",
+          "Offline Progression: Missed attacks execute automatically when you return, with all results logged",
+          "Event Feed: Scrollable history tracking all actions (purchases, upgrades, attacks, level-ups) with timestamps",
+          "XP Progress Bar: Visual indicator showing progress toward next level with tooltip details",
+          "Dynamic Imagery: Stronghold image changes during attack phase with overlay badges showing game state",
+          "Real-time Countdowns: Live timers for next resource refresh (60s cycle) and next attack",
+          "Admin Controls: Reset stronghold, manually trigger attacks, configure all game parameters"
+        ],
+        formulas: [
+          "Resource Generation: resources_gained = minutes_elapsed × power_allocated × resource_per_power_rate",
+          "Element Accrual: element_gained = floor(minutes_elapsed / interval) × stronghold_level",
+          "Upgrade Cost: cost = item_level × upgrade_cost_multiplier (admin configurable)",
+          "Attack Timing: attacks_due = floor((now - created_at) / attack_interval) - attacks_processed",
+          "Defender HP: hp = power_total × stronghold_level",
+          "Damage Calculation: damage = power × random_multiplier (1-10)",
+          "Victory XP: Fixed amount set by admin (default configurable)",
+          "Defeat XP: rounds_survived × 2",
+          "Level Up: XP ≥ threshold from admin-configured XP table (levels 1-10)",
+          "Power Validation: magic_power + military_power + monetary_power must equal power_total",
+          "Event Feed Pruning: Keeps most recent N events per user (default 100, max 500)"
+        ],
+        dataFlow: "Stronghold creation → Game loop (60s) → Resource accrual → Attack check → Combat execution → XP award → Level check → Event logging → Database update → Frontend auto-refresh (10s) → UI state update"
       }
     }
   ];
