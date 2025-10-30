@@ -2521,16 +2521,19 @@ Roleplay as this character. Stay in character, respond based on your personality
       
       // Add event feed entry
       const config = await storage.getStrongholdConfig();
-      if (config?.eventFeedMessages?.power_distributed) {
-        const message = config.eventFeedMessages.power_distributed
-          .replace('{magic}', powerMagic.toString())
-          .replace('{military}', powerMilitary.toString())
-          .replace('{monetary}', powerMonetary.toString());
-        await storage.addStrongholdEvent(user.id, 'power', message);
-        
-        // Prune old events
-        if (config.maxEventFeedMessages) {
-          await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+      if (config?.eventFeedMessages) {
+        const messages = config.eventFeedMessages as Record<string, string>;
+        if (messages.power_distributed) {
+          const message = messages.power_distributed
+            .replace('{magic}', powerMagic.toString())
+            .replace('{military}', powerMilitary.toString())
+            .replace('{monetary}', powerMonetary.toString());
+          await storage.addStrongholdEvent(user.id, 'power', message);
+          
+          // Prune old events
+          if (config.maxEventFeedMessages) {
+            await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+          }
         }
       }
 
@@ -2621,14 +2624,17 @@ Roleplay as this character. Stay in character, respond based on your personality
       const updatedStronghold = await storage.updateStronghold(user.id, updates);
       
       // Add event feed entry
-      if (config?.eventFeedMessages?.purchase_success) {
-        const message = config.eventFeedMessages.purchase_success
-          .replace('{itemName}', itemName);
-        await storage.addStrongholdEvent(user.id, 'purchase', message);
-        
-        // Prune old events
-        if (config.maxEventFeedMessages) {
-          await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+      if (config?.eventFeedMessages) {
+        const messages = config.eventFeedMessages as Record<string, string>;
+        if (messages.purchase_success) {
+          const message = messages.purchase_success
+            .replace('{itemName}', itemName);
+          await storage.addStrongholdEvent(user.id, 'purchase', message);
+          
+          // Prune old events
+          if (config.maxEventFeedMessages) {
+            await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+          }
         }
       }
       
@@ -2714,15 +2720,18 @@ Roleplay as this character. Stay in character, respond based on your personality
       });
       
       // Add event feed entry
-      if (config?.eventFeedMessages?.upgrade_success) {
-        const message = config.eventFeedMessages.upgrade_success
-          .replace('{itemName}', itemName)
-          .replace('{level}', newLevel.toString());
-        await storage.addStrongholdEvent(user.id, 'upgrade', message);
-        
-        // Prune old events
-        if (config.maxEventFeedMessages) {
-          await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+      if (config?.eventFeedMessages) {
+        const messages = config.eventFeedMessages as Record<string, string>;
+        if (messages.upgrade_success) {
+          const message = messages.upgrade_success
+            .replace('{itemName}', itemName)
+            .replace('{level}', newLevel.toString());
+          await storage.addStrongholdEvent(user.id, 'upgrade', message);
+          
+          // Prune old events
+          if (config.maxEventFeedMessages) {
+            await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
+          }
         }
       }
 
