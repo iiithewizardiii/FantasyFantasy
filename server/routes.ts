@@ -2641,8 +2641,14 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(500).json({ message: "Invalid item data" });
       }
 
-      // Calculate upgrade cost (1 Element * item.level)
-      const upgradeCost = item.level;
+      // Get config to determine upgrade cost multiplier
+      const config = await storage.getStrongholdConfig();
+      if (!config) {
+        return res.status(500).json({ message: "Stronghold configuration not found" });
+      }
+
+      // Calculate upgrade cost (item.level * multiplier)
+      const upgradeCost = item.level * config.upgradeItemCostMultiplier;
 
       // Check if user has enough Element currency
       if (stronghold.currencyElement < upgradeCost) {

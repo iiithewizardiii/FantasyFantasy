@@ -1109,6 +1109,7 @@ export const strongholdConfig = pgTable("stronghold_config", {
   attackerBasePower: integer("attacker_base_power").notNull().default(1),
   attackerBaseHp: integer("attacker_base_hp").notNull().default(100),
   victoryXpAward: integer("victory_xp_award").notNull().default(50),
+  upgradeItemCostMultiplier: integer("upgrade_item_cost_multiplier").notNull().default(1),
   itemCosts: jsonb("item_costs").notNull().default({
     "granary": 10,
     "dungeon": 10,
@@ -1164,6 +1165,7 @@ export const strongholdConfigSchema = z.object({
   attackerBasePower: z.number().default(1),
   attackerBaseHp: z.number().default(100),
   victoryXpAward: z.number().default(50),
+  upgradeItemCostMultiplier: z.number().default(1),
   itemCosts: z.record(z.number()).default({
     "granary": 10,
     "dungeon": 10,

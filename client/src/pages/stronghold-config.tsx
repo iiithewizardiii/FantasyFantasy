@@ -23,6 +23,7 @@ const configFormSchema = z.object({
   attackerBasePower: z.coerce.number().min(1, "Must be at least 1"),
   attackerBaseHp: z.coerce.number().min(1, "Must be at least 1"),
   victoryXpAward: z.coerce.number().min(1, "Must be at least 1"),
+  upgradeItemCostMultiplier: z.coerce.number().min(1, "Must be at least 1"),
   itemCosts: z.string().refine((val) => {
     try {
       const parsed = JSON.parse(val);
@@ -78,6 +79,7 @@ export default function StrongholdConfigPage() {
       attackerBasePower: 1,
       attackerBaseHp: 100,
       victoryXpAward: 50,
+      upgradeItemCostMultiplier: 1,
       itemCosts: JSON.stringify({
         "granary": 10,
         "dungeon": 10,
@@ -133,6 +135,7 @@ export default function StrongholdConfigPage() {
         attackerBasePower: config.attackerBasePower,
         attackerBaseHp: config.attackerBaseHp,
         victoryXpAward: config.victoryXpAward,
+        upgradeItemCostMultiplier: config.upgradeItemCostMultiplier,
         itemCosts: JSON.stringify(config.itemCosts, null, 2),
         xpLevelThresholds: JSON.stringify(config.xpLevelThresholds, null, 2),
         eventFeedMessages: JSON.stringify(config.eventFeedMessages, null, 2),
@@ -174,6 +177,7 @@ export default function StrongholdConfigPage() {
         attackerBasePower: values.attackerBasePower,
         attackerBaseHp: values.attackerBaseHp,
         victoryXpAward: values.victoryXpAward,
+        upgradeItemCostMultiplier: values.upgradeItemCostMultiplier,
         itemCosts: JSON.parse(values.itemCosts),
         xpLevelThresholds: JSON.parse(values.xpLevelThresholds),
         eventFeedMessages: JSON.parse(values.eventFeedMessages),
@@ -367,6 +371,26 @@ export default function StrongholdConfigPage() {
                         />
                       </FormControl>
                       <FormDescription>XP awarded for defeating an attack</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="upgradeItemCostMultiplier"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Upgrade Item Cost Multiplier</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="1"
+                          data-testid="input-upgrade-cost-multiplier"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>Element cost = item level × this multiplier (default 1)</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

@@ -622,7 +622,7 @@ export default function StrongholdPage() {
               {selectedItem && (() => {
                 const items = stronghold.items as Record<string, any>;
                 const item = items[selectedItem];
-                const upgradeCost = item?.level || 0;
+                const upgradeCost = (item?.level || 0) * config.upgradeItemCostMultiplier;
                 return (
                   <div className="space-y-2 mt-2">
                     <p>This will upgrade your {formatItemName(selectedItem)} to level {item?.level ? item.level + 1 : 1} using Element currency.</p>
