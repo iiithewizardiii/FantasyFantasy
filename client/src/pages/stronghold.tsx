@@ -429,8 +429,10 @@ export default function StrongholdPage() {
             {getItemsForCategory("monetary").map((item) => (
               <div
                 key={item.name}
-                className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent cursor-pointer transition"
-                onClick={() => handleItemClick(item.name)}
+                className={`flex items-center justify-between p-3 border rounded-lg transition ${
+                  item.count > 0 ? 'hover:bg-accent cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                }`}
+                onClick={() => item.count > 0 && handleItemClick(item.name)}
                 data-testid={`item-${item.name}`}
               >
                 <div>
@@ -467,8 +469,10 @@ export default function StrongholdPage() {
             {getItemsForCategory("military").map((item) => (
               <div
                 key={item.name}
-                className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent cursor-pointer transition"
-                onClick={() => handleItemClick(item.name)}
+                className={`flex items-center justify-between p-3 border rounded-lg transition ${
+                  item.count > 0 ? 'hover:bg-accent cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                }`}
+                onClick={() => item.count > 0 && handleItemClick(item.name)}
                 data-testid={`item-${item.name}`}
               >
                 <div>
@@ -507,8 +511,10 @@ export default function StrongholdPage() {
             {getItemsForCategory("magic").map((item) => (
               <div
                 key={item.name}
-                className="flex items-center justify-between p-3 border rounded-lg hover:bg-accent cursor-pointer transition"
-                onClick={() => handleItemClick(item.name)}
+                className={`flex items-center justify-between p-3 border rounded-lg transition ${
+                  item.count > 0 ? 'hover:bg-accent cursor-pointer' : 'opacity-50 cursor-not-allowed'
+                }`}
+                onClick={() => item.count > 0 && handleItemClick(item.name)}
                 data-testid={`item-${item.name}`}
               >
                 <div>
