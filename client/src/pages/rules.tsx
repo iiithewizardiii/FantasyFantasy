@@ -12,6 +12,15 @@ export default function RulesPage() {
   const [lastRefreshed, setLastRefreshed] = useState<number>(Date.now());
   const { toast } = useToast();
 
+  // Handle smooth scrolling to sections
+  const handleScrollToSection = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string) => {
+    e.preventDefault();
+    const element = document.getElementById(sectionId);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleRefreshRules = async () => {
     setIsRefreshing(true);
     
@@ -300,6 +309,36 @@ export default function RulesPage() {
         </div>
       </div>
 
+      {/* Table of Contents */}
+      <Card className="no-print" data-testid="card-table-of-contents">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Book className="h-5 w-5" />
+            Table of Contents
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {sections.map((section) => (
+              <a
+                key={section.id}
+                href={`#${section.id}`}
+                onClick={(e) => handleScrollToSection(e, section.id)}
+                className="flex items-center gap-2 p-3 rounded-lg border border-border hover:bg-accent hover:border-accent-foreground/20 transition-colors group cursor-pointer"
+                data-testid={`link-toc-${section.id}`}
+              >
+                <div className={`w-8 h-8 rounded flex items-center justify-center ${section.color}`}>
+                  {React.createElement(section.icon, { className: "h-4 w-4" })}
+                </div>
+                <span className="text-sm font-medium group-hover:text-accent-foreground">
+                  {section.title}
+                </span>
+              </a>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
       {/* System Overview */}
       <Card className="no-print">
         <CardHeader>
@@ -335,7 +374,7 @@ export default function RulesPage() {
       {/* Detailed Sections */}
       <div className="space-y-6">
         {sections.map((section) => (
-          <Card key={section.id} className="fantasy-border p-[2px]" data-section-id={section.id}>
+          <Card key={section.id} id={section.id} className="fantasy-border p-[2px] scroll-mt-6">
             <div className="bg-background rounded-lg">
               <CardHeader>
                 <div className="flex items-center justify-between">
