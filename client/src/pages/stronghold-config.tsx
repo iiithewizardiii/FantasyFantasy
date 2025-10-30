@@ -19,6 +19,7 @@ const configFormSchema = z.object({
   xpPerMinute: z.coerce.number().min(1, "Must be at least 1"),
   resourcePerPowerPerMinute: z.string().regex(/^\d+(\.\d{1,2})?$/, "Must be a valid number"),
   attackIntervalMinutes: z.coerce.number().min(1, "Must be at least 1"),
+  elementPerLevel: z.coerce.number().min(1, "Must be at least 1"),
   elementPerLevelIntervalMinutes: z.coerce.number().min(1, "Must be at least 1"),
   attackerBasePower: z.coerce.number().min(1, "Must be at least 1"),
   attackerBaseHp: z.coerce.number().min(1, "Must be at least 1"),
@@ -76,6 +77,7 @@ export default function StrongholdConfigPage() {
       xpPerMinute: 1,
       resourcePerPowerPerMinute: "1",
       attackIntervalMinutes: 60,
+      elementPerLevel: 1,
       elementPerLevelIntervalMinutes: 10,
       attackerBasePower: 1,
       attackerBaseHp: 100,
@@ -132,6 +134,7 @@ export default function StrongholdConfigPage() {
         xpPerMinute: config.xpPerMinute,
         resourcePerPowerPerMinute: config.resourcePerPowerPerMinute,
         attackIntervalMinutes: config.attackIntervalMinutes,
+        elementPerLevel: config.elementPerLevel || 1,
         elementPerLevelIntervalMinutes: config.elementPerLevelIntervalMinutes,
         attackerBasePower: config.attackerBasePower,
         attackerBaseHp: config.attackerBaseHp,
@@ -175,6 +178,7 @@ export default function StrongholdConfigPage() {
         xpPerMinute: values.xpPerMinute,
         resourcePerPowerPerMinute: values.resourcePerPowerPerMinute,
         attackIntervalMinutes: values.attackIntervalMinutes,
+        elementPerLevel: values.elementPerLevel,
         elementPerLevelIntervalMinutes: values.elementPerLevelIntervalMinutes,
         attackerBasePower: values.attackerBasePower,
         attackerBaseHp: values.attackerBaseHp,
@@ -301,10 +305,30 @@ export default function StrongholdConfigPage() {
 
                 <FormField
                   control={form.control}
+                  name="elementPerLevel"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Element Per Level</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="1"
+                          data-testid="input-element-per-level"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>Amount of Element earned per level at each interval</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
                   name="elementPerLevelIntervalMinutes"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Element Per Level Interval (Minutes)</FormLabel>
+                      <FormLabel>Element Interval (Minutes)</FormLabel>
                       <FormControl>
                         <Input
                           type="number"
@@ -313,7 +337,7 @@ export default function StrongholdConfigPage() {
                           {...field}
                         />
                       </FormControl>
-                      <FormDescription>Minutes per element currency per level</FormDescription>
+                      <FormDescription>How often Element is awarded (in minutes)</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
