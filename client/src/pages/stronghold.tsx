@@ -7,6 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Progress } from "@/components/ui/progress";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -299,6 +301,39 @@ export default function StrongholdPage() {
     return `${mins}m ${secs}s`;
   };
 
+  // Calculate XP progress toward next level
+  const getXpProgress = () => {
+    if (!state) return { current: 0, needed: 0, percentage: 0 };
+    
+    const { stronghold, config } = state;
+    const currentLevel = stronghold.level;
+    const currentXp = stronghold.xp;
+    const xpThresholds = config.xpLevelThresholds as Record<string, number>;
+    
+    // Get XP needed for next level
+    const nextLevel = currentLevel + 1;
+    const xpNeededForNextLevel = xpThresholds[nextLevel.toString()];
+    
+    // If no threshold found, player is at max level
+    if (!xpNeededForNextLevel) {
+      return { current: currentXp, needed: currentXp, percentage: 100 };
+    }
+    
+    // Get XP required for current level (starting point)
+    const xpForCurrentLevel = xpThresholds[currentLevel.toString()] || 0;
+    
+    // Calculate progress within current level
+    const xpInCurrentLevel = currentXp - xpForCurrentLevel;
+    const xpRequiredForLevel = xpNeededForNextLevel - xpForCurrentLevel;
+    const percentage = Math.min(100, Math.max(0, (xpInCurrentLevel / xpRequiredForLevel) * 100));
+    
+    return {
+      current: currentXp,
+      needed: xpNeededForNextLevel,
+      percentage,
+    };
+  };
+
   // Only show full-page spinner on initial load (when there's no data yet)
   if (isLoading && !state) {
     return (
@@ -327,9 +362,9 @@ export default function StrongholdPage() {
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-1">
               <Castle className="h-8 w-8 text-primary" />
-              <div>
+              <div className="flex-1">
                 <CardTitle className="text-2xl font-medieval" data-testid="text-stronghold-title">
                   {currentUser?.username}'s Stronghold
                 </CardTitle>
@@ -349,6 +384,25 @@ export default function StrongholdPage() {
                     Next Refresh: {countdown}s
                   </Badge>
                 </div>
+                {/* XP Progress Bar */}
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div className="mt-3 max-w-md" data-testid="xp-progress-container">
+                        <Progress 
+                          value={getXpProgress().percentage} 
+                          className="h-2"
+                          data-testid="progress-xp"
+                        />
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p data-testid="text-xp-tooltip">
+                        {getXpProgress().current} / {getXpProgress().needed} XP
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
             </div>
             <div className="flex gap-2">

@@ -76,8 +76,13 @@ Preferred communication style: Simple, everyday language.
     - **Auto-refresh**: Frontend queries every 10 seconds for real-time updates
     - **Configuration**: Admin-configurable retention limit via CMS Admin → Stronghold → Configuration
     - **Message Templates**: All event messages support variable replacement (e.g., "You have built new {itemName}!")
+  - **XP Progress Bar**: Visual progress indicator in the Stronghold header showing XP progress toward next level:
+    - **Calculation**: Displays relative progress within current level (currentXP - levelStartXP) / (nextLevelXP - levelStartXP)
+    - **Tooltip**: Shows "Current XP / XP Needed for Next Level" on hover
+    - **Max Level**: Shows 100% progress when at maximum level
+    - **Auto-refresh**: Updates every 10 seconds with stronghold state
   - **Security**: Item name whitelist validation, JSONB shape checks, strict authorization using req.user.id from session
-  - **UI Features**: Auto-refresh every 10 seconds, buy modals with category-specific item listings, upgrade dialogs showing cost and current Element balance, power distribution interface, event feed with real-time updates, admin debug view, countdown badges, dual image overlays
+  - **UI Features**: Auto-refresh every 10 seconds, buy modals with category-specific item listings, upgrade dialogs showing cost and current Element balance, power distribution interface, XP progress bar with tooltip, event feed with real-time updates, admin debug view, countdown badges, dual image overlays
   - **UX Improvements**: Unpurchased items (count=0) are dimmed and non-clickable; only owned items can be clicked to open upgrade dialog
   - Routes: `/stronghold` (player page), `/stronghold-config` (admin only)
 - **Database Schema**: Core entity tables for Characters/NPCs, normalized abilities, simple traits, junction tables for loot and character-assistant mappings, images table, auth_users table (authentication with gold column for Tavern Games currency), player_progress table (XP/leveling tracking for AI RPG), tavern_game_history table (stores all game results for analytics), strongholds table (player stronghold state with JSONB items), stronghold_config table (global game configuration), and stronghold_event_feed table (user action history with indexed queries). The auth_users gold column defaults to 500 for all new accounts.
