@@ -1531,6 +1531,7 @@ export class DatabaseStorage implements IStorage {
     let stronghold = await this.getStronghold(userId);
     
     if (!stronghold) {
+      const now = Math.floor(Date.now() / 1000);
       stronghold = await this.createStronghold({
         userId,
         level: 1,
@@ -1544,7 +1545,8 @@ export class DatabaseStorage implements IStorage {
         resourcesMonetary: "0",
         currencyElement: 10,
         items: {},
-        lastUpdated: Math.floor(Date.now() / 1000),
+        createdAt: now,
+        lastUpdated: now,
       });
     }
     
@@ -1557,6 +1559,7 @@ export class DatabaseStorage implements IStorage {
       await db.delete(strongholds).where(eq(strongholds.userId, userId));
     }
 
+    const now = Math.floor(Date.now() / 1000);
     const newStronghold = await this.createStronghold({
       userId,
       level: 1,
@@ -1570,7 +1573,8 @@ export class DatabaseStorage implements IStorage {
       resourcesMonetary: "0",
       currencyElement: 0,
       items: {},
-      lastUpdated: Math.floor(Date.now() / 1000),
+      createdAt: now,
+      lastUpdated: now,
     });
 
     return newStronghold;

@@ -141,11 +141,20 @@ async function processStronghold(stronghold: Stronghold, config: StrongholdConfi
     updates.currencyElement = stronghold.currencyElement + elementAccrued;
   }
 
+  // Calculate attacks based on createdAt for stable countdown reference
   const attackIntervalMinutes = config.attackIntervalMinutes;
-  const attackIntervalsPassed = Math.floor(minutesElapsed / attackIntervalMinutes);
+  const minutesSinceCreation = Math.floor((now - stronghold.createdAt) / 60);
+  const totalAttackIntervalsPassed = Math.floor(minutesSinceCreation / attackIntervalMinutes);
   
-  if (attackIntervalsPassed > 0) {
-    for (let i = 0; i < attackIntervalsPassed; i++) {
+  // Calculate how many attacks have already been processed
+  const minutesProcessed = Math.floor((stronghold.lastUpdated - stronghold.createdAt) / 60);
+  const attacksAlreadyProcessed = Math.floor(minutesProcessed / attackIntervalMinutes);
+  
+  // Process only new attacks
+  const newAttacksToProcess = totalAttackIntervalsPassed - attacksAlreadyProcessed;
+  
+  if (newAttacksToProcess > 0) {
+    for (let i = 0; i < newAttacksToProcess; i++) {
       const attackResult = await executeAttack(stronghold, config);
       xpAccrued += attackResult.xpAwarded;
     }

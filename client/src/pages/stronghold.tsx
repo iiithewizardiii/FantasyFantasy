@@ -111,35 +111,27 @@ export default function StrongholdPage() {
     return () => clearInterval(interval);
   }, [state?.stronghold]);
 
-  // Attack countdown timer - calculate next attack time as absolute timestamp
+  // Attack countdown timer - calculate next attack time using createdAt as stable reference
   useEffect(() => {
     if (!state?.stronghold || !state?.config) return;
     
     const attackIntervalMinutes = state.config.attackIntervalMinutes;
-    const attackIntervalSeconds = attackIntervalMinutes * 60;
+    const createdAt = state.stronghold.createdAt;
     
     const updateCountdown = () => {
-      const now = Math.floor(Date.now() / 1000); // Current time in seconds
-      const lastUpdated = state.stronghold.lastUpdated;
-      const timeSinceLastUpdate = now - lastUpdated;
+      const now = Math.floor(Date.now() / 1000);
       
-      // Calculate current minute since last update
-      const currentMinute = Math.floor(timeSinceLastUpdate / 60);
+      // Calculate total minutes since stronghold creation
+      const minutesSinceCreation = Math.floor((now - createdAt) / 60);
       
-      // Find the next attack minute (next multiple of attackIntervalMinutes)
-      let nextAttackMinute;
-      if (currentMinute > 0 && currentMinute % attackIntervalMinutes === 0) {
-        // We're exactly on an attack minute, next one is one full interval away
-        nextAttackMinute = currentMinute + attackIntervalMinutes;
-      } else {
-        // Calculate next multiple
-        nextAttackMinute = Math.ceil((currentMinute + 1) / attackIntervalMinutes) * attackIntervalMinutes;
-      }
+      // Calculate which attack interval we're in (0-indexed)
+      const currentAttackInterval = Math.floor(minutesSinceCreation / attackIntervalMinutes);
       
-      // Calculate absolute timestamp for next attack
-      const nextAttackTimestamp = lastUpdated + (nextAttackMinute * 60);
+      // Calculate when the next attack interval begins (as absolute timestamp)
+      const nextAttackInterval = currentAttackInterval + 1;
+      const nextAttackTimestamp = createdAt + (nextAttackInterval * attackIntervalMinutes * 60);
       
-      // Calculate seconds until that timestamp
+      // Calculate seconds until next attack
       const secondsUntilAttack = Math.max(0, nextAttackTimestamp - now);
       
       setAttackCountdown(secondsUntilAttack);
@@ -152,7 +144,7 @@ export default function StrongholdPage() {
     const interval = setInterval(updateCountdown, 1000);
     
     return () => clearInterval(interval);
-  }, [state]);
+  }, [state?.stronghold?.createdAt, state?.config?.attackIntervalMinutes]);
 
   // Detect phase changes and show attack results
   useEffect(() => {

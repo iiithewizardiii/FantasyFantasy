@@ -1068,6 +1068,7 @@ export const strongholds = pgTable("strongholds", {
   resourcesMonetary: decimal("resources_monetary", { precision: 10, scale: 2 }).notNull().default("0"),
   currencyElement: integer("currency_element").notNull().default(10),
   items: jsonb("items").notNull().default({}),
+  createdAt: integer("created_at").notNull(),
   lastUpdated: integer("last_updated").notNull(),
 });
 
@@ -1092,6 +1093,7 @@ export const strongholdSchema = z.object({
     count: z.number(),
     level: z.number(),
   })).default({}),
+  createdAt: z.number(),
   lastUpdated: z.number(),
 });
 
