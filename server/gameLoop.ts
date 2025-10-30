@@ -137,7 +137,8 @@ async function processStronghold(stronghold: Stronghold, config: StrongholdConfi
   const elementIntervalMinutes = config.elementPerLevelIntervalMinutes;
   const elementIntervalsPassed = Math.floor(minutesElapsed / elementIntervalMinutes);
   if (elementIntervalsPassed > 0) {
-    const elementAccrued = elementIntervalsPassed * stronghold.level;
+    const elementPerLevel = config.elementPerLevel || 1;
+    const elementAccrued = elementIntervalsPassed * stronghold.level * elementPerLevel;
     updates.currencyElement = stronghold.currencyElement + elementAccrued;
   }
 
