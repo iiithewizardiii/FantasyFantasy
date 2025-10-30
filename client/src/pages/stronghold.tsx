@@ -470,9 +470,23 @@ export default function StrongholdPage() {
                   <Badge variant="outline" data-testid="text-stronghold-level">
                     Level {stronghold.level}
                   </Badge>
-                  <Badge variant="outline" data-testid="text-stronghold-power">
-                    Power: {stronghold.powerTotal}
-                  </Badge>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Badge variant="outline" data-testid="text-stronghold-power" className="cursor-help">
+                          Power: {stronghold.powerTotal}
+                        </Badge>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <div className="text-sm space-y-1">
+                          <p className="font-semibold">Power Distribution</p>
+                          <p>Magic: {stronghold.powerMagic}</p>
+                          <p>Military: {stronghold.powerMilitary}</p>
+                          <p>Monetary: {stronghold.powerMonetary}</p>
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
                   <Badge variant="outline" className="flex items-center gap-1" data-testid="text-stronghold-element">
                     <Wand2 className="h-3 w-3" />
                     Element: {stronghold.currencyElement}
