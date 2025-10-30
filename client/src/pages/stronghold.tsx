@@ -51,6 +51,11 @@ export default function StrongholdPage() {
   const [attackDialogOpen, setAttackDialogOpen] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const [attackCountdown, setAttackCountdown] = useState(0);
+  const [showAttackResult, setShowAttackResult] = useState(false);
+  const [attackResultMessage, setAttackResultMessage] = useState("");
+  const [previousGamePhase, setPreviousGamePhase] = useState<"Build" | "Attack">("Build");
+  const [showAttackImage, setShowAttackImage] = useState(false);
+  const [lastAttackEventId, setLastAttackEventId] = useState<number | null>(null);
 
   const { data: currentUser } = useQuery<AuthUser>({
     queryKey: ["/api/auth/session"],
@@ -125,6 +130,62 @@ export default function StrongholdPage() {
 
     return () => clearInterval(interval);
   }, [state]);
+
+  // Detect phase changes and show attack results
+  useEffect(() => {
+    if (!state) return;
+    
+    const currentPhase = state.gamePhase;
+    
+    // When entering Attack phase, show attack image
+    if (currentPhase === "Attack" && previousGamePhase === "Build") {
+      setShowAttackImage(true);
+    }
+    
+    // When leaving Attack phase (Attack -> Build), show result overlay
+    if (currentPhase === "Build" && previousGamePhase === "Attack") {
+      // Find the most recent attack event
+      const attackEvent = events?.find(e => 
+        e.eventType === 'attack_victory' || e.eventType === 'attack_defeat'
+      );
+      
+      if (attackEvent) {
+        setAttackResultMessage(attackEvent.message);
+        setShowAttackResult(true);
+        // Keep attack image visible until user dismisses
+        setShowAttackImage(true);
+      }
+    }
+    
+    setPreviousGamePhase(currentPhase);
+  }, [state?.gamePhase, events, previousGamePhase]);
+
+  // Detect new attack events (for manual attack triggers)
+  useEffect(() => {
+    if (!events || events.length === 0) return;
+    
+    // Find the most recent attack event
+    const latestAttackEvent = events.find(e => 
+      e.eventType === 'attack_victory' || e.eventType === 'attack_defeat'
+    );
+    
+    if (latestAttackEvent && latestAttackEvent.id !== lastAttackEventId) {
+      // New attack event detected
+      setLastAttackEventId(latestAttackEvent.id);
+      
+      // Only show overlay if we already have a previous attack event ID (not on initial load)
+      if (lastAttackEventId !== null) {
+        setAttackResultMessage(latestAttackEvent.message);
+        setShowAttackResult(true);
+        setShowAttackImage(true);
+      }
+    }
+  }, [events, lastAttackEventId]);
+
+  const handleDismissAttackResult = () => {
+    setShowAttackResult(false);
+    setShowAttackImage(false);
+  };
 
   const distributePowerMutation = useMutation({
     mutationFn: async (values: { magic: number; military: number; monetary: number }) => {
@@ -442,7 +503,7 @@ export default function StrongholdPage() {
             <AspectRatio ratio={16 / 9}>
               {config.strongholdDefaultImageUrl ? (
                 <img
-                  src={gamePhase === "Attack" && config.attackImageUrl ? config.attackImageUrl : config.strongholdDefaultImageUrl}
+                  src={showAttackImage && config.attackImageUrl ? config.attackImageUrl : config.strongholdDefaultImageUrl}
                   alt="Stronghold"
                   className="rounded-md object-contain w-full h-full"
                   data-testid="img-stronghold"
@@ -467,6 +528,33 @@ export default function StrongholdPage() {
             >
               Next Attack: {formatTime(attackCountdown)}
             </Badge>
+            
+            {/* Attack Result Overlay */}
+            {showAttackResult && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/60 rounded-md" data-testid="overlay-attack-result">
+                <Card className="w-96 shadow-2xl">
+                  <CardHeader>
+                    <CardTitle className="text-center text-2xl">
+                      {attackResultMessage.includes("successfully") ? "⚔️ Victory!" : "💥 Defeated!"}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className="text-center text-lg" data-testid="text-attack-result">
+                      {attackResultMessage}
+                    </p>
+                    <Button 
+                      onClick={handleDismissAttackResult}
+                      className="w-full"
+                      size="lg"
+                      data-testid="button-build"
+                    >
+                      <Castle className="mr-2 h-5 w-5" />
+                      Build
+                    </Button>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
