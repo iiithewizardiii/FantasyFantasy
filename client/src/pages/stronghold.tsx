@@ -127,8 +127,8 @@ export default function StrongholdPage() {
         powerMonetary: values.monetary,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/stronghold/state"] });
       toast({
         title: "Power Distributed",
         description: "Your power distribution has been updated.",
@@ -148,8 +148,8 @@ export default function StrongholdPage() {
     mutationFn: async ({ itemName, resourceType }: { itemName: string; resourceType: string }) => {
       return await apiRequest("POST", "/api/stronghold/purchase-item", { itemName, resourceType });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/stronghold/state"] });
       toast({
         title: "Item Purchased",
         description: "Your new item has been added to your stronghold.",
@@ -169,8 +169,8 @@ export default function StrongholdPage() {
     mutationFn: async (itemName: string) => {
       return await apiRequest("POST", "/api/stronghold/upgrade-item", { itemName });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/stronghold/state"] });
       toast({
         title: "Item Upgraded",
         description: "Your item has been upgraded successfully.",
