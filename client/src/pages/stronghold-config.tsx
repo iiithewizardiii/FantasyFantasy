@@ -24,6 +24,7 @@ const configFormSchema = z.object({
   attackerBaseHp: z.coerce.number().min(1, "Must be at least 1"),
   victoryXpAward: z.coerce.number().min(1, "Must be at least 1"),
   upgradeItemCostMultiplier: z.coerce.number().min(1, "Must be at least 1"),
+  maxEventFeedMessages: z.coerce.number().min(1, "Must be at least 1").max(500, "Maximum 500 messages"),
   itemCosts: z.string().refine((val) => {
     try {
       const parsed = JSON.parse(val);
@@ -80,6 +81,7 @@ export default function StrongholdConfigPage() {
       attackerBaseHp: 100,
       victoryXpAward: 50,
       upgradeItemCostMultiplier: 1,
+      maxEventFeedMessages: 100,
       itemCosts: JSON.stringify({
         "granary": 10,
         "dungeon": 10,
@@ -135,6 +137,7 @@ export default function StrongholdConfigPage() {
         attackerBaseHp: config.attackerBaseHp,
         victoryXpAward: config.victoryXpAward,
         upgradeItemCostMultiplier: config.upgradeItemCostMultiplier,
+        maxEventFeedMessages: config.maxEventFeedMessages || 100,
         itemCosts: JSON.stringify(config.itemCosts, null, 2),
         xpLevelThresholds: JSON.stringify(config.xpLevelThresholds, null, 2),
         eventFeedMessages: JSON.stringify(config.eventFeedMessages, null, 2),
@@ -177,6 +180,7 @@ export default function StrongholdConfigPage() {
         attackerBaseHp: values.attackerBaseHp,
         victoryXpAward: values.victoryXpAward,
         upgradeItemCostMultiplier: values.upgradeItemCostMultiplier,
+        maxEventFeedMessages: values.maxEventFeedMessages,
         itemCosts: JSON.parse(values.itemCosts),
         xpLevelThresholds: JSON.parse(values.xpLevelThresholds),
         eventFeedMessages: JSON.parse(values.eventFeedMessages),
@@ -390,6 +394,26 @@ export default function StrongholdConfigPage() {
                         />
                       </FormControl>
                       <FormDescription>Element cost = item level × this multiplier (default 1)</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={form.control}
+                  name="maxEventFeedMessages"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Max Event Feed Messages</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="100"
+                          data-testid="input-max-event-feed-messages"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>Maximum number of event feed messages to keep per user (1-500)</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

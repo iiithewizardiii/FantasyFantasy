@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
 import { Loader2, Castle, Coins, Wand2, Shield, Landmark, TrendingUp, RotateCcw, Clock, Swords } from "lucide-react";
-import type { Stronghold, StrongholdConfig, AuthUser } from "@shared/schema";
+import type { Stronghold, StrongholdConfig, AuthUser, StrongholdEventFeed } from "@shared/schema";
 
 interface StrongholdState {
   stronghold: Stronghold;
@@ -56,6 +56,11 @@ export default function StrongholdPage() {
 
   const { data: state, isLoading, isError } = useQuery<StrongholdState>({
     queryKey: ["/api/stronghold/state"],
+    refetchInterval: 10000, // Auto-refresh every 10 seconds
+  });
+  
+  const { data: events } = useQuery<StrongholdEventFeed[]>({
+    queryKey: ["/api/stronghold/events"],
     refetchInterval: 10000, // Auto-refresh every 10 seconds
   });
 
@@ -546,12 +551,28 @@ export default function StrongholdPage() {
         <CardContent>
           <ScrollArea className="h-[200px]" data-testid="scroll-event-feed">
             <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">Welcome to your Stronghold!</p>
-              <p className="text-sm text-muted-foreground">
-                Current Phase: {gamePhase} - Level: {stronghold.level} - XP: {stronghold.xp}
-              </p>
-              <Separator className="my-2" />
-              <p className="text-xs text-muted-foreground">Event feed will populate as you play...</p>
+              {events && events.length > 0 ? (
+                events.map((event) => (
+                  <div key={event.id} className="pb-2" data-testid={`event-${event.id}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm flex-1">{event.message}</p>
+                      <span className="text-xs text-muted-foreground whitespace-nowrap">
+                        {new Date(event.timestamp * 1000).toLocaleTimeString()}
+                      </span>
+                    </div>
+                    <Separator className="mt-2" />
+                  </div>
+                ))
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Welcome to your Stronghold!</p>
+                  <p className="text-sm text-muted-foreground">
+                    Current Phase: {gamePhase} - Level: {stronghold.level} - XP: {stronghold.xp}
+                  </p>
+                  <Separator className="my-2" />
+                  <p className="text-xs text-muted-foreground">Event feed will populate as you play...</p>
+                </div>
+              )}
             </div>
           </ScrollArea>
         </CardContent>
