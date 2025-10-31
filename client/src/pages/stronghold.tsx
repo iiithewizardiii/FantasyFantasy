@@ -739,7 +739,7 @@ export default function StrongholdPage() {
           <CardDescription>Recent stronghold events</CardDescription>
         </CardHeader>
         <CardContent>
-          <ScrollArea className="h-[200px]" data-testid="scroll-event-feed">
+          <ScrollArea className="h-[400px]" data-testid="scroll-event-feed">
             <div className="space-y-2">
               {events && events.length > 0 ? (
                 events.map((event) => (
