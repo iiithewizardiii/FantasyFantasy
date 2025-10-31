@@ -108,25 +108,10 @@ export default function RpgPage() {
       {/* 9:16 Portrait Image Display - 3 images centered with buttons below */}
       <div className="flex justify-center">
         <div className="flex flex-wrap justify-center gap-[10px] max-w-full">
-          {/* Column 1: Image + Button A */}
+          {/* Column 1: Blank Frame + Button A */}
           <div className="flex flex-col gap-[10px]">
-            <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-                {currentImage ? (
-                  <img
-                    src={currentImage.imageData}
-                    alt={currentImage.name}
-                    className="w-full h-full object-cover"
-                    data-testid="img-rpg-portrait"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-                    <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image">
-                      No image selected
-                    </p>
-                  </div>
-                )}
-              </div>
+            <Card style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+              <div style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }} data-testid="blank-frame-left"></div>
             </Card>
             <Button 
               className="w-full text-lg font-semibold h-24"
