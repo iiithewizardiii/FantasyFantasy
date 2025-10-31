@@ -128,7 +128,7 @@ export default function RpgPage() {
             </Card>
             <Button 
               className="w-full text-lg font-semibold"
-              style={{ aspectRatio: '4/3' }}
+              style={{ aspectRatio: '2/3' }}
               data-testid="button-a"
               onClick={() => {}}
             >
@@ -158,7 +158,7 @@ export default function RpgPage() {
             </Card>
             <Button 
               className="w-full text-lg font-semibold"
-              style={{ aspectRatio: '4/3' }}
+              style={{ aspectRatio: '2/3' }}
               data-testid="button-b"
               onClick={() => {}}
             >
@@ -188,7 +188,7 @@ export default function RpgPage() {
             </Card>
             <Button 
               className="w-full text-lg font-semibold"
-              style={{ aspectRatio: '4/3' }}
+              style={{ aspectRatio: '2/3' }}
               data-testid="button-c"
               onClick={() => {}}
             >
