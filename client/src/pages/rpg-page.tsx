@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 export default function RpgPage() {
   const { toast } = useToast();
@@ -192,6 +193,20 @@ export default function RpgPage() {
               C
             </Button>
           </div>
+        </div>
+      </div>
+
+      {/* Action Text Feed */}
+      <div className="flex justify-center mt-[10px]">
+        <div className="w-full" style={{ maxWidth: 'calc((calc(50vh - 100px) * 9 / 16) * 3 + 20px)' }}>
+          <h2 className="text-2xl font-bold mb-2" data-testid="text-action-title">Action</h2>
+          <Card className="p-4">
+            <ScrollArea className="h-40" data-testid="scrollarea-action-feed">
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Action feed will appear here...</p>
+              </div>
+            </ScrollArea>
+          </Card>
         </div>
       </div>
 
