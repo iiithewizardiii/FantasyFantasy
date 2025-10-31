@@ -1202,25 +1202,7 @@ function MapView({ character }: { character: Character }) {
             <Skeleton className="h-[750px] w-full" />
           ) : (
             <>
-              <div className="mb-4 flex justify-center gap-[10px]">
-                <InteractiveMap
-                  mode="view"
-                  locations={locations || []}
-                  onLocationClick={(location) => {
-                    const fullLocation = locations?.find(l => l.id === location.id);
-                    if (fullLocation) setSelectedLocation(fullLocation);
-                  }}
-                  selectedLocationId={selectedLocation?.id}
-                />
-                <InteractiveMap
-                  mode="view"
-                  locations={locations || []}
-                  onLocationClick={(location) => {
-                    const fullLocation = locations?.find(l => l.id === location.id);
-                    if (fullLocation) setSelectedLocation(fullLocation);
-                  }}
-                  selectedLocationId={selectedLocation?.id}
-                />
+              <div className="mb-4">
                 <InteractiveMap
                   mode="view"
                   locations={locations || []}
