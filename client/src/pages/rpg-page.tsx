@@ -103,63 +103,98 @@ export default function RpgPage() {
         )}
       </div>
 
-      {/* 9:16 Portrait Image Display - 3 images centered */}
+      {/* 9:16 Portrait Image Display - 3 images centered with buttons below */}
       <div className="flex justify-center">
         <div className="flex flex-wrap justify-center gap-[10px] max-w-full">
-          <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-            <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-              {currentImage ? (
-                <img
-                  src={currentImage.imageData}
-                  alt={currentImage.name}
-                  className="w-full h-full object-cover"
-                  data-testid="img-rpg-portrait"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-                  <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image">
-                    No image selected
-                  </p>
-                </div>
-              )}
-            </div>
-          </Card>
-          <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-            <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-              {currentImage ? (
-                <img
-                  src={currentImage.imageData}
-                  alt={currentImage.name}
-                  className="w-full h-full object-cover"
-                  data-testid="img-rpg-portrait-2"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-                  <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-2">
-                    No image selected
-                  </p>
-                </div>
-              )}
-            </div>
-          </Card>
-          <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-            <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-              {currentImage ? (
-                <img
-                  src={currentImage.imageData}
-                  alt={currentImage.name}
-                  className="w-full h-full object-cover"
-                  data-testid="img-rpg-portrait-3"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-                  <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-3">
-                    No image selected
-                  </p>
-                </div>
-              )}
-            </div>
-          </Card>
+          {/* Column 1: Image + Button A */}
+          <div className="flex flex-col gap-[10px]">
+            <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
+                {currentImage ? (
+                  <img
+                    src={currentImage.imageData}
+                    alt={currentImage.name}
+                    className="w-full h-full object-cover"
+                    data-testid="img-rpg-portrait"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                    <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image">
+                      No image selected
+                    </p>
+                  </div>
+                )}
+              </div>
+            </Card>
+            <Button 
+              className="w-full text-lg font-semibold"
+              style={{ aspectRatio: '4/3' }}
+              data-testid="button-a"
+              onClick={() => {}}
+            >
+              A
+            </Button>
+          </div>
+
+          {/* Column 2: Image + Button B */}
+          <div className="flex flex-col gap-[10px]">
+            <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
+                {currentImage ? (
+                  <img
+                    src={currentImage.imageData}
+                    alt={currentImage.name}
+                    className="w-full h-full object-cover"
+                    data-testid="img-rpg-portrait-2"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                    <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-2">
+                      No image selected
+                    </p>
+                  </div>
+                )}
+              </div>
+            </Card>
+            <Button 
+              className="w-full text-lg font-semibold"
+              style={{ aspectRatio: '4/3' }}
+              data-testid="button-b"
+              onClick={() => {}}
+            >
+              B
+            </Button>
+          </div>
+
+          {/* Column 3: Image + Button C */}
+          <div className="flex flex-col gap-[10px]">
+            <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
+                {currentImage ? (
+                  <img
+                    src={currentImage.imageData}
+                    alt={currentImage.name}
+                    className="w-full h-full object-cover"
+                    data-testid="img-rpg-portrait-3"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                    <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-3">
+                      No image selected
+                    </p>
+                  </div>
+                )}
+              </div>
+            </Card>
+            <Button 
+              className="w-full text-lg font-semibold"
+              style={{ aspectRatio: '4/3' }}
+              data-testid="button-c"
+              onClick={() => {}}
+            >
+              C
+            </Button>
+          </div>
         </div>
       </div>
 
