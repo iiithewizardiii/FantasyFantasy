@@ -111,7 +111,17 @@ export default function RpgPage() {
           {/* Column 1: Blank Frame + Button A */}
           <div className="flex flex-col gap-[10px]">
             <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }} data-testid="blank-frame-left"></div>
+              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
+                <svg
+                  className="w-full h-full"
+                  viewBox="0 0 9 16"
+                  xmlns="http://www.w3.org/2000/svg"
+                  preserveAspectRatio="none"
+                  data-testid="blank-frame-left"
+                >
+                  <rect width="9" height="16" fill="transparent" />
+                </svg>
+              </div>
             </Card>
             <Button 
               className="w-full text-lg font-semibold h-24"
