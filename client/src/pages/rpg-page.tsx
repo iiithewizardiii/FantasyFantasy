@@ -179,9 +179,6 @@ export default function RpgPage() {
                   className="w-full h-full object-cover"
                   data-testid="img-rpg-portrait-3"
                 />
-                <div className="absolute top-2 left-2 bg-blue-600 px-2 py-1 rounded" data-testid="hp-overlay-right">
-                  <span className="text-white text-sm font-semibold">HP: 100</span>
-                </div>
               </div>
             </Card>
             <Button 
