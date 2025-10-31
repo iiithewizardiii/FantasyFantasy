@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import wolfImage from "@assets/thewizard_httpss.mj.runKJu9qN7GFgM_this_--ar_916_--profile_zep1_55ba77ee-c09d-4752-8136-ec1a7dc93b4f_1761947487132.png";
 
 export default function RpgPage() {
   const { toast } = useToast();
@@ -172,20 +173,12 @@ export default function RpgPage() {
           <div className="flex flex-col gap-[10px]">
             <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
               <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-                {currentImage ? (
-                  <img
-                    src={currentImage.imageData}
-                    alt={currentImage.name}
-                    className="w-full h-full object-cover"
-                    data-testid="img-rpg-portrait-3"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-                    <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-3">
-                      No image selected
-                    </p>
-                  </div>
-                )}
+                <img
+                  src={wolfImage}
+                  alt="Wolf Warrior"
+                  className="w-full h-full object-cover"
+                  data-testid="img-rpg-portrait-3"
+                />
                 <div className="absolute top-2 left-2 bg-blue-600 px-2 py-1 rounded" data-testid="hp-overlay-right">
                   <span className="text-white text-sm font-semibold">HP: 100</span>
                 </div>
