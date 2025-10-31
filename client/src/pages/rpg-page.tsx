@@ -199,7 +199,6 @@ export default function RpgPage() {
       {/* Action Text Feed */}
       <div className="flex justify-center mt-[10px]">
         <div className="w-full" style={{ maxWidth: 'calc((calc(50vh - 100px) * 9 / 16) * 3 + 20px)' }}>
-          <h2 className="text-2xl font-bold mb-2" data-testid="text-action-title">Action</h2>
           <Card className="p-4">
             <ScrollArea className="h-40" data-testid="scrollarea-action-feed">
               <div className="space-y-2">
