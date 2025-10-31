@@ -403,7 +403,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const character = await storage.createCharacter({
         ...validatedData,
         createdBy: user.id
-      });
+      } as any);
       
       // Create initial progress record for the new character
       const progress = await storage.createPlayerProgress({
@@ -706,7 +706,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             // Only delete thread if run completed successfully
             if (runCompleted && thread) {
               try {
-                await openai.beta.threads.del(thread.id);
+                await openai.beta.threads.delete(thread.id);
               } catch (deleteError) {
                 console.error("Error deleting thread (non-critical):", deleteError);
               }
@@ -717,7 +717,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             // Try to clean up thread on error
             if (thread?.id && !runCompleted) {
               try {
-                await openai.beta.threads.del(thread.id);
+                await openai.beta.threads.delete(thread.id);
               } catch (deleteError) {
                 console.error("Error deleting thread after error (non-critical):", deleteError);
               }

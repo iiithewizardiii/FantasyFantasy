@@ -103,26 +103,64 @@ export default function RpgPage() {
         )}
       </div>
 
-      {/* 9:16 Portrait Image Display */}
+      {/* 9:16 Portrait Image Display - 3 images centered */}
       <div className="flex justify-center">
-        <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-          <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-            {currentImage ? (
-              <img
-                src={currentImage.imageData}
-                alt={currentImage.name}
-                className="w-full h-full object-cover"
-                data-testid="img-rpg-portrait"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-                <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image">
-                  No image selected
-                </p>
-              </div>
-            )}
-          </div>
-        </Card>
+        <div className="flex gap-[10px]">
+          <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+            <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
+              {currentImage ? (
+                <img
+                  src={currentImage.imageData}
+                  alt={currentImage.name}
+                  className="w-full h-full object-cover"
+                  data-testid="img-rpg-portrait"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                  <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image">
+                    No image selected
+                  </p>
+                </div>
+              )}
+            </div>
+          </Card>
+          <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+            <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
+              {currentImage ? (
+                <img
+                  src={currentImage.imageData}
+                  alt={currentImage.name}
+                  className="w-full h-full object-cover"
+                  data-testid="img-rpg-portrait-2"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                  <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-2">
+                    No image selected
+                  </p>
+                </div>
+              )}
+            </div>
+          </Card>
+          <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+            <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
+              {currentImage ? (
+                <img
+                  src={currentImage.imageData}
+                  alt={currentImage.name}
+                  className="w-full h-full object-cover"
+                  data-testid="img-rpg-portrait-3"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                  <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-3">
+                    No image selected
+                  </p>
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
       </div>
 
       {/* Image Selector Dialog (Admin Only) */}
