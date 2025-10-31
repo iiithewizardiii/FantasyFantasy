@@ -110,8 +110,8 @@ export default function RpgPage() {
         <div className="flex flex-wrap justify-center gap-[10px] max-w-full">
           {/* Column 1: Blank Frame + Button A */}
           <div className="flex flex-col gap-[10px]">
-            <Card style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-              <div style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }} data-testid="blank-frame-left"></div>
+            <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
+              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }} data-testid="blank-frame-left"></div>
             </Card>
             <Button 
               className="w-full text-lg font-semibold h-24"
