@@ -59,6 +59,7 @@ export default function RpgPage() {
   const {
     data: scenario,
     isLoading: scenarioLoading,
+    isFetching: scenarioFetching,
   } = useQuery<{ name: string; buttonA?: string; buttonB?: string; buttonC?: string }>({
     queryKey: ["/api/rpg/scenario"],
   });
@@ -116,8 +117,8 @@ export default function RpgPage() {
     }
   };
 
-  const handleRefreshScenario = () => {
-    queryClient.invalidateQueries({ queryKey: ["/api/rpg/scenario"] });
+  const handleRefreshScenario = async () => {
+    await queryClient.refetchQueries({ queryKey: ["/api/rpg/scenario"] });
     toast({
       title: "Scenario refreshed",
       description: "A new random scenario has been loaded.",
@@ -225,9 +226,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-a"
               onClick={() => {}}
-              disabled={scenarioLoading || !scenario?.buttonA}
+              disabled={scenarioFetching || !scenario?.buttonA}
             >
-              {scenarioLoading ? "..." : scenario?.buttonA || "A"}
+              {scenarioFetching ? "..." : scenario?.buttonA || "A"}
             </Button>
           </div>
 
@@ -294,9 +295,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-b"
               onClick={() => {}}
-              disabled={scenarioLoading || !scenario?.buttonB}
+              disabled={scenarioFetching || !scenario?.buttonB}
             >
-              {scenarioLoading ? "..." : scenario?.buttonB || "B"}
+              {scenarioFetching ? "..." : scenario?.buttonB || "B"}
             </Button>
           </div>
 
@@ -358,9 +359,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-c"
               onClick={() => {}}
-              disabled={scenarioLoading || !scenario?.buttonC}
+              disabled={scenarioFetching || !scenario?.buttonC}
             >
-              {scenarioLoading ? "..." : scenario?.buttonC || "C"}
+              {scenarioFetching ? "..." : scenario?.buttonC || "C"}
             </Button>
           </div>
         </div>
