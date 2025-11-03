@@ -137,9 +137,15 @@ export default function RpgPage() {
 
       {/* 9:16 Portrait Image Display - 3 images centered with buttons below */}
       <div className="flex justify-center">
-        <div className="flex justify-center gap-[7px] max-w-full">
+        <div className="flex justify-center items-start gap-[7px] max-w-full">
           {/* Column 1: Left Frame (single tall frame) + Button A */}
           <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
+            {/* Stats Label */}
+            <div className="text-center" style={{ minHeight: '28px' }}>
+              <h2 className="text-lg font-bold m-0" data-testid="text-stats-label">
+                Stats
+              </h2>
+            </div>
             <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%', height: '407px' }}>
               <div className="relative w-full h-full">
                 <svg
@@ -201,16 +207,13 @@ export default function RpgPage() {
           {/* Column 2: Character Name + Two 4:4 Images + Button B */}
           <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
             {/* Character Name */}
-            {selectedCharacter && (
-              <div className="text-center">
-                <h2 className="text-lg font-bold" data-testid="text-character-name">
-                  {selectedCharacter.name}
-                </h2>
-              </div>
-            )}
-            
+            <div className="text-center flex items-center justify-center" style={{ height: '28px', minHeight: '28px', maxHeight: '28px' }}>
+              <h2 className="text-lg font-bold m-0 leading-none" data-testid="text-character-name">
+                {selectedCharacter?.name ?? "—"}
+              </h2>
+            </div>
             {/* First 4:4 Image with overlays */}
-            <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
+            <Card className="overflow-hidden mt-0" style={{ width: 'auto', maxWidth: '100%', marginTop: 0 }} data-testid="center-top-card">
               <div className="relative" style={{ aspectRatio: '1/1' }}>
                 {selectedCharacter?.portrait ? (
                   <img
@@ -271,6 +274,12 @@ export default function RpgPage() {
 
           {/* Column 3: Right Frame (single tall frame) + Button C */}
           <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
+            {/* Gear Label */}
+            <div className="text-center" style={{ minHeight: '28px' }}>
+              <h2 className="text-lg font-bold m-0" data-testid="text-gear-label">
+                Gear
+              </h2>
+            </div>
             <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%', height: '407px' }}>
               <div className="relative w-full h-full">
                 <svg
