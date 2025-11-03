@@ -132,24 +132,19 @@ export default function RpgPage() {
             </Button>
           </div>
 
-          {/* Column 2: Image + Button B */}
+          {/* Column 2: Blank Frame + Button B */}
           <div className="flex flex-col gap-[10px]">
             <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
               <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-                {currentImage ? (
-                  <img
-                    src={currentImage.imageData}
-                    alt={currentImage.name}
-                    className="w-full h-full object-cover"
-                    data-testid="img-rpg-portrait-2"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-                    <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-2">
-                      No image selected
-                    </p>
-                  </div>
-                )}
+                <svg
+                  className="w-full h-full"
+                  viewBox="0 0 9 16"
+                  xmlns="http://www.w3.org/2000/svg"
+                  preserveAspectRatio="none"
+                  data-testid="blank-frame-center"
+                >
+                  <rect width="9" height="16" fill="transparent" />
+                </svg>
                 <div className="absolute top-2 left-2 bg-blue-600 px-2 py-1 rounded" data-testid="hp-overlay-center">
                   <span className="text-white text-sm font-semibold">HP: 100</span>
                 </div>
