@@ -32,6 +32,8 @@ export default function RpgPage() {
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [isCharacterSelectorOpen, setIsCharacterSelectorOpen] = useState(false);
+  const [gameMode, setGameMode] = useState<'initial' | 'scenario'>('initial');
+  const [scenarioType, setScenarioType] = useState<string | null>(null);
 
   // Fetch RPG page settings
   const {
@@ -55,13 +57,22 @@ export default function RpgPage() {
     queryKey: ["/api/characters"],
   });
 
-  // Fetch random scenario from Google Sheet
+  // Fetch scenario from Google Sheet (only when in scenario mode)
   const {
     data: scenario,
     isLoading: scenarioLoading,
     isFetching: scenarioFetching,
   } = useQuery<{ name: string; buttonA?: string; buttonB?: string; buttonC?: string }>({
-    queryKey: ["/api/rpg/scenario"],
+    queryKey: ["/api/rpg/scenario", scenarioType],
+    queryFn: async () => {
+      const url = scenarioType 
+        ? `/api/rpg/scenario?type=${encodeURIComponent(scenarioType)}`
+        : "/api/rpg/scenario";
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Failed to fetch scenario");
+      return response.json();
+    },
+    enabled: gameMode === 'scenario' && scenarioType !== null,
   });
 
   // Find the current image
@@ -118,10 +129,25 @@ export default function RpgPage() {
   };
 
   const handleRefreshScenario = async () => {
-    await queryClient.refetchQueries({ queryKey: ["/api/rpg/scenario"] });
+    await queryClient.refetchQueries({ queryKey: ["/api/rpg/scenario", scenarioType] });
     toast({
       title: "Scenario refreshed",
       description: "A new random scenario has been loaded.",
+    });
+  };
+
+  // Handle initial action button clicks (Explore, Battle, Quest)
+  const handleActionClick = (action: 'Explore' | 'Battle' | 'Quest') => {
+    setScenarioType(action);
+    setGameMode('scenario');
+  };
+
+  // Handle scenario button clicks (A, B, C)
+  const handleScenarioButtonClick = (button: 'A' | 'B' | 'C') => {
+    // TODO: Implement scenario button logic (placeholder for now)
+    toast({
+      title: `Button ${button} clicked`,
+      description: `You selected: ${button === 'A' ? scenario?.buttonA : button === 'B' ? scenario?.buttonB : scenario?.buttonC}`,
     });
   };
 
@@ -225,10 +251,15 @@ export default function RpgPage() {
             <Button 
               className="w-full text-base font-semibold h-16"
               data-testid="button-a"
-              onClick={() => {}}
-              disabled={scenarioFetching || !scenario?.buttonA}
+              onClick={() => gameMode === 'initial' ? handleActionClick('Explore') : handleScenarioButtonClick('A')}
+              disabled={!selectedCharacter || (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonA))}
             >
-              {scenarioFetching ? "..." : scenario?.buttonA || "A"}
+              {gameMode === 'initial' 
+                ? "Explore" 
+                : scenarioFetching 
+                  ? "..." 
+                  : scenario?.buttonA || "A"
+              }
             </Button>
           </div>
 
@@ -294,10 +325,15 @@ export default function RpgPage() {
             <Button 
               className="w-full text-base font-semibold h-16"
               data-testid="button-b"
-              onClick={() => {}}
-              disabled={scenarioFetching || !scenario?.buttonB}
+              onClick={() => gameMode === 'initial' ? handleActionClick('Battle') : handleScenarioButtonClick('B')}
+              disabled={!selectedCharacter || (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonB))}
             >
-              {scenarioFetching ? "..." : scenario?.buttonB || "B"}
+              {gameMode === 'initial' 
+                ? "Battle" 
+                : scenarioFetching 
+                  ? "..." 
+                  : scenario?.buttonB || "B"
+              }
             </Button>
           </div>
 
@@ -358,10 +394,15 @@ export default function RpgPage() {
             <Button 
               className="w-full text-base font-semibold h-16"
               data-testid="button-c"
-              onClick={() => {}}
-              disabled={scenarioFetching || !scenario?.buttonC}
+              onClick={() => gameMode === 'initial' ? handleActionClick('Quest') : handleScenarioButtonClick('C')}
+              disabled={!selectedCharacter || (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonC))}
             >
-              {scenarioFetching ? "..." : scenario?.buttonC || "C"}
+              {gameMode === 'initial' 
+                ? "Quest" 
+                : scenarioFetching 
+                  ? "..." 
+                  : scenario?.buttonC || "C"
+              }
             </Button>
           </div>
         </div>
