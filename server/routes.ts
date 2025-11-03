@@ -2323,10 +2323,11 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // RPG Scenario route - Get random scenario from Google Sheet
-  app.get("/api/rpg/scenario", async (_req: Request, res: Response) => {
+  // RPG Scenario route - Get scenario from Google Sheet by type or random
+  app.get("/api/rpg/scenario", async (req: Request, res: Response) => {
     try {
       const spreadsheetId = "1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA";
+      const scenarioType = req.query.type as string | undefined; // Explore, Battle, Quest, or undefined for random
       
       // Get authenticated Google Sheets client
       const sheets = await getUncachableGoogleSheetClient();
@@ -2414,12 +2415,30 @@ Roleplay as this character. Stay in character, respond based on your personality
         throw new Error("No complete scenarios found in RPG Sheet");
       }
 
-      // Pick a random scenario
-      const randomScenario = completeScenarios[Math.floor(Math.random() * completeScenarios.length)];
+      let selectedScenario;
       
-      console.log("Selected random scenario:", randomScenario);
+      // If a specific scenario type is requested, try to find it
+      if (scenarioType) {
+        selectedScenario = completeScenarios.find(s => 
+          s.name.toLowerCase() === scenarioType.toLowerCase()
+        );
+        
+        if (!selectedScenario) {
+          console.log(`Scenario type '${scenarioType}' not found. Available scenarios:`, completeScenarios.map(s => s.name));
+          return res.status(404).json({ 
+            message: `Scenario type '${scenarioType}' not found`,
+            availableScenarios: completeScenarios.map(s => s.name)
+          });
+        }
+        
+        console.log(`Selected scenario by type '${scenarioType}':`, selectedScenario);
+      } else {
+        // Pick a random scenario
+        selectedScenario = completeScenarios[Math.floor(Math.random() * completeScenarios.length)];
+        console.log("Selected random scenario:", selectedScenario);
+      }
 
-      res.json(randomScenario);
+      res.json(selectedScenario);
     } catch (error) {
       console.error("Error fetching RPG scenario:", error);
       res.status(500).json({ 
