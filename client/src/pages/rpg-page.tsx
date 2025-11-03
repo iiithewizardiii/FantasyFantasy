@@ -121,6 +121,30 @@ export default function RpgPage() {
                 >
                   <rect width="9" height="16" fill="transparent" />
                 </svg>
+                {/* STR, INT, SPD buttons */}
+                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-8">
+                  <Button
+                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    data-testid="button-str"
+                    onClick={() => {}}
+                  >
+                    STR
+                  </Button>
+                  <Button
+                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    data-testid="button-int"
+                    onClick={() => {}}
+                  >
+                    INT
+                  </Button>
+                  <Button
+                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    data-testid="button-spd"
+                    onClick={() => {}}
+                  >
+                    SPD
+                  </Button>
+                </div>
               </div>
             </Card>
             <Button 
@@ -177,6 +201,30 @@ export default function RpgPage() {
                 >
                   <rect width="9" height="16" fill="transparent" />
                 </svg>
+                {/* WEAP, ARM, GEAR buttons */}
+                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-8">
+                  <Button
+                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    data-testid="button-weap"
+                    onClick={() => {}}
+                  >
+                    WEAP
+                  </Button>
+                  <Button
+                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    data-testid="button-arm"
+                    onClick={() => {}}
+                  >
+                    ARM
+                  </Button>
+                  <Button
+                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    data-testid="button-gear"
+                    onClick={() => {}}
+                  >
+                    GEAR
+                  </Button>
+                </div>
               </div>
             </Card>
             <Button 
