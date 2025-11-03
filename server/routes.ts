@@ -2331,10 +2331,33 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Get authenticated Google Sheets client
       const sheets = await getUncachableGoogleSheetClient();
       
-      // Fetch the "RPG Sheet" data
+      // First, get the spreadsheet metadata to see all available sheets
+      const metadata = await sheets.spreadsheets.get({
+        spreadsheetId: spreadsheetId,
+      });
+      
+      const sheetNames = metadata.data.sheets?.map(s => s.properties?.title) || [];
+      console.log("Available sheets in spreadsheet:", sheetNames);
+      
+      // Try to find a sheet that matches RPG-related names
+      const rpgSheetName = sheetNames.find(name => 
+        name?.toLowerCase().includes('rpg')
+      );
+      
+      if (!rpgSheetName) {
+        return res.status(404).json({ 
+          message: "No RPG sheet found in spreadsheet",
+          availableSheets: sheetNames,
+          error: "Please create a sheet with 'RPG' in the name"
+        });
+      }
+      
+      console.log("Using RPG sheet:", rpgSheetName);
+      
+      // Fetch the RPG sheet data with proper quoting
       const response = await sheets.spreadsheets.values.get({
         spreadsheetId: spreadsheetId,
-        range: 'RPG Sheet', // Get all data from RPG Sheet
+        range: `'${rpgSheetName}'!A:Z`,
       });
 
       const rows = response.data.values;
@@ -2348,11 +2371,11 @@ Roleplay as this character. Stay in character, respond based on your personality
       
       console.log("RPG Sheet headers:", headers);
       
-      // Find the Scenario column
-      const scenarioIndex = headers.findIndex(h => h === 'scenario');
+      // Find the Scenarios column (note: plural)
+      const scenarioIndex = headers.findIndex(h => h === 'scenarios' || h === 'scenario');
       
       if (scenarioIndex === -1) {
-        throw new Error("Scenario column not found in RPG Sheet");
+        throw new Error(`Scenarios column not found in RPG Sheet. Available headers: ${headers.join(', ')}`);
       }
 
       // Group rows by scenario
