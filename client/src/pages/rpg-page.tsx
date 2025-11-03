@@ -188,7 +188,7 @@ export default function RpgPage() {
                 </div>
                 {/* Bottom-right: Element */}
                 <div className="absolute bottom-2 right-2 bg-green-600 px-2 py-1 rounded" data-testid="ele-overlay-center">
-                  <span className="text-white text-sm font-semibold">ELE: 100</span>
+                  <span className="text-white text-sm font-semibold">Ele: 100</span>
                 </div>
               </div>
             </Card>
