@@ -282,29 +282,38 @@ export default function RpgPage() {
                 >
                   <rect width="1" height="1" fill="transparent" />
                 </svg>
-                {/* WEAP, ARM, GEAR buttons */}
+                {/* WPN, ARM, GEAR buttons with labels */}
                 <div className="absolute inset-0 flex flex-col items-center justify-evenly py-5">
-                  <Button
-                    className="aspect-square w-11 h-11 text-xs font-bold"
-                    data-testid="button-weap"
-                    onClick={() => {}}
-                  >
-                    WEAP
-                  </Button>
-                  <Button
-                    className="aspect-square w-11 h-11 text-xs font-bold"
-                    data-testid="button-arm"
-                    onClick={() => {}}
-                  >
-                    ARM
-                  </Button>
-                  <Button
-                    className="aspect-square w-11 h-11 text-xs font-bold"
-                    data-testid="button-gear"
-                    onClick={() => {}}
-                  >
-                    GEAR
-                  </Button>
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="text-xs font-semibold" data-testid="label-wpn">WPN</span>
+                    <Button
+                      className="aspect-square w-11 h-11 text-xs font-bold"
+                      data-testid="button-weap"
+                      onClick={() => {}}
+                    >
+                      —
+                    </Button>
+                  </div>
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="text-xs font-semibold" data-testid="label-arm">ARM</span>
+                    <Button
+                      className="aspect-square w-11 h-11 text-xs font-bold"
+                      data-testid="button-arm"
+                      onClick={() => {}}
+                    >
+                      —
+                    </Button>
+                  </div>
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="text-xs font-semibold" data-testid="label-gear">GEAR</span>
+                    <Button
+                      className="aspect-square w-11 h-11 text-xs font-bold"
+                      data-testid="button-gear"
+                      onClick={() => {}}
+                    >
+                      —
+                    </Button>
+                  </div>
                 </div>
               </div>
             </Card>
