@@ -107,46 +107,62 @@ export default function RpgPage() {
 
       {/* 9:16 Portrait Image Display - 3 images centered with buttons below */}
       <div className="flex justify-center">
-        <div className="flex flex-wrap justify-center gap-[10px] max-w-full">
-          {/* Column 1: Blank Frame + Button A */}
-          <div className="flex flex-col gap-[10px]">
-            <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-                <svg
-                  className="w-full h-full"
-                  viewBox="0 0 9 16"
-                  xmlns="http://www.w3.org/2000/svg"
-                  preserveAspectRatio="none"
-                  data-testid="blank-frame-left"
-                >
-                  <rect width="9" height="16" fill="transparent" />
-                </svg>
-                {/* STR, INT, SPD buttons */}
-                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-8">
-                  <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
-                    data-testid="button-str"
-                    onClick={() => {}}
+        <div className="flex justify-center gap-[10px] max-w-full">
+          {/* Column 1: Left Frame (two stacked squares) + Button A */}
+          <div className="flex flex-col gap-[10px]" style={{ width: '300px' }}>
+            <div className="flex flex-col gap-[10px]">
+              {/* Top square */}
+              <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
+                <div className="relative" style={{ aspectRatio: '1/1' }}>
+                  <svg
+                    className="w-full h-full"
+                    viewBox="0 0 1 1"
+                    xmlns="http://www.w3.org/2000/svg"
+                    preserveAspectRatio="none"
+                    data-testid="blank-frame-left"
                   >
-                    STR
-                  </Button>
-                  <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
-                    data-testid="button-int"
-                    onClick={() => {}}
-                  >
-                    INT
-                  </Button>
-                  <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
-                    data-testid="button-spd"
-                    onClick={() => {}}
-                  >
-                    SPD
-                  </Button>
+                    <rect width="1" height="1" fill="transparent" />
+                  </svg>
+                  {/* STR, INT, SPD buttons */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-evenly py-8">
+                    <Button
+                      className="aspect-square w-16 h-16 text-sm font-bold"
+                      data-testid="button-str"
+                      onClick={() => {}}
+                    >
+                      STR
+                    </Button>
+                    <Button
+                      className="aspect-square w-16 h-16 text-sm font-bold"
+                      data-testid="button-int"
+                      onClick={() => {}}
+                    >
+                      INT
+                    </Button>
+                    <Button
+                      className="aspect-square w-16 h-16 text-sm font-bold"
+                      data-testid="button-spd"
+                      onClick={() => {}}
+                    >
+                      SPD
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </Card>
+              </Card>
+              {/* Bottom square (blank) */}
+              <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
+                <div className="relative" style={{ aspectRatio: '1/1' }}>
+                  <svg
+                    className="w-full h-full"
+                    viewBox="0 0 1 1"
+                    xmlns="http://www.w3.org/2000/svg"
+                    preserveAspectRatio="none"
+                  >
+                    <rect width="1" height="1" fill="transparent" />
+                  </svg>
+                </div>
+              </Card>
+            </div>
             <Button 
               className="w-full text-lg font-semibold h-24"
               data-testid="button-a"
@@ -156,15 +172,16 @@ export default function RpgPage() {
             </Button>
           </div>
 
-          {/* Column 2: Image + Button B */}
-          <div className="flex flex-col gap-[10px]">
-            <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
+          {/* Column 2: Two 4:4 Images + Button B */}
+          <div className="flex flex-col gap-[10px]" style={{ width: '300px' }}>
+            {/* First 4:4 Image with overlays */}
+            <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
+              <div className="relative" style={{ aspectRatio: '1/1' }}>
                 {currentImage ? (
                   <img
                     src={currentImage.imageData}
                     alt={currentImage.name}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain"
                     data-testid="img-rpg-portrait-2"
                   />
                 ) : (
@@ -192,6 +209,18 @@ export default function RpgPage() {
                 </div>
               </div>
             </Card>
+
+            {/* Second 4:4 Image (placeholder) */}
+            <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
+              <div className="relative" style={{ aspectRatio: '1/1' }}>
+                <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                  <p className="text-gray-500 dark:text-gray-400" data-testid="text-placeholder-image">
+                    Placeholder
+                  </p>
+                </div>
+              </div>
+            </Card>
+
             <Button 
               className="w-full text-lg font-semibold h-24"
               data-testid="button-b"
@@ -201,45 +230,61 @@ export default function RpgPage() {
             </Button>
           </div>
 
-          {/* Column 3: Blank Frame + Button C */}
-          <div className="flex flex-col gap-[10px]">
-            <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
-              <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-                <svg
-                  className="w-full h-full"
-                  viewBox="0 0 9 16"
-                  xmlns="http://www.w3.org/2000/svg"
-                  preserveAspectRatio="none"
-                  data-testid="blank-frame-right"
-                >
-                  <rect width="9" height="16" fill="transparent" />
-                </svg>
-                {/* WEAP, ARM, GEAR buttons */}
-                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-8">
-                  <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
-                    data-testid="button-weap"
-                    onClick={() => {}}
+          {/* Column 3: Right Frame (two stacked squares) + Button C */}
+          <div className="flex flex-col gap-[10px]" style={{ width: '300px' }}>
+            <div className="flex flex-col gap-[10px]">
+              {/* Top square */}
+              <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
+                <div className="relative" style={{ aspectRatio: '1/1' }}>
+                  <svg
+                    className="w-full h-full"
+                    viewBox="0 0 1 1"
+                    xmlns="http://www.w3.org/2000/svg"
+                    preserveAspectRatio="none"
+                    data-testid="blank-frame-right"
                   >
-                    WEAP
-                  </Button>
-                  <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
-                    data-testid="button-arm"
-                    onClick={() => {}}
-                  >
-                    ARM
-                  </Button>
-                  <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
-                    data-testid="button-gear"
-                    onClick={() => {}}
-                  >
-                    GEAR
-                  </Button>
+                    <rect width="1" height="1" fill="transparent" />
+                  </svg>
+                  {/* WEAP, ARM, GEAR buttons */}
+                  <div className="absolute inset-0 flex flex-col items-center justify-evenly py-8">
+                    <Button
+                      className="aspect-square w-16 h-16 text-sm font-bold"
+                      data-testid="button-weap"
+                      onClick={() => {}}
+                    >
+                      WEAP
+                    </Button>
+                    <Button
+                      className="aspect-square w-16 h-16 text-sm font-bold"
+                      data-testid="button-arm"
+                      onClick={() => {}}
+                    >
+                      ARM
+                    </Button>
+                    <Button
+                      className="aspect-square w-16 h-16 text-sm font-bold"
+                      data-testid="button-gear"
+                      onClick={() => {}}
+                    >
+                      GEAR
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </Card>
+              </Card>
+              {/* Bottom square (blank) */}
+              <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
+                <div className="relative" style={{ aspectRatio: '1/1' }}>
+                  <svg
+                    className="w-full h-full"
+                    viewBox="0 0 1 1"
+                    xmlns="http://www.w3.org/2000/svg"
+                    preserveAspectRatio="none"
+                  >
+                    <rect width="1" height="1" fill="transparent" />
+                  </svg>
+                </div>
+              </Card>
+            </div>
             <Button 
               className="w-full text-lg font-semibold h-24"
               data-testid="button-c"
