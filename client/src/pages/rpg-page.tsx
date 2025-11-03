@@ -2,7 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useState, useEffect } from "react";
-import { Edit2, RefreshCw } from "lucide-react";
+import { Edit2, RefreshCw, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
@@ -137,6 +137,24 @@ export default function RpgPage() {
     });
   };
 
+  const handleRestartSession = () => {
+    // Reset game state
+    setGameMode('initial');
+    setScenarioType(null);
+    setSelectedCharacterId(null);
+    
+    // Clear localStorage
+    localStorage.removeItem('rpg-selected-character');
+    
+    // Open character selector
+    setIsCharacterSelectorOpen(true);
+    
+    toast({
+      title: "Session restarted",
+      description: "Select a character to begin a new game session.",
+    });
+  };
+
   // Handle initial action button clicks (Explore, Battle, Quest)
   const handleActionClick = (action: 'Explore' | 'Battle' | 'Quest') => {
     setScenarioType(action);
@@ -166,6 +184,14 @@ export default function RpgPage() {
         <h1 className="text-4xl font-bold">RPG</h1>
         {isAdmin && (
           <div className="flex gap-2">
+            <Button
+              onClick={handleRestartSession}
+              variant="outline"
+              data-testid="button-restart-session"
+            >
+              <RotateCcw className="h-4 w-4 mr-2" />
+              New Game
+            </Button>
             <Button
               onClick={handleRefreshScenario}
               variant="outline"
