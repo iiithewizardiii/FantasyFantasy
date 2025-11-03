@@ -2323,6 +2323,89 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // RPG Scenario route - Get random scenario from Google Sheet
+  app.get("/api/rpg/scenario", async (_req: Request, res: Response) => {
+    try {
+      const spreadsheetId = "1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA";
+      
+      // Get authenticated Google Sheets client
+      const sheets = await getUncachableGoogleSheetClient();
+      
+      // Fetch the "RPG Sheet" data
+      const response = await sheets.spreadsheets.values.get({
+        spreadsheetId: spreadsheetId,
+        range: 'RPG Sheet', // Get all data from RPG Sheet
+      });
+
+      const rows = response.data.values;
+      
+      if (!rows || rows.length < 2) {
+        throw new Error("No data found in RPG Sheet");
+      }
+
+      // First row is headers
+      const headers = rows[0].map((h: string) => String(h).toLowerCase().trim());
+      
+      console.log("RPG Sheet headers:", headers);
+      
+      // Find the Scenario column
+      const scenarioIndex = headers.findIndex(h => h === 'scenario');
+      
+      if (scenarioIndex === -1) {
+        throw new Error("Scenario column not found in RPG Sheet");
+      }
+
+      // Group rows by scenario
+      const scenarios: { [key: string]: { buttonA?: string, buttonB?: string, buttonC?: string } } = {};
+      
+      for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        const scenario = row[scenarioIndex]?.trim();
+        
+        if (!scenario) continue;
+        
+        // Initialize scenario if not exists
+        if (!scenarios[scenario]) {
+          scenarios[scenario] = {};
+        }
+        
+        // Check for Button A, B, C columns (they should be after Scenario column)
+        // Assuming columns are: Scenario, Button A, Button B, Button C
+        if (row[scenarioIndex + 1]) {
+          scenarios[scenario].buttonA = row[scenarioIndex + 1].trim();
+        }
+        if (row[scenarioIndex + 2]) {
+          scenarios[scenario].buttonB = row[scenarioIndex + 2].trim();
+        }
+        if (row[scenarioIndex + 3]) {
+          scenarios[scenario].buttonC = row[scenarioIndex + 3].trim();
+        }
+      }
+
+      // Get all complete scenarios (those with at least one button)
+      const completeScenarios = Object.entries(scenarios)
+        .filter(([_, buttons]) => buttons.buttonA || buttons.buttonB || buttons.buttonC)
+        .map(([name, buttons]) => ({ name, ...buttons }));
+
+      if (completeScenarios.length === 0) {
+        throw new Error("No complete scenarios found in RPG Sheet");
+      }
+
+      // Pick a random scenario
+      const randomScenario = completeScenarios[Math.floor(Math.random() * completeScenarios.length)];
+      
+      console.log("Selected random scenario:", randomScenario);
+
+      res.json(randomScenario);
+    } catch (error) {
+      console.error("Error fetching RPG scenario:", error);
+      res.status(500).json({ 
+        message: "Failed to fetch RPG scenario",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Map Settings routes
   
   // Get current map settings
