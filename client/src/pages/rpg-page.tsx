@@ -164,16 +164,19 @@ export default function RpgPage() {
             </Button>
           </div>
 
-          {/* Column 3: Image + Button C */}
+          {/* Column 3: Blank Frame + Button C */}
           <div className="flex flex-col gap-[10px]">
             <Card className="overflow-hidden" style={{ maxHeight: 'calc(50vh - 100px)', width: 'auto', maxWidth: '100%' }}>
               <div className="relative" style={{ aspectRatio: '9/16', maxHeight: 'calc(50vh - 100px)' }}>
-                <img
-                  src={wolfImage}
-                  alt="Wolf Warrior"
-                  className="w-full h-full object-cover"
-                  data-testid="img-rpg-portrait-3"
-                />
+                <svg
+                  className="w-full h-full"
+                  viewBox="0 0 9 16"
+                  xmlns="http://www.w3.org/2000/svg"
+                  preserveAspectRatio="none"
+                  data-testid="blank-frame-right"
+                >
+                  <rect width="9" height="16" fill="transparent" />
+                </svg>
               </div>
             </Card>
             <Button 
