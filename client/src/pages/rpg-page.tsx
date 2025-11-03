@@ -2,7 +2,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useState, useEffect } from "react";
-import { Edit2 } from "lucide-react";
+import { Edit2, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
@@ -116,6 +116,14 @@ export default function RpgPage() {
     }
   };
 
+  const handleRefreshScenario = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/rpg/scenario"] });
+    toast({
+      title: "Scenario refreshed",
+      description: "A new random scenario has been loaded.",
+    });
+  };
+
   if (settingsLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -129,17 +137,27 @@ export default function RpgPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-4xl font-bold">RPG</h1>
         {isAdmin && (
-          <Button
-            onClick={() => {
-              setSelectedImageId(settings?.imageId || null);
-              setIsImageSelectorOpen(true);
-            }}
-            variant="outline"
-            data-testid="button-edit-rpg-image"
-          >
-            <Edit2 className="h-4 w-4 mr-2" />
-            Change Image
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              onClick={handleRefreshScenario}
+              variant="outline"
+              data-testid="button-refresh-scenario"
+            >
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Scenario
+            </Button>
+            <Button
+              onClick={() => {
+                setSelectedImageId(settings?.imageId || null);
+                setIsImageSelectorOpen(true);
+              }}
+              variant="outline"
+              data-testid="button-edit-rpg-image"
+            >
+              <Edit2 className="h-4 w-4 mr-2" />
+              Change Image
+            </Button>
+          </div>
         )}
       </div>
 
