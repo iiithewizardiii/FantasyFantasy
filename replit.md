@@ -60,7 +60,12 @@ Preferred communication style: Simple, everyday language.
   - **Character Selection**: On first visit, users choose from their available characters via a dialog selector. Selection is persisted in localStorage for subsequent visits
   - **Dynamic Display**: Selected character's portrait appears as the main center image with character name displayed above
   - **Stat Overlays**: Four corner overlays on the character portrait showing Lvl (character level), HP (current HP), Gold (placeholder: 100), and Ele (placeholder: 100)
-  - **Layout**: Left frame contains STR/INT/SPD buttons (44x44px), center column shows character portrait and placeholder image (200x200px squares), right frame contains WEAP/ARM/GEAR buttons (44x44px)
+  - **Stat Buttons**: Left frame contains three stat sections with labels above buttons:
+    - STR label + button showing character's strength value
+    - INT label + button showing character's intelligence value
+    - SPD label + button showing character's speed value
+    - Buttons display "—" and are disabled when no character is selected
+  - **Layout**: Left frame (44x44px stat buttons), center column shows character portrait and placeholder image (200x200px squares), right frame contains WEAP/ARM/GEAR buttons (44x44px)
   - **Action Buttons**: Three bottom buttons (A, B, C) aligned horizontally (64px tall)
   - **Action Feed**: Scrollable text feed below the three columns for future game actions
   - All proportions scaled to 2/3 of original size with 7px gaps between elements

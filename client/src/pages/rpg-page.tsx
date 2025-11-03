@@ -151,29 +151,41 @@ export default function RpgPage() {
                 >
                   <rect width="1" height="1" fill="transparent" />
                 </svg>
-                {/* STR, INT, SPD buttons */}
+                {/* STR, INT, SPD buttons with labels */}
                 <div className="absolute inset-0 flex flex-col items-center justify-evenly py-5">
-                  <Button
-                    className="aspect-square w-11 h-11 text-xs font-bold"
-                    data-testid="button-str"
-                    onClick={() => {}}
-                  >
-                    STR
-                  </Button>
-                  <Button
-                    className="aspect-square w-11 h-11 text-xs font-bold"
-                    data-testid="button-int"
-                    onClick={() => {}}
-                  >
-                    INT
-                  </Button>
-                  <Button
-                    className="aspect-square w-11 h-11 text-xs font-bold"
-                    data-testid="button-spd"
-                    onClick={() => {}}
-                  >
-                    SPD
-                  </Button>
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="text-xs font-semibold" data-testid="label-str">STR</span>
+                    <Button
+                      className="aspect-square w-11 h-11 text-xs font-bold"
+                      data-testid="button-str"
+                      onClick={() => {}}
+                      disabled={!selectedCharacter}
+                    >
+                      {selectedCharacter?.strength ?? "—"}
+                    </Button>
+                  </div>
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="text-xs font-semibold" data-testid="label-int">INT</span>
+                    <Button
+                      className="aspect-square w-11 h-11 text-xs font-bold"
+                      data-testid="button-int"
+                      onClick={() => {}}
+                      disabled={!selectedCharacter}
+                    >
+                      {selectedCharacter?.intelligence ?? "—"}
+                    </Button>
+                  </div>
+                  <div className="flex flex-col items-center gap-1">
+                    <span className="text-xs font-semibold" data-testid="label-spd">SPD</span>
+                    <Button
+                      className="aspect-square w-11 h-11 text-xs font-bold"
+                      data-testid="button-spd"
+                      onClick={() => {}}
+                      disabled={!selectedCharacter}
+                    >
+                      {selectedCharacter?.speed ?? "—"}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </Card>
