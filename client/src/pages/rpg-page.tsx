@@ -174,8 +174,21 @@ export default function RpgPage() {
                     </p>
                   </div>
                 )}
-                <div className="absolute top-2 left-2 bg-blue-600 px-2 py-1 rounded" data-testid="hp-overlay-center">
+                {/* Top-left: Level */}
+                <div className="absolute top-2 left-2 bg-purple-600 px-2 py-1 rounded" data-testid="lvl-overlay-center">
+                  <span className="text-white text-sm font-semibold">Lvl: 1</span>
+                </div>
+                {/* Top-right: HP */}
+                <div className="absolute top-2 right-2 bg-blue-600 px-2 py-1 rounded" data-testid="hp-overlay-center">
                   <span className="text-white text-sm font-semibold">HP: 100</span>
+                </div>
+                {/* Bottom-left: Gold */}
+                <div className="absolute bottom-2 left-2 bg-yellow-600 px-2 py-1 rounded" data-testid="gold-overlay-center">
+                  <span className="text-white text-sm font-semibold">Gold: 100</span>
+                </div>
+                {/* Bottom-right: Element */}
+                <div className="absolute bottom-2 right-2 bg-green-600 px-2 py-1 rounded" data-testid="ele-overlay-center">
+                  <span className="text-white text-sm font-semibold">ELE: 100</span>
                 </div>
               </div>
             </Card>
