@@ -56,6 +56,15 @@ Preferred communication style: Simple, everyday language.
   - All game results are stored in tavern_game_history table with timestamp, bet amounts, payouts, and net profit
 - **AI RPG Game System**: A full-featured old-school CRPG with turn-based tactical combat (with loading spinner during action execution), XP/leveling, item-centric progression, node-based world exploration with an interactive map (750px height, full-width layout), quest system, inventory, achievements, and dialogue system. Utilizes existing game components and has its own dedicated database architecture. Player progress tracking includes XP, kill count, and quests completed, displayed in the AI RPG Dashboard.
 - **Player Progress Tracking**: Automatic progress record creation for all characters with storage methods (`getPlayerProgress`, `createPlayerProgress`, `ensurePlayerProgress`). Progress data is automatically included when fetching characters and created when new characters are added. UI displays default values (0 XP, 0 Kills, 0 Quests) when progress data is missing.
+- **RPG Page**: Interactive character display system with three-column layout (200px width each, scaled down by 1/3 from original design). Features include:
+  - **Character Selection**: On first visit, users choose from their available characters via a dialog selector. Selection is persisted in localStorage for subsequent visits
+  - **Dynamic Display**: Selected character's portrait appears as the main center image with character name displayed above
+  - **Stat Overlays**: Four corner overlays on the character portrait showing Lvl (character level), HP (current HP), Gold (placeholder: 100), and Ele (placeholder: 100)
+  - **Layout**: Left frame contains STR/INT/SPD buttons (44x44px), center column shows character portrait and placeholder image (200x200px squares), right frame contains WEAP/ARM/GEAR buttons (44x44px)
+  - **Action Buttons**: Three bottom buttons (A, B, C) aligned horizontally (64px tall)
+  - **Action Feed**: Scrollable text feed below the three columns for future game actions
+  - All proportions scaled to 2/3 of original size with 7px gaps between elements
+  - Route: `/rpg-page` (requires authentication)
 - **The Stronghold**: Persistent idle game system where players build and defend their stronghold. Features include:
   - **Resource Management**: Three resource types (Magic, Military, Monetary) generated passively based on power distribution
   - **Building System**: 15 purchasable items organized in three categories: Monetary (6 items: granary, dungeon, great hall, tavern, pool, forge), Military (6 items: stables, garrison, walls, towers, battlements, machines), Magic (3 items: spells, enchantments, artifacts). Items can be purchased with category-specific resources and upgraded with Element currency

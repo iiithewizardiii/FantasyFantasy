@@ -1,12 +1,12 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Edit2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import type { RpgPageSettings, Image } from "@shared/schema";
+import type { RpgPageSettings, Image, Character } from "@shared/schema";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +30,8 @@ export default function RpgPage() {
   const { isAdmin } = useAuth();
   const [isImageSelectorOpen, setIsImageSelectorOpen] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
+  const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
+  const [isCharacterSelectorOpen, setIsCharacterSelectorOpen] = useState(false);
 
   // Fetch RPG page settings
   const {
@@ -46,8 +48,36 @@ export default function RpgPage() {
     queryKey: ["/api/images"],
   });
 
+  // Fetch all characters
+  const {
+    data: characters = [],
+  } = useQuery<Character[]>({
+    queryKey: ["/api/characters"],
+  });
+
   // Find the current image
   const currentImage = images.find(img => img.id === settings?.imageId);
+
+  // Find the selected character
+  const selectedCharacter = characters.find(char => char.id === selectedCharacterId);
+
+  // Load selected character from localStorage on mount
+  useEffect(() => {
+    const storedCharacterId = localStorage.getItem('rpg-selected-character');
+    if (storedCharacterId) {
+      setSelectedCharacterId(parseInt(storedCharacterId));
+    } else {
+      // Show character selector if no character is selected
+      setIsCharacterSelectorOpen(true);
+    }
+  }, []);
+
+  // Save selected character to localStorage when it changes
+  useEffect(() => {
+    if (selectedCharacterId !== null) {
+      localStorage.setItem('rpg-selected-character', selectedCharacterId.toString());
+    }
+  }, [selectedCharacterId]);
 
   // Update settings mutation
   const updateSettingsMutation = useMutation({
@@ -156,32 +186,45 @@ export default function RpgPage() {
             </Button>
           </div>
 
-          {/* Column 2: Two 4:4 Images + Button B */}
+          {/* Column 2: Character Name + Two 4:4 Images + Button B */}
           <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
+            {/* Character Name */}
+            {selectedCharacter && (
+              <div className="text-center">
+                <h2 className="text-lg font-bold" data-testid="text-character-name">
+                  {selectedCharacter.name}
+                </h2>
+              </div>
+            )}
+            
             {/* First 4:4 Image with overlays */}
             <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
               <div className="relative" style={{ aspectRatio: '1/1' }}>
-                {currentImage ? (
+                {selectedCharacter?.portrait ? (
                   <img
-                    src={currentImage.imageData}
-                    alt={currentImage.name}
+                    src={selectedCharacter.portrait}
+                    alt={selectedCharacter.name}
                     className="w-full h-full object-contain"
                     data-testid="img-rpg-portrait-2"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
                     <p className="text-gray-500 dark:text-gray-400" data-testid="text-no-image-2">
-                      No image selected
+                      No character selected
                     </p>
                   </div>
                 )}
                 {/* Top-left: Level */}
                 <div className="absolute top-1 left-1 bg-purple-600 px-1.5 py-0.5 rounded text-xs" data-testid="lvl-overlay-center">
-                  <span className="text-white font-semibold">Lvl: 1</span>
+                  <span className="text-white font-semibold">
+                    Lvl: {selectedCharacter?.level ?? 1}
+                  </span>
                 </div>
                 {/* Top-right: HP */}
                 <div className="absolute top-1 right-1 bg-blue-600 px-1.5 py-0.5 rounded text-xs" data-testid="hp-overlay-center">
-                  <span className="text-white font-semibold">HP: 100</span>
+                  <span className="text-white font-semibold">
+                    HP: {selectedCharacter?.currentHp ?? 100}
+                  </span>
                 </div>
                 {/* Bottom-left: Gold */}
                 <div className="absolute bottom-1 left-1 bg-yellow-600 px-1.5 py-0.5 rounded text-xs" data-testid="gold-overlay-center">
@@ -276,6 +319,66 @@ export default function RpgPage() {
           </Card>
         </div>
       </div>
+
+      {/* Character Selector Dialog */}
+      <Dialog open={isCharacterSelectorOpen} onOpenChange={setIsCharacterSelectorOpen}>
+        <DialogContent data-testid="dialog-character-selector">
+          <DialogHeader>
+            <DialogTitle>Choose Character</DialogTitle>
+            <DialogDescription>
+              Select a character to use on the RPG page.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {characters.length === 0 ? (
+              <div className="text-center py-4">
+                <p className="text-muted-foreground">No characters available.</p>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Create a character first in the Characters page.
+                </p>
+              </div>
+            ) : (
+              <ScrollArea className="h-96">
+                <div className="space-y-2">
+                  {characters.map((character) => (
+                    <Card
+                      key={character.id}
+                      className={`p-4 cursor-pointer hover:bg-accent transition-colors ${
+                        selectedCharacterId === character.id ? 'border-primary border-2' : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedCharacterId(character.id);
+                        setIsCharacterSelectorOpen(false);
+                      }}
+                      data-testid={`character-card-${character.id}`}
+                    >
+                      <div className="flex items-center gap-4">
+                        {character.portrait && (
+                          <img
+                            src={character.portrait}
+                            alt={character.name}
+                            className="w-16 h-16 object-cover rounded"
+                          />
+                        )}
+                        <div className="flex-1">
+                          <h3 className="font-bold">{character.name}</h3>
+                          <p className="text-sm text-muted-foreground">
+                            Level {character.level} {character.class}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            HP: {character.currentHp}/{character.maxHp}
+                          </p>
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Image Selector Dialog (Admin Only) */}
       <Dialog open={isImageSelectorOpen} onOpenChange={setIsImageSelectorOpen}>
