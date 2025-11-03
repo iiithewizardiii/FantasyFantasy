@@ -107,10 +107,10 @@ export default function RpgPage() {
 
       {/* 9:16 Portrait Image Display - 3 images centered with buttons below */}
       <div className="flex justify-center">
-        <div className="flex justify-center gap-[10px] max-w-full">
+        <div className="flex justify-center gap-[7px] max-w-full">
           {/* Column 1: Left Frame (single tall frame) + Button A */}
-          <div className="flex flex-col gap-[10px]" style={{ width: '300px' }}>
-            <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%', height: '610px' }}>
+          <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
+            <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%', height: '407px' }}>
               <div className="relative w-full h-full">
                 <svg
                   className="w-full h-full"
@@ -122,23 +122,23 @@ export default function RpgPage() {
                   <rect width="1" height="1" fill="transparent" />
                 </svg>
                 {/* STR, INT, SPD buttons */}
-                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-8">
+                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-5">
                   <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    className="aspect-square w-11 h-11 text-xs font-bold"
                     data-testid="button-str"
                     onClick={() => {}}
                   >
                     STR
                   </Button>
                   <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    className="aspect-square w-11 h-11 text-xs font-bold"
                     data-testid="button-int"
                     onClick={() => {}}
                   >
                     INT
                   </Button>
                   <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    className="aspect-square w-11 h-11 text-xs font-bold"
                     data-testid="button-spd"
                     onClick={() => {}}
                   >
@@ -148,7 +148,7 @@ export default function RpgPage() {
               </div>
             </Card>
             <Button 
-              className="w-full text-lg font-semibold h-24"
+              className="w-full text-base font-semibold h-16"
               data-testid="button-a"
               onClick={() => {}}
             >
@@ -157,7 +157,7 @@ export default function RpgPage() {
           </div>
 
           {/* Column 2: Two 4:4 Images + Button B */}
-          <div className="flex flex-col gap-[10px]" style={{ width: '300px' }}>
+          <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
             {/* First 4:4 Image with overlays */}
             <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
               <div className="relative" style={{ aspectRatio: '1/1' }}>
@@ -176,20 +176,20 @@ export default function RpgPage() {
                   </div>
                 )}
                 {/* Top-left: Level */}
-                <div className="absolute top-2 left-2 bg-purple-600 px-2 py-1 rounded" data-testid="lvl-overlay-center">
-                  <span className="text-white text-sm font-semibold">Lvl: 1</span>
+                <div className="absolute top-1 left-1 bg-purple-600 px-1.5 py-0.5 rounded text-xs" data-testid="lvl-overlay-center">
+                  <span className="text-white font-semibold">Lvl: 1</span>
                 </div>
                 {/* Top-right: HP */}
-                <div className="absolute top-2 right-2 bg-blue-600 px-2 py-1 rounded" data-testid="hp-overlay-center">
-                  <span className="text-white text-sm font-semibold">HP: 100</span>
+                <div className="absolute top-1 right-1 bg-blue-600 px-1.5 py-0.5 rounded text-xs" data-testid="hp-overlay-center">
+                  <span className="text-white font-semibold">HP: 100</span>
                 </div>
                 {/* Bottom-left: Gold */}
-                <div className="absolute bottom-2 left-2 bg-yellow-600 px-2 py-1 rounded" data-testid="gold-overlay-center">
-                  <span className="text-white text-sm font-semibold">Gold: 100</span>
+                <div className="absolute bottom-1 left-1 bg-yellow-600 px-1.5 py-0.5 rounded text-xs" data-testid="gold-overlay-center">
+                  <span className="text-white font-semibold">Gold: 100</span>
                 </div>
                 {/* Bottom-right: Element */}
-                <div className="absolute bottom-2 right-2 bg-green-600 px-2 py-1 rounded" data-testid="ele-overlay-center">
-                  <span className="text-white text-sm font-semibold">Ele: 100</span>
+                <div className="absolute bottom-1 right-1 bg-green-600 px-1.5 py-0.5 rounded text-xs" data-testid="ele-overlay-center">
+                  <span className="text-white font-semibold">Ele: 100</span>
                 </div>
               </div>
             </Card>
@@ -206,7 +206,7 @@ export default function RpgPage() {
             </Card>
 
             <Button 
-              className="w-full text-lg font-semibold h-24"
+              className="w-full text-base font-semibold h-16"
               data-testid="button-b"
               onClick={() => {}}
             >
@@ -215,8 +215,8 @@ export default function RpgPage() {
           </div>
 
           {/* Column 3: Right Frame (single tall frame) + Button C */}
-          <div className="flex flex-col gap-[10px]" style={{ width: '300px' }}>
-            <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%', height: '610px' }}>
+          <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
+            <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%', height: '407px' }}>
               <div className="relative w-full h-full">
                 <svg
                   className="w-full h-full"
@@ -228,23 +228,23 @@ export default function RpgPage() {
                   <rect width="1" height="1" fill="transparent" />
                 </svg>
                 {/* WEAP, ARM, GEAR buttons */}
-                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-8">
+                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-5">
                   <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    className="aspect-square w-11 h-11 text-xs font-bold"
                     data-testid="button-weap"
                     onClick={() => {}}
                   >
                     WEAP
                   </Button>
                   <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    className="aspect-square w-11 h-11 text-xs font-bold"
                     data-testid="button-arm"
                     onClick={() => {}}
                   >
                     ARM
                   </Button>
                   <Button
-                    className="aspect-square w-16 h-16 text-sm font-bold"
+                    className="aspect-square w-11 h-11 text-xs font-bold"
                     data-testid="button-gear"
                     onClick={() => {}}
                   >
@@ -254,7 +254,7 @@ export default function RpgPage() {
               </div>
             </Card>
             <Button 
-              className="w-full text-lg font-semibold h-24"
+              className="w-full text-base font-semibold h-16"
               data-testid="button-c"
               onClick={() => {}}
             >
