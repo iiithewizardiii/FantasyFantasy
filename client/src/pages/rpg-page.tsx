@@ -55,6 +55,14 @@ export default function RpgPage() {
     queryKey: ["/api/characters"],
   });
 
+  // Fetch random scenario from Google Sheet
+  const {
+    data: scenario,
+    isLoading: scenarioLoading,
+  } = useQuery<{ name: string; buttonA?: string; buttonB?: string; buttonC?: string }>({
+    queryKey: ["/api/rpg/scenario"],
+  });
+
   // Find the current image
   const currentImage = images.find(img => img.id === settings?.imageId);
 
@@ -199,8 +207,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-a"
               onClick={() => {}}
+              disabled={scenarioLoading || !scenario?.buttonA}
             >
-              A
+              {scenarioLoading ? "..." : scenario?.buttonA || "A"}
             </Button>
           </div>
 
@@ -267,8 +276,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-b"
               onClick={() => {}}
+              disabled={scenarioLoading || !scenario?.buttonB}
             >
-              B
+              {scenarioLoading ? "..." : scenario?.buttonB || "B"}
             </Button>
           </div>
 
@@ -330,8 +340,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-c"
               onClick={() => {}}
+              disabled={scenarioLoading || !scenario?.buttonC}
             >
-              C
+              {scenarioLoading ? "..." : scenario?.buttonC || "C"}
             </Button>
           </div>
         </div>
