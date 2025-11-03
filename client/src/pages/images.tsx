@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useState, useRef } from "react";
-import { PlusCircle, Search, Trash2, Upload, RefreshCw } from "lucide-react";
+import { PlusCircle, Search, Trash2, Upload, RefreshCw, Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Image } from "@shared/schema";
@@ -60,6 +60,13 @@ export default function ImagesPage() {
   // Full view dialog state
   const [isFullViewOpen, setIsFullViewOpen] = useState(false);
   const [imageToView, setImageToView] = useState<Image | null>(null);
+
+  // Edit image dialog state
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [imageToEdit, setImageToEdit] = useState<Image | null>(null);
+  const [editImageName, setEditImageName] = useState("");
+  const [editImageCategory, setEditImageCategory] = useState("");
+  const [editImageDescription, setEditImageDescription] = useState("");
 
   // Query all images
   const {
@@ -126,6 +133,39 @@ export default function ImagesPage() {
       toast({
         title: "Error",
         description: "Failed to replace image. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Edit image metadata mutation
+  const editImageMutation = useMutation({
+    mutationFn: async ({ id, name, category, description }: { 
+      id: number; 
+      name: string; 
+      category: string; 
+      description: string;
+    }) => {
+      return await apiRequest("PATCH", `/api/images/${id}`, { name, category, description });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      toast({
+        title: "Image updated",
+        description: "Image details have been updated successfully.",
+      });
+      // Reset form
+      setEditImageName("");
+      setEditImageCategory("");
+      setEditImageDescription("");
+      setImageToEdit(null);
+      setIsEditDialogOpen(false);
+    },
+    onError: (error) => {
+      console.error("Failed to update image:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update image. Please try again.",
         variant: "destructive",
       });
     },
@@ -285,6 +325,52 @@ export default function ImagesPage() {
   const handleFullViewClick = (image: Image) => {
     setImageToView(image);
     setIsFullViewOpen(true);
+  };
+
+  // Handle edit click
+  const handleEditClick = (image: Image) => {
+    setImageToEdit(image);
+    setEditImageName(image.name);
+    setEditImageCategory(image.category);
+    setEditImageDescription(image.description || "");
+    setIsEditDialogOpen(true);
+  };
+
+  // Handle edit image submission
+  const handleEditImage = () => {
+    if (!imageToEdit) {
+      toast({
+        title: "Error",
+        description: "No image selected to edit.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!editImageName.trim()) {
+      toast({
+        title: "Name required",
+        description: "Please enter a name for the image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!editImageCategory) {
+      toast({
+        title: "Category required",
+        description: "Please select a category for the image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    editImageMutation.mutate({
+      id: imageToEdit.id,
+      name: editImageName,
+      category: editImageCategory,
+      description: editImageDescription,
+    });
   };
 
   // Filter images based on search query and category
@@ -508,6 +594,88 @@ export default function ImagesPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Edit Image Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Edit Image Details</DialogTitle>
+            <DialogDescription>
+              Update the name, category, and description for "{imageToEdit?.name}".
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            {imageToEdit && (
+              <div className="space-y-2">
+                <Label>Current Image</Label>
+                <div className="border rounded p-2 bg-muted">
+                  <img
+                    src={imageToEdit.imageData}
+                    alt={imageToEdit.name}
+                    className="max-h-40 mx-auto rounded"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-image-name">Name</Label>
+              <Input
+                id="edit-image-name"
+                value={editImageName}
+                onChange={(e) => setEditImageName(e.target.value)}
+                placeholder="Enter image name"
+                data-testid="input-edit-image-name"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-image-category">Category</Label>
+              <Select value={editImageCategory} onValueChange={setEditImageCategory}>
+                <SelectTrigger id="edit-image-category" data-testid="select-edit-image-category">
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {IMAGE_CATEGORIES.map((category) => (
+                    <SelectItem key={category} value={category}>
+                      {category}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="edit-image-description">Description (Optional)</Label>
+              <Textarea
+                id="edit-image-description"
+                value={editImageDescription}
+                onChange={(e) => setEditImageDescription(e.target.value)}
+                placeholder="Enter image description"
+                rows={3}
+                data-testid="input-edit-image-description"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-4">
+              <Button
+                variant="outline"
+                onClick={() => setIsEditDialogOpen(false)}
+                data-testid="button-cancel-edit"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleEditImage}
+                disabled={editImageMutation.isPending}
+                data-testid="button-save-edit"
+              >
+                {editImageMutation.isPending ? "Saving..." : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Card>
         <CardHeader>
           <CardTitle>Manage Images</CardTitle>
@@ -597,6 +765,15 @@ export default function ImagesPage() {
                           {image.category}
                         </Badge>
                         <div className="flex gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleEditClick(image)}
+                            data-testid={`button-edit-image-${image.id}`}
+                            title="Edit image details"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"
