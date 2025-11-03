@@ -128,11 +128,12 @@ export default function RpgPage() {
     }
   };
 
-  const handleRefreshScenario = async () => {
-    await queryClient.refetchQueries({ queryKey: ["/api/rpg/scenario", scenarioType] });
+  const handleRefreshScenario = () => {
+    setGameMode('initial');
+    setScenarioType(null);
     toast({
-      title: "Scenario refreshed",
-      description: "A new random scenario has been loaded.",
+      title: "Reset to actions",
+      description: "Choose your next action: Explore, Battle, or Quest.",
     });
   };
 
