@@ -105,7 +105,7 @@ export class RPGBattleService {
         constitution: player.constitution,
       },
       abilities: Array.isArray(player.abilities)
-        ? (player.abilities as number[])
+        ? (player.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
         : [],
       activeEffects: [],
     };
@@ -128,7 +128,7 @@ export class RPGBattleService {
         constitution: randomNpc.constitution,
       },
       abilities: Array.isArray(randomNpc.abilities)
-        ? (randomNpc.abilities as number[])
+        ? (randomNpc.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
         : [],
       activeEffects: [],
     };

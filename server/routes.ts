@@ -2573,7 +2573,9 @@ Roleplay as this character. Stay in character, respond based on your personality
             xFactor: playerChar.xFactor,
             constitution: playerChar.constitution,
           },
-          abilities: Array.isArray(playerChar.abilities) ? (playerChar.abilities as number[]) : [],
+          abilities: Array.isArray(playerChar.abilities) 
+            ? (playerChar.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
+            : [],
           activeEffects: battle.playerEffects as any[] || [],
         },
         npc: {
@@ -2593,7 +2595,9 @@ Roleplay as this character. Stay in character, respond based on your personality
             xFactor: npcChar.xFactor,
             constitution: npcChar.constitution,
           },
-          abilities: Array.isArray(npcChar.abilities) ? (npcChar.abilities as number[]) : [],
+          abilities: Array.isArray(npcChar.abilities)
+            ? (npcChar.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
+            : [],
           activeEffects: battle.npcEffects as any[] || [],
         },
         currentRound: battle.currentRound,
