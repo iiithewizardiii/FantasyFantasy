@@ -304,8 +304,10 @@ export default function RpgPage() {
   // Get player abilities for battle mode
   const playerAbilities = battleState
     ? battleState.player.abilities.slice(0, 3).map(abilityId => {
-        const ability = abilities.find(a => a.id === abilityId);
-        return ability?.name || `Ability ${abilityId}`;
+        // Convert to number if it's a string
+        const id = typeof abilityId === 'string' ? parseInt(abilityId, 10) : abilityId;
+        const ability = abilities.find(a => a.id === id);
+        return ability?.name || `Ability ${id}`;
       })
     : [];
 
