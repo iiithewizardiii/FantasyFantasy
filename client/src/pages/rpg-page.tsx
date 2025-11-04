@@ -74,6 +74,7 @@ export default function RpgPage() {
   // Fetch all characters
   const {
     data: characters = [],
+    isLoading: charactersLoading,
   } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
   });
@@ -208,11 +209,8 @@ export default function RpgPage() {
           variant: isVictory ? "default" : "destructive",
         });
 
-        // Return to initial mode after a short delay
-        setTimeout(() => {
-          setBattleState(null);
-          setGameMode('initial');
-        }, 3000);
+        // Battle remains visible - user can review combat log
+        // They can click "Scenario" or "New Game" buttons to reset
       }
     },
     onError: (error) => {
@@ -687,7 +685,11 @@ export default function RpgPage() {
           </DialogHeader>
 
           <div className="space-y-4">
-            {characters.length === 0 ? (
+            {charactersLoading ? (
+              <div className="text-center py-8">
+                <p className="text-muted-foreground">Loading characters...</p>
+              </div>
+            ) : characters.length === 0 ? (
               <div className="text-center py-4">
                 <p className="text-muted-foreground">No characters available.</p>
                 <p className="text-sm text-muted-foreground mt-2">

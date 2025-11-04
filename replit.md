@@ -19,9 +19,22 @@ Preferred communication style: Simple, everyday language.
 - **Gear Generator**: Dynamically generates random fantasy gear based on data from an external Google Sheet.
 - **Tavern Games**: Casino-style mini-games (Embers, Chase) with a persistent gold economy integrated with user accounts. Includes admin analytics for game performance.
 - **AI RPG Game System**: A full-featured CRPG with turn-based combat, XP/leveling, item progression, node-based world exploration, quests, inventory, achievements, and dialogue. Player progress is tracked and displayed.
-- **RPG Page**: Interactive character display system with character selection, dynamic stat overlays, equipment buttons, and an action feed. Features a state-based action system with initial buttons (Explore, Battle, Quest) that transition to scenario-specific actions fetched from the Google Sheets "RPG" tab. Clicking Explore, Battle, or Quest loads the corresponding scenario row from the sheet, populating buttons A, B, C with context-specific actions. Admin controls include: "New Game" button to restart the entire game session with character selection, "Scenario" button to reset from scenario mode back to initial Explore/Battle/Quest choices, and "Change Image" button for background customization.
+- **RPG Page**: Interactive character display system with character selection, dynamic stat overlays, equipment buttons, and an action feed. Features a state-based action system with three distinct modes:
+  - **Initial Mode**: Buttons display Explore, Battle, Quest. Explore and Quest load scenario-specific actions from the Google Sheets "RPG" tab.
+  - **Scenario Mode**: Clicking Explore or Quest transitions to scenario-driven gameplay with context-specific actions (A, B, C) from Google Sheets.
+  - **Battle Mode**: Clicking Battle initiates turn-based 1v1 combat using the FantasyBattleCore system. Features include:
+    - Random NPC opponent selection from database
+    - Player ability selection via A/B/C buttons
+    - Initiative-based combat with d20 rolls
+    - Attack/defense calculations using character stats (strength, intelligence, awareness, accuracy)
+    - Damage and healing with stat modifiers
+    - Active effects system for buffs/debuffs
+    - Persistent action feed displaying complete combat history
+    - Victory/defeat conditions with battle state persistence
+    - Database storage of battle state for round-by-round progression
+  - Admin controls include: "New Game" button to restart the entire game session with character selection, "Scenario" button to reset from any mode back to initial Explore/Battle/Quest choices, and "Change Image" button for background customization.
 - **The Stronghold**: A persistent idle game where players build and defend a stronghold. Features include resource management (Magic, Military, Monetary), a building and upgrade system, server-side game loop for resource generation and combat, and power distribution mechanics. Includes an extensive admin configuration panel for game mechanics, an admin-only reset function, and a manual attack trigger. Dynamic image switching, toast notifications, countdown timers, and an event feed with configurable retention enhance the user experience.
-- **Database Schema**: Utilizes PostgreSQL for various entities including characters, abilities, traits, NPCs, loot, images, authentication (with gold balance), player progress, tavern game history, stronghold state (using JSONB for items), stronghold configuration, and event feeds.
+- **Database Schema**: Utilizes PostgreSQL for various entities including characters, abilities, traits, NPCs, loot, images, authentication (with gold balance), player progress, tavern game history, stronghold state (using JSONB for items), stronghold configuration, event feeds, and RPG battle state (for tracking active battles with HP, effects, and combat logs).
 - **API Patterns**: Standard REST CRUD operations with Zod validation, role-based middleware, and consistent error handling.
 
 ## External Dependencies
