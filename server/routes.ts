@@ -2820,6 +2820,41 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Get a random active explore branch with all options and sub-options
+  app.get("/api/explore-branches/active/random", async (_req: Request, res: Response) => {
+    try {
+      const branches = await storage.getActiveExploreBranches();
+      if (branches.length === 0) {
+        return res.status(404).json({ message: "No active explore branches found" });
+      }
+      
+      // Select a random branch
+      const randomBranch = branches[Math.floor(Math.random() * branches.length)];
+      
+      // Get all options for this branch
+      const options = await storage.getExploreOptions(randomBranch.id);
+      
+      // Get all sub-options for each option
+      const optionsWithSubOptions = await Promise.all(
+        options.map(async (option) => {
+          const subOptions = await storage.getExploreSubOptions(option.id);
+          return {
+            ...option,
+            subOptions,
+          };
+        })
+      );
+      
+      res.json({
+        branch: randomBranch,
+        options: optionsWithSubOptions,
+      });
+    } catch (error) {
+      console.error("Error fetching random explore branch:", error);
+      res.status(500).json({ message: "Failed to fetch random explore branch" });
+    }
+  });
+
   // Get options for a branch
   app.get("/api/explore-branches/:branchId/options", requireRole('admin'), async (req: Request, res: Response) => {
     try {
