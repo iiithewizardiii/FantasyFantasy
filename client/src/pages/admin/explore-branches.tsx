@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ExploreBranch, ExploreOption, ExploreSubOption, Image, Npc } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -79,6 +79,20 @@ export function AdminExploreBranches() {
   const { data: npcs = [] } = useQuery<Npc[]>({
     queryKey: ['/api/npcs'],
   });
+
+  // Auto-populate image when specific NPC is selected
+  useEffect(() => {
+    if (outcomeType === "encounter" && encounterType === "specific" && selectedNpcId) {
+      const selectedNpc = npcs.find(npc => npc.id === selectedNpcId);
+      if (selectedNpc && selectedNpc.portrait) {
+        // Find an image that matches the NPC's portrait
+        const matchingImage = images.find(img => img.imageData === selectedNpc.portrait);
+        if (matchingImage) {
+          setSelectedImageId(matchingImage.id);
+        }
+      }
+    }
+  }, [selectedNpcId, npcs, images, outcomeType, encounterType]);
 
   const createBranchMutation = useMutation({
     mutationFn: async (data: { name: string; isActive: boolean }) => {
@@ -625,17 +639,49 @@ export function AdminExploreBranches() {
                       <Label htmlFor="imageSelect">Image</Label>
                       <Select value={selectedImageId?.toString() || "none"} onValueChange={(v) => setSelectedImageId(v === "none" ? null : parseInt(v))}>
                         <SelectTrigger data-testid="select-image">
-                          <SelectValue placeholder="Select image (optional)" />
+                          <SelectValue placeholder="Select image (optional)">
+                            {selectedImageId && selectedImageId !== null ? (
+                              <div className="flex items-center gap-2">
+                                <img 
+                                  src={images.find(img => img.id === selectedImageId)?.imageData} 
+                                  alt="Selected" 
+                                  className="w-6 h-6 object-cover rounded"
+                                />
+                                <span>{images.find(img => img.id === selectedImageId)?.name}</span>
+                              </div>
+                            ) : (
+                              "Select image (optional)"
+                            )}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="none">None</SelectItem>
+                          <SelectItem value="none">
+                            <span className="text-muted-foreground">None</span>
+                          </SelectItem>
                           {images.map((image) => (
                             <SelectItem key={image.id} value={image.id.toString()}>
-                              {image.name}
+                              <div className="flex items-center gap-2">
+                                <img 
+                                  src={image.imageData} 
+                                  alt={image.name} 
+                                  className="w-8 h-8 object-cover rounded"
+                                />
+                                <span>{image.name}</span>
+                              </div>
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
+                      {selectedImageId && selectedImageId !== null && (
+                        <div className="mt-2 p-2 border rounded">
+                          <p className="text-xs text-muted-foreground mb-1">Preview:</p>
+                          <img 
+                            src={images.find(img => img.id === selectedImageId)?.imageData} 
+                            alt="Preview" 
+                            className="w-full max-w-xs rounded"
+                          />
+                        </div>
+                      )}
                     </div>
 
                     <div>
