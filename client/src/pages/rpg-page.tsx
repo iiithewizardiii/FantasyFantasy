@@ -6,7 +6,7 @@ import { Edit2, RefreshCw, RotateCcw, Swords } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import type { RpgPageSettings, Image, Character, Ability } from "@shared/schema";
+import type { RpgPageSettings, Image, Character, Ability, ExploreBranch, ExploreOption, ExploreSubOption } from "@shared/schema";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +45,12 @@ interface BattleState {
   actionLog: string[];
 }
 
+// Explore branch data interface
+interface ExploreBranchData {
+  branch: ExploreBranch;
+  options: Array<ExploreOption & { subOptions: ExploreSubOption[] }>;
+}
+
 export default function RpgPage() {
   const { toast } = useToast();
   const { isAdmin } = useAuth();
@@ -52,10 +58,12 @@ export default function RpgPage() {
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [isCharacterSelectorOpen, setIsCharacterSelectorOpen] = useState(false);
-  const [gameMode, setGameMode] = useState<'initial' | 'scenario' | 'battle'>('initial');
+  const [gameMode, setGameMode] = useState<'initial' | 'scenario' | 'battle' | 'explore-options' | 'explore-sub-options'>('initial');
   const [scenarioType, setScenarioType] = useState<string | null>(null);
   const [battleState, setBattleState] = useState<BattleState | null>(null);
   const [battleVictory, setBattleVictory] = useState<boolean>(false);
+  const [exploreBranchData, setExploreBranchData] = useState<ExploreBranchData | null>(null);
+  const [selectedExploreOption, setSelectedExploreOption] = useState<ExploreOption & { subOptions: ExploreSubOption[] } | null>(null);
 
   // Fetch RPG page settings
   const {
@@ -155,6 +163,32 @@ export default function RpgPage() {
     },
   });
 
+  // Fetch random explore branch mutation
+  const fetchExploreBranchMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch("/api/explore-branches/active/random");
+      if (!response.ok) throw new Error("Failed to fetch explore branch");
+      return await response.json() as ExploreBranchData;
+    },
+    onSuccess: (data) => {
+      setExploreBranchData(data);
+      setSelectedExploreOption(null);
+      setGameMode('explore-options');
+      toast({
+        title: "Exploration",
+        description: `You begin exploring. Choose a path...`,
+      });
+    },
+    onError: (error) => {
+      console.error("Failed to fetch explore branch:", error);
+      toast({
+        title: "Error",
+        description: "No active explore branches found. Contact admin.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Start battle mutation
   const startBattleMutation = useMutation({
     mutationFn: async (characterId: number) => {
@@ -240,6 +274,8 @@ export default function RpgPage() {
     setScenarioType(null);
     setBattleState(null);
     setBattleVictory(false);
+    setExploreBranchData(null);
+    setSelectedExploreOption(null);
     toast({
       title: "Reset to actions",
       description: "Choose your next action: Explore, Battle, or Quest.",
@@ -253,6 +289,8 @@ export default function RpgPage() {
     setBattleState(null);
     setBattleVictory(false);
     setSelectedCharacterId(null);
+    setExploreBranchData(null);
+    setSelectedExploreOption(null);
     
     // Clear localStorage
     localStorage.removeItem('rpg-selected-character');
@@ -273,8 +311,11 @@ export default function RpgPage() {
       if (selectedCharacterId) {
         startBattleMutation.mutate(selectedCharacterId);
       }
+    } else if (action === 'Explore') {
+      // Use the new explore branches system
+      fetchExploreBranchMutation.mutate();
     } else {
-      // For Explore and Quest, use scenario mode
+      // For Quest, use old scenario mode
       setScenarioType(action);
       setGameMode('scenario');
     }
@@ -287,6 +328,55 @@ export default function RpgPage() {
       title: `Button ${button} clicked`,
       description: `You selected: ${button === 'A' ? scenario?.buttonA : button === 'B' ? scenario?.buttonB : scenario?.buttonC}`,
     });
+  };
+
+  // Handle explore option clicks (A, B, C) - selecting City/Wilderness/Dungeon
+  const handleExploreOptionClick = (optionIndex: number) => {
+    if (!exploreBranchData) return;
+    
+    const option = exploreBranchData.options[optionIndex];
+    if (!option) return;
+
+    setSelectedExploreOption(option);
+    setGameMode('explore-sub-options');
+    
+    toast({
+      title: option.name,
+      description: `Choose your approach...`,
+    });
+  };
+
+  // Handle explore sub-option clicks (A, B, C) - final exploration choice
+  const handleExploreSubOptionClick = (subOptionIndex: number) => {
+    if (!selectedExploreOption) return;
+    
+    const subOption = selectedExploreOption.subOptions[subOptionIndex];
+    if (!subOption) return;
+
+    // Parse outcome data
+    const outcomeData = subOption.outcomeData as any;
+
+    // Add action text to feed
+    toast({
+      title: subOption.name,
+      description: subOption.actionText,
+    });
+
+    // Execute outcome based on type
+    if (subOption.outcomeType === 'encounter') {
+      // Start battle with NPC
+      if (outcomeData.encounterType === 'random' || outcomeData.npcId) {
+        if (selectedCharacterId) {
+          startBattleMutation.mutate(selectedCharacterId);
+        }
+      }
+    } else if (subOption.outcomeType === 'discovery' || subOption.outcomeType === 'event') {
+      // Show discovery/event in action feed (already shown via toast)
+      // Return to initial mode
+      setTimeout(() => {
+        handleRefreshScenario();
+      }, 2000);
+    }
   };
 
   // Handle ability selection in battle
@@ -432,6 +522,10 @@ export default function RpgPage() {
                   handleAbilityClick(0);
                 } else if (gameMode === 'initial') {
                   handleActionClick('Explore');
+                } else if (gameMode === 'explore-options') {
+                  handleExploreOptionClick(0);
+                } else if (gameMode === 'explore-sub-options') {
+                  handleExploreSubOptionClick(0);
                 } else {
                   handleScenarioButtonClick('A');
                 }
@@ -439,13 +533,20 @@ export default function RpgPage() {
               disabled={
                 !selectedCharacter || 
                 (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonA)) ||
-                (gameMode === 'battle' && battleActionMutation.isPending)
+                (gameMode === 'battle' && battleActionMutation.isPending) ||
+                (gameMode === 'explore-options' && fetchExploreBranchMutation.isPending) ||
+                (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[0])) ||
+                (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[0]))
               }
             >
               {gameMode === 'battle'
                 ? playerAbilities[0] || "No Ability"
                 : gameMode === 'initial' 
                   ? "Explore" 
+                  : gameMode === 'explore-options'
+                    ? exploreBranchData?.options[0]?.name || "A"
+                  : gameMode === 'explore-sub-options'
+                    ? selectedExploreOption?.subOptions[0]?.name || "A"
                   : scenarioFetching 
                     ? "..." 
                     : scenario?.buttonA || "A"
@@ -566,6 +667,10 @@ export default function RpgPage() {
                   handleAbilityClick(1);
                 } else if (gameMode === 'initial') {
                   handleActionClick('Battle');
+                } else if (gameMode === 'explore-options') {
+                  handleExploreOptionClick(1);
+                } else if (gameMode === 'explore-sub-options') {
+                  handleExploreSubOptionClick(1);
                 } else {
                   handleScenarioButtonClick('B');
                 }
@@ -574,13 +679,19 @@ export default function RpgPage() {
                 !selectedCharacter || 
                 (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonB)) ||
                 (gameMode === 'battle' && battleActionMutation.isPending) ||
-                (gameMode === 'initial' && startBattleMutation.isPending)
+                (gameMode === 'initial' && startBattleMutation.isPending) ||
+                (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[1])) ||
+                (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[1]))
               }
             >
               {gameMode === 'battle'
                 ? playerAbilities[1] || "No Ability"
                 : gameMode === 'initial' 
                   ? startBattleMutation.isPending ? "Starting..." : "Battle"
+                  : gameMode === 'explore-options'
+                    ? exploreBranchData?.options[1]?.name || "B"
+                  : gameMode === 'explore-sub-options'
+                    ? selectedExploreOption?.subOptions[1]?.name || "B"
                   : scenarioFetching 
                     ? "..." 
                     : scenario?.buttonB || "B"
@@ -650,6 +761,10 @@ export default function RpgPage() {
                   handleAbilityClick(2);
                 } else if (gameMode === 'initial') {
                   handleActionClick('Quest');
+                } else if (gameMode === 'explore-options') {
+                  handleExploreOptionClick(2);
+                } else if (gameMode === 'explore-sub-options') {
+                  handleExploreSubOptionClick(2);
                 } else {
                   handleScenarioButtonClick('C');
                 }
@@ -657,13 +772,19 @@ export default function RpgPage() {
               disabled={
                 !selectedCharacter || 
                 (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonC)) ||
-                (gameMode === 'battle' && battleActionMutation.isPending)
+                (gameMode === 'battle' && battleActionMutation.isPending) ||
+                (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[2])) ||
+                (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[2]))
               }
             >
               {gameMode === 'battle'
                 ? playerAbilities[2] || "No Ability"
                 : gameMode === 'initial' 
                   ? "Quest" 
+                  : gameMode === 'explore-options'
+                    ? exploreBranchData?.options[2]?.name || "C"
+                  : gameMode === 'explore-sub-options'
+                    ? selectedExploreOption?.subOptions[2]?.name || "C"
                   : scenarioFetching 
                     ? "..." 
                     : scenario?.buttonC || "C"
