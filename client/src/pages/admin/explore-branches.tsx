@@ -623,12 +623,12 @@ export function AdminExploreBranches() {
 
                     <div>
                       <Label htmlFor="imageSelect">Image</Label>
-                      <Select value={selectedImageId?.toString() || ""} onValueChange={(v) => setSelectedImageId(v ? parseInt(v) : null)}>
+                      <Select value={selectedImageId?.toString() || "none"} onValueChange={(v) => setSelectedImageId(v === "none" ? null : parseInt(v))}>
                         <SelectTrigger data-testid="select-image">
                           <SelectValue placeholder="Select image (optional)" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">None</SelectItem>
+                          <SelectItem value="none">None</SelectItem>
                           {images.map((image) => (
                             <SelectItem key={image.id} value={image.id.toString()}>
                               {image.name}
