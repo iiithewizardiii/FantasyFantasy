@@ -19,10 +19,12 @@ Preferred communication style: Simple, everyday language.
 - **Gear Generator**: Dynamically generates random fantasy gear based on data from an external Google Sheet.
 - **Tavern Games**: Casino-style mini-games (Embers, Chase) with a persistent gold economy integrated with user accounts. Includes admin analytics for game performance.
 - **AI RPG Game System**: A full-featured CRPG with turn-based combat, XP/leveling, item progression, node-based world exploration, quests, inventory, achievements, and dialogue. Player progress is tracked and displayed.
-- **RPG Page**: Interactive character display system with character selection, dynamic stat overlays, equipment buttons, and an action feed. Features a state-based action system with three distinct modes:
-  - **Initial Mode**: Buttons display Explore, Battle, Quest. Explore and Quest load scenario-specific actions from the Google Sheets "RPG" tab.
-  - **Scenario Mode**: Clicking Explore or Quest transitions to scenario-driven gameplay with context-specific actions (A, B, C) from Google Sheets.
-  - **Battle Mode**: Clicking Battle initiates turn-based 1v1 combat using the FantasyBattleCore system. Features include:
+- **RPG Page**: Interactive character display system with character selection, dynamic stat overlays, equipment buttons, and an action feed. Features a state-based action system with five distinct modes:
+  - **Initial Mode**: Buttons display Explore, Battle, Quest. Explore uses admin-managed Explore Branches system. Quest loads scenario-specific actions from Google Sheets "RPG" tab.
+  - **Explore-Options Mode**: Displays branch options (e.g., City, Wilderness, Dungeon) as A/B/C buttons from a randomly selected active explore branch.
+  - **Explore-Sub-Options Mode**: Shows sub-options for the selected exploration path as A/B/C buttons, each with configurable outcomes.
+  - **Scenario Mode**: Clicking Quest transitions to scenario-driven gameplay with context-specific actions (A, B, C) from Google Sheets.
+  - **Battle Mode**: Clicking Battle or selecting an Encounter outcome initiates turn-based 1v1 combat using the FantasyBattleCore system. Features include:
     - Random NPC opponent selection from database
     - Player ability selection via A/B/C buttons
     - Initiative-based combat with d20 rolls
