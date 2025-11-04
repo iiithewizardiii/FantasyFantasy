@@ -2,11 +2,11 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useState, useEffect } from "react";
-import { Edit2, RefreshCw, RotateCcw } from "lucide-react";
+import { Edit2, RefreshCw, RotateCcw, Swords } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import type { RpgPageSettings, Image, Character } from "@shared/schema";
+import type { RpgPageSettings, Image, Character, Ability } from "@shared/schema";
 import {
   Dialog,
   DialogContent,
@@ -23,7 +23,27 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Progress } from "@/components/ui/progress";
 import wolfImage from "@assets/thewizard_httpss.mj.runKJu9qN7GFgM_this_--ar_916_--profile_zep1_55ba77ee-c09d-4752-8136-ec1a7dc93b4f_1761947487132.png";
+
+// Battle state interface
+interface BattleState {
+  battleId: string;
+  player: {
+    name: string;
+    portrait: string | null;
+    currentHp: number;
+    maxHp: number;
+    abilities: number[];
+  };
+  npc: {
+    name: string;
+    portrait: string | null;
+    currentHp: number;
+    maxHp: number;
+  };
+  actionLog: string[];
+}
 
 export default function RpgPage() {
   const { toast } = useToast();
@@ -32,8 +52,9 @@ export default function RpgPage() {
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [isCharacterSelectorOpen, setIsCharacterSelectorOpen] = useState(false);
-  const [gameMode, setGameMode] = useState<'initial' | 'scenario'>('initial');
+  const [gameMode, setGameMode] = useState<'initial' | 'scenario' | 'battle'>('initial');
   const [scenarioType, setScenarioType] = useState<string | null>(null);
+  const [battleState, setBattleState] = useState<BattleState | null>(null);
 
   // Fetch RPG page settings
   const {
@@ -55,6 +76,13 @@ export default function RpgPage() {
     data: characters = [],
   } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
+  });
+
+  // Fetch all abilities (for displaying ability names in battle)
+  const {
+    data: abilities = [],
+  } = useQuery<Ability[]>({
+    queryKey: ["/api/abilities"],
   });
 
   // Fetch scenario from Google Sheet (only when in scenario mode)
@@ -122,6 +150,81 @@ export default function RpgPage() {
     },
   });
 
+  // Start battle mutation
+  const startBattleMutation = useMutation({
+    mutationFn: async (characterId: number) => {
+      const response = await apiRequest("POST", "/api/rpg/battle/start", { characterId });
+      return await response.json();
+    },
+    onSuccess: (data: BattleState) => {
+      setBattleState(data);
+      setGameMode('battle');
+      toast({
+        title: "Battle Started!",
+        description: `${data.player.name} vs ${data.npc.name}`,
+      });
+    },
+    onError: (error) => {
+      console.error("Failed to start battle:", error);
+      toast({
+        title: "Error",
+        description: "Failed to start battle. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Battle action mutation
+  const battleActionMutation = useMutation({
+    mutationFn: async ({ battleId, abilityId }: { battleId: string; abilityId: number }) => {
+      const response = await apiRequest("POST", "/api/rpg/battle/action", { battleId, abilityId });
+      return await response.json();
+    },
+    onSuccess: (data) => {
+      if (!battleState) return;
+
+      // Update battle state with new HP and action log
+      setBattleState({
+        ...battleState,
+        player: {
+          ...battleState.player,
+          currentHp: data.playerHp,
+        },
+        npc: {
+          ...battleState.npc,
+          currentHp: data.npcHp,
+        },
+        actionLog: data.actionLog,
+      });
+
+      // Check if battle is complete
+      if (data.isComplete) {
+        const isVictory = data.winnerId === 'player';
+        toast({
+          title: isVictory ? "Victory!" : "Defeat!",
+          description: isVictory 
+            ? `You defeated ${battleState.npc.name}!` 
+            : `You were defeated by ${battleState.npc.name}!`,
+          variant: isVictory ? "default" : "destructive",
+        });
+
+        // Return to initial mode after a short delay
+        setTimeout(() => {
+          setBattleState(null);
+          setGameMode('initial');
+        }, 3000);
+      }
+    },
+    onError: (error) => {
+      console.error("Failed to execute battle action:", error);
+      toast({
+        title: "Error",
+        description: "Failed to execute action. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleImageUpdate = () => {
     if (selectedImageId !== null) {
       updateSettingsMutation.mutate(selectedImageId);
@@ -131,6 +234,7 @@ export default function RpgPage() {
   const handleRefreshScenario = () => {
     setGameMode('initial');
     setScenarioType(null);
+    setBattleState(null);
     toast({
       title: "Reset to actions",
       description: "Choose your next action: Explore, Battle, or Quest.",
@@ -141,6 +245,7 @@ export default function RpgPage() {
     // Reset game state
     setGameMode('initial');
     setScenarioType(null);
+    setBattleState(null);
     setSelectedCharacterId(null);
     
     // Clear localStorage
@@ -157,8 +262,16 @@ export default function RpgPage() {
 
   // Handle initial action button clicks (Explore, Battle, Quest)
   const handleActionClick = (action: 'Explore' | 'Battle' | 'Quest') => {
-    setScenarioType(action);
-    setGameMode('scenario');
+    if (action === 'Battle') {
+      // Start a battle with the selected character
+      if (selectedCharacterId) {
+        startBattleMutation.mutate(selectedCharacterId);
+      }
+    } else {
+      // For Explore and Quest, use scenario mode
+      setScenarioType(action);
+      setGameMode('scenario');
+    }
   };
 
   // Handle scenario button clicks (A, B, C)
@@ -169,6 +282,34 @@ export default function RpgPage() {
       description: `You selected: ${button === 'A' ? scenario?.buttonA : button === 'B' ? scenario?.buttonB : scenario?.buttonC}`,
     });
   };
+
+  // Handle ability selection in battle
+  const handleAbilityClick = (abilityIndex: number) => {
+    if (!battleState || !selectedCharacter) return;
+
+    const abilityId = battleState.player.abilities[abilityIndex];
+    if (!abilityId) {
+      toast({
+        title: "No ability",
+        description: "This ability slot is empty.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    battleActionMutation.mutate({
+      battleId: battleState.battleId,
+      abilityId,
+    });
+  };
+
+  // Get player abilities for battle mode
+  const playerAbilities = battleState
+    ? battleState.player.abilities.slice(0, 3).map(abilityId => {
+        const ability = abilities.find(a => a.id === abilityId);
+        return ability?.name || `Ability ${abilityId}`;
+      })
+    : [];
 
   if (settingsLoading) {
     return (
@@ -278,14 +419,28 @@ export default function RpgPage() {
             <Button 
               className="w-full text-base font-semibold h-16"
               data-testid="button-a"
-              onClick={() => gameMode === 'initial' ? handleActionClick('Explore') : handleScenarioButtonClick('A')}
-              disabled={!selectedCharacter || (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonA))}
+              onClick={() => {
+                if (gameMode === 'battle') {
+                  handleAbilityClick(0);
+                } else if (gameMode === 'initial') {
+                  handleActionClick('Explore');
+                } else {
+                  handleScenarioButtonClick('A');
+                }
+              }}
+              disabled={
+                !selectedCharacter || 
+                (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonA)) ||
+                (gameMode === 'battle' && battleActionMutation.isPending)
+              }
             >
-              {gameMode === 'initial' 
-                ? "Explore" 
-                : scenarioFetching 
-                  ? "..." 
-                  : scenario?.buttonA || "A"
+              {gameMode === 'battle'
+                ? playerAbilities[0] || "No Ability"
+                : gameMode === 'initial' 
+                  ? "Explore" 
+                  : scenarioFetching 
+                    ? "..." 
+                    : scenario?.buttonA || "A"
               }
             </Button>
           </div>
@@ -338,28 +493,74 @@ export default function RpgPage() {
               </div>
             </Card>
 
-            {/* Second 4:4 Image (placeholder) */}
+            {/* Second 4:4 Image - Shows NPC in battle mode */}
             <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
               <div className="relative" style={{ aspectRatio: '1/1' }}>
-                <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
-                  <p className="text-gray-500 dark:text-gray-400" data-testid="text-placeholder-image">
-                    Placeholder
-                  </p>
-                </div>
+                {battleState && battleState.npc.portrait ? (
+                  <>
+                    <img
+                      src={battleState.npc.portrait}
+                      alt={battleState.npc.name}
+                      className="w-full h-full object-contain"
+                      data-testid="img-npc-portrait"
+                    />
+                    {/* NPC Name overlay */}
+                    <div className="absolute top-1 left-1 bg-red-600 px-1.5 py-0.5 rounded text-xs" data-testid="npc-name-overlay">
+                      <span className="text-white font-semibold">
+                        {battleState.npc.name}
+                      </span>
+                    </div>
+                    {/* NPC HP overlay */}
+                    <div className="absolute top-1 right-1 bg-red-600 px-1.5 py-0.5 rounded text-xs" data-testid="npc-hp-overlay">
+                      <span className="text-white font-semibold">
+                        HP: {battleState.npc.currentHp}/{battleState.npc.maxHp}
+                      </span>
+                    </div>
+                    {/* HP Bar */}
+                    <div className="absolute bottom-1 left-1 right-1">
+                      <Progress 
+                        value={(battleState.npc.currentHp / battleState.npc.maxHp) * 100} 
+                        className="h-2"
+                        data-testid="npc-hp-bar"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
+                    <p className="text-gray-500 dark:text-gray-400" data-testid="text-placeholder-image">
+                      {battleState ? "No portrait" : "Placeholder"}
+                    </p>
+                  </div>
+                )}
               </div>
             </Card>
 
             <Button 
               className="w-full text-base font-semibold h-16"
               data-testid="button-b"
-              onClick={() => gameMode === 'initial' ? handleActionClick('Battle') : handleScenarioButtonClick('B')}
-              disabled={!selectedCharacter || (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonB))}
+              onClick={() => {
+                if (gameMode === 'battle') {
+                  handleAbilityClick(1);
+                } else if (gameMode === 'initial') {
+                  handleActionClick('Battle');
+                } else {
+                  handleScenarioButtonClick('B');
+                }
+              }}
+              disabled={
+                !selectedCharacter || 
+                (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonB)) ||
+                (gameMode === 'battle' && battleActionMutation.isPending) ||
+                (gameMode === 'initial' && startBattleMutation.isPending)
+              }
             >
-              {gameMode === 'initial' 
-                ? "Battle" 
-                : scenarioFetching 
-                  ? "..." 
-                  : scenario?.buttonB || "B"
+              {gameMode === 'battle'
+                ? playerAbilities[1] || "No Ability"
+                : gameMode === 'initial' 
+                  ? startBattleMutation.isPending ? "Starting..." : "Battle"
+                  : scenarioFetching 
+                    ? "..." 
+                    : scenario?.buttonB || "B"
               }
             </Button>
           </div>
@@ -421,14 +622,28 @@ export default function RpgPage() {
             <Button 
               className="w-full text-base font-semibold h-16"
               data-testid="button-c"
-              onClick={() => gameMode === 'initial' ? handleActionClick('Quest') : handleScenarioButtonClick('C')}
-              disabled={!selectedCharacter || (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonC))}
+              onClick={() => {
+                if (gameMode === 'battle') {
+                  handleAbilityClick(2);
+                } else if (gameMode === 'initial') {
+                  handleActionClick('Quest');
+                } else {
+                  handleScenarioButtonClick('C');
+                }
+              }}
+              disabled={
+                !selectedCharacter || 
+                (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonC)) ||
+                (gameMode === 'battle' && battleActionMutation.isPending)
+              }
             >
-              {gameMode === 'initial' 
-                ? "Quest" 
-                : scenarioFetching 
-                  ? "..." 
-                  : scenario?.buttonC || "C"
+              {gameMode === 'battle'
+                ? playerAbilities[2] || "No Ability"
+                : gameMode === 'initial' 
+                  ? "Quest" 
+                  : scenarioFetching 
+                    ? "..." 
+                    : scenario?.buttonC || "C"
               }
             </Button>
           </div>
@@ -441,7 +656,20 @@ export default function RpgPage() {
           <Card className="p-4">
             <ScrollArea className="h-40" data-testid="scrollarea-action-feed">
               <div className="space-y-2">
-                <p className="text-sm text-muted-foreground">Action feed will appear here...</p>
+                {battleState && battleState.actionLog.length > 0 ? (
+                  battleState.actionLog.map((log, index) => (
+                    <p key={index} className="text-sm" data-testid={`action-log-${index}`}>
+                      {log}
+                    </p>
+                  ))
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {gameMode === 'battle' 
+                      ? "Battle in progress..." 
+                      : "Action feed will appear here..."
+                    }
+                  </p>
+                )}
               </div>
             </ScrollArea>
           </Card>
