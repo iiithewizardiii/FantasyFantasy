@@ -273,9 +273,38 @@ export class RPGBattleService {
   private static async executeAction(
     attacker: BattleParticipant,
     defender: BattleParticipant,
-    abilityId: number,
+    abilityId: number | null,
     events: CombatEvent[]
   ): Promise<void> {
+    // If no ability (NPC with no abilities), use basic attack
+    if (abilityId === null) {
+      const hit = this.rollAttack(attacker, defender);
+      
+      if (hit) {
+        // Basic attack: 1-6 damage + strength modifier
+        const baseDamage = Math.floor(Math.random() * 6) + 1;
+        const strengthBuff = this.getEffectiveStatBuff(attacker, 'strength');
+        const damage = baseDamage + Math.floor((attacker.stats.strength + strengthBuff) * 0.1);
+        defender.currentHp = Math.max(0, defender.currentHp - damage);
+        
+        events.push({
+          type: 'damage',
+          message: `${attacker.name} attacks ${defender.name} for ${damage} damage!`,
+          actorName: attacker.name,
+          targetName: defender.name,
+          value: damage,
+        });
+      } else {
+        events.push({
+          type: 'miss',
+          message: `${attacker.name}'s attack on ${defender.name} misses!`,
+          actorName: attacker.name,
+          targetName: defender.name,
+        });
+      }
+      return;
+    }
+
     // Get ability details
     const ability = await db.query.abilities.findFirst({
       where: eq(abilities.id, abilityId),
@@ -442,9 +471,10 @@ export class RPGBattleService {
   /**
    * Simple AI to select an ability for NPC
    */
-  private static selectNPCAbility(npc: BattleParticipant): number {
+  private static selectNPCAbility(npc: BattleParticipant): number | null {
     if (npc.abilities.length === 0) {
-      throw new Error("NPC has no abilities");
+      // NPC has no abilities - return null to indicate basic attack
+      return null;
     }
 
     // Simple random selection for now
