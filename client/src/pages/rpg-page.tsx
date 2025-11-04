@@ -55,6 +55,7 @@ export default function RpgPage() {
   const [gameMode, setGameMode] = useState<'initial' | 'scenario' | 'battle'>('initial');
   const [scenarioType, setScenarioType] = useState<string | null>(null);
   const [battleState, setBattleState] = useState<BattleState | null>(null);
+  const [battleVictory, setBattleVictory] = useState<boolean>(false);
 
   // Fetch RPG page settings
   const {
@@ -106,6 +107,9 @@ export default function RpgPage() {
 
   // Find the current image
   const currentImage = images.find(img => img.id === settings?.imageId);
+
+  // Find the treasure image
+  const treasureImage = images.find(img => img.id === settings?.treasureImageId);
 
   // Find the selected character
   const selectedCharacter = characters.find(char => char.id === selectedCharacterId);
@@ -159,6 +163,7 @@ export default function RpgPage() {
     },
     onSuccess: (data: BattleState) => {
       setBattleState(data);
+      setBattleVictory(false);
       setGameMode('battle');
       toast({
         title: "Battle Started!",
@@ -201,6 +206,7 @@ export default function RpgPage() {
       // Check if battle is complete
       if (data.isComplete) {
         const isVictory = data.winnerId === 'player';
+        setBattleVictory(isVictory);
         toast({
           title: isVictory ? "Victory!" : "Defeat!",
           description: isVictory 
@@ -233,6 +239,7 @@ export default function RpgPage() {
     setGameMode('initial');
     setScenarioType(null);
     setBattleState(null);
+    setBattleVictory(false);
     toast({
       title: "Reset to actions",
       description: "Choose your next action: Explore, Battle, or Quest.",
@@ -244,6 +251,7 @@ export default function RpgPage() {
     setGameMode('initial');
     setScenarioType(null);
     setBattleState(null);
+    setBattleVictory(false);
     setSelectedCharacterId(null);
     
     // Clear localStorage
@@ -493,10 +501,25 @@ export default function RpgPage() {
               </div>
             </Card>
 
-            {/* Second 4:4 Image - Shows NPC in battle mode */}
+            {/* Second 4:4 Image - Shows NPC in battle mode or treasure on victory */}
             <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%' }}>
               <div className="relative" style={{ aspectRatio: '1/1' }}>
-                {battleState && battleState.npc.portrait ? (
+                {battleVictory && treasureImage ? (
+                  <>
+                    <img
+                      src={treasureImage.imageData}
+                      alt={treasureImage.name}
+                      className="w-full h-full object-contain"
+                      data-testid="img-treasure"
+                    />
+                    {/* Treasure Name overlay */}
+                    <div className="absolute top-1 left-1 bg-yellow-600 px-1.5 py-0.5 rounded text-xs" data-testid="treasure-name-overlay">
+                      <span className="text-white font-semibold">
+                        {treasureImage.name}
+                      </span>
+                    </div>
+                  </>
+                ) : battleState && battleState.npc.portrait ? (
                   <>
                     <img
                       src={battleState.npc.portrait}
