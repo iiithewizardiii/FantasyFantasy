@@ -1003,10 +1003,11 @@ export type MapSettings = typeof mapSettings.$inferSelect;
 export type InsertMapSettings = z.infer<typeof insertMapSettingsSchema>;
 export type MapSettingsFormValues = z.infer<typeof mapSettingsSchema>;
 
-// RPG Page Settings table - stores the RPG page hero image
+// RPG Page Settings table - stores the RPG page hero image and treasure image
 export const rpgPageSettings = pgTable("rpg_page_settings", {
   id: serial("id").primaryKey(),
   imageId: integer("image_id").references(() => images.id),
+  treasureImageId: integer("treasure_image_id").references(() => images.id),
 });
 
 export const insertRpgPageSettingsSchema = createInsertSchema(rpgPageSettings).omit({
@@ -1016,6 +1017,7 @@ export const insertRpgPageSettingsSchema = createInsertSchema(rpgPageSettings).o
 export const rpgPageSettingsSchema = z.object({
   id: z.number().optional(),
   imageId: z.number().nullable(),
+  treasureImageId: z.number().nullable(),
 });
 
 export type RpgPageSettings = typeof rpgPageSettings.$inferSelect;
