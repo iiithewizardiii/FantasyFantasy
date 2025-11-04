@@ -37,6 +37,7 @@ import { AdminEncounters } from "@/pages/admin/encounters";
 import { AdminDialogues } from "@/pages/admin/dialogues";
 import { AdminAchievements } from "@/pages/admin/achievements";
 import { AdminMapSettings } from "@/pages/admin/map-settings";
+import { AdminRpgImages } from "@/pages/admin/rpg-images";
 import { AdminTavernAnalytics } from "@/pages/admin/tavern-analytics";
 import StrongholdConfigPage from "@/pages/stronghold-config";
 
@@ -90,6 +91,22 @@ function AdminSidebar() {
                   </SidebarMenuItem>
                 );
               })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-lg font-medieval">RPG</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/rpg-images'}>
+                  <Link href="/admin/rpg-images" data-testid="nav-rpg-images">
+                    <Settings className="h-4 w-4" />
+                    <span>Images</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -233,6 +250,7 @@ export default function AdminPage() {
             <Route path="/admin/dialogues" component={AdminDialogues} />
             <Route path="/admin/achievements" component={AdminAchievements} />
             <Route path="/admin/map-settings" component={AdminMapSettings} />
+            <Route path="/admin/rpg-images" component={AdminRpgImages} />
             <Route path="/admin/tavern-analytics" component={AdminTavernAnalytics} />
             <Route path="/admin/stronghold-config" component={StrongholdConfigPage} />
           </Switch>
