@@ -29,8 +29,11 @@ import {
   insertMapSettingsSchema,
   insertRpgPageSettingsSchema,
   insertExploreBranchSchema,
+  updateExploreBranchSchema,
   insertExploreOptionSchema,
+  updateExploreOptionSchema,
   insertExploreSubOptionSchema,
+  updateExploreSubOptionSchema,
   mapSettingsSchema,
   type Stronghold,
   type StrongholdConfig
@@ -2775,12 +2778,17 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.patch("/api/explore-branches/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const branch = await storage.updateExploreBranch(id, req.body);
+      const validatedData = updateExploreBranchSchema.parse(req.body);
+      const branch = await storage.updateExploreBranch(id, validatedData);
       if (!branch) {
         return res.status(404).json({ message: "Explore branch not found" });
       }
       res.json(branch);
     } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
       console.error("Error updating explore branch:", error);
       res.status(500).json({ message: "Failed to update explore branch" });
     }
@@ -2844,12 +2852,17 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.patch("/api/explore-options/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const option = await storage.updateExploreOption(id, req.body);
+      const validatedData = updateExploreOptionSchema.parse(req.body);
+      const option = await storage.updateExploreOption(id, validatedData);
       if (!option) {
         return res.status(404).json({ message: "Explore option not found" });
       }
       res.json(option);
     } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
       console.error("Error updating explore option:", error);
       res.status(500).json({ message: "Failed to update explore option" });
     }
@@ -2902,12 +2915,17 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.patch("/api/explore-sub-options/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const subOption = await storage.updateExploreSubOption(id, req.body);
+      const validatedData = updateExploreSubOptionSchema.parse(req.body);
+      const subOption = await storage.updateExploreSubOption(id, validatedData);
       if (!subOption) {
         return res.status(404).json({ message: "Explore sub-option not found" });
       }
       res.json(subOption);
     } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
       console.error("Error updating explore sub-option:", error);
       res.status(500).json({ message: "Failed to update explore sub-option" });
     }

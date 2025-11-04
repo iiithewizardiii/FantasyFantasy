@@ -1035,8 +1035,11 @@ export const insertExploreBranchSchema = createInsertSchema(exploreBranches).omi
   id: true,
 });
 
+export const updateExploreBranchSchema = insertExploreBranchSchema.partial();
+
 export type ExploreBranch = typeof exploreBranches.$inferSelect;
 export type InsertExploreBranch = z.infer<typeof insertExploreBranchSchema>;
+export type UpdateExploreBranch = z.infer<typeof updateExploreBranchSchema>;
 
 // RPG Explore Options - initial choices (City, Wilderness, Dungeon)
 export const exploreOptions = pgTable("explore_options", {
@@ -1052,8 +1055,11 @@ export const insertExploreOptionSchema = createInsertSchema(exploreOptions).omit
   id: true,
 });
 
+export const updateExploreOptionSchema = insertExploreOptionSchema.partial();
+
 export type ExploreOption = typeof exploreOptions.$inferSelect;
 export type InsertExploreOption = z.infer<typeof insertExploreOptionSchema>;
+export type UpdateExploreOption = z.infer<typeof updateExploreOptionSchema>;
 
 // RPG Explore Sub-Options - outcomes for each option
 export const exploreSubOptions = pgTable("explore_sub_options", {
@@ -1073,8 +1079,11 @@ export const insertExploreSubOptionSchema = createInsertSchema(exploreSubOptions
   id: true,
 });
 
+export const updateExploreSubOptionSchema = insertExploreSubOptionSchema.partial();
+
 export type ExploreSubOption = typeof exploreSubOptions.$inferSelect;
 export type InsertExploreSubOption = z.infer<typeof insertExploreSubOptionSchema>;
+export type UpdateExploreSubOption = z.infer<typeof updateExploreSubOptionSchema>;
 
 // Tavern Game History table - tracks all game bets and outcomes
 export const tavernGameHistory = pgTable("tavern_game_history", {
