@@ -1242,3 +1242,29 @@ export const insertStrongholdEventFeedSchema = createInsertSchema(strongholdEven
 
 export type StrongholdEventFeed = typeof strongholdEventFeed.$inferSelect;
 export type InsertStrongholdEventFeed = z.infer<typeof insertStrongholdEventFeedSchema>;
+
+// RPG Battle State table - tracks active battles on RPG page
+export const rpgBattleState = pgTable("rpg_battle_state", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  battleId: varchar("battle_id", { length: 50 }).notNull(),
+  playerCharacterId: integer("player_character_id").references(() => characters.id).notNull(),
+  npcId: integer("npc_id").references(() => npcs.id).notNull(),
+  playerHp: integer("player_hp").notNull(),
+  npcHp: integer("npc_hp").notNull(),
+  currentRound: integer("current_round").notNull().default(1),
+  playerEffects: jsonb("player_effects").default([]).notNull(), // Active effects on player
+  npcEffects: jsonb("npc_effects").default([]).notNull(), // Active effects on NPC
+  actionLog: jsonb("action_log").default([]).notNull(), // Array of combat messages
+  isComplete: boolean("is_complete").notNull().default(false),
+  winnerId: varchar("winner_id", { length: 10 }), // 'player' or 'npc'
+});
+
+export const insertRpgBattleStateSchema = createInsertSchema(rpgBattleState).omit({
+  id: true,
+});
+
+export type RpgBattleState = typeof rpgBattleState.$inferSelect;
+export type InsertRpgBattleState = z.infer<typeof insertRpgBattleStateSchema>;

@@ -1,0 +1,302 @@
+// Helper function to get effective stat value including buffs from active effects
+function getEffectiveStat(participant: any, statName: string, character: any): number {
+  const baseStat = character[statName] || 0;
+  
+  // Sum all active buff values for this stat
+  let buffTotal = 0;
+  if (participant.activeEffects && Array.isArray(participant.activeEffects)) {
+    const relevantBuffs = participant.activeEffects.filter(
+      effect => effect && effect.effectType === statName
+    );
+    buffTotal = relevantBuffs.reduce((total, effect) => total + (effect.value || 0), 0);
+    
+    if (buffTotal > 0) {
+      console.log(`EFFECTIVE STAT: ${character.name}''s ${statName}: ${baseStat} base + ${buffTotal} buff = ${baseStat + buffTotal}`);
+    }
+  }
+  
+  return baseStat + buffTotal;
+}
+
+// Helper to determine targeting for the round
+function determineTargeting(participants: any[]) {
+  // Split participants by side
+  const leftSide = participants.filter(p => p.side === 'left' && p.currentHp > 0);
+  const rightSide = participants.filter(p => p.side === 'right' && p.currentHp > 0);
+  
+  const targeting = [];
+  
+  // For each living left side participant, target a living right side participant
+  for (const attacker of leftSide) {
+    // Skip if no targets available
+    if (rightSide.length === 0) continue;
+    
+    // Choose a random target from the right side
+    const targetIndex = Math.floor(Math.random() * rightSide.length);
+    const target = rightSide[targetIndex];
+    
+    targeting.push({ attacker, target });
+  }
+  
+  // For each living right side participant, target a living left side participant
+  for (const attacker of rightSide) {
+    // Skip if no targets available
+    if (leftSide.length === 0) continue;
+    
+    // Choose a random target from the left side
+    const targetIndex = Math.floor(Math.random() * leftSide.length);
+    const target = leftSide[targetIndex];
+    
+    targeting.push({ attacker, target });
+  }
+  
+  return targeting;
+}
+
+// Helper to check if battle is completed
+function checkBattleCompletion(roundResult: any, maxRounds: number, currentRound: number) {
+  // Check if max rounds reached
+  if (currentRound >= maxRounds) {
+    console.log('Battle completed: Maximum rounds reached', { currentRound, maxRounds });
+    return true;
+  }
+  
+  // Get all participants from each side
+  const leftParticipants = roundResult.participantUpdates.filter((p: any) => p.side === 'left');
+  const rightParticipants = roundResult.participantUpdates.filter((p: any) => p.side === 'right');
+  
+  console.log('Checking battle completion:');
+  console.log('Left participants:', leftParticipants);
+  console.log('Right participants:', rightParticipants);
+  
+  // Check if each side has at least one participant with HP > 0
+  const leftAlive = leftParticipants.length > 0 && leftParticipants.some((p: any) => p.currentHp > 0);
+  const rightAlive = rightParticipants.length > 0 && rightParticipants.some((p: any) => p.currentHp > 0);
+  
+  // For debugging, log the alive status of each side's participants
+  console.log('Left side has living participants:', leftAlive);
+  console.log('Right side has living participants:', rightAlive);
+  
+  // Only end battle if one or both sides have no living participants
+  if ((!leftAlive && rightAlive) || (leftAlive && !rightAlive)) {
+    console.log('Battle completed: One side has no living participants', { leftAlive, rightAlive });
+    return true;
+  }
+  
+  // If somehow both sides are dead, end the battle
+  if (!leftAlive && !rightAlive) {
+    console.log('Battle completed: Both sides have no living participants', { leftAlive, rightAlive });
+    return true;
+  }
+  
+  // Battle continues if both sides have living participants
+  return false;
+}
+
+// Helper to determine winner and MVP
+function determineBattleResults(participants: any[]) {
+  // Group participants by side
+  const leftSide = participants.filter(p => p.side === 'left');
+  const rightSide = participants.filter(p => p.side === 'right');
+  
+  // Calculate total points for each side
+  const leftPoints = leftSide.reduce((sum, p) => sum + p.points, 0);
+  const rightPoints = rightSide.reduce((sum, p) => sum + p.points, 0);
+  
+  // Check if one side is all dead
+  const leftAlive = leftSide.some(p => p.currentHp > 0);
+  const rightAlive = rightSide.some(p => p.currentHp > 0);
+  
+  // Sorting function with tiebreakers:
+  // 1. Primary: Points (highest wins)
+  // 2. Tiebreaker 1: HP percentage remaining (highest wins)
+  // 3. Tiebreaker 2: Total damage dealt (highest wins)
+  const sortWithTiebreakers = (a: any, b: any) => {
+    // Primary: Compare points (default to 0 if missing)
+    const aPoints = a.points || 0;
+    const bPoints = b.points || 0;
+    if (bPoints !== aPoints) {
+      return bPoints - aPoints;
+    }
+    
+    // Tiebreaker 1: Compare HP percentage (default to 0 if missing)
+    const aMaxHp = a.character?.maxHp || 100;
+    const bMaxHp = b.character?.maxHp || 100;
+    const aCurrentHp = a.currentHp || 0;
+    const bCurrentHp = b.currentHp || 0;
+    const aHpPercent = aCurrentHp / aMaxHp;
+    const bHpPercent = bCurrentHp / bMaxHp;
+    
+    if (bHpPercent !== aHpPercent) {
+      return bHpPercent - aHpPercent;
+    }
+    
+    // Tiebreaker 2: Compare damage dealt (default to 0 if missing)
+    const aDamage = a.damageDealt || 0;
+    const bDamage = b.damageDealt || 0;
+    return bDamage - aDamage;
+  };
+  
+  let winnerId: number | undefined;
+  
+  // Determine winner based on survival, then points with tiebreakers
+  if (!leftAlive && rightAlive) {
+    // Right side wins because left side is all dead
+    winnerId = rightSide.sort(sortWithTiebreakers)[0]?.characterId;
+  } else if (leftAlive && !rightAlive) {
+    // Left side wins because right side is all dead
+    winnerId = leftSide.sort(sortWithTiebreakers)[0]?.characterId;
+  } else {
+    // Both sides have surviving members or both sides are dead
+    // Winner is determined by points, then HP%, then damage dealt
+    winnerId = participants.sort(sortWithTiebreakers)[0]?.characterId;
+  }
+  
+  // MVP is determined by points, then HP%, then damage dealt
+  const mvpId = participants.sort(sortWithTiebreakers)[0]?.characterId;
+  
+  return { winnerId, mvpId };
+}
+
+// Helper function to execute a battle round
+async function executeRound(roundNumber: number, participants: any[]): Promise<{ participantUpdates: any[], details: any }> {
+  // Initialize round details
+  const details: any = {
+    roundNumber,
+    environmentalEffects: 'None',
+    initiativeOrder: [],
+    combatEvents: [],
+    appliedEffects: [],
+    expiredEffects: [],
+    roundSummary: {
+      pointsEarned: {},
+      highlights: {}
+    }
+  };
+  
+  // Initialize participant updates array for tracking changes during this round
+  const participantUpdates = participants.map(p => {
+    console.log(`Participant ${p.id} active effects:`, p.activeEffects);
+    
+    return {
+      id: p.id,
+      characterId: p.characterId,
+      currentHp: p.currentHp,
+      points: p.points || 0,
+      damageDealt: p.damageDealt || 0,
+      healingDone: p.healingDone || 0,
+      kills: p.kills || 0,
+      roundsSurvived: p.roundsSurvived || 0,
+      missedAbilities: p.missedAbilities || 0,
+      abilitiesUsed: [],
+      roundPoints: 0,
+      side: p.side,
+      activeEffects: Array.isArray(p.activeEffects) ? [...p.activeEffects] : [],
+      isDead: p.isDead || false
+    };
+  });
+
+  // Step 0: Process active effects - decrease durations, remove expired
+  for (const participant of participantUpdates) {
+    if (participant.activeEffects && participant.activeEffects.length > 0) {
+      console.log(`Processing active effects for ${participant.id}:`, JSON.stringify(participant.activeEffects));
+      const stillActiveEffects = [];
+      
+      for (const effect of participant.activeEffects) {
+        effect.remainingDuration--;
+        console.log(`Effect ${effect.abilityName} (${effect.effectType}): duration decreased to ${effect.remainingDuration}`);
+        
+        if (effect.remainingDuration <= 0) {
+          details.expiredEffects.push({
+            characterId: participant.characterId,
+            effectType: effect.effectType,
+            abilityName: effect.abilityName
+          });
+          console.log(`Effect ${effect.abilityName} (${effect.effectType}) has expired`);
+        } else {
+          stillActiveEffects.push(effect);
+          console.log(`Effect ${effect.abilityName} (${effect.effectType}) is still active for ${effect.remainingDuration} more rounds`);
+        }
+      }
+      
+      participant.activeEffects = stillActiveEffects;
+      console.log(`Updated active effects for ${participant.id}:`, JSON.stringify(participant.activeEffects));
+    }
+  }
+  
+  // Step 1: Determine Initiative
+  const initiative = participants.map(p => {
+    const randomRoll = Math.floor(Math.random() * 50) + 1;
+    const participant = participantUpdates.find(up => up.id === p.id);
+    const speedBonus = participant?.activeEffects
+      ?.filter(e => e.effectType === 'speed')
+      ?.reduce((total, e) => total + e.value, 0) || 0;
+    
+    const initiativeValue = randomRoll + p.character.speed + speedBonus;
+    return {
+      participant: p,
+      initiative: initiativeValue,
+      roll: randomRoll
+    };
+  }).sort((a, b) => b.initiative - a.initiative);
+  
+  details.initiativeOrder = initiative.map(i => ({
+    characterId: i.participant.characterId,
+    characterName: i.participant.character.name,
+    initiative: i.initiative,
+    roll: i.roll,
+    speed: i.participant.character.speed
+  }));
+  
+  // Step 2-5: Targeting
+  const targeting = determineTargeting(participants);
+  
+  details.targeting = targeting.map(t => ({
+    attackerId: t.attacker.characterId,
+    attackerName: t.attacker.character.name,
+    targetId: t.target.characterId,
+    targetName: t.target.character.name
+  }));
+  
+  // ... CONTINUED IN PART 2 ...
+}
+
+/* ===== COMBAT FORMULAS ===== */
+
+// INITIATIVE
+const initiativeValue = Random(1-50) + character.speed + speedBuff;
+
+// ATTACK ROLL (for damage abilities)
+const attackRoll = Random(1-100) + (2 × (accuracy + accuracyBuff)) + awareness;
+
+// DEFENSE ROLL
+const defenseRoll = Random(1-100) + (awareness + awarenessBuff) + xFactor;
+
+// HIT DETERMINATION
+const hit = attackRoll > defenseRoll;
+
+// DAMAGE CALCULATION (if hit)
+const baseDamage = Random(effectMin, effectMax);
+// Melee abilities
+const totalDamage = baseDamage + Math.floor(strength × 0.2);
+// Ranged abilities
+const totalDamage = baseDamage + Math.floor(intelligence × 0.2);
+
+// HEALING CALCULATION (always hits)
+const baseHeal = Random(effectMin, effectMax);
+const totalHeal = baseHeal + Math.round(intelligence × 0.2);
+// Cap healing at maxHp
+currentHp = Math.min(currentHp + totalHeal, maxHp);
+
+// POINTS SYSTEM
+// +1 point per damage dealt
+// +healing done points
+// +10 points for a kill
+// +2 points for surviving the round
+// -1 point for missing an attack
+
+// TIEBREAKER ORDER (when points are equal)
+// 1. HP Percentage Remaining: currentHp / maxHp (higher wins)
+// 2. Total Damage Dealt (higher wins)
+
+We will use the Points system later for team-based battles, so keep it but do not use it for the current RPG yet.
