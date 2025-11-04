@@ -28,6 +28,9 @@ import {
   insertImageSchema,
   insertMapSettingsSchema,
   insertRpgPageSettingsSchema,
+  insertExploreBranchSchema,
+  insertExploreOptionSchema,
+  insertExploreSubOptionSchema,
   mapSettingsSchema,
   type Stronghold,
   type StrongholdConfig
@@ -2721,6 +2724,207 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
       console.error("Error updating RPG page settings:", error);
       res.status(500).json({ message: "Failed to update RPG page settings" });
+    }
+  });
+
+  // ========== EXPLORE BRANCHES ROUTES ==========
+
+  // Get all explore branches
+  app.get("/api/explore-branches", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const branches = await storage.getExploreBranches();
+      res.json(branches);
+    } catch (error) {
+      console.error("Error fetching explore branches:", error);
+      res.status(500).json({ message: "Failed to fetch explore branches" });
+    }
+  });
+
+  // Get a single explore branch
+  app.get("/api/explore-branches/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const branch = await storage.getExploreBranch(id);
+      if (!branch) {
+        return res.status(404).json({ message: "Explore branch not found" });
+      }
+      res.json(branch);
+    } catch (error) {
+      console.error("Error fetching explore branch:", error);
+      res.status(500).json({ message: "Failed to fetch explore branch" });
+    }
+  });
+
+  // Create a new explore branch
+  app.post("/api/explore-branches", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertExploreBranchSchema.parse(req.body);
+      const branch = await storage.createExploreBranch(validatedData);
+      res.json(branch);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating explore branch:", error);
+      res.status(500).json({ message: "Failed to create explore branch" });
+    }
+  });
+
+  // Update an explore branch
+  app.patch("/api/explore-branches/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const branch = await storage.updateExploreBranch(id, req.body);
+      if (!branch) {
+        return res.status(404).json({ message: "Explore branch not found" });
+      }
+      res.json(branch);
+    } catch (error) {
+      console.error("Error updating explore branch:", error);
+      res.status(500).json({ message: "Failed to update explore branch" });
+    }
+  });
+
+  // Delete an explore branch
+  app.delete("/api/explore-branches/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteExploreBranch(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Explore branch not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting explore branch:", error);
+      res.status(500).json({ message: "Failed to delete explore branch" });
+    }
+  });
+
+  // Get active explore branches (for frontend use)
+  app.get("/api/explore-branches/active/list", async (_req: Request, res: Response) => {
+    try {
+      const branches = await storage.getActiveExploreBranches();
+      res.json(branches);
+    } catch (error) {
+      console.error("Error fetching active explore branches:", error);
+      res.status(500).json({ message: "Failed to fetch active explore branches" });
+    }
+  });
+
+  // Get options for a branch
+  app.get("/api/explore-branches/:branchId/options", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const branchId = parseInt(req.params.branchId);
+      const options = await storage.getExploreOptions(branchId);
+      res.json(options);
+    } catch (error) {
+      console.error("Error fetching explore options:", error);
+      res.status(500).json({ message: "Failed to fetch explore options" });
+    }
+  });
+
+  // Create an option for a branch
+  app.post("/api/explore-options", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertExploreOptionSchema.parse(req.body);
+      const option = await storage.createExploreOption(validatedData);
+      res.json(option);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating explore option:", error);
+      res.status(500).json({ message: "Failed to create explore option" });
+    }
+  });
+
+  // Update an option
+  app.patch("/api/explore-options/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const option = await storage.updateExploreOption(id, req.body);
+      if (!option) {
+        return res.status(404).json({ message: "Explore option not found" });
+      }
+      res.json(option);
+    } catch (error) {
+      console.error("Error updating explore option:", error);
+      res.status(500).json({ message: "Failed to update explore option" });
+    }
+  });
+
+  // Delete an option
+  app.delete("/api/explore-options/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteExploreOption(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Explore option not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting explore option:", error);
+      res.status(500).json({ message: "Failed to delete explore option" });
+    }
+  });
+
+  // Get sub-options for an option
+  app.get("/api/explore-options/:optionId/sub-options", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const optionId = parseInt(req.params.optionId);
+      const subOptions = await storage.getExploreSubOptions(optionId);
+      res.json(subOptions);
+    } catch (error) {
+      console.error("Error fetching explore sub-options:", error);
+      res.status(500).json({ message: "Failed to fetch explore sub-options" });
+    }
+  });
+
+  // Create a sub-option
+  app.post("/api/explore-sub-options", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertExploreSubOptionSchema.parse(req.body);
+      const subOption = await storage.createExploreSubOption(validatedData);
+      res.json(subOption);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating explore sub-option:", error);
+      res.status(500).json({ message: "Failed to create explore sub-option" });
+    }
+  });
+
+  // Update a sub-option
+  app.patch("/api/explore-sub-options/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const subOption = await storage.updateExploreSubOption(id, req.body);
+      if (!subOption) {
+        return res.status(404).json({ message: "Explore sub-option not found" });
+      }
+      res.json(subOption);
+    } catch (error) {
+      console.error("Error updating explore sub-option:", error);
+      res.status(500).json({ message: "Failed to update explore sub-option" });
+    }
+  });
+
+  // Delete a sub-option
+  app.delete("/api/explore-sub-options/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteExploreSubOption(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Explore sub-option not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting explore sub-option:", error);
+      res.status(500).json({ message: "Failed to delete explore sub-option" });
     }
   });
 

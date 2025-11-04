@@ -16,6 +16,9 @@ import {
   images, type Image, type InsertImage,
   mapSettings, type MapSettings, type InsertMapSettings,
   rpgPageSettings, type RpgPageSettings, type InsertRpgPageSettings,
+  exploreBranches, type ExploreBranch, type InsertExploreBranch,
+  exploreOptions, type ExploreOption, type InsertExploreOption,
+  exploreSubOptions, type ExploreSubOption, type InsertExploreSubOption,
   playerProgress, type PlayerProgress, type InsertPlayerProgress,
   tavernGameHistory, type TavernGameHistory, type InsertTavernGameHistory,
   strongholds, type Stronghold, type InsertStronghold,
@@ -149,6 +152,28 @@ export interface IStorage {
   // RPG Page Settings methods
   getRpgPageSettings(): Promise<RpgPageSettings | null>;
   updateRpgPageSettings(settings: InsertRpgPageSettings): Promise<RpgPageSettings>;
+  
+  // Explore Branch methods
+  getExploreBranches(): Promise<ExploreBranch[]>;
+  getExploreBranch(id: number): Promise<ExploreBranch | undefined>;
+  createExploreBranch(branch: InsertExploreBranch): Promise<ExploreBranch>;
+  updateExploreBranch(id: number, branch: Partial<InsertExploreBranch>): Promise<ExploreBranch | undefined>;
+  deleteExploreBranch(id: number): Promise<boolean>;
+  getActiveExploreBranches(): Promise<ExploreBranch[]>;
+  
+  // Explore Option methods
+  getExploreOptions(branchId: number): Promise<ExploreOption[]>;
+  getExploreOption(id: number): Promise<ExploreOption | undefined>;
+  createExploreOption(option: InsertExploreOption): Promise<ExploreOption>;
+  updateExploreOption(id: number, option: Partial<InsertExploreOption>): Promise<ExploreOption | undefined>;
+  deleteExploreOption(id: number): Promise<boolean>;
+  
+  // Explore Sub-Option methods
+  getExploreSubOptions(optionId: number): Promise<ExploreSubOption[]>;
+  getExploreSubOption(id: number): Promise<ExploreSubOption | undefined>;
+  createExploreSubOption(subOption: InsertExploreSubOption): Promise<ExploreSubOption>;
+  updateExploreSubOption(id: number, subOption: Partial<InsertExploreSubOption>): Promise<ExploreSubOption | undefined>;
+  deleteExploreSubOption(id: number): Promise<boolean>;
   
   // Player Progress methods
   getPlayerProgress(characterId: number): Promise<PlayerProgress | undefined>;
@@ -1395,6 +1420,85 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  // Explore Branch methods
+  async getExploreBranches(): Promise<ExploreBranch[]> {
+    return await db.select().from(exploreBranches).orderBy(asc(exploreBranches.name));
+  }
+
+  async getExploreBranch(id: number): Promise<ExploreBranch | undefined> {
+    const [branch] = await db.select().from(exploreBranches).where(eq(exploreBranches.id, id));
+    return branch;
+  }
+
+  async createExploreBranch(branch: InsertExploreBranch): Promise<ExploreBranch> {
+    const [created] = await db.insert(exploreBranches).values(branch).returning();
+    return created;
+  }
+
+  async updateExploreBranch(id: number, branch: Partial<InsertExploreBranch>): Promise<ExploreBranch | undefined> {
+    const [updated] = await db.update(exploreBranches).set(branch).where(eq(exploreBranches.id, id)).returning();
+    return updated;
+  }
+
+  async deleteExploreBranch(id: number): Promise<boolean> {
+    const result = await db.delete(exploreBranches).where(eq(exploreBranches.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async getActiveExploreBranches(): Promise<ExploreBranch[]> {
+    return await db.select().from(exploreBranches).where(eq(exploreBranches.isActive, true));
+  }
+
+  // Explore Option methods
+  async getExploreOptions(branchId: number): Promise<ExploreOption[]> {
+    return await db.select().from(exploreOptions).where(eq(exploreOptions.branchId, branchId)).orderBy(asc(exploreOptions.orderIndex));
+  }
+
+  async getExploreOption(id: number): Promise<ExploreOption | undefined> {
+    const [option] = await db.select().from(exploreOptions).where(eq(exploreOptions.id, id));
+    return option;
+  }
+
+  async createExploreOption(option: InsertExploreOption): Promise<ExploreOption> {
+    const [created] = await db.insert(exploreOptions).values(option).returning();
+    return created;
+  }
+
+  async updateExploreOption(id: number, option: Partial<InsertExploreOption>): Promise<ExploreOption | undefined> {
+    const [updated] = await db.update(exploreOptions).set(option).where(eq(exploreOptions.id, id)).returning();
+    return updated;
+  }
+
+  async deleteExploreOption(id: number): Promise<boolean> {
+    const result = await db.delete(exploreOptions).where(eq(exploreOptions.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  // Explore Sub-Option methods
+  async getExploreSubOptions(optionId: number): Promise<ExploreSubOption[]> {
+    return await db.select().from(exploreSubOptions).where(eq(exploreSubOptions.optionId, optionId)).orderBy(asc(exploreSubOptions.orderIndex));
+  }
+
+  async getExploreSubOption(id: number): Promise<ExploreSubOption | undefined> {
+    const [subOption] = await db.select().from(exploreSubOptions).where(eq(exploreSubOptions.id, id));
+    return subOption;
+  }
+
+  async createExploreSubOption(subOption: InsertExploreSubOption): Promise<ExploreSubOption> {
+    const [created] = await db.insert(exploreSubOptions).values(subOption).returning();
+    return created;
+  }
+
+  async updateExploreSubOption(id: number, subOption: Partial<InsertExploreSubOption>): Promise<ExploreSubOption | undefined> {
+    const [updated] = await db.update(exploreSubOptions).set(subOption).where(eq(exploreSubOptions.id, id)).returning();
+    return updated;
+  }
+
+  async deleteExploreSubOption(id: number): Promise<boolean> {
+    const result = await db.delete(exploreSubOptions).where(eq(exploreSubOptions.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 
   // Player Progress methods
