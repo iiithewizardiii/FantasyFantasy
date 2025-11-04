@@ -1024,6 +1024,58 @@ export type RpgPageSettings = typeof rpgPageSettings.$inferSelect;
 export type InsertRpgPageSettings = z.infer<typeof insertRpgPageSettingsSchema>;
 export type RpgPageSettingsFormValues = z.infer<typeof rpgPageSettingsSchema>;
 
+// RPG Explore Branches - main exploration branches
+export const exploreBranches = pgTable("explore_branches", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+});
+
+export const insertExploreBranchSchema = createInsertSchema(exploreBranches).omit({
+  id: true,
+});
+
+export type ExploreBranch = typeof exploreBranches.$inferSelect;
+export type InsertExploreBranch = z.infer<typeof insertExploreBranchSchema>;
+
+// RPG Explore Options - initial choices (City, Wilderness, Dungeon)
+export const exploreOptions = pgTable("explore_options", {
+  id: serial("id").primaryKey(),
+  branchId: integer("branch_id").references(() => exploreBranches.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  name: varchar("name", { length: 100 }).notNull(),
+  orderIndex: integer("order_index").notNull().default(0),
+});
+
+export const insertExploreOptionSchema = createInsertSchema(exploreOptions).omit({
+  id: true,
+});
+
+export type ExploreOption = typeof exploreOptions.$inferSelect;
+export type InsertExploreOption = z.infer<typeof insertExploreOptionSchema>;
+
+// RPG Explore Sub-Options - outcomes for each option
+export const exploreSubOptions = pgTable("explore_sub_options", {
+  id: serial("id").primaryKey(),
+  optionId: integer("option_id").references(() => exploreOptions.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  name: varchar("name", { length: 100 }).notNull(),
+  outcomeType: varchar("outcome_type", { length: 20 }).notNull(), // 'encounter', 'discovery', 'event'
+  outcomeData: jsonb("outcome_data").notNull(), // flexible JSON for outcome details
+  imageId: integer("image_id").references(() => images.id),
+  actionText: text("action_text").notNull(),
+  orderIndex: integer("order_index").notNull().default(0),
+});
+
+export const insertExploreSubOptionSchema = createInsertSchema(exploreSubOptions).omit({
+  id: true,
+});
+
+export type ExploreSubOption = typeof exploreSubOptions.$inferSelect;
+export type InsertExploreSubOption = z.infer<typeof insertExploreSubOptionSchema>;
+
 // Tavern Game History table - tracks all game bets and outcomes
 export const tavernGameHistory = pgTable("tavern_game_history", {
   id: serial("id").primaryKey(),
