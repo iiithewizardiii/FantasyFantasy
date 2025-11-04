@@ -2448,6 +2448,200 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // RPG Battle routes
+  app.post("/api/rpg/battle/start", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { characterId } = req.body;
+
+      if (!characterId) {
+        return res.status(400).json({ message: "Character ID is required" });
+      }
+
+      // Import battle service
+      const { RPGBattleService } = await import("./rpg-battle-service");
+
+      // Start battle with random NPC
+      const battleState = await RPGBattleService.startBattle(characterId);
+
+      // Save battle state to database
+      const { rpgBattleState, insertRpgBattleStateSchema } = await import("@shared/schema");
+      
+      const battleData = insertRpgBattleStateSchema.parse({
+        userId: user.id,
+        battleId: battleState.battleId,
+        playerCharacterId: battleState.player.characterId,
+        npcId: battleState.npc.characterId,
+        playerHp: battleState.player.currentHp,
+        npcHp: battleState.npc.currentHp,
+        currentRound: battleState.currentRound,
+        playerEffects: battleState.player.activeEffects,
+        npcEffects: battleState.npc.activeEffects,
+        actionLog: battleState.actionLog,
+        isComplete: battleState.isComplete,
+      });
+
+      const [savedBattle] = await db.insert(rpgBattleState).values(battleData).returning();
+
+      res.json({
+        battleId: battleState.battleId,
+        player: {
+          name: battleState.player.name,
+          portrait: battleState.player.portrait,
+          currentHp: battleState.player.currentHp,
+          maxHp: battleState.player.maxHp,
+          abilities: battleState.player.abilities,
+        },
+        npc: {
+          name: battleState.npc.name,
+          portrait: battleState.npc.portrait,
+          currentHp: battleState.npc.currentHp,
+          maxHp: battleState.npc.maxHp,
+        },
+        actionLog: battleState.actionLog,
+      });
+    } catch (error) {
+      console.error("Error starting RPG battle:", error);
+      res.status(500).json({ 
+        message: "Failed to start battle",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  app.post("/api/rpg/battle/action", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { battleId, abilityId } = req.body;
+
+      if (!battleId || !abilityId) {
+        return res.status(400).json({ message: "Battle ID and Ability ID are required" });
+      }
+
+      // Get current battle state from database
+      const { rpgBattleState } = await import("@shared/schema");
+      const [battle] = await db
+        .select()
+        .from(rpgBattleState)
+        .where(eq(rpgBattleState.battleId, battleId))
+        .limit(1);
+
+      if (!battle) {
+        return res.status(404).json({ message: "Battle not found" });
+      }
+
+      if (battle.userId !== user.id) {
+        return res.status(403).json({ message: "Not your battle" });
+      }
+
+      if (battle.isComplete) {
+        return res.status(400).json({ message: "Battle is already complete" });
+      }
+
+      // Import battle service
+      const { RPGBattleService } = await import("./rpg-battle-service");
+
+      // Reconstruct battle state from database
+      const playerChar = await db.query.characters.findFirst({
+        where: eq(characters.id, battle.playerCharacterId),
+      });
+
+      const npcChar = await db.query.npcs.findFirst({
+        where: eq((await import("@shared/schema")).npcs.id, battle.npcId),
+      });
+
+      if (!playerChar || !npcChar) {
+        return res.status(500).json({ message: "Character or NPC not found" });
+      }
+
+      const battleState = {
+        battleId: battle.battleId,
+        player: {
+          id: 'player',
+          characterId: playerChar.id,
+          name: playerChar.name,
+          portrait: playerChar.portrait || null,
+          currentHp: battle.playerHp,
+          maxHp: playerChar.maxHp,
+          stats: {
+            strength: playerChar.strength,
+            intelligence: playerChar.intelligence,
+            awareness: playerChar.awareness,
+            speed: playerChar.speed,
+            charisma: playerChar.charisma,
+            accuracy: playerChar.accuracy,
+            xFactor: playerChar.xFactor,
+            constitution: playerChar.constitution,
+          },
+          abilities: Array.isArray(playerChar.abilities) ? (playerChar.abilities as number[]) : [],
+          activeEffects: battle.playerEffects as any[] || [],
+        },
+        npc: {
+          id: 'npc',
+          characterId: npcChar.id,
+          name: npcChar.name,
+          portrait: npcChar.portrait || null,
+          currentHp: battle.npcHp,
+          maxHp: npcChar.maxHp,
+          stats: {
+            strength: npcChar.strength,
+            intelligence: npcChar.intelligence,
+            awareness: npcChar.awareness,
+            speed: npcChar.speed,
+            charisma: npcChar.charisma,
+            accuracy: npcChar.accuracy,
+            xFactor: npcChar.xFactor,
+            constitution: npcChar.constitution,
+          },
+          abilities: Array.isArray(npcChar.abilities) ? (npcChar.abilities as number[]) : [],
+          activeEffects: battle.npcEffects as any[] || [],
+        },
+        currentRound: battle.currentRound,
+        isComplete: battle.isComplete,
+        actionLog: battle.actionLog as string[] || [],
+      };
+
+      // Execute the round
+      const roundResult = await RPGBattleService.executeRound(battleState, abilityId);
+
+      // Update action log with new events
+      const updatedActionLog = [
+        ...battleState.actionLog,
+        ...roundResult.events.map(e => e.message),
+      ];
+
+      // Update battle state in database
+      await db
+        .update(rpgBattleState)
+        .set({
+          playerHp: roundResult.playerHp,
+          npcHp: roundResult.npcHp,
+          currentRound: battleState.currentRound,
+          playerEffects: roundResult.playerEffects,
+          npcEffects: roundResult.npcEffects,
+          actionLog: updatedActionLog,
+          isComplete: roundResult.isComplete,
+          winnerId: roundResult.winnerId,
+        })
+        .where(eq(rpgBattleState.battleId, battleId));
+
+      res.json({
+        playerHp: roundResult.playerHp,
+        npcHp: roundResult.npcHp,
+        events: roundResult.events,
+        isComplete: roundResult.isComplete,
+        winnerId: roundResult.winnerId,
+        actionLog: updatedActionLog,
+      });
+    } catch (error) {
+      console.error("Error executing RPG battle action:", error);
+      res.status(500).json({ 
+        message: "Failed to execute battle action",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Map Settings routes
   
   // Get current map settings
