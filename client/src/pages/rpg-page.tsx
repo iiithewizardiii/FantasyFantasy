@@ -192,8 +192,8 @@ export default function RpgPage() {
 
   // Start battle mutation
   const startBattleMutation = useMutation({
-    mutationFn: async (characterId: number) => {
-      const response = await apiRequest("POST", "/api/rpg/battle/start", { characterId });
+    mutationFn: async ({ characterId, npcId }: { characterId: number; npcId?: number }) => {
+      const response = await apiRequest("POST", "/api/rpg/battle/start", { characterId, npcId });
       return await response.json();
     },
     onSuccess: (data: BattleState) => {
@@ -310,9 +310,9 @@ export default function RpgPage() {
   // Handle initial action button clicks (Explore, Battle, Quest)
   const handleActionClick = (action: 'Explore' | 'Battle' | 'Quest') => {
     if (action === 'Battle') {
-      // Start a battle with the selected character
+      // Start a battle with the selected character (random NPC)
       if (selectedCharacterId) {
-        startBattleMutation.mutate(selectedCharacterId);
+        startBattleMutation.mutate({ characterId: selectedCharacterId });
       }
     } else if (action === 'Explore') {
       // Use the new explore branches system
@@ -362,11 +362,10 @@ export default function RpgPage() {
 
     // Execute outcome based on type
     if (subOption.outcomeType === 'encounter') {
-      // Start battle with NPC
-      if (outcomeData.encounterType === 'random' || outcomeData.npcId) {
-        if (selectedCharacterId) {
-          startBattleMutation.mutate(selectedCharacterId);
-        }
+      // Start battle with specific NPC or random
+      if (selectedCharacterId) {
+        const npcId = outcomeData.encounterType === 'specific' ? outcomeData.npcId : undefined;
+        startBattleMutation.mutate({ characterId: selectedCharacterId, npcId });
       }
     } else if (subOption.outcomeType === 'discovery' || subOption.outcomeType === 'event') {
       // Return to initial mode after discovery/event

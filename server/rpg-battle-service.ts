@@ -65,9 +65,11 @@ export interface RoundResult {
 
 export class RPGBattleService {
   /**
-   * Initialize a battle between player character and random NPC
+   * Initialize a battle between player character and NPC
+   * @param playerId - The player character ID
+   * @param npcId - Optional specific NPC ID. If not provided, selects a random NPC
    */
-  static async startBattle(playerId: number): Promise<RPGBattleState> {
+  static async startBattle(playerId: number, npcId?: number): Promise<RPGBattleState> {
     // Get player character
     const player = await db.query.characters.findFirst({
       where: eq(characters.id, playerId),
@@ -77,14 +79,25 @@ export class RPGBattleService {
       throw new Error("Player character not found");
     }
 
-    // Get all NPCs
-    const allNpcs = await db.query.npcs.findMany();
-    if (allNpcs.length === 0) {
-      throw new Error("No NPCs available for battle");
-    }
+    let selectedNpc;
 
-    // Select random NPC
-    const randomNpc = allNpcs[Math.floor(Math.random() * allNpcs.length)];
+    if (npcId) {
+      // Use specific NPC if provided
+      selectedNpc = await db.query.npcs.findFirst({
+        where: eq(npcs.id, npcId),
+      });
+
+      if (!selectedNpc) {
+        throw new Error(`NPC with ID ${npcId} not found`);
+      }
+    } else {
+      // Select random NPC if no specific NPC provided
+      const allNpcs = await db.query.npcs.findMany();
+      if (allNpcs.length === 0) {
+        throw new Error("No NPCs available for battle");
+      }
+      selectedNpc = allNpcs[Math.floor(Math.random() * allNpcs.length)];
+    }
 
     // Create battle participants
     const playerParticipant: BattleParticipant = {
@@ -112,23 +125,23 @@ export class RPGBattleService {
 
     const npcParticipant: BattleParticipant = {
       id: 'npc',
-      characterId: randomNpc.id,
-      name: randomNpc.name,
-      portrait: randomNpc.portrait || null,
-      currentHp: randomNpc.maxHp,
-      maxHp: randomNpc.maxHp,
+      characterId: selectedNpc.id,
+      name: selectedNpc.name,
+      portrait: selectedNpc.portrait || null,
+      currentHp: selectedNpc.maxHp,
+      maxHp: selectedNpc.maxHp,
       stats: {
-        strength: randomNpc.strength,
-        intelligence: randomNpc.intelligence,
-        awareness: randomNpc.awareness,
-        speed: randomNpc.speed,
-        charisma: randomNpc.charisma,
-        accuracy: randomNpc.accuracy,
-        xFactor: randomNpc.xFactor,
-        constitution: randomNpc.constitution,
+        strength: selectedNpc.strength,
+        intelligence: selectedNpc.intelligence,
+        awareness: selectedNpc.awareness,
+        speed: selectedNpc.speed,
+        charisma: selectedNpc.charisma,
+        accuracy: selectedNpc.accuracy,
+        xFactor: selectedNpc.xFactor,
+        constitution: selectedNpc.constitution,
       },
-      abilities: Array.isArray(randomNpc.abilities)
-        ? (randomNpc.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
+      abilities: Array.isArray(selectedNpc.abilities)
+        ? (selectedNpc.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
         : [],
       activeEffects: [],
     };
@@ -139,7 +152,7 @@ export class RPGBattleService {
       npc: npcParticipant,
       currentRound: 1,
       isComplete: false,
-      actionLog: [`Battle begins! ${player.name} vs ${randomNpc.name}!`],
+      actionLog: [`Battle begins! ${player.name} vs ${selectedNpc.name}!`],
     };
 
     return battleState;

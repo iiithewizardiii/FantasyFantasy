@@ -2458,7 +2458,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/rpg/battle/start", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
-      const { characterId } = req.body;
+      const { characterId, npcId } = req.body;
 
       if (!characterId) {
         return res.status(400).json({ message: "Character ID is required" });
@@ -2467,8 +2467,8 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Import battle service
       const { RPGBattleService } = await import("./rpg-battle-service");
 
-      // Start battle with random NPC
-      const battleState = await RPGBattleService.startBattle(characterId);
+      // Start battle with specified NPC or random if not provided
+      const battleState = await RPGBattleService.startBattle(characterId, npcId);
 
       // Save battle state to database
       const { rpgBattleState, insertRpgBattleStateSchema } = await import("@shared/schema");
