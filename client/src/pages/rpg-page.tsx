@@ -403,6 +403,23 @@ export default function RpgPage() {
     }
   };
 
+  const handleOnward = () => {
+    // Reset to initial state but keep the character
+    setGameMode('initial');
+    setScenarioType(null);
+    setBattleState(null);
+    setBattleVictory(false);
+    setBattleDefeat(false);
+    setDefeatedNpcId(null);
+    setExploreBranchData(null);
+    setSelectedExploreOption(null);
+    setActionFeed([]);
+    toast({
+      title: "Ready for your next adventure!",
+      description: "Choose your next action: Explore, Battle, or Quest.",
+    });
+  };
+
   const handleRefreshScenario = () => {
     setGameMode('initial');
     setScenarioType(null);
@@ -590,8 +607,26 @@ export default function RpgPage() {
       {/* 9:16 Portrait Image Display - 3 images centered with buttons below */}
       <div className="flex justify-center">
         <div className="flex justify-center items-start gap-[7px] max-w-full">
-          {/* Column 1: Left Frame (single tall frame) + Button A */}
-          <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
+          {battleVictory ? (
+            /* Single full-width Onward button after battle victory */
+            <div className="flex flex-col gap-[7px]" style={{ width: '620px' }}>
+              {/* Spacer to maintain layout height */}
+              <div style={{ minHeight: '28px' }} />
+              <div style={{ height: '407px' }} />
+              
+              {/* Full-width Onward button */}
+              <Button 
+                className="w-full text-base font-semibold h-16"
+                data-testid="button-onward"
+                onClick={handleOnward}
+              >
+                Onward
+              </Button>
+            </div>
+          ) : (
+            <>
+              {/* Column 1: Left Frame (single tall frame) + Button A */}
+              <div className="flex flex-col gap-[7px]" style={{ width: '200px' }}>
             {/* Stats Label */}
             <div className="text-center" style={{ minHeight: '28px' }}>
               <h2 className="text-lg font-bold m-0" data-testid="text-stats-label">
@@ -978,6 +1013,8 @@ export default function RpgPage() {
               }
             </Button>
           </div>
+            </>
+          )}
         </div>
       </div>
 
