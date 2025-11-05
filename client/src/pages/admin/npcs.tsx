@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Npc } from "@shared/schema";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Loader2, Check, X, Pencil } from "lucide-react";
 
 export function AdminNpcs() {
@@ -14,9 +14,14 @@ export function AdminNpcs() {
   const [editValue, setEditValue] = useState<string>("");
 
   // Fetch all NPCs
-  const { data: npcs = [], isLoading } = useQuery<Npc[]>({
+  const { data: npcsData = [], isLoading } = useQuery<Npc[]>({
     queryKey: ["/api/npcs"],
   });
+
+  // Sort NPCs alphabetically by name
+  const npcs = useMemo(() => {
+    return [...npcsData].sort((a, b) => a.name.localeCompare(b.name));
+  }, [npcsData]);
 
   // Update NPC mutation
   const updateNpcMutation = useMutation({
