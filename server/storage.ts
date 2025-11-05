@@ -23,7 +23,8 @@ import {
   tavernGameHistory, type TavernGameHistory, type InsertTavernGameHistory,
   strongholds, type Stronghold, type InsertStronghold,
   strongholdConfig, type StrongholdConfig, type InsertStrongholdConfig,
-  strongholdEventFeed, type StrongholdEventFeed, type InsertStrongholdEventFeed
+  strongholdEventFeed, type StrongholdEventFeed, type InsertStrongholdEventFeed,
+  rpgBattleState, type RpgBattleState, type InsertRpgBattleState
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -423,6 +424,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCharacter(id: number): Promise<boolean> {
+    // First, delete any associated rpg_battle_state records
+    await db
+      .delete(rpgBattleState)
+      .where(eq(rpgBattleState.playerCharacterId, id));
+    
+    // Then delete the character
     const result = await db
       .delete(characters)
       .where(eq(characters.id, id))
