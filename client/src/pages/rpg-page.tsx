@@ -1,7 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Edit2, RefreshCw, RotateCcw, Swords } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -65,6 +65,16 @@ export default function RpgPage() {
   const [exploreBranchData, setExploreBranchData] = useState<ExploreBranchData | null>(null);
   const [selectedExploreOption, setSelectedExploreOption] = useState<ExploreOption & { subOptions: ExploreSubOption[] } | null>(null);
   const [actionFeed, setActionFeed] = useState<string[]>([]);
+  
+  // Ref for auto-scrolling action feed
+  const actionFeedRef = useRef<HTMLDivElement>(null);
+
+  // Auto-scroll action feed to bottom when new messages arrive
+  useEffect(() => {
+    if (actionFeedRef.current) {
+      actionFeedRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [actionFeed, battleState?.actionLog]);
 
   // Fetch RPG page settings
   const {
@@ -813,6 +823,7 @@ export default function RpgPage() {
                     }
                   </p>
                 )}
+                <div ref={actionFeedRef} />
               </div>
             </ScrollArea>
           </Card>
