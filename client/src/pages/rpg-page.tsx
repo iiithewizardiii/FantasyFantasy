@@ -120,6 +120,13 @@ export default function RpgPage() {
     refetch: refetchPlayerProgress,
   } = useQuery<PlayerProgress | null>({
     queryKey: ["/api/player-progress", selectedCharacterId],
+    queryFn: selectedCharacterId 
+      ? async () => {
+          const response = await fetch(`/api/player-progress/${selectedCharacterId}`);
+          if (!response.ok) return null;
+          return response.json();
+        }
+      : undefined,
     enabled: !!selectedCharacterId,
   });
 
