@@ -62,6 +62,7 @@ export default function RpgPage() {
   const { isAdmin } = useAuth();
   const [isImageSelectorOpen, setIsImageSelectorOpen] = useState(false);
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
+  const [selectedPlaceholderImageId, setSelectedPlaceholderImageId] = useState<number | null>(null);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [isCharacterSelectorOpen, setIsCharacterSelectorOpen] = useState(false);
   const [gameMode, setGameMode] = useState<'initial' | 'scenario' | 'battle' | 'explore-options' | 'explore-sub-options'>('initial');
@@ -165,8 +166,9 @@ export default function RpgPage() {
   // Find the current image
   const currentImage = images.find(img => img.id === settings?.imageId);
 
-  // Find the treasure image
+  // Find the treasure image and placeholder image
   const treasureImage = images.find(img => img.id === settings?.treasureImageId);
+  const placeholderImage = images.find(img => img.id === settings?.placeholderImageId);
 
   // Find the selected character
   const selectedCharacter = characters.find(char => char.id === selectedCharacterId);
@@ -191,22 +193,22 @@ export default function RpgPage() {
 
   // Update settings mutation
   const updateSettingsMutation = useMutation({
-    mutationFn: async (imageId: number) => {
-      return await apiRequest("POST", "/api/rpg-page-settings", { imageId });
+    mutationFn: async ({imageId, placeholderImageId}: {imageId: number | null, placeholderImageId: number | null}) => {
+      return await apiRequest("POST", "/api/rpg-page-settings", { imageId, placeholderImageId });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/rpg-page-settings"] });
       toast({
-        title: "Image updated",
-        description: "The RPG page image has been updated successfully.",
+        title: "Images updated",
+        description: "The RPG page images have been updated successfully.",
       });
       setIsImageSelectorOpen(false);
     },
     onError: (error) => {
-      console.error("Failed to update RPG page image:", error);
+      console.error("Failed to update RPG page images:", error);
       toast({
         title: "Error",
-        description: "Failed to update image. Please try again.",
+        description: "Failed to update images. Please try again.",
         variant: "destructive",
       });
     },
@@ -342,9 +344,10 @@ export default function RpgPage() {
   });
 
   const handleImageUpdate = () => {
-    if (selectedImageId !== null) {
-      updateSettingsMutation.mutate(selectedImageId);
-    }
+    updateSettingsMutation.mutate({
+      imageId: selectedImageId,
+      placeholderImageId: selectedPlaceholderImageId
+    });
   };
 
   const handleBattleVictory = async (npcId: number) => {
@@ -592,6 +595,7 @@ export default function RpgPage() {
             <Button
               onClick={() => {
                 setSelectedImageId(settings?.imageId || null);
+                setSelectedPlaceholderImageId(settings?.placeholderImageId || null);
                 setIsImageSelectorOpen(true);
               }}
               variant="outline"
@@ -805,6 +809,13 @@ export default function RpgPage() {
                       />
                     </div>
                   </>
+                ) : placeholderImage ? (
+                  <img
+                    src={placeholderImage.imageData}
+                    alt={placeholderImage.name}
+                    className="w-full h-full object-contain"
+                    data-testid="img-placeholder"
+                  />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800">
                     <p className="text-gray-500 dark:text-gray-400" data-testid="text-placeholder-image">
@@ -1124,53 +1135,106 @@ export default function RpgPage() {
 
       {/* Image Selector Dialog (Admin Only) */}
       <Dialog open={isImageSelectorOpen} onOpenChange={setIsImageSelectorOpen}>
-        <DialogContent data-testid="dialog-rpg-image-selector">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" data-testid="dialog-rpg-image-selector">
           <DialogHeader>
-            <DialogTitle>Select RPG Page Image</DialogTitle>
+            <DialogTitle>Select RPG Page Images</DialogTitle>
             <DialogDescription>
-              Choose an image from your library to display on the RPG page.
-              The image will be displayed in a 9:16 portrait format.
+              Choose images from your library to display on the RPG page.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="space-y-6">
+            {/* Main Character Portrait Image */}
             <div>
-              <Label htmlFor="image-select">Select Image</Label>
+              <Label htmlFor="character-image-select">Character Portrait Image</Label>
               <Select
                 value={selectedImageId?.toString() || ""}
                 onValueChange={(value) => setSelectedImageId(parseInt(value))}
               >
-                <SelectTrigger id="image-select" data-testid="select-image">
-                  <SelectValue placeholder="Choose an image..." />
+                <SelectTrigger id="character-image-select" data-testid="select-character-image">
+                  <SelectValue placeholder="Choose character portrait image..." />
                 </SelectTrigger>
                 <SelectContent>
                   {images.map((image) => (
                     <SelectItem
                       key={image.id}
                       value={image.id.toString()}
-                      data-testid={`select-item-${image.id}`}
+                      data-testid={`select-item-char-${image.id}`}
                     >
-                      {image.name} ({image.category})
+                      <div className="flex items-center gap-2">
+                        <img 
+                          src={image.imageData} 
+                          alt={image.name}
+                          className="w-8 h-8 object-cover rounded"
+                        />
+                        <span>{image.name} ({image.category})</span>
+                      </div>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            {/* Preview of selected image */}
-            {selectedImageId && images.find(img => img.id === selectedImageId) && (
-              <div className="mt-4">
-                <Label>Preview</Label>
-                <div className="relative w-full max-w-xs mx-auto mt-2" style={{ paddingBottom: '177.78%' }}>
-                  <img
-                    src={images.find(img => img.id === selectedImageId)?.imageData}
-                    alt="Preview"
-                    className="absolute top-0 left-0 w-full h-full object-cover rounded-md"
-                    data-testid="img-preview"
-                  />
+            {/* Placeholder Image */}
+            <div>
+              <Label htmlFor="placeholder-image-select">Placeholder Image (shown when not in battle)</Label>
+              <Select
+                value={selectedPlaceholderImageId?.toString() || ""}
+                onValueChange={(value) => setSelectedPlaceholderImageId(parseInt(value))}
+              >
+                <SelectTrigger id="placeholder-image-select" data-testid="select-placeholder-image">
+                  <SelectValue placeholder="Choose placeholder image..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {images.map((image) => (
+                    <SelectItem
+                      key={image.id}
+                      value={image.id.toString()}
+                      data-testid={`select-item-placeholder-${image.id}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <img 
+                          src={image.imageData} 
+                          alt={image.name}
+                          className="w-8 h-8 object-cover rounded"
+                        />
+                        <span>{image.name} ({image.category})</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Preview of selected images */}
+            <div className="grid grid-cols-2 gap-4">
+              {selectedImageId && images.find(img => img.id === selectedImageId) && (
+                <div>
+                  <Label>Character Portrait Preview</Label>
+                  <div className="relative w-full mt-2" style={{ paddingBottom: '100%' }}>
+                    <img
+                      src={images.find(img => img.id === selectedImageId)?.imageData}
+                      alt="Character Preview"
+                      className="absolute top-0 left-0 w-full h-full object-cover rounded-md"
+                      data-testid="img-character-preview"
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+              {selectedPlaceholderImageId && images.find(img => img.id === selectedPlaceholderImageId) && (
+                <div>
+                  <Label>Placeholder Preview</Label>
+                  <div className="relative w-full mt-2" style={{ paddingBottom: '100%' }}>
+                    <img
+                      src={images.find(img => img.id === selectedPlaceholderImageId)?.imageData}
+                      alt="Placeholder Preview"
+                      className="absolute top-0 left-0 w-full h-full object-cover rounded-md"
+                      data-testid="img-placeholder-preview"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
 
             <div className="flex justify-end gap-2 mt-4">
               <Button
@@ -1182,7 +1246,7 @@ export default function RpgPage() {
               </Button>
               <Button
                 onClick={handleImageUpdate}
-                disabled={selectedImageId === null || updateSettingsMutation.isPending}
+                disabled={updateSettingsMutation.isPending}
                 data-testid="button-save-image"
               >
                 {updateSettingsMutation.isPending ? "Saving..." : "Save"}
