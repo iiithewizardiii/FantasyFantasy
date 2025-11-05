@@ -191,6 +191,21 @@ export function AdminExploreBranches() {
     },
   });
 
+  const updateSubOptionMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
+      return apiRequest("PATCH", `/api/explore-sub-options/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/explore-options', selectedOption?.id, 'sub-options'] });
+      toast({ title: "Success", description: "Sub-option updated successfully" });
+      setIsSubOptionDialogOpen(false);
+      resetSubOptionForm();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update sub-option", variant: "destructive" });
+    },
+  });
+
   const deleteSubOptionMutation = useMutation({
     mutationFn: async (id: number) => {
       return apiRequest("DELETE", `/api/explore-sub-options/${id}`, {});
@@ -266,15 +281,29 @@ export function AdminExploreBranches() {
       outcomeData = { eventType, effect: eventEffect };
     }
 
-    createSubOptionMutation.mutate({
-      optionId: selectedOption.id,
-      name: subOptionName,
-      outcomeType,
-      outcomeData,
-      imageId: selectedImageId,
-      actionText,
-      orderIndex: subOptionOrder,
-    });
+    if (editingSubOption) {
+      updateSubOptionMutation.mutate({
+        id: editingSubOption.id,
+        data: {
+          name: subOptionName,
+          outcomeType,
+          outcomeData,
+          imageId: selectedImageId,
+          actionText,
+          orderIndex: subOptionOrder,
+        },
+      });
+    } else {
+      createSubOptionMutation.mutate({
+        optionId: selectedOption.id,
+        name: subOptionName,
+        outcomeType,
+        outcomeData,
+        imageId: selectedImageId,
+        actionText,
+        orderIndex: subOptionOrder,
+      });
+    }
   };
 
   const openEditBranchDialog = (branch: ExploreBranch) => {
@@ -282,6 +311,30 @@ export function AdminExploreBranches() {
     setBranchName(branch.name);
     setBranchIsActive(branch.isActive);
     setIsBranchDialogOpen(true);
+  };
+
+  const openEditSubOptionDialog = (subOption: ExploreSubOption) => {
+    setEditingSubOption(subOption);
+    setSubOptionName(subOption.name);
+    setSubOptionOrder(subOption.orderIndex);
+    setOutcomeType(subOption.outcomeType);
+    setSelectedImageId(subOption.imageId);
+    setActionText(subOption.actionText);
+
+    // Parse outcome data based on type
+    const outcomeData = subOption.outcomeData as any;
+    if (subOption.outcomeType === "encounter") {
+      setEncounterType(outcomeData?.battleType || "random");
+      setSelectedNpcId(outcomeData?.npcId || null);
+    } else if (subOption.outcomeType === "discovery") {
+      setDiscoveryType(outcomeData?.discoveryType || "item");
+      setDiscoveryDesc(outcomeData?.description || "");
+    } else if (subOption.outcomeType === "event") {
+      setEventType(outcomeData?.eventType || "natural");
+      setEventEffect(outcomeData?.effect || "");
+    }
+
+    setIsSubOptionDialogOpen(true);
   };
 
   if (branchesLoading) {
@@ -530,7 +583,7 @@ export function AdminExploreBranches() {
                 </DialogTrigger>
                 <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                   <DialogHeader>
-                    <DialogTitle>Create Sub-Option</DialogTitle>
+                    <DialogTitle>{editingSubOption ? "Edit" : "Create"} Sub-Option</DialogTitle>
                     <DialogDescription>
                       Define the outcome and action for this exploration path
                     </DialogDescription>
@@ -708,7 +761,7 @@ export function AdminExploreBranches() {
                     </div>
 
                     <Button type="submit" className="w-full" data-testid="button-submit-sub-option">
-                      Create Sub-Option
+                      {editingSubOption ? "Update" : "Create"} Sub-Option
                     </Button>
                   </form>
                 </DialogContent>
@@ -740,19 +793,32 @@ export function AdminExploreBranches() {
                               {subOption.actionText}
                             </p>
                           </div>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (confirm("Delete this sub-option?")) {
-                                deleteSubOptionMutation.mutate(subOption.id);
-                              }
-                            }}
-                            data-testid={`button-delete-sub-option-${subOption.id}`}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
+                          <div className="flex gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditSubOptionDialog(subOption);
+                              }}
+                              data-testid={`button-edit-sub-option-${subOption.id}`}
+                            >
+                              <Edit2 className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (confirm("Delete this sub-option?")) {
+                                  deleteSubOptionMutation.mutate(subOption.id);
+                                }
+                              }}
+                              data-testid={`button-delete-sub-option-${subOption.id}`}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
                         </div>
                       </CardContent>
                     </Card>
