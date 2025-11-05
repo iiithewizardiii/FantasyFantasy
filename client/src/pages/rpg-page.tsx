@@ -6,7 +6,13 @@ import { Edit2, RefreshCw, RotateCcw, Swords } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import type { RpgPageSettings, Image, Character, Ability, ExploreBranch, ExploreOption, ExploreSubOption } from "@shared/schema";
+import type { RpgPageSettings, Image, Character, Ability, ExploreBranch, ExploreOption, ExploreSubOption, Npc, PlayerProgress, Level } from "@shared/schema";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -62,9 +68,11 @@ export default function RpgPage() {
   const [scenarioType, setScenarioType] = useState<string | null>(null);
   const [battleState, setBattleState] = useState<BattleState | null>(null);
   const [battleVictory, setBattleVictory] = useState<boolean>(false);
+  const [battleDefeat, setBattleDefeat] = useState<boolean>(false);
   const [exploreBranchData, setExploreBranchData] = useState<ExploreBranchData | null>(null);
   const [selectedExploreOption, setSelectedExploreOption] = useState<ExploreOption & { subOptions: ExploreSubOption[] } | null>(null);
   const [actionFeed, setActionFeed] = useState<string[]>([]);
+  const [defeatedNpcId, setDefeatedNpcId] = useState<number | null>(null);
   
   // Ref for auto-scrolling action feed
   const actionFeedRef = useRef<HTMLDivElement>(null);
@@ -104,6 +112,29 @@ export default function RpgPage() {
     data: abilities = [],
   } = useQuery<Ability[]>({
     queryKey: ["/api/abilities"],
+  });
+
+  // Fetch player progress for current character
+  const {
+    data: playerProgress,
+    refetch: refetchPlayerProgress,
+  } = useQuery<PlayerProgress | null>({
+    queryKey: ["/api/player-progress", selectedCharacterId],
+    enabled: !!selectedCharacterId,
+  });
+
+  // Fetch all NPCs (to get xpReward when battle ends)
+  const {
+    data: npcs = [],
+  } = useQuery<Npc[]>({
+    queryKey: ["/api/npcs"],
+  });
+
+  // Fetch all levels (to check for level-up)
+  const {
+    data: levels = [],
+  } = useQuery<Level[]>({
+    queryKey: ["/api/levels"],
   });
 
   // Fetch scenario from Google Sheet (only when in scenario mode)
@@ -204,8 +235,18 @@ export default function RpgPage() {
       return await response.json();
     },
     onSuccess: (data: BattleState) => {
-      setBattleState(data);
+      // Add initial battle message to action log if it's empty
+      const initialActionLog = data.actionLog.length === 0 
+        ? [`Battle begins! ${data.player.name} vs ${data.npc.name}!`]
+        : data.actionLog;
+      
+      setBattleState({
+        ...data,
+        actionLog: initialActionLog,
+      });
       setBattleVictory(false);
+      setBattleDefeat(false);
+      setDefeatedNpcId(null);
       setGameMode('battle');
       toast({
         title: "Battle Started!",
@@ -228,7 +269,7 @@ export default function RpgPage() {
       const response = await apiRequest("POST", "/api/rpg/battle/action", { battleId, abilityId });
       return await response.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       if (!battleState) return;
 
       // Update battle state with new HP and action log
@@ -248,17 +289,39 @@ export default function RpgPage() {
       // Check if battle is complete
       if (data.isComplete) {
         const isVictory = data.winnerId === 'player';
-        setBattleVictory(isVictory);
-        toast({
-          title: isVictory ? "Victory!" : "Defeat!",
-          description: isVictory 
-            ? `You defeated ${battleState.npc.name}!` 
-            : `You were defeated by ${battleState.npc.name}!`,
-          variant: isVictory ? "default" : "destructive",
-        });
+        
+        if (isVictory) {
+          setBattleVictory(true);
+          setBattleDefeat(false);
+          setDefeatedNpcId(data.npcId);
 
-        // Battle remains visible - user can review combat log
-        // They can click "Scenario" or "New Game" buttons to reset
+          // Award XP and check for level-up
+          await handleBattleVictory(data.npcId);
+          
+          toast({
+            title: "Victory!",
+            description: `You defeated ${battleState.npc.name}!`,
+          });
+        } else {
+          // Player died
+          setBattleVictory(false);
+          setBattleDefeat(true);
+          
+          // Add death message to battle action log
+          setBattleState(prev => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              actionLog: [...prev.actionLog, "You DIED. Game Over."],
+            };
+          });
+          
+          toast({
+            title: "Defeat!",
+            description: `You were defeated by ${battleState.npc.name}!`,
+            variant: "destructive",
+          });
+        }
       }
     },
     onError: (error) => {
@@ -277,11 +340,69 @@ export default function RpgPage() {
     }
   };
 
+  const handleBattleVictory = async (npcId: number) => {
+    if (!selectedCharacterId || !battleState) return;
+
+    // Find the NPC to get xpReward
+    const defeatedNpc = npcs.find(npc => npc.id === npcId);
+    if (!defeatedNpc) {
+      console.error("NPC not found:", npcId);
+      return;
+    }
+
+    const xpAwarded = defeatedNpc.xpReward || 1;
+
+    // Award XP to player progress
+    try {
+      const response = await apiRequest("POST", `/api/player-progress/${selectedCharacterId}/award-xp`, {
+        xp: xpAwarded,
+      });
+      const result = await response.json();
+
+      // Add XP award to battle action log
+      setBattleState(prev => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          actionLog: [...prev.actionLog, `You gained ${xpAwarded} XP!`],
+        };
+      });
+
+      // Check if player leveled up
+      if (result.leveledUp) {
+        const oldLevel = result.oldLevel;
+        const newLevel = result.newLevel;
+        
+        // Add level-up message to battle action log
+        setBattleState(prev => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            actionLog: [...prev.actionLog, `LEVEL UP! You are now Level ${newLevel}!`],
+          };
+        });
+        
+        // Refetch character data to update level display
+        queryClient.invalidateQueries({ queryKey: ["/api/characters"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/player-progress", selectedCharacterId] });
+      }
+    } catch (error) {
+      console.error("Failed to award XP:", error);
+      toast({
+        title: "Error",
+        description: "Failed to award XP. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleRefreshScenario = () => {
     setGameMode('initial');
     setScenarioType(null);
     setBattleState(null);
     setBattleVictory(false);
+    setBattleDefeat(false);
+    setDefeatedNpcId(null);
     setExploreBranchData(null);
     setSelectedExploreOption(null);
     setActionFeed([]);
@@ -297,6 +418,8 @@ export default function RpgPage() {
     setScenarioType(null);
     setBattleState(null);
     setBattleVictory(false);
+    setBattleDefeat(false);
+    setDefeatedNpcId(null);
     setSelectedCharacterId(null);
     setExploreBranchData(null);
     setSelectedExploreOption(null);
@@ -521,7 +644,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-a"
               onClick={() => {
-                if (gameMode === 'battle') {
+                if (battleDefeat) {
+                  handleRestartSession();
+                } else if (gameMode === 'battle') {
                   handleAbilityClick(0);
                 } else if (gameMode === 'initial') {
                   handleActionClick('Explore');
@@ -536,23 +661,25 @@ export default function RpgPage() {
               disabled={
                 !selectedCharacter || 
                 (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonA)) ||
-                (gameMode === 'battle' && battleActionMutation.isPending) ||
+                (gameMode === 'battle' && !battleDefeat && battleActionMutation.isPending) ||
                 (gameMode === 'explore-options' && fetchExploreBranchMutation.isPending) ||
                 (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[0])) ||
                 (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[0]))
               }
             >
-              {gameMode === 'battle'
-                ? playerAbilities[0] || "No Ability"
-                : gameMode === 'initial' 
-                  ? "Explore" 
-                  : gameMode === 'explore-options'
-                    ? exploreBranchData?.options[0]?.name || "A"
-                  : gameMode === 'explore-sub-options'
-                    ? selectedExploreOption?.subOptions[0]?.name || "A"
-                  : scenarioFetching 
-                    ? "..." 
-                    : scenario?.buttonA || "A"
+              {battleDefeat
+                ? "New Game"
+                : gameMode === 'battle'
+                  ? playerAbilities[0] || "No Ability"
+                  : gameMode === 'initial' 
+                    ? "Explore" 
+                    : gameMode === 'explore-options'
+                      ? exploreBranchData?.options[0]?.name || "A"
+                    : gameMode === 'explore-sub-options'
+                      ? selectedExploreOption?.subOptions[0]?.name || "A"
+                    : scenarioFetching 
+                      ? "..." 
+                      : scenario?.buttonA || "A"
               }
             </Button>
           </div>
@@ -582,12 +709,54 @@ export default function RpgPage() {
                     </p>
                   </div>
                 )}
-                {/* Top-left: Level */}
-                <div className="absolute top-1 left-1 bg-purple-600 px-1.5 py-0.5 rounded text-xs" data-testid="lvl-overlay-center">
-                  <span className="text-white font-semibold">
-                    Lvl: {selectedCharacter?.level ?? 1}
-                  </span>
-                </div>
+                {/* Top-left: Level with XP Tooltip */}
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div className="absolute top-1 left-1 bg-purple-600 px-1.5 py-0.5 rounded text-xs cursor-help" data-testid="lvl-overlay-center">
+                        <span className="text-white font-semibold">
+                          Lvl: {selectedCharacter?.level ?? 1}
+                        </span>
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent className="w-64">
+                      {selectedCharacter && playerProgress && levels.length > 0 ? (
+                        <div className="space-y-2">
+                          <p className="text-sm font-semibold">
+                            Level {selectedCharacter.level} Progress
+                          </p>
+                          {(() => {
+                            const currentLevel = selectedCharacter.level;
+                            const nextLevel = levels.find(l => l.level === currentLevel + 1);
+                            const currentXp = playerProgress.currentXp || 0;
+                            const currentLevelData = levels.find(l => l.level === currentLevel);
+                            const xpNeeded = nextLevel ? nextLevel.xpNeeded : (currentLevelData?.xpNeeded || 0);
+                            const xpForCurrentLevel = currentLevelData?.xpNeeded || 0;
+                            const xpProgress = nextLevel ? (currentXp - xpForCurrentLevel) : 0;
+                            const xpRequired = nextLevel ? (xpNeeded - xpForCurrentLevel) : 1;
+                            const progressPercent = nextLevel ? Math.min(100, (xpProgress / xpRequired) * 100) : 100;
+                            
+                            return (
+                              <>
+                                <p className="text-xs text-muted-foreground">
+                                  {currentXp.toLocaleString()} / {xpNeeded.toLocaleString()} XP
+                                </p>
+                                <Progress value={progressPercent} className="h-2" />
+                                {!nextLevel && (
+                                  <p className="text-xs text-muted-foreground italic">
+                                    Max level reached!
+                                  </p>
+                                )}
+                              </>
+                            );
+                          })()}
+                        </div>
+                      ) : (
+                        <p className="text-xs">No XP data available</p>
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
                 {/* Top-right: HP */}
                 <div className="absolute top-1 right-1 bg-blue-600 px-1.5 py-0.5 rounded text-xs" data-testid="hp-overlay-center">
                   <span className="text-white font-semibold">
@@ -666,7 +835,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-b"
               onClick={() => {
-                if (gameMode === 'battle') {
+                if (battleDefeat) {
+                  handleRestartSession();
+                } else if (gameMode === 'battle') {
                   handleAbilityClick(1);
                 } else if (gameMode === 'initial') {
                   handleActionClick('Battle');
@@ -681,23 +852,25 @@ export default function RpgPage() {
               disabled={
                 !selectedCharacter || 
                 (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonB)) ||
-                (gameMode === 'battle' && battleActionMutation.isPending) ||
+                (gameMode === 'battle' && !battleDefeat && battleActionMutation.isPending) ||
                 (gameMode === 'initial' && startBattleMutation.isPending) ||
                 (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[1])) ||
                 (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[1]))
               }
             >
-              {gameMode === 'battle'
-                ? playerAbilities[1] || "No Ability"
-                : gameMode === 'initial' 
-                  ? startBattleMutation.isPending ? "Starting..." : "Battle"
-                  : gameMode === 'explore-options'
-                    ? exploreBranchData?.options[1]?.name || "B"
-                  : gameMode === 'explore-sub-options'
-                    ? selectedExploreOption?.subOptions[1]?.name || "B"
-                  : scenarioFetching 
-                    ? "..." 
-                    : scenario?.buttonB || "B"
+              {battleDefeat
+                ? "New Game"
+                : gameMode === 'battle'
+                  ? playerAbilities[1] || "No Ability"
+                  : gameMode === 'initial' 
+                    ? startBattleMutation.isPending ? "Starting..." : "Battle"
+                    : gameMode === 'explore-options'
+                      ? exploreBranchData?.options[1]?.name || "B"
+                    : gameMode === 'explore-sub-options'
+                      ? selectedExploreOption?.subOptions[1]?.name || "B"
+                    : scenarioFetching 
+                      ? "..." 
+                      : scenario?.buttonB || "B"
               }
             </Button>
           </div>
@@ -760,7 +933,9 @@ export default function RpgPage() {
               className="w-full text-base font-semibold h-16"
               data-testid="button-c"
               onClick={() => {
-                if (gameMode === 'battle') {
+                if (battleDefeat) {
+                  handleRestartSession();
+                } else if (gameMode === 'battle') {
                   handleAbilityClick(2);
                 } else if (gameMode === 'initial') {
                   handleActionClick('Quest');
@@ -775,22 +950,24 @@ export default function RpgPage() {
               disabled={
                 !selectedCharacter || 
                 (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonC)) ||
-                (gameMode === 'battle' && battleActionMutation.isPending) ||
+                (gameMode === 'battle' && !battleDefeat && battleActionMutation.isPending) ||
                 (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[2])) ||
                 (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[2]))
               }
             >
-              {gameMode === 'battle'
-                ? playerAbilities[2] || "No Ability"
-                : gameMode === 'initial' 
-                  ? "Quest" 
-                  : gameMode === 'explore-options'
-                    ? exploreBranchData?.options[2]?.name || "C"
-                  : gameMode === 'explore-sub-options'
-                    ? selectedExploreOption?.subOptions[2]?.name || "C"
-                  : scenarioFetching 
-                    ? "..." 
-                    : scenario?.buttonC || "C"
+              {battleDefeat
+                ? "New Game"
+                : gameMode === 'battle'
+                  ? playerAbilities[2] || "No Ability"
+                  : gameMode === 'initial' 
+                    ? "Quest" 
+                    : gameMode === 'explore-options'
+                      ? exploreBranchData?.options[2]?.name || "C"
+                    : gameMode === 'explore-sub-options'
+                      ? selectedExploreOption?.subOptions[2]?.name || "C"
+                    : scenarioFetching 
+                      ? "..." 
+                      : scenario?.buttonC || "C"
               }
             </Button>
           </div>

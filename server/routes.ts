@@ -2642,11 +2642,150 @@ Roleplay as this character. Stay in character, respond based on your personality
         isComplete: roundResult.isComplete,
         winnerId: roundResult.winnerId,
         actionLog: updatedActionLog,
+        npcId: battle.npcId,
       });
     } catch (error) {
       console.error("Error executing RPG battle action:", error);
       res.status(500).json({ 
         message: "Failed to execute battle action",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // Player Progress routes
+  
+  // Get player progress for a character
+  app.get("/api/player-progress/:characterId", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.characterId);
+
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      // Check character ownership
+      const character = await db.query.characters.findFirst({
+        where: eq(characters.id, characterId),
+      });
+
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      if (character.createdBy !== user.id && user.role !== 'admin') {
+        return res.status(403).json({ message: "Not your character" });
+      }
+
+      // Get or create player progress
+      const progress = await storage.ensurePlayerProgress(characterId);
+      res.json(progress);
+    } catch (error) {
+      console.error("Error fetching player progress:", error);
+      res.status(500).json({ 
+        message: "Failed to fetch player progress",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // Award XP to player and check for level-up
+  app.post("/api/player-progress/:characterId/award-xp", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.characterId);
+      const { xp } = req.body;
+
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      if (typeof xp !== 'number' || xp <= 0) {
+        return res.status(400).json({ message: "XP must be a positive number" });
+      }
+
+      // Check character ownership
+      const character = await db.query.characters.findFirst({
+        where: eq(characters.id, characterId),
+      });
+
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      if (character.createdBy !== user.id && user.role !== 'admin') {
+        return res.status(403).json({ message: "Not your character" });
+      }
+
+      // Get or create player progress
+      const { playerProgress } = await import("@shared/schema");
+      let progress = await db.query.playerProgress.findFirst({
+        where: eq(playerProgress.playerId, characterId),
+      });
+
+      if (!progress) {
+        // Create initial progress
+        [progress] = await db
+          .insert(playerProgress)
+          .values({
+            playerId: characterId,
+            currentXp: xp,
+            totalXp: xp,
+          })
+          .returning();
+      } else {
+        // Add XP
+        const newCurrentXp = (progress.currentXp || 0) + xp;
+        const newTotalXp = (progress.totalXp || 0) + xp;
+
+        [progress] = await db
+          .update(playerProgress)
+          .set({
+            currentXp: newCurrentXp,
+            totalXp: newTotalXp,
+          })
+          .where(eq(playerProgress.playerId, characterId))
+          .returning();
+      }
+
+      // Check for level-up
+      const { levels } = await import("@shared/schema");
+      const allLevels = await db.query.levels.findMany();
+      
+      const currentLevel = character.level;
+      const currentXp = progress.currentXp || 0;
+      
+      // Find the next level
+      const nextLevelData = allLevels.find(l => l.level === currentLevel + 1);
+      
+      let leveledUp = false;
+      let oldLevel = currentLevel;
+      let newLevel = currentLevel;
+      
+      if (nextLevelData && currentXp >= nextLevelData.xpNeeded) {
+        // Level up!
+        newLevel = currentLevel + 1;
+        leveledUp = true;
+        
+        // Update character level
+        await db
+          .update(characters)
+          .set({ level: newLevel })
+          .where(eq(characters.id, characterId));
+      }
+
+      res.json({
+        currentXp: progress.currentXp,
+        totalXp: progress.totalXp,
+        leveledUp,
+        oldLevel,
+        newLevel,
+      });
+    } catch (error) {
+      console.error("Error awarding XP:", error);
+      res.status(500).json({ 
+        message: "Failed to award XP",
         error: error instanceof Error ? error.message : "Unknown error"
       });
     }
