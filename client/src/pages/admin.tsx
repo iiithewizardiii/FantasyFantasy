@@ -11,7 +11,8 @@ import {
   MapPinned,
   Coins,
   BarChart3,
-  Castle
+  Castle,
+  TrendingUp
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -40,6 +41,7 @@ import { AdminMapSettings } from "@/pages/admin/map-settings";
 import { AdminRpgImages } from "@/pages/admin/rpg-images";
 import { AdminExploreBranches } from "@/pages/admin/explore-branches";
 import { AdminTavernAnalytics } from "@/pages/admin/tavern-analytics";
+import AdminLevels from "@/pages/admin/levels";
 import StrongholdConfigPage from "@/pages/stronghold-config";
 
 const adminSections = [
@@ -66,6 +68,22 @@ function AdminSidebar() {
                   <Link href="/" data-testid="nav-dashboard">
                     <Home className="h-4 w-4" />
                     <span>Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-lg font-medieval">General</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/levels'}>
+                  <Link href="/admin/levels" data-testid="nav-levels">
+                    <TrendingUp className="h-4 w-4" />
+                    <span>Levels</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -252,6 +270,7 @@ export default function AdminPage() {
         <main className="flex-1 overflow-auto">
           <Switch>
             <Route path="/admin" component={AdminDashboard} />
+            <Route path="/admin/levels" component={AdminLevels} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />
             <Route path="/admin/quests" component={AdminQuests} />

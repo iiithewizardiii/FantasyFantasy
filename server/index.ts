@@ -118,6 +118,18 @@ app.use((req, res, next) => {
 
   await createInitialAdminUser();
 
+  // Initialize levels if not already done
+  async function initializeLevels() {
+    try {
+      await storage.initializeLevels();
+      log("Levels initialized");
+    } catch (error) {
+      console.error("Error initializing levels:", error);
+    }
+  }
+
+  await initializeLevels();
+
   const { startGameLoop } = await import("./gameLoop");
   await startGameLoop();
 

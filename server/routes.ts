@@ -2730,6 +2730,63 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // ========== LEVELS ROUTES ==========
+
+  // Get all levels
+  app.get("/api/levels", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const allLevels = await storage.getLevels();
+      res.json(allLevels);
+    } catch (error) {
+      console.error("Error fetching levels:", error);
+      res.status(500).json({ message: "Failed to fetch levels" });
+    }
+  });
+
+  // Update level XP requirement
+  app.patch("/api/levels/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { xpNeeded } = req.body;
+
+      if (typeof xpNeeded !== 'number' || xpNeeded < 0) {
+        return res.status(400).json({ message: "Invalid XP value" });
+      }
+
+      // Get the level being updated
+      const currentLevel = await storage.getLevel(id);
+      if (!currentLevel) {
+        return res.status(404).json({ message: "Level not found" });
+      }
+
+      // Get all levels to validate sequence
+      const allLevels = await storage.getLevels();
+      
+      // Find previous and next levels
+      const previousLevel = allLevels.find(l => l.level === currentLevel.level - 1);
+      const nextLevel = allLevels.find(l => l.level === currentLevel.level + 1);
+
+      // Validate that XP is greater than previous level and less than next level
+      if (previousLevel && xpNeeded <= previousLevel.xpNeeded) {
+        return res.status(400).json({ 
+          message: `XP must be greater than ${previousLevel.xpNeeded} (Level ${previousLevel.level})` 
+        });
+      }
+
+      if (nextLevel && xpNeeded >= nextLevel.xpNeeded) {
+        return res.status(400).json({ 
+          message: `XP must be less than ${nextLevel.xpNeeded} (Level ${nextLevel.level})` 
+        });
+      }
+
+      const updated = await storage.updateLevel(id, xpNeeded);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating level:", error);
+      res.status(500).json({ message: "Failed to update level" });
+    }
+  });
+
   // ========== EXPLORE BRANCHES ROUTES ==========
 
   // Get all explore branches

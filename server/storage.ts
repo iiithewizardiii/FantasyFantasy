@@ -24,7 +24,8 @@ import {
   strongholds, type Stronghold, type InsertStronghold,
   strongholdConfig, type StrongholdConfig, type InsertStrongholdConfig,
   strongholdEventFeed, type StrongholdEventFeed, type InsertStrongholdEventFeed,
-  rpgBattleState, type RpgBattleState, type InsertRpgBattleState
+  rpgBattleState, type RpgBattleState, type InsertRpgBattleState,
+  levels, type Level, type InsertLevel
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -213,6 +214,13 @@ export interface IStorage {
   addStrongholdEvent(userId: number, eventType: string, message: string): Promise<StrongholdEventFeed>;
   getStrongholdEvents(userId: number, limit?: number): Promise<StrongholdEventFeed[]>;
   pruneStrongholdEvents(userId: number, maxMessages: number): Promise<void>;
+  
+  // Levels methods
+  getLevels(): Promise<Level[]>;
+  getLevel(id: number): Promise<Level | undefined>;
+  getLevelByLevelNumber(level: number): Promise<Level | undefined>;
+  updateLevel(id: number, xpNeeded: number): Promise<Level | undefined>;
+  initializeLevels(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1765,6 +1773,49 @@ export class DatabaseStorage implements IStorage {
           .where(inArray(strongholdEventFeed.id, idsToDelete));
       }
     }
+  }
+  
+  // Levels methods
+  async getLevels(): Promise<Level[]> {
+    return await db.select().from(levels).orderBy(asc(levels.level));
+  }
+  
+  async getLevel(id: number): Promise<Level | undefined> {
+    const [level] = await db.select().from(levels).where(eq(levels.id, id));
+    return level;
+  }
+  
+  async getLevelByLevelNumber(levelNumber: number): Promise<Level | undefined> {
+    const [level] = await db.select().from(levels).where(eq(levels.level, levelNumber));
+    return level;
+  }
+  
+  async updateLevel(id: number, xpNeeded: number): Promise<Level | undefined> {
+    const [updated] = await db
+      .update(levels)
+      .set({ xpNeeded })
+      .where(eq(levels.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async initializeLevels(): Promise<void> {
+    // Check if levels already exist
+    const existing = await db.select().from(levels).limit(1);
+    if (existing.length > 0) {
+      return; // Already initialized
+    }
+    
+    // Generate 50 levels with formula: XP = 500 * Level * (Level - 1)
+    const levelsData: InsertLevel[] = [];
+    for (let i = 1; i <= 50; i++) {
+      levelsData.push({
+        level: i,
+        xpNeeded: 500 * i * (i - 1)
+      });
+    }
+    
+    await db.insert(levels).values(levelsData);
   }
 }
 

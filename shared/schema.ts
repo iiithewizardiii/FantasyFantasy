@@ -1331,3 +1331,20 @@ export const insertRpgBattleStateSchema = createInsertSchema(rpgBattleState).omi
 
 export type RpgBattleState = typeof rpgBattleState.$inferSelect;
 export type InsertRpgBattleState = z.infer<typeof insertRpgBattleStateSchema>;
+
+// Levels table - XP requirements for each level
+export const levels = pgTable("levels", {
+  id: serial("id").primaryKey(),
+  level: integer("level").notNull().unique(),
+  xpNeeded: integer("xp_needed").notNull(),
+});
+
+export const insertLevelSchema = createInsertSchema(levels).omit({
+  id: true,
+});
+
+export const updateLevelSchema = insertLevelSchema.partial();
+
+export type Level = typeof levels.$inferSelect;
+export type InsertLevel = z.infer<typeof insertLevelSchema>;
+export type UpdateLevel = z.infer<typeof updateLevelSchema>;
