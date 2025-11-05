@@ -748,7 +748,9 @@ export default function RpgPage() {
                 {/* Top-right: HP */}
                 <div className="absolute top-1 right-1 bg-blue-600 px-1.5 py-0.5 rounded text-xs" data-testid="hp-overlay-center">
                   <span className="text-white font-semibold">
-                    HP: {gameMode === 'battle' && battleState ? battleState.player.currentHp : selectedCharacter?.currentHp ?? 100}
+                    HP: {gameMode === 'battle' && battleState 
+                      ? `${battleState.player.currentHp}/${battleState.player.maxHp}` 
+                      : `${selectedCharacter?.currentHp ?? 100}/${selectedCharacter?.maxHp ?? 100}`}
                   </span>
                 </div>
                 {/* Bottom-left: Gold */}
