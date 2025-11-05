@@ -89,6 +89,8 @@ export const npcs = pgTable("npcs", {
   traits: json("traits").default([]).notNull(),
   // Backstory
   backstory: text("backstory").default(""),
+  // XP reward upon defeat
+  xpReward: integer("xp_reward").notNull().default(1),
 });
 
 export const insertCharacterSchema = createInsertSchema(characters).omit({
@@ -148,6 +150,7 @@ export const npcSchema = z.object({
   abilities: z.array(z.string()).default([]),
   traits: z.array(z.string()).default([]),
   backstory: z.string().default(""),
+  xpReward: z.number().default(1),
 });
 
 export type Character = typeof characters.$inferSelect;
