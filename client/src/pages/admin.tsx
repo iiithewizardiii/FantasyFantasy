@@ -44,6 +44,7 @@ import { AdminTavernAnalytics } from "@/pages/admin/tavern-analytics";
 import { AdminNpcs } from "@/pages/admin/npcs";
 import AdminLevels from "@/pages/admin/levels";
 import StrongholdConfigPage from "@/pages/stronghold-config";
+import { AdminRpgQuests } from "@/pages/admin/rpg-quests";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -124,6 +125,14 @@ function AdminSidebar() {
                   <Link href="/admin/npcs" data-testid="nav-npcs">
                     <Swords className="h-4 w-4" />
                     <span>NPCs</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/rpg-quests'}>
+                  <Link href="/admin/rpg-quests" data-testid="nav-rpg-quests">
+                    <ScrollText className="h-4 w-4" />
+                    <span>Quests</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -288,6 +297,7 @@ export default function AdminPage() {
             <Route path="/admin/achievements" component={AdminAchievements} />
             <Route path="/admin/map-settings" component={AdminMapSettings} />
             <Route path="/admin/npcs" component={AdminNpcs} />
+            <Route path="/admin/rpg-quests" component={AdminRpgQuests} />
             <Route path="/admin/explore-branches" component={AdminExploreBranches} />
             <Route path="/admin/rpg-images" component={AdminRpgImages} />
             <Route path="/admin/tavern-analytics" component={AdminTavernAnalytics} />
