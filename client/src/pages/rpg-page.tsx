@@ -361,7 +361,7 @@ export default function RpgPage() {
     if (subOption.outcomeType === 'encounter') {
       // Start battle with specific NPC or random
       if (selectedCharacterId) {
-        const npcId = outcomeData.encounterType === 'specific' ? outcomeData.npcId : undefined;
+        const npcId = outcomeData.battleType === 'specific' ? outcomeData.npcId : undefined;
         startBattleMutation.mutate({ characterId: selectedCharacterId, npcId });
       }
     } else if (subOption.outcomeType === 'discovery' || subOption.outcomeType === 'event') {
