@@ -64,6 +64,7 @@ export default function RpgPage() {
   const [battleVictory, setBattleVictory] = useState<boolean>(false);
   const [exploreBranchData, setExploreBranchData] = useState<ExploreBranchData | null>(null);
   const [selectedExploreOption, setSelectedExploreOption] = useState<ExploreOption & { subOptions: ExploreSubOption[] } | null>(null);
+  const [actionFeed, setActionFeed] = useState<string[]>([]);
 
   // Fetch RPG page settings
   const {
@@ -276,6 +277,7 @@ export default function RpgPage() {
     setBattleVictory(false);
     setExploreBranchData(null);
     setSelectedExploreOption(null);
+    setActionFeed([]);
     toast({
       title: "Reset to actions",
       description: "Choose your next action: Explore, Battle, or Quest.",
@@ -291,6 +293,7 @@ export default function RpgPage() {
     setSelectedCharacterId(null);
     setExploreBranchData(null);
     setSelectedExploreOption(null);
+    setActionFeed([]);
     
     // Clear localStorage
     localStorage.removeItem('rpg-selected-character');
@@ -340,10 +343,8 @@ export default function RpgPage() {
     setSelectedExploreOption(option);
     setGameMode('explore-sub-options');
     
-    toast({
-      title: option.name,
-      description: `Choose your approach...`,
-    });
+    // Add to action feed instead of toast
+    setActionFeed(prev => [...prev, `${option.name}: Choose your approach...`]);
   };
 
   // Handle explore sub-option clicks (A, B, C) - final exploration choice
@@ -357,10 +358,7 @@ export default function RpgPage() {
     const outcomeData = subOption.outcomeData as any;
 
     // Add action text to feed
-    toast({
-      title: subOption.name,
-      description: subOption.actionText,
-    });
+    setActionFeed(prev => [...prev, `${subOption.name}: ${subOption.actionText}`]);
 
     // Execute outcome based on type
     if (subOption.outcomeType === 'encounter') {
@@ -371,8 +369,7 @@ export default function RpgPage() {
         }
       }
     } else if (subOption.outcomeType === 'discovery' || subOption.outcomeType === 'event') {
-      // Show discovery/event in action feed (already shown via toast)
-      // Return to initial mode
+      // Return to initial mode after discovery/event
       setTimeout(() => {
         handleRefreshScenario();
       }, 2000);
@@ -802,6 +799,12 @@ export default function RpgPage() {
               <div className="space-y-2">
                 {battleState && battleState.actionLog.length > 0 ? (
                   battleState.actionLog.map((log, index) => (
+                    <p key={index} className="text-sm" data-testid={`action-log-${index}`}>
+                      {log}
+                    </p>
+                  ))
+                ) : actionFeed.length > 0 ? (
+                  actionFeed.map((log, index) => (
                     <p key={index} className="text-sm" data-testid={`action-log-${index}`}>
                       {log}
                     </p>
