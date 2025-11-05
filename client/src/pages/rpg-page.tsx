@@ -175,10 +175,7 @@ export default function RpgPage() {
       setExploreBranchData(data);
       setSelectedExploreOption(null);
       setGameMode('explore-options');
-      toast({
-        title: "Exploration",
-        description: `You begin exploring. Choose a path...`,
-      });
+      setActionFeed(prev => [...prev, `You begin exploring. Choose a path...`]);
     },
     onError: (error) => {
       console.error("Failed to fetch explore branch:", error);
