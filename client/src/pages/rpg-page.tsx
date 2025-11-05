@@ -687,7 +687,7 @@ export default function RpgPage() {
                   <img
                     src={selectedCharacter.portrait}
                     alt={selectedCharacter.name}
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-cover"
                     data-testid="img-rpg-portrait-2"
                   />
                 ) : (
