@@ -1033,6 +1033,7 @@ export type RpgPageSettingsFormValues = z.infer<typeof rpgPageSettingsSchema>;
 export const exploreBranches = pgTable("explore_branches", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 100 }).notNull(),
+  category: varchar("category", { length: 20 }).notNull().default("city"),
   isActive: boolean("is_active").default(true).notNull(),
 });
 

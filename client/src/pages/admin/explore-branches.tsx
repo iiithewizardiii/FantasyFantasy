@@ -27,6 +27,7 @@ export function AdminExploreBranches() {
 
   // Branch form state
   const [branchName, setBranchName] = useState("");
+  const [branchCategory, setBranchCategory] = useState<string>("city");
   const [branchIsActive, setBranchIsActive] = useState(true);
 
   // Option form state
@@ -95,7 +96,7 @@ export function AdminExploreBranches() {
   }, [selectedNpcId, npcs, images, outcomeType, encounterType]);
 
   const createBranchMutation = useMutation({
-    mutationFn: async (data: { name: string; isActive: boolean }) => {
+    mutationFn: async (data: { name: string; category: string; isActive: boolean }) => {
       return apiRequest("POST", "/api/explore-branches", data);
     },
     onSuccess: () => {
@@ -221,6 +222,7 @@ export function AdminExploreBranches() {
 
   const resetBranchForm = () => {
     setBranchName("");
+    setBranchCategory("city");
     setBranchIsActive(true);
     setEditingBranch(null);
   };
@@ -251,10 +253,10 @@ export function AdminExploreBranches() {
     if (editingBranch) {
       updateBranchMutation.mutate({
         id: editingBranch.id,
-        data: { name: branchName, isActive: branchIsActive },
+        data: { name: branchName, category: branchCategory, isActive: branchIsActive },
       });
     } else {
-      createBranchMutation.mutate({ name: branchName, isActive: branchIsActive });
+      createBranchMutation.mutate({ name: branchName, category: branchCategory, isActive: branchIsActive });
     }
   };
 
@@ -309,6 +311,7 @@ export function AdminExploreBranches() {
   const openEditBranchDialog = (branch: ExploreBranch) => {
     setEditingBranch(branch);
     setBranchName(branch.name);
+    setBranchCategory(branch.category || "city");
     setBranchIsActive(branch.isActive);
     setIsBranchDialogOpen(true);
   };
@@ -385,6 +388,19 @@ export function AdminExploreBranches() {
                       data-testid="input-branch-name"
                     />
                   </div>
+                  <div>
+                    <Label htmlFor="branchCategory">Category</Label>
+                    <Select value={branchCategory} onValueChange={setBranchCategory}>
+                      <SelectTrigger id="branchCategory" data-testid="select-branch-category">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="city">City</SelectItem>
+                        <SelectItem value="wilderness">Wilderness</SelectItem>
+                        <SelectItem value="dungeon">Dungeon</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <div className="flex items-center space-x-2">
                     <Switch
                       id="branchActive"
@@ -408,54 +424,180 @@ export function AdminExploreBranches() {
                   No branches yet. Create one to get started.
                 </p>
               ) : (
-                <div className="space-y-2">
-                  {branches.map((branch) => (
-                    <Card
-                      key={branch.id}
-                      className={`cursor-pointer hover:border-primary transition-colors ${
-                        selectedBranch?.id === branch.id ? 'border-primary border-2' : ''
-                      }`}
-                      onClick={() => setSelectedBranch(branch)}
-                      data-testid={`branch-card-${branch.id}`}
-                    >
-                      <CardContent className="p-3">
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <p className="font-medium">{branch.name}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {branch.isActive ? "Active" : "Inactive"}
-                            </p>
-                          </div>
-                          <div className="flex gap-1">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditBranchDialog(branch);
-                              }}
-                              data-testid={`button-edit-branch-${branch.id}`}
-                            >
-                              <Edit2 className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (confirm("Delete this branch and all its options?")) {
-                                  deleteBranchMutation.mutate(branch.id);
-                                }
-                              }}
-                              data-testid={`button-delete-branch-${branch.id}`}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
+                <div className="space-y-4">
+                  {/* City Branches */}
+                  <div>
+                    <h3 className="text-sm font-semibold mb-2 text-blue-600 dark:text-blue-400">City</h3>
+                    <div className="space-y-2">
+                      {branches.filter(b => b.category === 'city').length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic">No city branches</p>
+                      ) : (
+                        branches.filter(b => b.category === 'city').map((branch) => (
+                          <Card
+                            key={branch.id}
+                            className={`cursor-pointer hover:border-primary transition-colors ${
+                              selectedBranch?.id === branch.id ? 'border-primary border-2' : ''
+                            }`}
+                            onClick={() => setSelectedBranch(branch)}
+                            data-testid={`branch-card-${branch.id}`}
+                          >
+                            <CardContent className="p-3">
+                              <div className="flex items-center justify-between">
+                                <div className="flex-1">
+                                  <p className="font-medium">{branch.name}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {branch.isActive ? "Active" : "Inactive"}
+                                  </p>
+                                </div>
+                                <div className="flex gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openEditBranchDialog(branch);
+                                    }}
+                                    data-testid={`button-edit-branch-${branch.id}`}
+                                  >
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (confirm("Delete this branch and all its options?")) {
+                                        deleteBranchMutation.mutate(branch.id);
+                                      }
+                                    }}
+                                    data-testid={`button-delete-branch-${branch.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Wilderness Branches */}
+                  <div>
+                    <h3 className="text-sm font-semibold mb-2 text-green-600 dark:text-green-400">Wilderness</h3>
+                    <div className="space-y-2">
+                      {branches.filter(b => b.category === 'wilderness').length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic">No wilderness branches</p>
+                      ) : (
+                        branches.filter(b => b.category === 'wilderness').map((branch) => (
+                          <Card
+                            key={branch.id}
+                            className={`cursor-pointer hover:border-primary transition-colors ${
+                              selectedBranch?.id === branch.id ? 'border-primary border-2' : ''
+                            }`}
+                            onClick={() => setSelectedBranch(branch)}
+                            data-testid={`branch-card-${branch.id}`}
+                          >
+                            <CardContent className="p-3">
+                              <div className="flex items-center justify-between">
+                                <div className="flex-1">
+                                  <p className="font-medium">{branch.name}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {branch.isActive ? "Active" : "Inactive"}
+                                  </p>
+                                </div>
+                                <div className="flex gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openEditBranchDialog(branch);
+                                    }}
+                                    data-testid={`button-edit-branch-${branch.id}`}
+                                  >
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (confirm("Delete this branch and all its options?")) {
+                                        deleteBranchMutation.mutate(branch.id);
+                                      }
+                                    }}
+                                    data-testid={`button-delete-branch-${branch.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Dungeon Branches */}
+                  <div>
+                    <h3 className="text-sm font-semibold mb-2 text-purple-600 dark:text-purple-400">Dungeon</h3>
+                    <div className="space-y-2">
+                      {branches.filter(b => b.category === 'dungeon').length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic">No dungeon branches</p>
+                      ) : (
+                        branches.filter(b => b.category === 'dungeon').map((branch) => (
+                          <Card
+                            key={branch.id}
+                            className={`cursor-pointer hover:border-primary transition-colors ${
+                              selectedBranch?.id === branch.id ? 'border-primary border-2' : ''
+                            }`}
+                            onClick={() => setSelectedBranch(branch)}
+                            data-testid={`branch-card-${branch.id}`}
+                          >
+                            <CardContent className="p-3">
+                              <div className="flex items-center justify-between">
+                                <div className="flex-1">
+                                  <p className="font-medium">{branch.name}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {branch.isActive ? "Active" : "Inactive"}
+                                  </p>
+                                </div>
+                                <div className="flex gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openEditBranchDialog(branch);
+                                    }}
+                                    data-testid={`button-edit-branch-${branch.id}`}
+                                  >
+                                    <Edit2 className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (confirm("Delete this branch and all its options?")) {
+                                        deleteBranchMutation.mutate(branch.id);
+                                      }
+                                    }}
+                                    data-testid={`button-delete-branch-${branch.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </CardContent>
+                          </Card>
+                        ))
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
             </ScrollArea>
