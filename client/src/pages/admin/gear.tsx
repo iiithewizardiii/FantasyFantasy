@@ -17,109 +17,77 @@ export function AdminGear() {
         <CardHeader>
           <CardTitle>Weapon</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Modifier */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Modifier</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-weapon-modifier"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+        <CardContent className="space-y-3">
+          {/* Modifier */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Modifier</h3>
+            <Button 
+              data-testid="button-create-weapon-modifier"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Prefix */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Prefix</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-weapon-prefix"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Prefix */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Prefix</h3>
+            <Button 
+              data-testid="button-create-weapon-prefix"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Item */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Item</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-weapon-item"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Item */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Item</h3>
+            <Button 
+              data-testid="button-create-weapon-item"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Suffix */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Suffix</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-weapon-suffix"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Suffix */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Suffix</h3>
+            <Button 
+              data-testid="button-create-weapon-suffix"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Legendary */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Legendary</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-weapon-legendary"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Legendary */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Legendary</h3>
+            <Button 
+              data-testid="button-create-weapon-legendary"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Radiant */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Radiant</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-weapon-radiant"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Radiant */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Radiant</h3>
+            <Button 
+              data-testid="button-create-weapon-radiant"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -129,109 +97,77 @@ export function AdminGear() {
         <CardHeader>
           <CardTitle>Armor</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Modifier */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Modifier</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-armor-modifier"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+        <CardContent className="space-y-3">
+          {/* Modifier */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Modifier</h3>
+            <Button 
+              data-testid="button-create-armor-modifier"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Prefix */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Prefix</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-armor-prefix"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Prefix */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Prefix</h3>
+            <Button 
+              data-testid="button-create-armor-prefix"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Item */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Item</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-armor-item"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Item */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Item</h3>
+            <Button 
+              data-testid="button-create-armor-item"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Suffix */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Suffix</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-armor-suffix"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Suffix */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Suffix</h3>
+            <Button 
+              data-testid="button-create-armor-suffix"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Legendary */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Legendary</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-armor-legendary"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Legendary */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Legendary</h3>
+            <Button 
+              data-testid="button-create-armor-legendary"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Radiant */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Radiant</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-armor-radiant"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Radiant */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Radiant</h3>
+            <Button 
+              data-testid="button-create-armor-radiant"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
           </div>
         </CardContent>
       </Card>
@@ -241,109 +177,77 @@ export function AdminGear() {
         <CardHeader>
           <CardTitle>Item</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Modifier */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Modifier</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-item-modifier"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+        <CardContent className="space-y-3">
+          {/* Modifier */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Modifier</h3>
+            <Button 
+              data-testid="button-create-item-modifier"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Prefix */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Prefix</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-item-prefix"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Prefix */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Prefix</h3>
+            <Button 
+              data-testid="button-create-item-prefix"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Item */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Item</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-item-item"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Item */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Item</h3>
+            <Button 
+              data-testid="button-create-item-item"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Suffix */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Suffix</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-item-suffix"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Suffix */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Suffix</h3>
+            <Button 
+              data-testid="button-create-item-suffix"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Legendary */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Legendary</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-item-legendary"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Legendary */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Legendary</h3>
+            <Button 
+              data-testid="button-create-item-legendary"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
+          </div>
 
-            {/* Radiant */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Radiant</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Button 
-                  className="w-full" 
-                  data-testid="button-create-item-radiant"
-                  onClick={() => {}}
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Radiant */}
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <h3 className="text-lg font-medium">Radiant</h3>
+            <Button 
+              data-testid="button-create-item-radiant"
+              onClick={() => {}}
+            >
+              <Plus className="h-4 w-4 mr-2" />
+              Create
+            </Button>
           </div>
         </CardContent>
       </Card>
