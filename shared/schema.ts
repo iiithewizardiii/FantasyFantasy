@@ -1378,6 +1378,7 @@ const damageEffectSchema = z.object({
   type: z.literal('damage'),
   minDamage: z.number(),
   maxDamage: z.number(),
+  rounds: z.number().int().min(1).default(1),
 }).refine(data => data.minDamage <= data.maxDamage, {
   message: "Min damage must be less than or equal to max damage",
 });
