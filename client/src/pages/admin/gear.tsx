@@ -58,8 +58,11 @@ export function AdminGear() {
       toast({ title: "Success", description: "Gear effect created successfully" });
       resetAndCloseDialog();
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to create gear effect", variant: "destructive" });
+    onError: (error: any) => {
+      console.error('[GEAR ERROR]', error);
+      console.error('[GEAR ERROR] Message:', error?.message);
+      console.error('[GEAR ERROR] Response:', error?.response);
+      toast({ title: "Error", description: error?.message || "Failed to create gear effect", variant: "destructive" });
     },
   });
 
