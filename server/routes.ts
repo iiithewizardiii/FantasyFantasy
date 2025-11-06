@@ -3051,6 +3051,50 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Get a random active explore branch by category
+  app.get("/api/explore-branches/active/random/:category", async (req: Request, res: Response) => {
+    try {
+      const category = req.params.category as 'city' | 'wilderness' | 'dungeon';
+      
+      // Validate category
+      if (!['city', 'wilderness', 'dungeon'].includes(category)) {
+        return res.status(400).json({ message: "Invalid category. Must be city, wilderness, or dungeon" });
+      }
+      
+      const branches = await storage.getActiveExploreBranches();
+      const filteredBranches = branches.filter(b => b.category === category);
+      
+      if (filteredBranches.length === 0) {
+        return res.status(404).json({ message: `No active ${category} branches found` });
+      }
+      
+      // Select a random branch from the filtered list
+      const randomBranch = filteredBranches[Math.floor(Math.random() * filteredBranches.length)];
+      
+      // Get all options for this branch
+      const options = await storage.getExploreOptions(randomBranch.id);
+      
+      // Get all sub-options for each option
+      const optionsWithSubOptions = await Promise.all(
+        options.map(async (option) => {
+          const subOptions = await storage.getExploreSubOptions(option.id);
+          return {
+            ...option,
+            subOptions,
+          };
+        })
+      );
+      
+      res.json({
+        branch: randomBranch,
+        options: optionsWithSubOptions,
+      });
+    } catch (error) {
+      console.error("Error fetching random explore branch by category:", error);
+      res.status(500).json({ message: "Failed to fetch random explore branch" });
+    }
+  });
+
   // Get options for a branch
   app.get("/api/explore-branches/:branchId/options", requireRole('admin'), async (req: Request, res: Response) => {
     try {

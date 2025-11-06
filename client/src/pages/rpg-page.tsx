@@ -65,7 +65,7 @@ export default function RpgPage() {
   const [selectedPlaceholderImageId, setSelectedPlaceholderImageId] = useState<number | null>(null);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   const [isCharacterSelectorOpen, setIsCharacterSelectorOpen] = useState(false);
-  const [gameMode, setGameMode] = useState<'initial' | 'scenario' | 'battle' | 'explore-options' | 'explore-sub-options'>('initial');
+  const [gameMode, setGameMode] = useState<'initial' | 'scenario' | 'battle' | 'explore-category' | 'explore-options' | 'explore-sub-options'>('initial');
   const [scenarioType, setScenarioType] = useState<string | null>(null);
   const [battleState, setBattleState] = useState<BattleState | null>(null);
   const [battleVictory, setBattleVictory] = useState<boolean>(false);
@@ -214,10 +214,10 @@ export default function RpgPage() {
     },
   });
 
-  // Fetch random explore branch mutation
+  // Fetch random explore branch mutation with category
   const fetchExploreBranchMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch("/api/explore-branches/active/random");
+    mutationFn: async (category: 'city' | 'wilderness' | 'dungeon') => {
+      const response = await fetch(`/api/explore-branches/active/random/${category}`);
       if (!response.ok) throw new Error("Failed to fetch explore branch");
       return await response.json() as ExploreBranchData;
     },
@@ -225,7 +225,7 @@ export default function RpgPage() {
       setExploreBranchData(data);
       setSelectedExploreOption(null);
       setGameMode('explore-options');
-      setActionFeed(prev => [...prev, `You begin exploring. Choose a path...`]);
+      setActionFeed(prev => [...prev, `${data.branch.name}: Choose your approach...`]);
     },
     onError: (error) => {
       console.error("Failed to fetch explore branch:", error);
@@ -472,8 +472,9 @@ export default function RpgPage() {
         startBattleMutation.mutate({ characterId: selectedCharacterId });
       }
     } else if (action === 'Explore') {
-      // Use the new explore branches system
-      fetchExploreBranchMutation.mutate();
+      // Show category selection (City, Wilderness, Dungeon)
+      setGameMode('explore-category');
+      setActionFeed(prev => [...prev, `Choose your exploration path...`]);
     } else {
       // For Quest, use old scenario mode
       setScenarioType(action);
@@ -490,7 +491,17 @@ export default function RpgPage() {
     });
   };
 
-  // Handle explore option clicks (A, B, C) - selecting City/Wilderness/Dungeon
+  // Handle category selection (City, Wilderness, Dungeon)
+  const handleCategoryClick = (categoryIndex: number) => {
+    const categories = ['city', 'wilderness', 'dungeon'] as const;
+    const category = categories[categoryIndex];
+    const categoryNames = ['City', 'Wilderness', 'Dungeon'];
+    
+    setActionFeed(prev => [...prev, `${categoryNames[categoryIndex]}: Searching for adventure...`]);
+    fetchExploreBranchMutation.mutate(category);
+  };
+
+  // Handle explore option clicks (A, B, C) - selecting branch options
   const handleExploreOptionClick = (optionIndex: number) => {
     if (!exploreBranchData) return;
     
@@ -912,6 +923,8 @@ export default function RpgPage() {
                     handleAbilityClick(0);
                   } else if (gameMode === 'initial') {
                     handleActionClick('Explore');
+                  } else if (gameMode === 'explore-category') {
+                    handleCategoryClick(0);
                   } else if (gameMode === 'explore-options') {
                     handleExploreOptionClick(0);
                   } else if (gameMode === 'explore-sub-options') {
@@ -934,7 +947,9 @@ export default function RpgPage() {
                   : gameMode === 'battle'
                     ? playerAbilities[0] || "No Ability"
                     : gameMode === 'initial' 
-                      ? "Explore" 
+                      ? "Explore"
+                      : gameMode === 'explore-category'
+                        ? "City"
                       : gameMode === 'explore-options'
                         ? exploreBranchData?.options[0]?.name || "A"
                       : gameMode === 'explore-sub-options'
@@ -957,6 +972,8 @@ export default function RpgPage() {
                     handleAbilityClick(1);
                   } else if (gameMode === 'initial') {
                     handleActionClick('Battle');
+                  } else if (gameMode === 'explore-category') {
+                    handleCategoryClick(1);
                   } else if (gameMode === 'explore-options') {
                     handleExploreOptionClick(1);
                   } else if (gameMode === 'explore-sub-options') {
@@ -980,6 +997,8 @@ export default function RpgPage() {
                     ? playerAbilities[1] || "No Ability"
                     : gameMode === 'initial' 
                       ? startBattleMutation.isPending ? "Starting..." : "Battle"
+                      : gameMode === 'explore-category'
+                        ? "Wilderness"
                       : gameMode === 'explore-options'
                         ? exploreBranchData?.options[1]?.name || "B"
                       : gameMode === 'explore-sub-options'
@@ -1002,6 +1021,8 @@ export default function RpgPage() {
                     handleAbilityClick(2);
                   } else if (gameMode === 'initial') {
                     handleActionClick('Quest');
+                  } else if (gameMode === 'explore-category') {
+                    handleCategoryClick(2);
                   } else if (gameMode === 'explore-options') {
                     handleExploreOptionClick(2);
                   } else if (gameMode === 'explore-sub-options') {
@@ -1023,7 +1044,9 @@ export default function RpgPage() {
                   : gameMode === 'battle'
                     ? playerAbilities[2] || "No Ability"
                     : gameMode === 'initial' 
-                      ? "Quest" 
+                      ? "Quest"
+                      : gameMode === 'explore-category'
+                        ? "Dungeon"
                       : gameMode === 'explore-options'
                         ? exploreBranchData?.options[2]?.name || "C"
                       : gameMode === 'explore-sub-options'
