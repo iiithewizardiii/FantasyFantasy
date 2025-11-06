@@ -117,10 +117,22 @@ export function AdminGear() {
   };
 
   const handleSave = () => {
+    console.log('[GEAR DEBUG] handleSave called');
+    console.log('[GEAR DEBUG] name:', name);
+    console.log('[GEAR DEBUG] effects:', effects);
+    console.log('[GEAR DEBUG] section:', currentSection);
+    console.log('[GEAR DEBUG] subsection:', currentSubsection);
+    
     if (!name.trim()) {
       toast({ title: "Error", description: "Name is required", variant: "destructive" });
       return;
     }
+
+    const payload = editingEffect 
+      ? { id: editingEffect.id, name, effects }
+      : { name, section: currentSection, subsection: currentSubsection, effects };
+    
+    console.log('[GEAR DEBUG] Payload:', JSON.stringify(payload, null, 2));
 
     if (editingEffect) {
       updateMutation.mutate({ id: editingEffect.id, name, effects });
