@@ -1372,6 +1372,7 @@ const statEffectSchema = z.object({
   type: z.literal('stat'),
   stat: z.enum(['hp', 'strength', 'intelligence', 'awareness', 'accuracy', 'speed', 'charisma', 'xFactor', 'constitution']),
   value: z.number(),
+  target: z.enum(['self', 'enemy']).default('self'),
 });
 
 const damageEffectSchema = z.object({
@@ -1379,6 +1380,7 @@ const damageEffectSchema = z.object({
   minDamage: z.number(),
   maxDamage: z.number(),
   rounds: z.number().int().min(1).default(1),
+  target: z.enum(['self', 'enemy']).default('self'),
 }).refine(data => data.minDamage <= data.maxDamage, {
   message: "Min damage must be less than or equal to max damage",
 });
@@ -1386,6 +1388,7 @@ const damageEffectSchema = z.object({
 const triggerEffectSchema: z.ZodType<any> = z.lazy(() => z.object({
   type: z.literal('trigger'),
   triggeredEffect: z.union([statEffectSchema, damageEffectSchema]),
+  target: z.enum(['self', 'enemy']).default('self'),
 }));
 
 const effectSchema = z.union([statEffectSchema, damageEffectSchema, triggerEffectSchema]);

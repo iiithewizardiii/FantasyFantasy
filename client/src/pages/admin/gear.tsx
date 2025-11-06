@@ -12,6 +12,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 
 type EffectType = 'stat' | 'trigger' | 'damage';
 type StatType = 'hp' | 'strength' | 'intelligence' | 'awareness' | 'accuracy' | 'speed' | 'charisma' | 'xFactor' | 'constitution';
+type TargetType = 'self' | 'enemy';
 
 interface Effect {
   type: EffectType;
@@ -20,6 +21,7 @@ interface Effect {
   minDamage?: number;
   maxDamage?: number;
   rounds?: number;
+  target?: TargetType;
   triggeredEffect?: Effect;
 }
 
@@ -154,7 +156,7 @@ export function AdminGear() {
   };
 
   const addEffect = () => {
-    setEffects([...effects, { type: 'stat', stat: 'strength', value: 1 }]);
+    setEffects([...effects, { type: 'stat', stat: 'strength', value: 1, target: 'self' }]);
   };
 
   const updateEffect = (index: number, updates: Partial<Effect>) => {
@@ -213,11 +215,12 @@ export function AdminGear() {
           if (newType === 'trigger') {
             updateEffect(index, { 
               type: newType, 
-              triggeredEffect: { type: 'stat', stat: 'strength', value: 1 },
+              triggeredEffect: { type: 'stat', stat: 'strength', value: 1, target: 'self' },
               stat: undefined,
               value: undefined,
               minDamage: undefined,
               maxDamage: undefined,
+              target: effect.target || 'self',
             });
           } else if (newType === 'damage') {
             updateEffect(index, { 
@@ -228,6 +231,7 @@ export function AdminGear() {
               triggeredEffect: undefined,
               stat: undefined,
               value: undefined,
+              target: effect.target || 'self',
             });
           } else {
             updateEffect(index, { 
@@ -238,6 +242,7 @@ export function AdminGear() {
               minDamage: undefined,
               maxDamage: undefined,
               rounds: undefined,
+              target: effect.target || 'self',
             });
           }
         }}
@@ -251,6 +256,22 @@ export function AdminGear() {
           <SelectItem value="damage">Damage Effect</SelectItem>
         </SelectContent>
       </Select>
+
+      <div>
+        <Label>Target</Label>
+        <Select 
+          value={effect.target || 'self'} 
+          onValueChange={(value) => updateEffect(index, { target: value as TargetType })}
+        >
+          <SelectTrigger data-testid={`select-target-${index}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="self">Self</SelectItem>
+            <SelectItem value="enemy">Enemy</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       {effect.type === 'stat' && (
         <>
@@ -333,6 +354,7 @@ export function AdminGear() {
                     rounds: 1,
                     stat: undefined,
                     value: undefined,
+                    target: effect.triggeredEffect?.target || 'self',
                   });
                 } else {
                   updateTriggeredEffect(index, { 
@@ -342,6 +364,7 @@ export function AdminGear() {
                     minDamage: undefined,
                     maxDamage: undefined,
                     rounds: undefined,
+                    target: effect.triggeredEffect?.target || 'self',
                   });
                 }
               }}
@@ -352,6 +375,22 @@ export function AdminGear() {
               <SelectContent>
                 <SelectItem value="stat">Stat Effect</SelectItem>
                 <SelectItem value="damage">Damage Effect</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label className="text-xs">Target</Label>
+            <Select 
+              value={effect.triggeredEffect?.target || 'self'}
+              onValueChange={(value) => updateTriggeredEffect(index, { target: value as TargetType })}
+            >
+              <SelectTrigger data-testid={`select-triggered-target-${index}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="self">Self</SelectItem>
+                <SelectItem value="enemy">Enemy</SelectItem>
               </SelectContent>
             </Select>
           </div>
