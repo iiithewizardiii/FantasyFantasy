@@ -2331,6 +2331,178 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Weapon generation route using CMS gear effects
+  app.post("/api/gear/generate-weapon", async (req: Request, res: Response) => {
+    try {
+      const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 35, legendPercent = 5, radiantPercent = 0 } = req.body;
+      
+      // Validate percentages
+      const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
+      if (total !== 100) {
+        return res.status(400).json({ 
+          message: "Affix percentages must total 100",
+          error: `Current total is ${total}`
+        });
+      }
+
+      // Fetch all weapon gear effects from database
+      const allWeaponEffects = await storage.getGearEffects('weapon', undefined);
+      
+      // Group by subsection
+      const modifiers = allWeaponEffects.filter(e => e.subsection === 'modifier');
+      const prefixes = allWeaponEffects.filter(e => e.subsection === 'prefix');
+      const items = allWeaponEffects.filter(e => e.subsection === 'item');
+      const suffixes = allWeaponEffects.filter(e => e.subsection === 'suffix');
+      const legendaries = allWeaponEffects.filter(e => e.subsection === 'legendary');
+      const radiants = allWeaponEffects.filter(e => e.subsection === 'radiant');
+
+      // Validate required subsections have data
+      if (items.length === 0) {
+        return res.status(400).json({ 
+          message: "Cannot generate weapon: no items found in weapon section"
+        });
+      }
+
+      // Roll to determine affix count
+      const roll = Math.floor(Math.random() * 100) + 1;
+      let affixCount: 1 | 2 | 3 | 4 | 5;
+      
+      if (roll <= oneAffixPercent) {
+        affixCount = 1;
+      } else if (roll <= oneAffixPercent + twoAffixPercent) {
+        affixCount = 2;
+      } else if (roll <= oneAffixPercent + twoAffixPercent + threeAffixPercent) {
+        affixCount = 3;
+      } else if (roll <= oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent) {
+        affixCount = 4;
+      } else {
+        affixCount = 5; // Legend
+      }
+
+      console.log(`Weapon roll: ${roll}, affix count: ${affixCount}`);
+
+      let generatedWeapon: string;
+      let isRadiant = false;
+
+      if (affixCount === 5) {
+        // Legend: choose from legendary subsection
+        if (legendaries.length === 0) {
+          return res.status(400).json({ 
+            message: "Cannot generate legendary weapon: no legendary weapons available"
+          });
+        }
+        
+        const randomLegendary = legendaries[Math.floor(Math.random() * legendaries.length)];
+        generatedWeapon = randomLegendary.name;
+
+        // Check for Radiant upgrade
+        if (radiantPercent > 0 && radiants.length > 0) {
+          const radiantRoll = Math.random() * 100;
+          if (radiantRoll < radiantPercent) {
+            isRadiant = true;
+            const randomRadiant = radiants[Math.floor(Math.random() * radiants.length)];
+            generatedWeapon = `${randomRadiant.name} ${generatedWeapon}`;
+          }
+        }
+      } else if (affixCount === 1) {
+        // 1 Affix: random Item only
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        generatedWeapon = randomItem.name;
+      } else if (affixCount === 2) {
+        // 2 Affix: Item + 1 random from (Modifier, Prefix, Suffix)
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        
+        // Build pool of available affixes
+        const availableAffixes: Array<{type: 'modifier' | 'prefix' | 'suffix', name: string}> = [];
+        modifiers.forEach(m => availableAffixes.push({type: 'modifier', name: m.name}));
+        prefixes.forEach(p => availableAffixes.push({type: 'prefix', name: p.name}));
+        suffixes.forEach(s => availableAffixes.push({type: 'suffix', name: s.name}));
+
+        if (availableAffixes.length === 0) {
+          generatedWeapon = randomItem.name;
+        } else {
+          const selectedAffix = availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
+          
+          if (selectedAffix.type === 'modifier') {
+            generatedWeapon = `${selectedAffix.name} ${randomItem.name}`;
+          } else if (selectedAffix.type === 'prefix') {
+            generatedWeapon = `${selectedAffix.name} ${randomItem.name}`;
+          } else {
+            generatedWeapon = `${randomItem.name} ${selectedAffix.name}`;
+          }
+        }
+      } else if (affixCount === 3) {
+        // 3 Affix: Item + 2 random from (Modifier, Prefix, Suffix), no duplicates from same category
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        
+        // Build pool of available affixes
+        const availableTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
+        if (modifiers.length > 0) availableTypes.push('modifier');
+        if (prefixes.length > 0) availableTypes.push('prefix');
+        if (suffixes.length > 0) availableTypes.push('suffix');
+
+        if (availableTypes.length < 2) {
+          // Not enough variety, fall back to simpler generation
+          generatedWeapon = randomItem.name;
+        } else {
+          // Randomly select 2 different types
+          const selectedTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
+          const typesCopy = [...availableTypes];
+          
+          for (let i = 0; i < 2 && typesCopy.length > 0; i++) {
+            const randomIndex = Math.floor(Math.random() * typesCopy.length);
+            selectedTypes.push(typesCopy[randomIndex]);
+            typesCopy.splice(randomIndex, 1);
+          }
+
+          // Get random items for each selected type
+          const parts: {modifier?: string, prefix?: string, suffix?: string, item: string} = {item: randomItem.name};
+          
+          selectedTypes.forEach(type => {
+            if (type === 'modifier' && modifiers.length > 0) {
+              parts.modifier = modifiers[Math.floor(Math.random() * modifiers.length)].name;
+            } else if (type === 'prefix' && prefixes.length > 0) {
+              parts.prefix = prefixes[Math.floor(Math.random() * prefixes.length)].name;
+            } else if (type === 'suffix' && suffixes.length > 0) {
+              parts.suffix = suffixes[Math.floor(Math.random() * suffixes.length)].name;
+            }
+          });
+
+          // Build weapon name: modifier (if present) + prefix (if present) + item + suffix (if present)
+          const nameParts: string[] = [];
+          if (parts.modifier) nameParts.push(parts.modifier);
+          if (parts.prefix) nameParts.push(parts.prefix);
+          nameParts.push(parts.item);
+          if (parts.suffix) nameParts.push(parts.suffix);
+          
+          generatedWeapon = nameParts.join(' ');
+        }
+      } else {
+        // 4 Affix: Item + 1 from each (Modifier, Prefix, Suffix)
+        if (modifiers.length === 0 || prefixes.length === 0 || suffixes.length === 0) {
+          return res.status(400).json({ 
+            message: "Cannot generate 4-affix weapon: missing modifier, prefix, or suffix data"
+          });
+        }
+
+        const randomModifier = modifiers[Math.floor(Math.random() * modifiers.length)];
+        const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+
+        generatedWeapon = `${randomModifier.name} ${randomPrefix.name} ${randomItem.name} ${randomSuffix.name}`;
+      }
+
+      res.json({ weapon: generatedWeapon, affixCount, isRadiant });
+    } catch (error) {
+      console.error("Error generating weapon:", error);
+      res.status(500).json({ 
+        message: "Failed to generate weapon",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // RPG Scenario route - Get scenario from Google Sheet by type or random
   app.get("/api/rpg/scenario", async (req: Request, res: Response) => {
     try {
