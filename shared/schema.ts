@@ -1367,8 +1367,29 @@ export const gearEffects = pgTable("gear_effects", {
   effects: jsonb("effects").notNull().default([]),
 });
 
+// Effect schemas for validation with discriminated unions
+const statEffectSchema = z.object({
+  type: z.literal('stat'),
+  stat: z.enum(['strength', 'intelligence', 'awareness', 'accuracy', 'speed', 'charisma', 'xFactor', 'constitution']),
+  value: z.number(),
+});
+
+const damageEffectSchema = z.object({
+  type: z.literal('damage'),
+  value: z.number(),
+});
+
+const triggerEffectSchema: z.ZodType<any> = z.lazy(() => z.object({
+  type: z.literal('trigger'),
+  triggeredEffect: z.union([statEffectSchema, damageEffectSchema]),
+}));
+
+const effectSchema = z.union([statEffectSchema, damageEffectSchema, triggerEffectSchema]);
+
 export const insertGearEffectSchema = createInsertSchema(gearEffects).omit({
   id: true,
+}).extend({
+  effects: z.array(effectSchema).default([]),
 });
 
 export const updateGearEffectSchema = insertGearEffectSchema.partial();

@@ -2963,15 +2963,20 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Create a new gear effect
   app.post("/api/gear-effects", requireRole('admin'), async (req: Request, res: Response) => {
     try {
+      console.log("[GEAR-EFFECTS] Creating gear effect with data:", JSON.stringify(req.body, null, 2));
       const validatedData = insertGearEffectSchema.parse(req.body);
+      console.log("[GEAR-EFFECTS] Validation successful, creating in database");
       const effect = await storage.createGearEffect(validatedData);
+      console.log("[GEAR-EFFECTS] Created successfully:", effect.id);
       res.json(effect);
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error);
+        console.error("[GEAR-EFFECTS] Validation error:", validationError.toString());
+        console.error("[GEAR-EFFECTS] Raw Zod error:", JSON.stringify(error.errors, null, 2));
         return res.status(400).json({ message: validationError.message });
       }
-      console.error("Error creating gear effect:", error);
+      console.error("[GEAR-EFFECTS] Error creating gear effect:", error);
       res.status(500).json({ message: "Failed to create gear effect" });
     }
   });

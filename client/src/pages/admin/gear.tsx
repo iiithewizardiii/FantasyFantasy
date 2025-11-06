@@ -145,6 +145,18 @@ export function AdminGear() {
     setEffects(newEffects);
   };
 
+  const updateTriggeredEffect = (index: number, updates: Partial<Effect>) => {
+    const newEffects = [...effects];
+    newEffects[index] = {
+      ...newEffects[index],
+      triggeredEffect: {
+        ...newEffects[index].triggeredEffect,
+        ...updates
+      } as Effect
+    };
+    setEffects(newEffects);
+  };
+
   const removeEffect = (index: number) => {
     setEffects(effects.filter((_, i) => i !== index));
   };
@@ -155,6 +167,11 @@ export function AdminGear() {
 
   const getEffectsForSubsection = (section: string, subsection: string) => {
     return allEffects.filter(e => e.section === section && e.subsection === subsection);
+  };
+
+  const handleNumericInput = (value: string, callback: (num: number) => void) => {
+    const num = parseInt(value, 10);
+    callback(isNaN(num) ? 0 : num);
   };
 
   const renderEffectBuilder = (effect: Effect, index: number) => (
@@ -173,7 +190,17 @@ export function AdminGear() {
       
       <Select 
         value={effect.type} 
-        onValueChange={(value) => updateEffect(index, { type: value as EffectType })}
+        onValueChange={(value) => {
+          const newType = value as EffectType;
+          if (newType === 'trigger') {
+            updateEffect(index, { 
+              type: newType, 
+              triggeredEffect: { type: 'stat', stat: 'strength', value: 1 }
+            });
+          } else {
+            updateEffect(index, { type: newType, triggeredEffect: undefined });
+          }
+        }}
       >
         <SelectTrigger data-testid={`select-effect-type-${index}`}>
           <SelectValue />
@@ -207,8 +234,8 @@ export function AdminGear() {
             <Label>Value</Label>
             <Input 
               type="number" 
-              value={effect.value || 0}
-              onChange={(e) => updateEffect(index, { value: parseInt(e.target.value) })}
+              value={effect.value ?? 0}
+              onChange={(e) => handleNumericInput(e.target.value, (num) => updateEffect(index, { value: num }))}
               data-testid={`input-value-${index}`}
             />
           </div>
@@ -220,17 +247,77 @@ export function AdminGear() {
           <Label>Damage Value</Label>
           <Input 
             type="number" 
-            value={effect.value || 0}
-            onChange={(e) => updateEffect(index, { value: parseInt(e.target.value) })}
+            value={effect.value ?? 0}
+            onChange={(e) => handleNumericInput(e.target.value, (num) => updateEffect(index, { value: num }))}
             data-testid={`input-damage-${index}`}
           />
         </div>
       )}
 
       {effect.type === 'trigger' && (
-        <div className="bg-muted p-3 rounded">
-          <Label className="text-sm">Triggered Effect (simplified for now)</Label>
-          <p className="text-xs text-muted-foreground mt-1">Advanced trigger configuration coming soon</p>
+        <div className="border p-3 rounded bg-muted/30 space-y-3">
+          <Label className="text-sm font-semibold">Triggered Effect</Label>
+          
+          <div>
+            <Label className="text-xs">Triggered Effect Type</Label>
+            <Select 
+              value={effect.triggeredEffect?.type || 'stat'}
+              onValueChange={(value) => {
+                const triggeredType = value as Exclude<EffectType, 'trigger'>;
+                updateTriggeredEffect(index, { type: triggeredType });
+              }}
+            >
+              <SelectTrigger data-testid={`select-triggered-type-${index}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="stat">Stat Effect</SelectItem>
+                <SelectItem value="damage">Damage Effect</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {effect.triggeredEffect?.type === 'stat' && (
+            <>
+              <div>
+                <Label className="text-xs">Stat</Label>
+                <Select 
+                  value={effect.triggeredEffect.stat || 'strength'}
+                  onValueChange={(value) => updateTriggeredEffect(index, { stat: value as StatType })}
+                >
+                  <SelectTrigger data-testid={`select-triggered-stat-${index}`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STATS.map(stat => (
+                      <SelectItem key={stat} value={stat}>{stat}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Value</Label>
+                <Input 
+                  type="number" 
+                  value={effect.triggeredEffect.value ?? 0}
+                  onChange={(e) => handleNumericInput(e.target.value, (num) => updateTriggeredEffect(index, { value: num }))}
+                  data-testid={`input-triggered-value-${index}`}
+                />
+              </div>
+            </>
+          )}
+
+          {effect.triggeredEffect?.type === 'damage' && (
+            <div>
+              <Label className="text-xs">Damage Value</Label>
+              <Input 
+                type="number" 
+                value={effect.triggeredEffect.value ?? 0}
+                onChange={(e) => handleNumericInput(e.target.value, (num) => updateTriggeredEffect(index, { value: num }))}
+                data-testid={`input-triggered-damage-${index}`}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>
