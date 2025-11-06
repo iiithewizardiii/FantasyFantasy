@@ -633,50 +633,111 @@ export default function RpgPage() {
               </h2>
             </div>
             <Card className="overflow-hidden" style={{ width: 'auto', maxWidth: '100%', height: '407px' }}>
-              <div className="relative w-full h-full">
-                <svg
-                  className="w-full h-full"
-                  viewBox="0 0 1 1"
-                  xmlns="http://www.w3.org/2000/svg"
-                  preserveAspectRatio="none"
-                  data-testid="blank-frame-left"
-                >
-                  <rect width="1" height="1" fill="transparent" />
-                </svg>
-                {/* STR, INT, SPD buttons with labels */}
-                <div className="absolute inset-0 flex flex-col items-center justify-evenly py-5">
-                  <div className="flex flex-col items-center gap-1">
-                    <span className="text-xs font-semibold" data-testid="label-str">STR</span>
-                    <Button
-                      className="aspect-square w-11 h-11 text-xs font-bold"
-                      data-testid="button-str"
-                      onClick={() => {}}
-                      disabled={!selectedCharacter}
-                    >
-                      {selectedCharacter?.strength ?? "—"}
-                    </Button>
+              <div className="relative w-full h-full p-4">
+                {/* All stats in 2-column, 4-row layout */}
+                <div className="flex flex-col justify-evenly h-full gap-3">
+                  {/* Row 1: STR and INT */}
+                  <div className="flex justify-evenly gap-3">
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-str">STR</span>
+                      <Button
+                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+                        data-testid="button-str"
+                        onClick={() => {}}
+                        disabled={!selectedCharacter}
+                      >
+                        {selectedCharacter?.strength ?? "—"}
+                      </Button>
+                    </div>
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-int">INT</span>
+                      <Button
+                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+                        data-testid="button-int"
+                        onClick={() => {}}
+                        disabled={!selectedCharacter}
+                      >
+                        {selectedCharacter?.intelligence ?? "—"}
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex flex-col items-center gap-1">
-                    <span className="text-xs font-semibold" data-testid="label-int">INT</span>
-                    <Button
-                      className="aspect-square w-11 h-11 text-xs font-bold"
-                      data-testid="button-int"
-                      onClick={() => {}}
-                      disabled={!selectedCharacter}
-                    >
-                      {selectedCharacter?.intelligence ?? "—"}
-                    </Button>
+                  
+                  {/* Row 2: AWA and ACC */}
+                  <div className="flex justify-evenly gap-3">
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-awa">AWA</span>
+                      <Button
+                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+                        data-testid="button-awa"
+                        onClick={() => {}}
+                        disabled={!selectedCharacter}
+                      >
+                        {selectedCharacter?.awareness ?? "—"}
+                      </Button>
+                    </div>
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-acc">ACC</span>
+                      <Button
+                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+                        data-testid="button-acc"
+                        onClick={() => {}}
+                        disabled={!selectedCharacter}
+                      >
+                        {selectedCharacter?.accuracy ?? "—"}
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex flex-col items-center gap-1">
-                    <span className="text-xs font-semibold" data-testid="label-spd">SPD</span>
-                    <Button
-                      className="aspect-square w-11 h-11 text-xs font-bold"
-                      data-testid="button-spd"
-                      onClick={() => {}}
-                      disabled={!selectedCharacter}
-                    >
-                      {selectedCharacter?.speed ?? "—"}
-                    </Button>
+                  
+                  {/* Row 3: SPD and CHA */}
+                  <div className="flex justify-evenly gap-3">
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-spd">SPD</span>
+                      <Button
+                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+                        data-testid="button-spd"
+                        onClick={() => {}}
+                        disabled={!selectedCharacter}
+                      >
+                        {selectedCharacter?.speed ?? "—"}
+                      </Button>
+                    </div>
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-cha">CHA</span>
+                      <Button
+                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+                        data-testid="button-cha"
+                        onClick={() => {}}
+                        disabled={!selectedCharacter}
+                      >
+                        {selectedCharacter?.charisma ?? "—"}
+                      </Button>
+                    </div>
+                  </div>
+                  
+                  {/* Row 4: XF and CON */}
+                  <div className="flex justify-evenly gap-3">
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-xf">XF</span>
+                      <Button
+                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+                        data-testid="button-xf"
+                        onClick={() => {}}
+                        disabled={!selectedCharacter}
+                      >
+                        {selectedCharacter?.xFactor ?? "—"}
+                      </Button>
+                    </div>
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-con">CON</span>
+                      <Button
+                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
+                        data-testid="button-con"
+                        onClick={() => {}}
+                        disabled={!selectedCharacter}
+                      >
+                        {selectedCharacter?.constitution ?? "—"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>
