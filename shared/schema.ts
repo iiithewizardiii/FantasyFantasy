@@ -1376,7 +1376,10 @@ const statEffectSchema = z.object({
 
 const damageEffectSchema = z.object({
   type: z.literal('damage'),
-  value: z.number(),
+  minDamage: z.number(),
+  maxDamage: z.number(),
+}).refine(data => data.minDamage <= data.maxDamage, {
+  message: "Min damage must be less than or equal to max damage",
 });
 
 const triggerEffectSchema: z.ZodType<any> = z.lazy(() => z.object({
