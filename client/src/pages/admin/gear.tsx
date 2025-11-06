@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
 type EffectType = 'stat' | 'trigger' | 'damage';
-type StatType = 'strength' | 'intelligence' | 'awareness' | 'accuracy' | 'speed' | 'charisma' | 'xFactor' | 'constitution';
+type StatType = 'hp' | 'strength' | 'intelligence' | 'awareness' | 'accuracy' | 'speed' | 'charisma' | 'xFactor' | 'constitution';
 
 interface Effect {
   type: EffectType;
@@ -30,7 +30,7 @@ interface GearEffect {
 
 const SECTIONS = ['weapon', 'armor', 'item'] as const;
 const SUBSECTIONS = ['modifier', 'prefix', 'item', 'suffix', 'legendary', 'radiant'] as const;
-const STATS: StatType[] = ['strength', 'intelligence', 'awareness', 'accuracy', 'speed', 'charisma', 'xFactor', 'constitution'];
+const STATS: StatType[] = ['hp', 'strength', 'intelligence', 'awareness', 'accuracy', 'speed', 'charisma', 'xFactor', 'constitution'];
 
 export function AdminGear() {
   const { toast } = useToast();

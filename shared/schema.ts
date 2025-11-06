@@ -1370,7 +1370,7 @@ export const gearEffects = pgTable("gear_effects", {
 // Effect schemas for validation with discriminated unions
 const statEffectSchema = z.object({
   type: z.literal('stat'),
-  stat: z.enum(['strength', 'intelligence', 'awareness', 'accuracy', 'speed', 'charisma', 'xFactor', 'constitution']),
+  stat: z.enum(['hp', 'strength', 'intelligence', 'awareness', 'accuracy', 'speed', 'charisma', 'xFactor', 'constitution']),
   value: z.number(),
 });
 
