@@ -1354,3 +1354,25 @@ export const updateLevelSchema = insertLevelSchema.partial();
 export type Level = typeof levels.$inferSelect;
 export type InsertLevel = z.infer<typeof insertLevelSchema>;
 export type UpdateLevel = z.infer<typeof updateLevelSchema>;
+
+// Gear Effects - for the Gear Generator system
+export const gearSectionEnum = pgEnum('gear_section', ['weapon', 'armor', 'item']);
+export const gearSubsectionEnum = pgEnum('gear_subsection', ['modifier', 'prefix', 'item', 'suffix', 'legendary', 'radiant']);
+
+export const gearEffects = pgTable("gear_effects", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  section: gearSectionEnum("section").notNull(),
+  subsection: gearSubsectionEnum("subsection").notNull(),
+  effects: jsonb("effects").notNull().default([]),
+});
+
+export const insertGearEffectSchema = createInsertSchema(gearEffects).omit({
+  id: true,
+});
+
+export const updateGearEffectSchema = insertGearEffectSchema.partial();
+
+export type GearEffect = typeof gearEffects.$inferSelect;
+export type InsertGearEffect = z.infer<typeof insertGearEffectSchema>;
+export type UpdateGearEffect = z.infer<typeof updateGearEffectSchema>;
