@@ -52,7 +52,7 @@ export function AdminGear() {
   // Create mutation
   const createMutation = useMutation({
     mutationFn: async (data: { name: string; section: string; subsection: string; effects: Effect[] }) =>
-      apiRequest('/api/gear-effects', 'POST', data),
+      apiRequest('POST', '/api/gear-effects', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
       toast({ title: "Success", description: "Gear effect created successfully" });
@@ -69,7 +69,7 @@ export function AdminGear() {
   // Update mutation
   const updateMutation = useMutation({
     mutationFn: async (data: { id: number; name: string; effects: Effect[] }) =>
-      apiRequest(`/api/gear-effects/${data.id}`, 'PATCH', { name: data.name, effects: data.effects }),
+      apiRequest('PATCH', `/api/gear-effects/${data.id}`, { name: data.name, effects: data.effects }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
       toast({ title: "Success", description: "Gear effect updated successfully" });
@@ -82,7 +82,7 @@ export function AdminGear() {
 
   // Delete mutation
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => apiRequest(`/api/gear-effects/${id}`, 'DELETE'),
+    mutationFn: async (id: number) => apiRequest('DELETE', `/api/gear-effects/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
       toast({ title: "Success", description: "Gear effect deleted successfully" });
