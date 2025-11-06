@@ -19,6 +19,7 @@ interface Effect {
   value?: number;
   minDamage?: number;
   maxDamage?: number;
+  rounds?: number;
   triggeredEffect?: Effect;
 }
 
@@ -223,6 +224,7 @@ export function AdminGear() {
               type: newType, 
               minDamage: 1, 
               maxDamage: 10,
+              rounds: 1,
               triggeredEffect: undefined,
               stat: undefined,
               value: undefined,
@@ -235,6 +237,7 @@ export function AdminGear() {
               triggeredEffect: undefined,
               minDamage: undefined,
               maxDamage: undefined,
+              rounds: undefined,
             });
           }
         }}
@@ -299,6 +302,16 @@ export function AdminGear() {
               data-testid={`input-max-damage-${index}`}
             />
           </div>
+          <div>
+            <Label>Rounds</Label>
+            <Input 
+              type="number" 
+              min="1"
+              value={effect.rounds ?? 1}
+              onChange={(e) => handleNumericInput(e.target.value, (num) => updateEffect(index, { rounds: Math.max(1, num) }))}
+              data-testid={`input-rounds-${index}`}
+            />
+          </div>
         </>
       )}
 
@@ -317,6 +330,7 @@ export function AdminGear() {
                     type: triggeredType, 
                     minDamage: 1, 
                     maxDamage: 10,
+                    rounds: 1,
                     stat: undefined,
                     value: undefined,
                   });
@@ -327,6 +341,7 @@ export function AdminGear() {
                     value: 1,
                     minDamage: undefined,
                     maxDamage: undefined,
+                    rounds: undefined,
                   });
                 }
               }}
@@ -389,6 +404,16 @@ export function AdminGear() {
                   value={effect.triggeredEffect.maxDamage ?? 0}
                   onChange={(e) => handleNumericInput(e.target.value, (num) => updateTriggeredEffect(index, { maxDamage: num }))}
                   data-testid={`input-triggered-max-damage-${index}`}
+                />
+              </div>
+              <div>
+                <Label className="text-xs">Rounds</Label>
+                <Input 
+                  type="number" 
+                  min="1"
+                  value={effect.triggeredEffect.rounds ?? 1}
+                  onChange={(e) => handleNumericInput(e.target.value, (num) => updateTriggeredEffect(index, { rounds: Math.max(1, num) }))}
+                  data-testid={`input-triggered-rounds-${index}`}
                 />
               </div>
             </>
