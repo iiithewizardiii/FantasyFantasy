@@ -3188,32 +3188,44 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Migrate existing gear effects to add target field
   app.post("/api/gear-effects/migrate-target", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
+      // Recursive helper to add target to all levels of effects
+      const addTargetToEffect = (effect: any): { effect: any, updated: boolean } => {
+        const newEffect = { ...effect };
+        let updated = false;
+        
+        // Add target to current level if missing
+        if (!newEffect.target) {
+          newEffect.target = 'self';
+          updated = true;
+        }
+        
+        // If this is a trigger effect with a triggered effect, recurse
+        if (newEffect.type === 'trigger' && newEffect.triggeredEffect) {
+          const result = addTargetToEffect(newEffect.triggeredEffect);
+          newEffect.triggeredEffect = result.effect;
+          updated = updated || result.updated;
+        }
+        
+        return { effect: newEffect, updated };
+      };
+
       const allEffects = await storage.getGearEffects();
       let updatedCount = 0;
 
       for (const gearEffect of allEffects) {
         const effects = (gearEffect.effects as any[]) || [];
-        let needsUpdate = false;
+        let gearEffectUpdated = false;
 
-        // Add target to each effect
+        // Process each effect with recursive helper
         const updatedEffects = effects.map((effect: any) => {
-          const newEffect = { ...effect };
-          if (!newEffect.target) {
-            newEffect.target = 'self';
-            needsUpdate = true;
+          const result = addTargetToEffect(effect);
+          if (result.updated) {
+            gearEffectUpdated = true;
           }
-          // If it's a trigger effect, also update the triggered effect
-          if (newEffect.triggeredEffect && !newEffect.triggeredEffect.target) {
-            newEffect.triggeredEffect = {
-              ...newEffect.triggeredEffect,
-              target: 'self'
-            };
-            needsUpdate = true;
-          }
-          return newEffect;
+          return result.effect;
         });
 
-        if (needsUpdate) {
+        if (gearEffectUpdated) {
           await storage.updateGearEffect(gearEffect.id, { effects: updatedEffects });
           updatedCount++;
         }
