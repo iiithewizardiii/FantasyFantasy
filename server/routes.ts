@@ -35,6 +35,8 @@ import {
   insertExploreSubOptionSchema,
   updateExploreSubOptionSchema,
   mapSettingsSchema,
+  insertGearEffectSchema,
+  updateGearEffectSchema,
   type Stronghold,
   type StrongholdConfig
 } from "@shared/schema";
@@ -2923,6 +2925,86 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error updating level:", error);
       res.status(500).json({ message: "Failed to update level" });
+    }
+  });
+
+  // ========== GEAR EFFECTS ROUTES ==========
+
+  // Get all gear effects (with optional filtering)
+  app.get("/api/gear-effects", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const { section, subsection } = req.query;
+      const effects = await storage.getGearEffects(
+        section as string | undefined, 
+        subsection as string | undefined
+      );
+      res.json(effects);
+    } catch (error) {
+      console.error("Error fetching gear effects:", error);
+      res.status(500).json({ message: "Failed to fetch gear effects" });
+    }
+  });
+
+  // Get a single gear effect
+  app.get("/api/gear-effects/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const effect = await storage.getGearEffect(id);
+      if (!effect) {
+        return res.status(404).json({ message: "Gear effect not found" });
+      }
+      res.json(effect);
+    } catch (error) {
+      console.error("Error fetching gear effect:", error);
+      res.status(500).json({ message: "Failed to fetch gear effect" });
+    }
+  });
+
+  // Create a new gear effect
+  app.post("/api/gear-effects", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertGearEffectSchema.parse(req.body);
+      const effect = await storage.createGearEffect(validatedData);
+      res.json(effect);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating gear effect:", error);
+      res.status(500).json({ message: "Failed to create gear effect" });
+    }
+  });
+
+  // Update a gear effect
+  app.patch("/api/gear-effects/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = updateGearEffectSchema.parse(req.body);
+      const effect = await storage.updateGearEffect(id, validatedData);
+      if (!effect) {
+        return res.status(404).json({ message: "Gear effect not found" });
+      }
+      res.json(effect);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating gear effect:", error);
+      res.status(500).json({ message: "Failed to update gear effect" });
+    }
+  });
+
+  // Delete a gear effect
+  app.delete("/api/gear-effects/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteGearEffect(id);
+      res.json({ message: "Gear effect deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting gear effect:", error);
+      res.status(500).json({ message: "Failed to delete gear effect" });
     }
   });
 

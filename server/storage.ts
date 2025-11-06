@@ -25,7 +25,8 @@ import {
   strongholdConfig, type StrongholdConfig, type InsertStrongholdConfig,
   strongholdEventFeed, type StrongholdEventFeed, type InsertStrongholdEventFeed,
   rpgBattleState, type RpgBattleState, type InsertRpgBattleState,
-  levels, type Level, type InsertLevel
+  levels, type Level, type InsertLevel,
+  gearEffects, type GearEffect, type InsertGearEffect, type UpdateGearEffect
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -221,6 +222,13 @@ export interface IStorage {
   getLevelByLevelNumber(level: number): Promise<Level | undefined>;
   updateLevel(id: number, xpNeeded: number): Promise<Level | undefined>;
   initializeLevels(): Promise<void>;
+  
+  // Gear Effects methods
+  getGearEffects(section?: string, subsection?: string): Promise<GearEffect[]>;
+  getGearEffect(id: number): Promise<GearEffect | undefined>;
+  createGearEffect(data: InsertGearEffect): Promise<GearEffect>;
+  updateGearEffect(id: number, data: UpdateGearEffect): Promise<GearEffect | undefined>;
+  deleteGearEffect(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1816,6 +1824,54 @@ export class DatabaseStorage implements IStorage {
     }
     
     await db.insert(levels).values(levelsData);
+  }
+
+  // Gear Effects methods
+  async getGearEffects(section?: string, subsection?: string): Promise<GearEffect[]> {
+    if (section && subsection) {
+      return await db
+        .select()
+        .from(gearEffects)
+        .where(and(
+          eq(gearEffects.section, section as any),
+          eq(gearEffects.subsection, subsection as any)
+        ));
+    } else if (section) {
+      return await db
+        .select()
+        .from(gearEffects)
+        .where(eq(gearEffects.section, section as any));
+    } else if (subsection) {
+      return await db
+        .select()
+        .from(gearEffects)
+        .where(eq(gearEffects.subsection, subsection as any));
+    }
+    
+    return await db.select().from(gearEffects);
+  }
+  
+  async getGearEffect(id: number): Promise<GearEffect | undefined> {
+    const [effect] = await db.select().from(gearEffects).where(eq(gearEffects.id, id));
+    return effect;
+  }
+  
+  async createGearEffect(data: InsertGearEffect): Promise<GearEffect> {
+    const [effect] = await db.insert(gearEffects).values(data).returning();
+    return effect;
+  }
+  
+  async updateGearEffect(id: number, data: UpdateGearEffect): Promise<GearEffect | undefined> {
+    const [updated] = await db
+      .update(gearEffects)
+      .set(data)
+      .where(eq(gearEffects.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteGearEffect(id: number): Promise<void> {
+    await db.delete(gearEffects).where(eq(gearEffects.id, id));
   }
 }
 
