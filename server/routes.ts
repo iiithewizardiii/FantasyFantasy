@@ -3185,6 +3185,51 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Migrate existing gear effects to add target field
+  app.post("/api/gear-effects/migrate-target", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const allEffects = await storage.getGearEffects();
+      let updatedCount = 0;
+
+      for (const gearEffect of allEffects) {
+        const effects = (gearEffect.effects as any[]) || [];
+        let needsUpdate = false;
+
+        // Add target to each effect
+        const updatedEffects = effects.map((effect: any) => {
+          const newEffect = { ...effect };
+          if (!newEffect.target) {
+            newEffect.target = 'self';
+            needsUpdate = true;
+          }
+          // If it's a trigger effect, also update the triggered effect
+          if (newEffect.triggeredEffect && !newEffect.triggeredEffect.target) {
+            newEffect.triggeredEffect = {
+              ...newEffect.triggeredEffect,
+              target: 'self'
+            };
+            needsUpdate = true;
+          }
+          return newEffect;
+        });
+
+        if (needsUpdate) {
+          await storage.updateGearEffect(gearEffect.id, { effects: updatedEffects });
+          updatedCount++;
+        }
+      }
+
+      res.json({ 
+        message: "Migration completed successfully", 
+        updatedCount,
+        totalCount: allEffects.length
+      });
+    } catch (error) {
+      console.error("Error migrating gear effects:", error);
+      res.status(500).json({ message: "Failed to migrate gear effects" });
+    }
+  });
+
   // ========== EXPLORE BRANCHES ROUTES ==========
 
   // Get all explore branches
