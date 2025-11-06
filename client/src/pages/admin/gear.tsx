@@ -1,8 +1,307 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Trash2, Edit, ChevronDown, ChevronRight } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+
+type EffectType = 'stat' | 'trigger' | 'damage';
+type StatType = 'strength' | 'intelligence' | 'awareness' | 'accuracy' | 'speed' | 'charisma' | 'xFactor' | 'constitution';
+
+interface Effect {
+  type: EffectType;
+  stat?: StatType;
+  value?: number;
+  triggeredEffect?: Effect;
+}
+
+interface GearEffect {
+  id: number;
+  name: string;
+  section: string;
+  subsection: string;
+  effects: Effect[];
+}
+
+const SECTIONS = ['weapon', 'armor', 'item'] as const;
+const SUBSECTIONS = ['modifier', 'prefix', 'item', 'suffix', 'legendary', 'radiant'] as const;
+const STATS: StatType[] = ['strength', 'intelligence', 'awareness', 'accuracy', 'speed', 'charisma', 'xFactor', 'constitution'];
 
 export function AdminGear() {
+  const { toast } = useToast();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingEffect, setEditingEffect] = useState<GearEffect | null>(null);
+  const [currentSection, setCurrentSection] = useState<string>('');
+  const [currentSubsection, setCurrentSubsection] = useState<string>('');
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+  
+  // Form state
+  const [name, setName] = useState('');
+  const [effects, setEffects] = useState<Effect[]>([]);
+
+  // Fetch all gear effects
+  const { data: allEffects = [], isLoading } = useQuery<GearEffect[]>({
+    queryKey: ['/api/gear-effects'],
+  });
+
+  // Create mutation
+  const createMutation = useMutation({
+    mutationFn: async (data: { name: string; section: string; subsection: string; effects: Effect[] }) =>
+      apiRequest('/api/gear-effects', 'POST', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
+      toast({ title: "Success", description: "Gear effect created successfully" });
+      resetAndCloseDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create gear effect", variant: "destructive" });
+    },
+  });
+
+  // Update mutation
+  const updateMutation = useMutation({
+    mutationFn: async (data: { id: number; name: string; effects: Effect[] }) =>
+      apiRequest(`/api/gear-effects/${data.id}`, 'PATCH', { name: data.name, effects: data.effects }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
+      toast({ title: "Success", description: "Gear effect updated successfully" });
+      resetAndCloseDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update gear effect", variant: "destructive" });
+    },
+  });
+
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => apiRequest(`/api/gear-effects/${id}`, 'DELETE'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
+      toast({ title: "Success", description: "Gear effect deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete gear effect", variant: "destructive" });
+    },
+  });
+
+  const openCreateDialog = (section: string, subsection: string) => {
+    setCurrentSection(section);
+    setCurrentSubsection(subsection);
+    setEditingEffect(null);
+    setName('');
+    setEffects([]);
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (effect: GearEffect) => {
+    setEditingEffect(effect);
+    setCurrentSection(effect.section);
+    setCurrentSubsection(effect.subsection);
+    setName(effect.name);
+    setEffects(effect.effects || []);
+    setDialogOpen(true);
+  };
+
+  const resetAndCloseDialog = () => {
+    setDialogOpen(false);
+    setEditingEffect(null);
+    setName('');
+    setEffects([]);
+    setCurrentSection('');
+    setCurrentSubsection('');
+  };
+
+  const handleSave = () => {
+    if (!name.trim()) {
+      toast({ title: "Error", description: "Name is required", variant: "destructive" });
+      return;
+    }
+
+    if (editingEffect) {
+      updateMutation.mutate({ id: editingEffect.id, name, effects });
+    } else {
+      createMutation.mutate({ name, section: currentSection, subsection: currentSubsection, effects });
+    }
+  };
+
+  const handleDelete = (id: number) => {
+    if (confirm('Are you sure you want to delete this gear effect?')) {
+      deleteMutation.mutate(id);
+    }
+  };
+
+  const addEffect = () => {
+    setEffects([...effects, { type: 'stat', stat: 'strength', value: 1 }]);
+  };
+
+  const updateEffect = (index: number, updates: Partial<Effect>) => {
+    const newEffects = [...effects];
+    newEffects[index] = { ...newEffects[index], ...updates };
+    setEffects(newEffects);
+  };
+
+  const removeEffect = (index: number) => {
+    setEffects(effects.filter((_, i) => i !== index));
+  };
+
+  const toggleSection = (key: string) => {
+    setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const getEffectsForSubsection = (section: string, subsection: string) => {
+    return allEffects.filter(e => e.section === section && e.subsection === subsection);
+  };
+
+  const renderEffectBuilder = (effect: Effect, index: number) => (
+    <div key={index} className="border p-4 rounded-lg space-y-3">
+      <div className="flex items-center justify-between">
+        <Label>Effect Type</Label>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={() => removeEffect(index)}
+          data-testid={`button-remove-effect-${index}`}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
+      
+      <Select 
+        value={effect.type} 
+        onValueChange={(value) => updateEffect(index, { type: value as EffectType })}
+      >
+        <SelectTrigger data-testid={`select-effect-type-${index}`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="stat">Stat Effect</SelectItem>
+          <SelectItem value="trigger">Trigger Effect</SelectItem>
+          <SelectItem value="damage">Damage Effect</SelectItem>
+        </SelectContent>
+      </Select>
+
+      {effect.type === 'stat' && (
+        <>
+          <div>
+            <Label>Stat</Label>
+            <Select 
+              value={effect.stat || 'strength'} 
+              onValueChange={(value) => updateEffect(index, { stat: value as StatType })}
+            >
+              <SelectTrigger data-testid={`select-stat-${index}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATS.map(stat => (
+                  <SelectItem key={stat} value={stat}>{stat}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Value</Label>
+            <Input 
+              type="number" 
+              value={effect.value || 0}
+              onChange={(e) => updateEffect(index, { value: parseInt(e.target.value) })}
+              data-testid={`input-value-${index}`}
+            />
+          </div>
+        </>
+      )}
+
+      {effect.type === 'damage' && (
+        <div>
+          <Label>Damage Value</Label>
+          <Input 
+            type="number" 
+            value={effect.value || 0}
+            onChange={(e) => updateEffect(index, { value: parseInt(e.target.value) })}
+            data-testid={`input-damage-${index}`}
+          />
+        </div>
+      )}
+
+      {effect.type === 'trigger' && (
+        <div className="bg-muted p-3 rounded">
+          <Label className="text-sm">Triggered Effect (simplified for now)</Label>
+          <p className="text-xs text-muted-foreground mt-1">Advanced trigger configuration coming soon</p>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderSubsectionRow = (section: string, subsection: string, sectionKey: string) => {
+    const effectsList = getEffectsForSubsection(section, subsection);
+    const expanded = expandedSections[sectionKey];
+
+    return (
+      <div key={sectionKey}>
+        <div className="flex items-center justify-between p-4 border rounded-lg">
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => toggleSection(sectionKey)}
+              data-testid={`button-toggle-${sectionKey}`}
+            >
+              {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            </Button>
+            <h3 className="text-lg font-medium">{subsection}</h3>
+            <span className="text-sm text-muted-foreground">({effectsList.length})</span>
+          </div>
+          <Button 
+            data-testid={`button-create-${section}-${subsection}`}
+            onClick={() => openCreateDialog(section, subsection)}
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Create
+          </Button>
+        </div>
+
+        {expanded && effectsList.length > 0 && (
+          <div className="ml-8 mt-2 space-y-2">
+            {effectsList.map(effect => (
+              <div key={effect.id} className="flex items-center justify-between p-3 border rounded bg-muted/50">
+                <div>
+                  <p className="font-medium" data-testid={`text-effect-name-${effect.id}`}>{effect.name}</p>
+                  <p className="text-sm text-muted-foreground">{effect.effects?.length || 0} effect(s)</p>
+                </div>
+                <div className="flex gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => openEditDialog(effect)}
+                    data-testid={`button-edit-effect-${effect.id}`}
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={() => handleDelete(effect.id)}
+                    data-testid={`button-delete-effect-${effect.id}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  if (isLoading) {
+    return <div className="p-6">Loading...</div>;
+  }
+
   return (
     <div className="container mx-auto p-6 space-y-6">
       <div>
@@ -18,77 +317,7 @@ export function AdminGear() {
           <CardTitle>Weapon</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {/* Modifier */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Modifier</h3>
-            <Button 
-              data-testid="button-create-weapon-modifier"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Prefix */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Prefix</h3>
-            <Button 
-              data-testid="button-create-weapon-prefix"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Item */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Item</h3>
-            <Button 
-              data-testid="button-create-weapon-item"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Suffix */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Suffix</h3>
-            <Button 
-              data-testid="button-create-weapon-suffix"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Legendary */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Legendary</h3>
-            <Button 
-              data-testid="button-create-weapon-legendary"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Radiant */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Radiant</h3>
-            <Button 
-              data-testid="button-create-weapon-radiant"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
+          {SUBSECTIONS.map(subsection => renderSubsectionRow('weapon', subsection, `weapon-${subsection}`))}
         </CardContent>
       </Card>
 
@@ -98,77 +327,7 @@ export function AdminGear() {
           <CardTitle>Armor</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {/* Modifier */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Modifier</h3>
-            <Button 
-              data-testid="button-create-armor-modifier"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Prefix */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Prefix</h3>
-            <Button 
-              data-testid="button-create-armor-prefix"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Item */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Item</h3>
-            <Button 
-              data-testid="button-create-armor-item"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Suffix */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Suffix</h3>
-            <Button 
-              data-testid="button-create-armor-suffix"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Legendary */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Legendary</h3>
-            <Button 
-              data-testid="button-create-armor-legendary"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Radiant */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Radiant</h3>
-            <Button 
-              data-testid="button-create-armor-radiant"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
+          {SUBSECTIONS.map(subsection => renderSubsectionRow('armor', subsection, `armor-${subsection}`))}
         </CardContent>
       </Card>
 
@@ -178,79 +337,69 @@ export function AdminGear() {
           <CardTitle>Item</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          {/* Modifier */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Modifier</h3>
-            <Button 
-              data-testid="button-create-item-modifier"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Prefix */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Prefix</h3>
-            <Button 
-              data-testid="button-create-item-prefix"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Item */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Item</h3>
-            <Button 
-              data-testid="button-create-item-item"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Suffix */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Suffix</h3>
-            <Button 
-              data-testid="button-create-item-suffix"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Legendary */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Legendary</h3>
-            <Button 
-              data-testid="button-create-item-legendary"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
-
-          {/* Radiant */}
-          <div className="flex items-center justify-between p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Radiant</h3>
-            <Button 
-              data-testid="button-create-item-radiant"
-              onClick={() => {}}
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create
-            </Button>
-          </div>
+          {SUBSECTIONS.map(subsection => renderSubsectionRow('item', subsection, `item-${subsection}`))}
         </CardContent>
       </Card>
+
+      {/* Create/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {editingEffect ? 'Edit' : 'Create'} Gear Effect - {currentSection}/{currentSubsection}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <Label>Name</Label>
+              <Input 
+                value={name} 
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Enter effect name"
+                data-testid="input-effect-name"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <Label>Effects</Label>
+                <Button 
+                  type="button" 
+                  onClick={addEffect}
+                  size="sm"
+                  data-testid="button-add-effect"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Effect
+                </Button>
+              </div>
+              
+              <div className="space-y-3">
+                {effects.length === 0 && (
+                  <p className="text-sm text-muted-foreground text-center py-4">
+                    No effects added yet. Click "Add Effect" to get started.
+                  </p>
+                )}
+                {effects.map((effect, index) => renderEffectBuilder(effect, index))}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={resetAndCloseDialog} data-testid="button-cancel">
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSave}
+              disabled={createMutation.isPending || updateMutation.isPending}
+              data-testid="button-save"
+            >
+              {createMutation.isPending || updateMutation.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
