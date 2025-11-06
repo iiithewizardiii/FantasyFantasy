@@ -12,7 +12,8 @@ import {
   Coins,
   BarChart3,
   Castle,
-  TrendingUp
+  TrendingUp,
+  Shield
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -45,6 +46,7 @@ import { AdminNpcs } from "@/pages/admin/npcs";
 import AdminLevels from "@/pages/admin/levels";
 import StrongholdConfigPage from "@/pages/stronghold-config";
 import { AdminRpgQuests } from "@/pages/admin/rpg-quests";
+import { AdminGear } from "@/pages/admin/gear";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -86,6 +88,14 @@ function AdminSidebar() {
                   <Link href="/admin/levels" data-testid="nav-levels">
                     <TrendingUp className="h-4 w-4" />
                     <span>Levels</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/gear'}>
+                  <Link href="/admin/gear" data-testid="nav-gear">
+                    <Shield className="h-4 w-4" />
+                    <span>Gear</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -289,6 +299,7 @@ export default function AdminPage() {
           <Switch>
             <Route path="/admin" component={AdminDashboard} />
             <Route path="/admin/levels" component={AdminLevels} />
+            <Route path="/admin/gear" component={AdminGear} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />
             <Route path="/admin/quests" component={AdminQuests} />
