@@ -47,6 +47,8 @@ import AdminLevels from "@/pages/admin/levels";
 import StrongholdConfigPage from "@/pages/stronghold-config";
 import { AdminRpgQuests } from "@/pages/admin/rpg-quests";
 import { AdminGear } from "@/pages/admin/gear";
+import WorldEventsPage from "@/pages/admin/world-events";
+import WorldMapPage from "@/pages/admin/world-map";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -197,6 +199,30 @@ function AdminSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-lg font-medieval">World Building</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/world-events'}>
+                  <Link href="/admin/world-events" data-testid="nav-world-events">
+                    <ScrollText className="h-4 w-4" />
+                    <span>World Events</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/world-map'}>
+                  <Link href="/admin/world-map" data-testid="nav-world-map">
+                    <Map className="h-4 w-4" />
+                    <span>World Map</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
     </Sidebar>
   );
@@ -313,6 +339,8 @@ export default function AdminPage() {
             <Route path="/admin/rpg-images" component={AdminRpgImages} />
             <Route path="/admin/tavern-analytics" component={AdminTavernAnalytics} />
             <Route path="/admin/stronghold-config" component={StrongholdConfigPage} />
+            <Route path="/admin/world-events" component={WorldEventsPage} />
+            <Route path="/admin/world-map" component={WorldMapPage} />
           </Switch>
         </main>
       </div>

@@ -26,7 +26,13 @@ import {
   strongholdEventFeed, type StrongholdEventFeed, type InsertStrongholdEventFeed,
   rpgBattleState, type RpgBattleState, type InsertRpgBattleState,
   levels, type Level, type InsertLevel,
-  gearEffects, type GearEffect, type InsertGearEffect, type UpdateGearEffect
+  gearEffects, type GearEffect, type InsertGearEffect, type UpdateGearEffect,
+  eventCategories, type EventCategory, type InsertEventCategory,
+  events, type Event, type InsertEvent,
+  mapImage, type MapImage, type InsertMapImage,
+  mapPins, type MapPin, type InsertMapPin,
+  locations, type Location, type InsertLocation,
+  auditLogs, type AuditLog, type InsertAuditLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -231,6 +237,45 @@ export interface IStorage {
   updateGearEffect(id: number, data: UpdateGearEffect): Promise<GearEffect | undefined>;
   deleteGearEffect(id: number): Promise<void>;
   getGearEffectCounts(): Promise<Record<string, Record<string, number>>>;
+  
+  // LoreEngine - Event Categories methods
+  getEventCategories(): Promise<any[]>;
+  getEventCategory(id: number): Promise<any | undefined>;
+  createEventCategory(data: any): Promise<any>;
+  updateEventCategory(id: number, data: any): Promise<any | undefined>;
+  deleteEventCategory(id: number): Promise<boolean>;
+  
+  // LoreEngine - Events methods
+  getEvents(): Promise<any[]>;
+  getEvent(id: number): Promise<any | undefined>;
+  createEvent(data: any): Promise<any>;
+  updateEvent(id: number, data: any): Promise<any | undefined>;
+  deleteEvent(id: number): Promise<boolean>;
+  
+  // LoreEngine - Map Images methods
+  getMapImages(): Promise<any[]>;
+  getMapImage(id: number): Promise<any | undefined>;
+  createMapImage(data: any): Promise<any>;
+  updateMapImage(id: number, data: any): Promise<any | undefined>;
+  deleteMapImage(id: number): Promise<boolean>;
+  
+  // LoreEngine - Map Pins methods
+  getMapPins(): Promise<any[]>;
+  getMapPin(id: number): Promise<any | undefined>;
+  createMapPin(data: any): Promise<any>;
+  updateMapPin(id: number, data: any): Promise<any | undefined>;
+  deleteMapPin(id: number): Promise<boolean>;
+  
+  // LoreEngine - Locations methods
+  getLocations(): Promise<any[]>;
+  getLocation(id: number): Promise<any | undefined>;
+  createLocation(data: any): Promise<any>;
+  updateLocation(id: number, data: any): Promise<any | undefined>;
+  deleteLocation(id: number): Promise<boolean>;
+  
+  // LoreEngine - Audit Logs methods
+  createAuditLog(data: any): Promise<any>;
+  getAuditLogs(filters?: { entityType?: string; entityId?: string }): Promise<any[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1910,6 +1955,177 @@ export class DatabaseStorage implements IStorage {
     }
     
     return counts;
+  }
+
+  // LoreEngine - Event Categories methods
+  async getEventCategories(): Promise<EventCategory[]> {
+    return await db.select().from(eventCategories).orderBy(asc(eventCategories.name));
+  }
+  
+  async getEventCategory(id: number): Promise<EventCategory | undefined> {
+    const [category] = await db.select().from(eventCategories).where(eq(eventCategories.id, id));
+    return category;
+  }
+  
+  async createEventCategory(data: InsertEventCategory): Promise<EventCategory> {
+    const [category] = await db.insert(eventCategories).values(data).returning();
+    return category;
+  }
+  
+  async updateEventCategory(id: number, data: Partial<InsertEventCategory>): Promise<EventCategory | undefined> {
+    const [updated] = await db
+      .update(eventCategories)
+      .set(data)
+      .where(eq(eventCategories.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteEventCategory(id: number): Promise<boolean> {
+    const result = await db.delete(eventCategories).where(eq(eventCategories.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  // LoreEngine - Events methods
+  async getEvents(): Promise<Event[]> {
+    return await db.select().from(events).orderBy(desc(events.year), desc(events.month), desc(events.day));
+  }
+  
+  async getEvent(id: number): Promise<Event | undefined> {
+    const [event] = await db.select().from(events).where(eq(events.id, id));
+    return event;
+  }
+  
+  async createEvent(data: InsertEvent): Promise<Event> {
+    const [event] = await db.insert(events).values(data).returning();
+    return event;
+  }
+  
+  async updateEvent(id: number, data: Partial<InsertEvent>): Promise<Event | undefined> {
+    const [updated] = await db
+      .update(events)
+      .set(data)
+      .where(eq(events.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteEvent(id: number): Promise<boolean> {
+    const result = await db.delete(events).where(eq(events.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  // LoreEngine - Map Images methods
+  async getMapImages(): Promise<MapImage[]> {
+    return await db.select().from(mapImage).orderBy(desc(mapImage.uploadedAt));
+  }
+  
+  async getMapImage(id: number): Promise<MapImage | undefined> {
+    const [image] = await db.select().from(mapImage).where(eq(mapImage.id, id));
+    return image;
+  }
+  
+  async createMapImage(data: InsertMapImage): Promise<MapImage> {
+    const [image] = await db.insert(mapImage).values(data).returning();
+    return image;
+  }
+  
+  async updateMapImage(id: number, data: Partial<InsertMapImage>): Promise<MapImage | undefined> {
+    const [updated] = await db
+      .update(mapImage)
+      .set(data)
+      .where(eq(mapImage.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteMapImage(id: number): Promise<boolean> {
+    const result = await db.delete(mapImage).where(eq(mapImage.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  // LoreEngine - Map Pins methods
+  async getMapPins(): Promise<MapPin[]> {
+    return await db.select().from(mapPins);
+  }
+  
+  async getMapPin(id: number): Promise<MapPin | undefined> {
+    const [pin] = await db.select().from(mapPins).where(eq(mapPins.id, id));
+    return pin;
+  }
+  
+  async createMapPin(data: InsertMapPin): Promise<MapPin> {
+    const [pin] = await db.insert(mapPins).values(data).returning();
+    return pin;
+  }
+  
+  async updateMapPin(id: number, data: Partial<InsertMapPin>): Promise<MapPin | undefined> {
+    const [updated] = await db
+      .update(mapPins)
+      .set(data)
+      .where(eq(mapPins.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteMapPin(id: number): Promise<boolean> {
+    const result = await db.delete(mapPins).where(eq(mapPins.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  // LoreEngine - Locations methods
+  async getLocations(): Promise<Location[]> {
+    return await db.select().from(locations).orderBy(asc(locations.name));
+  }
+  
+  async getLocation(id: number): Promise<Location | undefined> {
+    const [location] = await db.select().from(locations).where(eq(locations.id, id));
+    return location;
+  }
+  
+  async createLocation(data: InsertLocation): Promise<Location> {
+    const [location] = await db.insert(locations).values(data).returning();
+    return location;
+  }
+  
+  async updateLocation(id: number, data: Partial<InsertLocation>): Promise<Location | undefined> {
+    const [updated] = await db
+      .update(locations)
+      .set(data)
+      .where(eq(locations.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteLocation(id: number): Promise<boolean> {
+    const result = await db.delete(locations).where(eq(locations.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  // LoreEngine - Audit Logs methods
+  async createAuditLog(data: InsertAuditLog): Promise<AuditLog> {
+    const [log] = await db.insert(auditLogs).values(data).returning();
+    return log;
+  }
+  
+  async getAuditLogs(filters?: { entityType?: string; entityId?: string }): Promise<AuditLog[]> {
+    if (!filters || (!filters.entityType && !filters.entityId)) {
+      return await db.select().from(auditLogs).orderBy(desc(auditLogs.timestamp));
+    }
+    
+    const conditions = [];
+    if (filters.entityType) {
+      conditions.push(eq(auditLogs.entityType, filters.entityType));
+    }
+    if (filters.entityId) {
+      conditions.push(eq(auditLogs.entityId, filters.entityId));
+    }
+    
+    return await db
+      .select()
+      .from(auditLogs)
+      .where(and(...conditions))
+      .orderBy(desc(auditLogs.timestamp));
   }
 }
 

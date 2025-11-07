@@ -4393,6 +4393,10 @@ Return ONLY valid JSON, no markdown formatting.`;
   const { registerTavernAnalyticsRoutes } = await import("./tavern-analytics-routes");
   registerTavernAnalyticsRoutes(app);
 
+  // Register LoreEngine routes
+  const { registerLoreEngineRoutes } = await import("./lore-engine-routes");
+  registerLoreEngineRoutes(app);
+
   // Initialize default images (Tavern Header)
   try {
     const existingImages = await storage.getImages();

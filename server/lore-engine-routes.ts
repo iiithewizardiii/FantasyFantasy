@@ -1,0 +1,586 @@
+import type { Express, Request, Response, NextFunction } from "express";
+import { storage } from "./storage";
+import { ZodError } from "zod";
+import { fromZodError } from "zod-validation-error";
+import { openai, AI_MODEL } from "./openai";
+import {
+  insertEventCategorySchema,
+  insertEventSchema,
+  insertMapImageSchema,
+  insertMapPinSchema,
+  insertLocationSchema,
+} from "@shared/schema";
+
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  if (!req.isAuthenticated()) {
+    return res.status(401).json({ message: "Authentication required" });
+  }
+  next();
+}
+
+function requireRole(role: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    if (req.user?.role !== role) {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+    next();
+  };
+}
+
+export function registerLoreEngineRoutes(app: Express) {
+  // Public read endpoint for event categories (all authenticated users)
+  app.get("/api/event-categories", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const categories = await storage.getEventCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching event categories:", error);
+      res.status(500).json({ message: "Failed to fetch event categories" });
+    }
+  });
+
+  app.get("/api/event-categories/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid category ID" });
+      }
+
+      const category = await storage.getEventCategory(id);
+      if (!category) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+
+      res.json(category);
+    } catch (error) {
+      console.error("Error fetching event category:", error);
+      res.status(500).json({ message: "Failed to fetch event category" });
+    }
+  });
+
+  app.post("/api/event-categories", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertEventCategorySchema.parse(req.body);
+      const category = await storage.createEventCategory(validatedData);
+      res.status(201).json(category);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating event category:", error);
+      res.status(500).json({ message: "Failed to create event category" });
+    }
+  });
+
+  app.patch("/api/event-categories/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid category ID" });
+      }
+
+      const updates = req.body;
+      const category = await storage.updateEventCategory(id, updates);
+
+      if (!category) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+
+      res.json(category);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating event category:", error);
+      res.status(500).json({ message: "Failed to update event category" });
+    }
+  });
+
+  app.delete("/api/event-categories/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid category ID" });
+      }
+
+      const deleted = await storage.deleteEventCategory(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+
+      res.json({ message: "Category deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting event category:", error);
+      res.status(500).json({ message: "Failed to delete event category" });
+    }
+  });
+
+  // Public read endpoint - admins see all events, regular users see only published
+  app.get("/api/world-events", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const events = await storage.getEvents();
+      
+      // Filter by status for non-admin users
+      const isAdmin = req.user?.role === "admin";
+      const filteredEvents = isAdmin 
+        ? events 
+        : events.filter(event => event.status === "published");
+      
+      res.json(filteredEvents);
+    } catch (error) {
+      console.error("Error fetching events:", error);
+      res.status(500).json({ message: "Failed to fetch events" });
+    }
+  });
+
+  // Public read endpoint - admins see all events, regular users only see published
+  app.get("/api/world-events/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+
+      const event = await storage.getEvent(id);
+      if (!event) {
+        return res.status(404).json({ message: "Event not found" });
+      }
+
+      // Non-admin users can only access published events
+      const isAdmin = req.user?.role === "admin";
+      if (!isAdmin && event.status !== "published") {
+        return res.status(404).json({ message: "Event not found" });
+      }
+
+      res.json(event);
+    } catch (error) {
+      console.error("Error fetching event:", error);
+      res.status(500).json({ message: "Failed to fetch event" });
+    }
+  });
+
+  app.post("/api/world-events", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertEventSchema.parse(req.body);
+      const event = await storage.createEvent(validatedData);
+      
+      if (req.user?.id) {
+        await storage.createAuditLog({
+          action: "create",
+          entityType: "event",
+          entityId: event.id.toString(),
+          userId: req.user.id,
+          changes: { event: validatedData }
+        });
+      }
+      
+      res.status(201).json(event);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating event:", error);
+      res.status(500).json({ message: "Failed to create event" });
+    }
+  });
+
+  app.patch("/api/world-events/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+
+      const updates = req.body;
+      const event = await storage.updateEvent(id, updates);
+
+      if (!event) {
+        return res.status(404).json({ message: "Event not found" });
+      }
+
+      if (req.user?.id) {
+        await storage.createAuditLog({
+          action: "update",
+          entityType: "event",
+          entityId: event.id.toString(),
+          userId: req.user.id,
+          changes: { updates }
+        });
+      }
+
+      res.json(event);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating event:", error);
+      res.status(500).json({ message: "Failed to update event" });
+    }
+  });
+
+  app.delete("/api/world-events/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+
+      const deleted = await storage.deleteEvent(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Event not found" });
+      }
+
+      if (req.user?.id) {
+        await storage.createAuditLog({
+          action: "delete",
+          entityType: "event",
+          entityId: id.toString(),
+          userId: req.user.id,
+          changes: null
+        });
+      }
+
+      res.json({ message: "Event deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting event:", error);
+      res.status(500).json({ message: "Failed to delete event" });
+    }
+  });
+
+  app.post("/api/world-events/generate", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { prompt } = req.body;
+      
+      if (!prompt || typeof prompt !== "string") {
+        return res.status(400).json({ message: "Valid prompt required" });
+      }
+
+      const systemPrompt = `You are a creative fantasy lore generator. Generate a detailed world event based on the user's prompt. Return a JSON object with the following structure:
+{
+  "title": "Event title (max 100 chars)",
+  "year": number,
+  "month": number (1-12),
+  "day": number (1-31),
+  "categoryId": 1,
+  "description": "Event description (max 500 chars)",
+  "longDescription": "Extended event details and context",
+  "effects": {
+    "characters": ["Character impact 1", "Character impact 2"],
+    "realms": ["Realm impact 1"],
+    "races": ["Race impact 1"],
+    "factions": ["Faction impact 1"]
+  }
+}
+
+Ensure all fields are present and properly typed.`;
+
+      const completion = await openai.chat.completions.create({
+        model: AI_MODEL,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: prompt }
+        ],
+        temperature: 0.8,
+        response_format: { type: "json_object" }
+      });
+
+      const content = completion.choices[0]?.message?.content;
+      if (!content) {
+        return res.status(500).json({ message: "Failed to generate event" });
+      }
+
+      const generatedEvent = JSON.parse(content);
+      res.json(generatedEvent);
+    } catch (error) {
+      console.error("Error generating event:", error);
+      res.status(500).json({ message: "Failed to generate event with AI" });
+    }
+  });
+
+  app.get("/api/map-images", requireRole("admin"), async (_req: Request, res: Response) => {
+    try {
+      const mapImages = await storage.getMapImages();
+      res.json(mapImages);
+    } catch (error) {
+      console.error("Error fetching map images:", error);
+      res.status(500).json({ message: "Failed to fetch map images" });
+    }
+  });
+
+  app.get("/api/map-images/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid map image ID" });
+      }
+
+      const mapImage = await storage.getMapImage(id);
+      if (!mapImage) {
+        return res.status(404).json({ message: "Map image not found" });
+      }
+
+      res.json(mapImage);
+    } catch (error) {
+      console.error("Error fetching map image:", error);
+      res.status(500).json({ message: "Failed to fetch map image" });
+    }
+  });
+
+  app.post("/api/map-images", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertMapImageSchema.parse(req.body);
+      const mapImage = await storage.createMapImage(validatedData);
+      res.status(201).json(mapImage);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating map image:", error);
+      res.status(500).json({ message: "Failed to create map image" });
+    }
+  });
+
+  app.patch("/api/map-images/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid map image ID" });
+      }
+
+      const updates = req.body;
+      const mapImage = await storage.updateMapImage(id, updates);
+
+      if (!mapImage) {
+        return res.status(404).json({ message: "Map image not found" });
+      }
+
+      res.json(mapImage);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating map image:", error);
+      res.status(500).json({ message: "Failed to update map image" });
+    }
+  });
+
+  app.delete("/api/map-images/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid map image ID" });
+      }
+
+      const deleted = await storage.deleteMapImage(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Map image not found" });
+      }
+
+      res.json({ message: "Map image deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting map image:", error);
+      res.status(500).json({ message: "Failed to delete map image" });
+    }
+  });
+
+  app.get("/api/map-pins", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const mapPins = await storage.getMapPins();
+      res.json(mapPins);
+    } catch (error) {
+      console.error("Error fetching map pins:", error);
+      res.status(500).json({ message: "Failed to fetch map pins" });
+    }
+  });
+
+  app.get("/api/map-pins/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid map pin ID" });
+      }
+
+      const mapPin = await storage.getMapPin(id);
+      if (!mapPin) {
+        return res.status(404).json({ message: "Map pin not found" });
+      }
+
+      res.json(mapPin);
+    } catch (error) {
+      console.error("Error fetching map pin:", error);
+      res.status(500).json({ message: "Failed to fetch map pin" });
+    }
+  });
+
+  app.post("/api/map-pins", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertMapPinSchema.parse(req.body);
+      const mapPin = await storage.createMapPin(validatedData);
+      res.status(201).json(mapPin);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating map pin:", error);
+      res.status(500).json({ message: "Failed to create map pin" });
+    }
+  });
+
+  app.patch("/api/map-pins/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid map pin ID" });
+      }
+
+      const updates = req.body;
+      const mapPin = await storage.updateMapPin(id, updates);
+
+      if (!mapPin) {
+        return res.status(404).json({ message: "Map pin not found" });
+      }
+
+      res.json(mapPin);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating map pin:", error);
+      res.status(500).json({ message: "Failed to update map pin" });
+    }
+  });
+
+  app.delete("/api/map-pins/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid map pin ID" });
+      }
+
+      const deleted = await storage.deleteMapPin(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Map pin not found" });
+      }
+
+      res.json({ message: "Map pin deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting map pin:", error);
+      res.status(500).json({ message: "Failed to delete map pin" });
+    }
+  });
+
+  app.get("/api/locations", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const locations = await storage.getLocations();
+      res.json(locations);
+    } catch (error) {
+      console.error("Error fetching locations:", error);
+      res.status(500).json({ message: "Failed to fetch locations" });
+    }
+  });
+
+  app.get("/api/locations/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid location ID" });
+      }
+
+      const location = await storage.getLocation(id);
+      if (!location) {
+        return res.status(404).json({ message: "Location not found" });
+      }
+
+      res.json(location);
+    } catch (error) {
+      console.error("Error fetching location:", error);
+      res.status(500).json({ message: "Failed to fetch location" });
+    }
+  });
+
+  app.post("/api/locations", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertLocationSchema.parse(req.body);
+      const location = await storage.createLocation(validatedData);
+      res.status(201).json(location);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating location:", error);
+      res.status(500).json({ message: "Failed to create location" });
+    }
+  });
+
+  app.patch("/api/locations/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid location ID" });
+      }
+
+      const updates = req.body;
+      const location = await storage.updateLocation(id, updates);
+
+      if (!location) {
+        return res.status(404).json({ message: "Location not found" });
+      }
+
+      res.json(location);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating location:", error);
+      res.status(500).json({ message: "Failed to update location" });
+    }
+  });
+
+  app.delete("/api/locations/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid location ID" });
+      }
+
+      const deleted = await storage.deleteLocation(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Location not found" });
+      }
+
+      res.json({ message: "Location deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting location:", error);
+      res.status(500).json({ message: "Failed to delete location" });
+    }
+  });
+
+  app.get("/api/audit-logs", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { entityType, entityId } = req.query;
+      
+      const logs = await storage.getAuditLogs({
+        entityType: entityType as string | undefined,
+        entityId: entityId as string | undefined
+      });
+      
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      res.status(500).json({ message: "Failed to fetch audit logs" });
+    }
+  });
+}
