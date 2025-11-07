@@ -122,6 +122,15 @@ export default function RpgPage() {
     data: abilitiesWithEffects = [],
   } = useQuery<Array<Ability & { effects: AbilityEffect[] }>>({
     queryKey: ["/api/rpg/abilities", abilityIds.join(',')],
+    queryFn: abilityIds.length > 0 ? async () => {
+      const response = await fetch(`/api/rpg/abilities?ids=${abilityIds.join(',')}`, {
+        credentials: 'include'
+      });
+      if (!response.ok) {
+        throw new Error('Failed to fetch abilities with effects');
+      }
+      return response.json();
+    } : undefined,
     enabled: abilityIds.length > 0 && gameMode === 'battle',
   });
 
