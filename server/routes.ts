@@ -3210,6 +3210,90 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Calculate gear combinations for a section
+  app.get("/api/gear/combinations", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const section = req.query.section as string | undefined;
+      const counts = await storage.getGearEffectCounts();
+      
+      // Helper function to calculate combinations for a single section
+      const calculateSectionCombinations = (sectionCounts: Record<string, number>) => {
+        const modifiers = sectionCounts.modifier || 0;
+        const prefixes = sectionCounts.prefix || 0;
+        const items = sectionCounts.item || 0;
+        const suffixes = sectionCounts.suffix || 0;
+        const legendaries = sectionCounts.legendary || 0;
+        const radiants = sectionCounts.radiant || 0;
+        
+        return {
+          affix1: items,
+          affix2: items * (modifiers + prefixes + suffixes),
+          affix3: items * (
+            (modifiers > 0 && prefixes > 0 ? modifiers * prefixes : 0) +
+            (modifiers > 0 && suffixes > 0 ? modifiers * suffixes : 0) +
+            (prefixes > 0 && suffixes > 0 ? prefixes * suffixes : 0)
+          ),
+          affix4: items * modifiers * prefixes * suffixes,
+          legendary: legendaries,
+          radiantLegendary: legendaries * radiants,
+          total: 0 // Will be calculated
+        };
+      };
+      
+      if (section) {
+        // Calculate for specific section
+        const sectionCounts = counts[section] || {};
+        const combos = calculateSectionCombinations(sectionCounts);
+        combos.total = combos.affix1 + combos.affix2 + combos.affix3 + combos.affix4 + combos.legendary + combos.radiantLegendary;
+        
+        res.json({
+          section,
+          combinations: combos,
+          counts: sectionCounts
+        });
+      } else {
+        // Calculate for all sections
+        const results: Record<string, any> = {};
+        let totalCombinations = {
+          affix1: 0,
+          affix2: 0,
+          affix3: 0,
+          affix4: 0,
+          legendary: 0,
+          radiantLegendary: 0,
+          total: 0
+        };
+        
+        for (const [sectionName, sectionCounts] of Object.entries(counts)) {
+          const combos = calculateSectionCombinations(sectionCounts);
+          combos.total = combos.affix1 + combos.affix2 + combos.affix3 + combos.affix4 + combos.legendary + combos.radiantLegendary;
+          
+          results[sectionName] = {
+            combinations: combos,
+            counts: sectionCounts
+          };
+          
+          // Add to totals
+          totalCombinations.affix1 += combos.affix1;
+          totalCombinations.affix2 += combos.affix2;
+          totalCombinations.affix3 += combos.affix3;
+          totalCombinations.affix4 += combos.affix4;
+          totalCombinations.legendary += combos.legendary;
+          totalCombinations.radiantLegendary += combos.radiantLegendary;
+          totalCombinations.total += combos.total;
+        }
+        
+        res.json({
+          sections: results,
+          total: totalCombinations
+        });
+      }
+    } catch (error) {
+      console.error("Error calculating gear combinations:", error);
+      res.status(500).json({ message: "Failed to calculate gear combinations" });
+    }
+  });
+
   // Migrate existing gear effects to add target field
   app.post("/api/gear-effects/migrate-target", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
