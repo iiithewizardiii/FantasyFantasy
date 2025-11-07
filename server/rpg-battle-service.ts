@@ -232,10 +232,11 @@ export class RPGBattleService {
       }
     }
 
-    // Increment round
-    battleState.currentRound++;
-
+    // Log round summary before incrementing
     debugMessages.push(`Round ${battleState.currentRound} complete. ${battleState.player.name}: ${battleState.player.currentHp}/${battleState.player.maxHp} HP | ${battleState.npc.name}: ${battleState.npc.currentHp}/${battleState.npc.maxHp} HP`);
+    
+    // Increment round for next round
+    battleState.currentRound++;
     
     return {
       playerHp: battleState.player.currentHp,
