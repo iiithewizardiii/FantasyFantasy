@@ -167,7 +167,12 @@ export function registerLoreEngineRoutes(app: Express) {
   app.post("/api/world-events", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const validatedData = insertEventSchema.parse(req.body);
-      const event = await storage.createEvent(validatedData);
+      
+      // Add createdBy from authenticated user
+      const event = await storage.createEvent({
+        ...validatedData,
+        createdBy: req.user!.id
+      });
       
       if (req.user?.id) {
         await storage.createAuditLog({
