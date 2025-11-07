@@ -6,7 +6,7 @@ import { Edit2, RefreshCw, RotateCcw, Swords } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import type { RpgPageSettings, Image, Character, Ability, ExploreBranch, ExploreOption, ExploreSubOption, Npc, PlayerProgress, Level } from "@shared/schema";
+import type { RpgPageSettings, Image, Character, Ability, AbilityEffect, ExploreBranch, ExploreOption, ExploreSubOption, Npc, PlayerProgress, Level } from "@shared/schema";
 import {
   Tooltip,
   TooltipContent,
@@ -114,6 +114,15 @@ export default function RpgPage() {
     data: abilities = [],
   } = useQuery<Ability[]>({
     queryKey: ["/api/abilities"],
+  });
+
+  // Fetch abilities with effects for battle tooltips
+  const abilityIds = battleState?.player.abilities.slice(0, 3) || [];
+  const {
+    data: abilitiesWithEffects = [],
+  } = useQuery<Array<Ability & { effects: AbilityEffect[] }>>({
+    queryKey: ["/api/rpg/abilities", abilityIds.join(',')],
+    enabled: abilityIds.length > 0 && gameMode === 'battle',
   });
 
   // Fetch player progress for current character
@@ -565,6 +574,35 @@ export default function RpgPage() {
     });
   };
 
+  // Helper function to format ability effect descriptions
+  const formatEffectDescription = (effect: AbilityEffect): string => {
+    const actionText = effect.effectAction === 'heal' ? '+' : effect.effectAction === 'damage' ? '-' : '';
+    const targetText = effect.target === 'self' ? 'Self' : effect.target === 'enemy' ? 'Enemy' : 'Party';
+    const rangeText = effect.effectMin === effect.effectMax 
+      ? `${effect.effectMin}` 
+      : `${effect.effectMin}-${effect.effectMax}`;
+    
+    let typeText = '';
+    if (effect.effectType === 'hp') {
+      typeText = effect.effectAction === 'heal' ? 'Heal' : 'Damage';
+    } else {
+      // Capitalize first letter of stat type
+      typeText = effect.effectType.charAt(0).toUpperCase() + effect.effectType.slice(1);
+    }
+    
+    let description = `${typeText} ${actionText}${rangeText}`;
+    
+    if (effect.target) {
+      description += ` (${targetText})`;
+    }
+    
+    if (effect.duration > 1) {
+      description += ` for ${effect.duration} rounds`;
+    }
+    
+    return description;
+  };
+
   // Get player abilities for battle mode
   const playerAbilities = battleState
     ? battleState.player.abilities.slice(0, 3).map(abilityId => {
@@ -574,6 +612,23 @@ export default function RpgPage() {
         return ability?.name || `Ability ${id}`;
       })
     : [];
+
+  // Get ability tooltip content for battle mode
+  const getAbilityTooltip = (abilityIndex: number): string => {
+    if (!battleState || !abilitiesWithEffects.length) return '';
+    
+    const abilityId = battleState.player.abilities[abilityIndex];
+    const id = typeof abilityId === 'string' ? parseInt(abilityId, 10) : abilityId;
+    const abilityWithEffects = abilitiesWithEffects.find(a => a.id === id);
+    
+    if (!abilityWithEffects || !abilityWithEffects.effects.length) {
+      return 'No effects';
+    }
+    
+    return abilityWithEffects.effects
+      .map(effect => formatEffectDescription(effect))
+      .join('\n');
+  };
 
   if (settingsLoading) {
     return (
@@ -973,42 +1028,59 @@ export default function RpgPage() {
             </Button>
           ) : (
             /* Three separate A, B, C buttons */
+            <TooltipProvider>
             <div className="flex gap-[7px]">
               {/* Button A */}
-              <Button 
-                className="text-base font-semibold h-16"
-                style={{ width: '200px' }}
-                data-testid="button-a"
-                onClick={() => {
-                  if (battleDefeat) {
-                    handleRestartSession();
-                  } else if (gameMode === 'battle') {
-                    handleAbilityClick(0);
-                  } else if (gameMode === 'initial') {
-                    handleActionClick('Explore');
-                  } else if (gameMode === 'explore-category') {
-                    handleCategoryClick(0);
-                  } else if (gameMode === 'explore-options') {
-                    handleExploreOptionClick(0);
-                  } else if (gameMode === 'explore-sub-options') {
-                    handleExploreSubOptionClick(0);
-                  } else {
-                    handleScenarioButtonClick('A');
+              {gameMode === 'battle' && !battleDefeat ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button 
+                      className="text-base font-semibold h-16"
+                      style={{ width: '200px' }}
+                      data-testid="button-a"
+                      onClick={() => handleAbilityClick(0)}
+                      disabled={
+                        !selectedCharacter || 
+                        battleActionMutation.isPending
+                      }
+                    >
+                      {playerAbilities[0] || "No Ability"}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="whitespace-pre-line">
+                    {getAbilityTooltip(0)}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <Button 
+                  className="text-base font-semibold h-16"
+                  style={{ width: '200px' }}
+                  data-testid="button-a"
+                  onClick={() => {
+                    if (battleDefeat) {
+                      handleRestartSession();
+                    } else if (gameMode === 'initial') {
+                      handleActionClick('Explore');
+                    } else if (gameMode === 'explore-category') {
+                      handleCategoryClick(0);
+                    } else if (gameMode === 'explore-options') {
+                      handleExploreOptionClick(0);
+                    } else if (gameMode === 'explore-sub-options') {
+                      handleExploreSubOptionClick(0);
+                    } else {
+                      handleScenarioButtonClick('A');
+                    }
+                  }}
+                  disabled={
+                    !selectedCharacter || 
+                    (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonA)) ||
+                    (gameMode === 'explore-options' && fetchExploreBranchMutation.isPending) ||
+                    (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[0])) ||
+                    (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[0]))
                   }
-                }}
-                disabled={
-                  !selectedCharacter || 
-                  (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonA)) ||
-                  (gameMode === 'battle' && !battleDefeat && battleActionMutation.isPending) ||
-                  (gameMode === 'explore-options' && fetchExploreBranchMutation.isPending) ||
-                  (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[0])) ||
-                  (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[0]))
-                }
-              >
-                {battleDefeat
-                  ? "New Game"
-                  : gameMode === 'battle'
-                    ? playerAbilities[0] || "No Ability"
+                >
+                  {battleDefeat
+                    ? "New Game"
                     : gameMode === 'initial' 
                       ? "Explore"
                       : gameMode === 'explore-category'
@@ -1020,44 +1092,61 @@ export default function RpgPage() {
                       : scenarioFetching 
                         ? "..." 
                         : scenario?.buttonA || "A"
-                }
-              </Button>
+                  }
+                </Button>
+              )}
 
               {/* Button B */}
-              <Button 
-                className="text-base font-semibold h-16"
-                style={{ width: '200px' }}
-                data-testid="button-b"
-                onClick={() => {
-                  if (battleDefeat) {
-                    handleRestartSession();
-                  } else if (gameMode === 'battle') {
-                    handleAbilityClick(1);
-                  } else if (gameMode === 'initial') {
-                    handleActionClick('Battle');
-                  } else if (gameMode === 'explore-category') {
-                    handleCategoryClick(1);
-                  } else if (gameMode === 'explore-options') {
-                    handleExploreOptionClick(1);
-                  } else if (gameMode === 'explore-sub-options') {
-                    handleExploreSubOptionClick(1);
-                  } else {
-                    handleScenarioButtonClick('B');
+              {gameMode === 'battle' && !battleDefeat ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button 
+                      className="text-base font-semibold h-16"
+                      style={{ width: '200px' }}
+                      data-testid="button-b"
+                      onClick={() => handleAbilityClick(1)}
+                      disabled={
+                        !selectedCharacter || 
+                        battleActionMutation.isPending
+                      }
+                    >
+                      {playerAbilities[1] || "No Ability"}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="whitespace-pre-line">
+                    {getAbilityTooltip(1)}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <Button 
+                  className="text-base font-semibold h-16"
+                  style={{ width: '200px' }}
+                  data-testid="button-b"
+                  onClick={() => {
+                    if (battleDefeat) {
+                      handleRestartSession();
+                    } else if (gameMode === 'initial') {
+                      handleActionClick('Battle');
+                    } else if (gameMode === 'explore-category') {
+                      handleCategoryClick(1);
+                    } else if (gameMode === 'explore-options') {
+                      handleExploreOptionClick(1);
+                    } else if (gameMode === 'explore-sub-options') {
+                      handleExploreSubOptionClick(1);
+                    } else {
+                      handleScenarioButtonClick('B');
+                    }
+                  }}
+                  disabled={
+                    !selectedCharacter || 
+                    (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonB)) ||
+                    (gameMode === 'initial' && startBattleMutation.isPending) ||
+                    (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[1])) ||
+                    (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[1]))
                   }
-                }}
-                disabled={
-                  !selectedCharacter || 
-                  (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonB)) ||
-                  (gameMode === 'battle' && !battleDefeat && battleActionMutation.isPending) ||
-                  (gameMode === 'initial' && startBattleMutation.isPending) ||
-                  (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[1])) ||
-                  (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[1]))
-                }
-              >
-                {battleDefeat
-                  ? "New Game"
-                  : gameMode === 'battle'
-                    ? playerAbilities[1] || "No Ability"
+                >
+                  {battleDefeat
+                    ? "New Game"
                     : gameMode === 'initial' 
                       ? startBattleMutation.isPending ? "Starting..." : "Battle"
                       : gameMode === 'explore-category'
@@ -1069,43 +1158,60 @@ export default function RpgPage() {
                       : scenarioFetching 
                         ? "..." 
                         : scenario?.buttonB || "B"
-                }
-              </Button>
+                  }
+                </Button>
+              )}
 
               {/* Button C */}
-              <Button 
-                className="text-base font-semibold h-16"
-                style={{ width: '200px' }}
-                data-testid="button-c"
-                onClick={() => {
-                  if (battleDefeat) {
-                    handleRestartSession();
-                  } else if (gameMode === 'battle') {
-                    handleAbilityClick(2);
-                  } else if (gameMode === 'initial') {
-                    handleActionClick('Quest');
-                  } else if (gameMode === 'explore-category') {
-                    handleCategoryClick(2);
-                  } else if (gameMode === 'explore-options') {
-                    handleExploreOptionClick(2);
-                  } else if (gameMode === 'explore-sub-options') {
-                    handleExploreSubOptionClick(2);
-                  } else {
-                    handleScenarioButtonClick('C');
+              {gameMode === 'battle' && !battleDefeat ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button 
+                      className="text-base font-semibold h-16"
+                      style={{ width: '200px' }}
+                      data-testid="button-c"
+                      onClick={() => handleAbilityClick(2)}
+                      disabled={
+                        !selectedCharacter || 
+                        battleActionMutation.isPending
+                      }
+                    >
+                      {playerAbilities[2] || "No Ability"}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="whitespace-pre-line">
+                    {getAbilityTooltip(2)}
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <Button 
+                  className="text-base font-semibold h-16"
+                  style={{ width: '200px' }}
+                  data-testid="button-c"
+                  onClick={() => {
+                    if (battleDefeat) {
+                      handleRestartSession();
+                    } else if (gameMode === 'initial') {
+                      handleActionClick('Quest');
+                    } else if (gameMode === 'explore-category') {
+                      handleCategoryClick(2);
+                    } else if (gameMode === 'explore-options') {
+                      handleExploreOptionClick(2);
+                    } else if (gameMode === 'explore-sub-options') {
+                      handleExploreSubOptionClick(2);
+                    } else {
+                      handleScenarioButtonClick('C');
+                    }
+                  }}
+                  disabled={
+                    !selectedCharacter || 
+                    (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonC)) ||
+                    (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[2])) ||
+                    (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[2]))
                   }
-                }}
-                disabled={
-                  !selectedCharacter || 
-                  (gameMode === 'scenario' && (scenarioFetching || !scenario?.buttonC)) ||
-                  (gameMode === 'battle' && !battleDefeat && battleActionMutation.isPending) ||
-                  (gameMode === 'explore-options' && (!exploreBranchData || !exploreBranchData.options[2])) ||
-                  (gameMode === 'explore-sub-options' && (!selectedExploreOption || !selectedExploreOption.subOptions[2]))
-                }
-              >
-                {battleDefeat
-                  ? "New Game"
-                  : gameMode === 'battle'
-                    ? playerAbilities[2] || "No Ability"
+                >
+                  {battleDefeat
+                    ? "New Game"
                     : gameMode === 'initial' 
                       ? "Quest"
                       : gameMode === 'explore-category'
@@ -1117,9 +1223,11 @@ export default function RpgPage() {
                       : scenarioFetching 
                         ? "..." 
                         : scenario?.buttonC || "C"
-                }
-              </Button>
+                  }
+                </Button>
+              )}
             </div>
+            </TooltipProvider>
           )}
         </div>
       </div>
