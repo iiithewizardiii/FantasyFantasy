@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal, unique, timestamp } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -1408,3 +1408,203 @@ export const updateGearEffectSchema = insertGearEffectSchema.partial();
 export type GearEffect = typeof gearEffects.$inferSelect;
 export type InsertGearEffect = z.infer<typeof insertGearEffectSchema>;
 export type UpdateGearEffect = z.infer<typeof updateGearEffectSchema>;
+
+// ========================================
+// LORE ENGINE - World Events & Map System
+// ========================================
+
+// Event status enum
+export const eventStatusEnum = pgEnum('event_status', ['draft', 'published', 'archived']);
+
+// Event Categories table
+export const eventCategories = pgTable("event_categories", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  color: varchar("color", { length: 7 }).notNull(), // Hex color code
+  description: text("description"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Effect schema for events (JSON structure)
+export const eventEffectSchema = z.object({
+  id: z.string().optional(),
+  target_type: z.enum(["character", "realm", "race", "veil", "faction", "npc"]),
+  target_name: z.string().min(1).max(100),
+  effect_type: z.string().min(1).max(50),
+  value: z.number(),
+  description: z.string().optional(),
+});
+
+export type EventEffect = z.infer<typeof eventEffectSchema>;
+
+// Events table - The core of the Lore Engine
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 500 }).notNull(),
+  description: text("description").notNull(),
+  categoryId: integer("category_id").references(() => eventCategories.id).notNull(),
+  eventDate: timestamp("event_date").notNull(),
+  location: text("location"),
+  participants: json("participants").$type<string[]>(),
+  effects: jsonb("effects").$type<EventEffect[]>(),
+  autoShare: boolean("auto_share").default(false).notNull(),
+  status: eventStatusEnum("status").default('draft').notNull(),
+  scheduledPublishAt: timestamp("scheduled_publish_at"),
+  imageUrl: text("image_url"),
+  imageAltText: text("image_alt_text"),
+  aiAssistance: boolean("ai_assistance").default(false).notNull(),
+  aiSystemPrompt: text("ai_system_prompt"),
+  aiUserPrompt: text("ai_user_prompt"),
+  aiResponse: text("ai_response"),
+  createdBy: integer("created_by").references(() => authUsers.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Audit Logs table - Track all changes to events
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  action: varchar("action", { length: 20 }).notNull(), // 'create', 'update', 'delete'
+  entityType: varchar("entity_type", { length: 20 }).notNull(), // 'event', 'category', etc.
+  entityId: varchar("entity_id", { length: 50 }).notNull(),
+  userId: integer("user_id").references(() => authUsers.id).notNull(),
+  changes: jsonb("changes").$type<Record<string, any>>(),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
+// Map Image table - Stores the current world map
+export const mapImage = pgTable("map_image", {
+  id: serial("id").primaryKey(),
+  imageId: varchar("image_id", { length: 255 }).notNull(),
+  imageUrl: text("image_url").notNull(),
+  imageName: varchar("image_name", { length: 255 }).notNull(),
+  setBy: integer("set_by").references(() => authUsers.id).notNull(),
+  setAt: timestamp("set_at").defaultNow().notNull(),
+});
+
+// Map Pins table - Points of interest on the map
+export const mapPins = pgTable("map_pins", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  x: integer("x").notNull(),
+  y: integer("y").notNull(),
+  imageUrl: text("image_url"),
+  createdBy: integer("created_by").references(() => authUsers.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Locations table - Named locations on the map
+export const locations = pgTable("locations", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  x: integer("x").notNull(),
+  y: integer("y").notNull(),
+  imageUrl: text("image_url"),
+  createdBy: integer("created_by").references(() => authUsers.id).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Relations for Lore Engine tables
+export const eventsRelations = relations(events, ({ one }) => ({
+  category: one(eventCategories, {
+    fields: [events.categoryId],
+    references: [eventCategories.id],
+  }),
+  createdBy: one(authUsers, {
+    fields: [events.createdBy],
+    references: [authUsers.id],
+  }),
+}));
+
+export const eventCategoriesRelations = relations(eventCategories, ({ many }) => ({
+  events: many(events),
+}));
+
+export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
+  user: one(authUsers, {
+    fields: [auditLogs.userId],
+    references: [authUsers.id],
+  }),
+}));
+
+export const mapImageRelations = relations(mapImage, ({ one }) => ({
+  setBy: one(authUsers, {
+    fields: [mapImage.setBy],
+    references: [authUsers.id],
+  }),
+}));
+
+export const mapPinsRelations = relations(mapPins, ({ one }) => ({
+  createdBy: one(authUsers, {
+    fields: [mapPins.createdBy],
+    references: [authUsers.id],
+  }),
+}));
+
+export const locationsRelations = relations(locations, ({ one }) => ({
+  createdBy: one(authUsers, {
+    fields: [locations.createdBy],
+    references: [authUsers.id],
+  }),
+}));
+
+// Insert schemas for Lore Engine tables
+export const insertEventCategorySchema = createInsertSchema(eventCategories).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertEventSchema = createInsertSchema(events).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  createdBy: true, // Set from authenticated user
+}).extend({
+  effects: z.array(eventEffectSchema).optional(),
+});
+
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
+  id: true,
+  timestamp: true,
+});
+
+export const insertMapImageSchema = createInsertSchema(mapImage).omit({
+  id: true,
+  setAt: true,
+  setBy: true, // Set from authenticated user
+});
+
+export const insertMapPinSchema = createInsertSchema(mapPins).omit({
+  id: true,
+  createdAt: true,
+  createdBy: true, // Set from authenticated user
+});
+
+export const insertLocationSchema = createInsertSchema(locations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  createdBy: true, // Set from authenticated user
+});
+
+// Type exports for Lore Engine
+export type EventCategory = typeof eventCategories.$inferSelect;
+export type InsertEventCategory = z.infer<typeof insertEventCategorySchema>;
+
+export type Event = typeof events.$inferSelect;
+export type InsertEvent = z.infer<typeof insertEventSchema>;
+
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+
+export type MapImage = typeof mapImage.$inferSelect;
+export type InsertMapImage = z.infer<typeof insertMapImageSchema>;
+
+export type MapPin = typeof mapPins.$inferSelect;
+export type InsertMapPin = z.infer<typeof insertMapPinSchema>;
+
+export type Location = typeof locations.$inferSelect;
+export type InsertLocation = z.infer<typeof insertLocationSchema>;
