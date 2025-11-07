@@ -2855,6 +2855,8 @@ Roleplay as this character. Stay in character, respond based on your personality
       const response: any = {
         playerHp: roundResult.playerHp,
         npcHp: roundResult.npcHp,
+        playerEffects: roundResult.playerEffects,
+        npcEffects: roundResult.npcEffects,
         events: roundResult.events,
         isComplete: roundResult.isComplete,
         winnerId: roundResult.winnerId,
