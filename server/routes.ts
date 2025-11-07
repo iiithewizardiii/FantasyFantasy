@@ -2667,7 +2667,8 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       const [savedBattle] = await db.insert(rpgBattleState).values(battleData).returning();
 
-      res.json({
+      // Only include debugLog for admin users
+      const response: any = {
         battleId: battleState.battleId,
         player: {
           name: battleState.player.name,
@@ -2683,8 +2684,13 @@ Roleplay as this character. Stay in character, respond based on your personality
           maxHp: battleState.npc.maxHp,
         },
         actionLog: battleState.actionLog,
-        debugLog: battleState.debugLog,
-      });
+      };
+
+      if (user.role === 'admin') {
+        response.debugLog = battleState.debugLog;
+      }
+
+      res.json(response);
     } catch (error) {
       console.error("Error starting RPG battle:", error);
       res.status(500).json({ 
@@ -2821,16 +2827,22 @@ Roleplay as this character. Stay in character, respond based on your personality
         })
         .where(eq(rpgBattleState.battleId, battleId));
 
-      res.json({
+      // Only include debugLog for admin users
+      const response: any = {
         playerHp: roundResult.playerHp,
         npcHp: roundResult.npcHp,
         events: roundResult.events,
         isComplete: roundResult.isComplete,
         winnerId: roundResult.winnerId,
         actionLog: updatedActionLog,
-        debugLog: updatedDebugLog,
         npcId: battle.npcId,
-      });
+      };
+
+      if (user.role === 'admin') {
+        response.debugLog = updatedDebugLog;
+      }
+
+      res.json(response);
     } catch (error) {
       console.error("Error executing RPG battle action:", error);
       res.status(500).json({ 

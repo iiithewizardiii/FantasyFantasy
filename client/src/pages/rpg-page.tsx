@@ -282,7 +282,7 @@ export default function RpgPage() {
     onSuccess: async (data) => {
       if (!battleState) return;
 
-      // Update battle state with new HP and action log
+      // Update battle state with new HP, action log, and debug log
       setBattleState({
         ...battleState,
         player: {
@@ -294,6 +294,7 @@ export default function RpgPage() {
           currentHp: data.npcHp,
         },
         actionLog: data.actionLog,
+        debugLog: data.debugLog,
       });
 
       // Check if battle is complete
