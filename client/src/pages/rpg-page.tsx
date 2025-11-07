@@ -32,6 +32,14 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
 import wolfImage from "@assets/thewizard_httpss.mj.runKJu9qN7GFgM_this_--ar_916_--profile_zep1_55ba77ee-c09d-4752-8136-ec1a7dc93b4f_1761947487132.png";
 
+// Active effect interface
+interface ActiveEffect {
+  abilityName: string;
+  effectType: string;
+  value: number;
+  remainingDuration: number;
+}
+
 // Battle state interface
 interface BattleState {
   battleId: string;
@@ -41,12 +49,14 @@ interface BattleState {
     currentHp: number;
     maxHp: number;
     abilities: number[];
+    activeEffects?: ActiveEffect[];
   };
   npc: {
     name: string;
     portrait: string | null;
     currentHp: number;
     maxHp: number;
+    activeEffects?: ActiveEffect[];
   };
   actionLog: string[];
   debugLog?: string[];
@@ -192,6 +202,23 @@ export default function RpgPage() {
   // Find the selected character
   const selectedCharacter = characters.find(char => char.id === selectedCharacterId);
 
+  // Helper function to get stat buff from active effects
+  const getStatBuff = (statName: string): { value: number; duration: number } | null => {
+    if (!battleState?.player.activeEffects) return null;
+    
+    const effect = battleState.player.activeEffects.find(
+      (e) => e.effectType.toLowerCase() === statName.toLowerCase()
+    );
+    
+    return effect ? { value: effect.value, duration: effect.remainingDuration } : null;
+  };
+
+  // Helper function to get buffed stat value
+  const getBuffedStat = (baseStat: number, statName: string): number => {
+    const buff = getStatBuff(statName);
+    return buff ? baseStat + buff.value : baseStat;
+  };
+
   // Load selected character from localStorage on mount
   useEffect(() => {
     const storedCharacterId = localStorage.getItem('rpg-selected-character');
@@ -300,16 +327,18 @@ export default function RpgPage() {
     onSuccess: async (data) => {
       if (!battleState) return;
 
-      // Update battle state with new HP, action log, and debug log
+      // Update battle state with new HP, active effects, action log, and debug log
       setBattleState({
         ...battleState,
         player: {
           ...battleState.player,
           currentHp: data.playerHp,
+          activeEffects: data.playerEffects || [],
         },
         npc: {
           ...battleState.npc,
           currentHp: data.npcHp,
+          activeEffects: data.npcEffects || [],
         },
         actionLog: data.actionLog,
         debugLog: data.debugLog,
@@ -706,25 +735,47 @@ export default function RpgPage() {
                   <div className="flex justify-evenly gap-3">
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-str">STR</span>
-                      <Button
-                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
-                        data-testid="button-str"
-                        onClick={() => {}}
-                        disabled={!selectedCharacter}
-                      >
-                        {selectedCharacter?.strength ?? "—"}
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          className={`aspect-square w-11 h-11 text-xs font-bold ${
+                            getStatBuff('strength') 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-purple-600 hover:bg-purple-700'
+                          } text-white`}
+                          data-testid="button-str"
+                          onClick={() => {}}
+                          disabled={!selectedCharacter}
+                        >
+                          {selectedCharacter ? getBuffedStat(selectedCharacter.strength, 'strength') : "—"}
+                        </Button>
+                        {getStatBuff('strength') && (
+                          <span className="absolute -top-1 -right-1 bg-yellow-500 text-black text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center" data-testid="buff-duration-str">
+                            {getStatBuff('strength')!.duration}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-int">INT</span>
-                      <Button
-                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
-                        data-testid="button-int"
-                        onClick={() => {}}
-                        disabled={!selectedCharacter}
-                      >
-                        {selectedCharacter?.intelligence ?? "—"}
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          className={`aspect-square w-11 h-11 text-xs font-bold ${
+                            getStatBuff('intelligence') 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-purple-600 hover:bg-purple-700'
+                          } text-white`}
+                          data-testid="button-int"
+                          onClick={() => {}}
+                          disabled={!selectedCharacter}
+                        >
+                          {selectedCharacter ? getBuffedStat(selectedCharacter.intelligence, 'intelligence') : "—"}
+                        </Button>
+                        {getStatBuff('intelligence') && (
+                          <span className="absolute -top-1 -right-1 bg-yellow-500 text-black text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center" data-testid="buff-duration-int">
+                            {getStatBuff('intelligence')!.duration}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   
@@ -732,25 +783,47 @@ export default function RpgPage() {
                   <div className="flex justify-evenly gap-3">
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-awa">AWA</span>
-                      <Button
-                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
-                        data-testid="button-awa"
-                        onClick={() => {}}
-                        disabled={!selectedCharacter}
-                      >
-                        {selectedCharacter?.awareness ?? "—"}
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          className={`aspect-square w-11 h-11 text-xs font-bold ${
+                            getStatBuff('awareness') 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-purple-600 hover:bg-purple-700'
+                          } text-white`}
+                          data-testid="button-awa"
+                          onClick={() => {}}
+                          disabled={!selectedCharacter}
+                        >
+                          {selectedCharacter ? getBuffedStat(selectedCharacter.awareness, 'awareness') : "—"}
+                        </Button>
+                        {getStatBuff('awareness') && (
+                          <span className="absolute -top-1 -right-1 bg-yellow-500 text-black text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center" data-testid="buff-duration-awa">
+                            {getStatBuff('awareness')!.duration}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-acc">ACC</span>
-                      <Button
-                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
-                        data-testid="button-acc"
-                        onClick={() => {}}
-                        disabled={!selectedCharacter}
-                      >
-                        {selectedCharacter?.accuracy ?? "—"}
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          className={`aspect-square w-11 h-11 text-xs font-bold ${
+                            getStatBuff('accuracy') 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-purple-600 hover:bg-purple-700'
+                          } text-white`}
+                          data-testid="button-acc"
+                          onClick={() => {}}
+                          disabled={!selectedCharacter}
+                        >
+                          {selectedCharacter ? getBuffedStat(selectedCharacter.accuracy, 'accuracy') : "—"}
+                        </Button>
+                        {getStatBuff('accuracy') && (
+                          <span className="absolute -top-1 -right-1 bg-yellow-500 text-black text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center" data-testid="buff-duration-acc">
+                            {getStatBuff('accuracy')!.duration}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   
@@ -758,25 +831,47 @@ export default function RpgPage() {
                   <div className="flex justify-evenly gap-3">
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-spd">SPD</span>
-                      <Button
-                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
-                        data-testid="button-spd"
-                        onClick={() => {}}
-                        disabled={!selectedCharacter}
-                      >
-                        {selectedCharacter?.speed ?? "—"}
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          className={`aspect-square w-11 h-11 text-xs font-bold ${
+                            getStatBuff('speed') 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-purple-600 hover:bg-purple-700'
+                          } text-white`}
+                          data-testid="button-spd"
+                          onClick={() => {}}
+                          disabled={!selectedCharacter}
+                        >
+                          {selectedCharacter ? getBuffedStat(selectedCharacter.speed, 'speed') : "—"}
+                        </Button>
+                        {getStatBuff('speed') && (
+                          <span className="absolute -top-1 -right-1 bg-yellow-500 text-black text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center" data-testid="buff-duration-spd">
+                            {getStatBuff('speed')!.duration}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-cha">CHA</span>
-                      <Button
-                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
-                        data-testid="button-cha"
-                        onClick={() => {}}
-                        disabled={!selectedCharacter}
-                      >
-                        {selectedCharacter?.charisma ?? "—"}
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          className={`aspect-square w-11 h-11 text-xs font-bold ${
+                            getStatBuff('charisma') 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-purple-600 hover:bg-purple-700'
+                          } text-white`}
+                          data-testid="button-cha"
+                          onClick={() => {}}
+                          disabled={!selectedCharacter}
+                        >
+                          {selectedCharacter ? getBuffedStat(selectedCharacter.charisma, 'charisma') : "—"}
+                        </Button>
+                        {getStatBuff('charisma') && (
+                          <span className="absolute -top-1 -right-1 bg-yellow-500 text-black text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center" data-testid="buff-duration-cha">
+                            {getStatBuff('charisma')!.duration}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   
@@ -784,25 +879,47 @@ export default function RpgPage() {
                   <div className="flex justify-evenly gap-3">
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-xf">XF</span>
-                      <Button
-                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
-                        data-testid="button-xf"
-                        onClick={() => {}}
-                        disabled={!selectedCharacter}
-                      >
-                        {selectedCharacter?.xFactor ?? "—"}
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          className={`aspect-square w-11 h-11 text-xs font-bold ${
+                            getStatBuff('xFactor') 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-purple-600 hover:bg-purple-700'
+                          } text-white`}
+                          data-testid="button-xf"
+                          onClick={() => {}}
+                          disabled={!selectedCharacter}
+                        >
+                          {selectedCharacter ? getBuffedStat(selectedCharacter.xFactor, 'xFactor') : "—"}
+                        </Button>
+                        {getStatBuff('xFactor') && (
+                          <span className="absolute -top-1 -right-1 bg-yellow-500 text-black text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center" data-testid="buff-duration-xf">
+                            {getStatBuff('xFactor')!.duration}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-con">CON</span>
-                      <Button
-                        className="aspect-square w-11 h-11 text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white"
-                        data-testid="button-con"
-                        onClick={() => {}}
-                        disabled={!selectedCharacter}
-                      >
-                        {selectedCharacter?.constitution ?? "—"}
-                      </Button>
+                      <div className="relative">
+                        <Button
+                          className={`aspect-square w-11 h-11 text-xs font-bold ${
+                            getStatBuff('constitution') 
+                              ? 'bg-green-600 hover:bg-green-700' 
+                              : 'bg-purple-600 hover:bg-purple-700'
+                          } text-white`}
+                          data-testid="button-con"
+                          onClick={() => {}}
+                          disabled={!selectedCharacter}
+                        >
+                          {selectedCharacter ? getBuffedStat(selectedCharacter.constitution, 'constitution') : "—"}
+                        </Button>
+                        {getStatBuff('constitution') && (
+                          <span className="absolute -top-1 -right-1 bg-yellow-500 text-black text-[8px] font-bold rounded-full w-4 h-4 flex items-center justify-center" data-testid="buff-duration-con">
+                            {getStatBuff('constitution')!.duration}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
