@@ -26,7 +26,8 @@ Preferred communication style: Simple, everyday language.
   - **Scenario Mode**: Clicking Quest transitions to scenario-driven gameplay with context-specific actions (A, B, C) from Google Sheets.
   - **Battle Mode**: Clicking Battle or selecting an Encounter outcome initiates turn-based 1v1 combat using the FantasyBattleCore system. Features include:
     - Random NPC opponent selection from database
-    - Player ability selection via A/B/C buttons
+    - Player ability selection via A/B/C buttons with hover tooltips displaying ability effects
+    - **Ability Tooltips**: Interactive tooltips appear when hovering over ability buttons during battle, showing formatted effect descriptions (e.g., "Damage -2-10 (Enemy)", "Heal +5-8 (Self)"). Tooltips display effect type, damage/heal range, target, and duration. Backend endpoint `GET /api/rpg/abilities?ids=1,2,3` fetches abilities with effects for authenticated users.
     - Initiative-based combat with d50 rolls
     - Attack/defense calculations using character stats (strength, intelligence, awareness, accuracy)
     - Damage and healing with stat modifiers
