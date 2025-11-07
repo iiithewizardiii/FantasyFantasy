@@ -2091,6 +2091,69 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Chat with Barkeep assistant
+  app.post("/api/barkeep/chat", requireAuth, async (req, res) => {
+    try {
+      const { message, threadId } = req.body;
+      
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      const assistantId = "asst_t8QCtMrTXxS4ueYHOGvlwulx";
+      let currentThreadId = threadId;
+
+      // Create thread if not provided
+      if (!currentThreadId) {
+        const thread = await openai.beta.threads.create();
+        if (!thread?.id) {
+          console.error("Failed to create thread: No thread ID returned");
+          return res.status(500).json({ message: "Failed to create conversation thread" });
+        }
+        currentThreadId = thread.id;
+      }
+
+      // Add user message to thread
+      await openai.beta.threads.messages.create(currentThreadId, {
+        role: "user",
+        content: message,
+      });
+
+      // Run the assistant and poll for completion
+      const run = await openai.beta.threads.runs.createAndPoll(currentThreadId, {
+        assistant_id: assistantId,
+      });
+
+      if (run.status === "failed") {
+        console.error("Assistant run failed:", run.last_error);
+        return res.status(500).json({ message: "Assistant failed to respond" });
+      }
+
+      if (run.status === "cancelled") {
+        return res.status(500).json({ message: "Assistant run was cancelled" });
+      }
+
+      // Get the assistant's response
+      const messages = await openai.beta.threads.messages.list(currentThreadId);
+      const assistantMessage = messages.data.find(msg => msg.role === "assistant" && msg.run_id === run.id);
+
+      if (!assistantMessage || !assistantMessage.content[0] || assistantMessage.content[0].type !== "text") {
+        return res.status(500).json({ message: "No valid response from assistant" });
+      }
+
+      res.json({
+        response: assistantMessage.content[0].text.value,
+        threadId: currentThreadId,
+      });
+    } catch (error) {
+      console.error("Error chatting with Barkeep:", error);
+      res.status(500).json({ 
+        message: "Failed to chat with Barkeep",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // =============================================================================
   // CHARACTER-ASSISTANT MAPPING ROUTES
   // =============================================================================

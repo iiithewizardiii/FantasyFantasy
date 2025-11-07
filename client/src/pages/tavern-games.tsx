@@ -1,14 +1,26 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useQuery } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
-import { Flame, Coins, User, Sparkles, Settings } from "lucide-react";
+import { Flame, Coins, User, Sparkles, Settings, Send, MessageCircle } from "lucide-react";
 import type { AuthUser, Image } from "@shared/schema";
+import { useState } from "react";
+import { apiRequest } from "@/lib/queryClient";
+
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
 
 export default function TavernGamesPage() {
   const { isAdmin } = useAuth();
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [inputMessage, setInputMessage] = useState("");
+  const [threadId, setThreadId] = useState<string | null>(null);
 
   // Use authenticated user for gold balance
   const { data: currentUser, isLoading: loadingUser } = useQuery<AuthUser>({
@@ -21,6 +33,41 @@ export default function TavernGamesPage() {
   });
 
   const tavernHeaderImage = images?.find(img => img.name === "Tavern Games Header")?.imageData;
+
+  // Chat mutation
+  const chatMutation = useMutation({
+    mutationFn: async (message: string) => {
+      const response = await apiRequest("POST", "/api/barkeep/chat", {
+        message,
+        threadId,
+      });
+      return await response.json();
+    },
+    onSuccess: (data) => {
+      // Add assistant's response to chat
+      setChatMessages(prev => [...prev, { role: "assistant", content: data.response }]);
+      setThreadId(data.threadId);
+    },
+    onError: (error) => {
+      // Remove the pending user message and show error
+      setChatMessages(prev => prev.slice(0, -1));
+      console.error("Chat error:", error);
+      // Note: In a production app, you'd want to show a toast notification here
+    },
+  });
+
+  const handleSendMessage = () => {
+    if (!inputMessage.trim()) return;
+
+    // Add user message to chat immediately
+    setChatMessages(prev => [...prev, { role: "user", content: inputMessage }]);
+    
+    // Send to API
+    chatMutation.mutate(inputMessage);
+    
+    // Clear input
+    setInputMessage("");
+  };
 
   if (loadingUser) {
     return (
@@ -88,7 +135,7 @@ export default function TavernGamesPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -127,6 +174,81 @@ export default function TavernGamesPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Barkeep Chat */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MessageCircle className="h-5 w-5 text-amber-600" />
+            Chat with the Barkeep
+          </CardTitle>
+          <CardDescription>
+            Ask the tavern's barkeep about rumors, games, or just have a friendly chat
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {/* Messages Display */}
+            <ScrollArea className="h-[400px] w-full rounded-md border p-4" data-testid="chat-messages-area">
+              {chatMessages.length === 0 ? (
+                <div className="flex items-center justify-center h-full text-muted-foreground">
+                  <p>Start a conversation with the Barkeep...</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {chatMessages.map((msg, index) => (
+                    <div
+                      key={index}
+                      className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                      data-testid={`chat-message-${msg.role}-${index}`}
+                    >
+                      <div
+                        className={`rounded-lg px-4 py-2 max-w-[80%] ${
+                          msg.role === "user"
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted"
+                        }`}
+                      >
+                        <p className="whitespace-pre-wrap">{msg.content}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {chatMutation.isPending && (
+                    <div className="flex justify-start">
+                      <div className="rounded-lg px-4 py-2 bg-muted">
+                        <p className="text-muted-foreground">Barkeep is typing...</p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </ScrollArea>
+
+            {/* Input Area */}
+            <div className="flex gap-2">
+              <Input
+                placeholder="Type your message..."
+                value={inputMessage}
+                onChange={(e) => setInputMessage(e.target.value)}
+                onKeyPress={(e) => {
+                  if (e.key === "Enter" && !chatMutation.isPending) {
+                    handleSendMessage();
+                  }
+                }}
+                disabled={chatMutation.isPending}
+                data-testid="input-chat-message"
+              />
+              <Button
+                onClick={handleSendMessage}
+                disabled={!inputMessage.trim() || chatMutation.isPending}
+                data-testid="button-send-message"
+              >
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
