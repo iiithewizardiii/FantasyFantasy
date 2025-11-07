@@ -2017,7 +2017,7 @@ export class DatabaseStorage implements IStorage {
   
   // LoreEngine - Map Images methods
   async getMapImages(): Promise<MapImage[]> {
-    return await db.select().from(mapImage).orderBy(desc(mapImage.uploadedAt));
+    return await db.select().from(mapImage).orderBy(desc(mapImage.setAt));
   }
   
   async getMapImage(id: number): Promise<MapImage | undefined> {
