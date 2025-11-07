@@ -6,7 +6,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/Layout";
 import { useAuth } from "@/lib/auth";
 import NotFound from "@/pages/not-found";
-import HomePage from "@/pages/home";
+import DashboardPage from "@/pages/dashboard";
+import AdminDashboardPage from "@/pages/admin-dashboard";
 import CharactersPage from "@/pages/characters";
 import CharacterEditorPage from "@/pages/character-editor";
 import AbilitiesPage from "@/pages/abilities";
@@ -78,7 +79,12 @@ function Router() {
       </Route>
       <Layout>
         <Switch>
-          <Route path="/" component={HomePage} />
+          <Route path="/">
+            {() => <ProtectedRoute component={DashboardPage} />}
+          </Route>
+          <Route path="/admin-dashboard">
+            {() => <ProtectedRoute component={AdminDashboardPage} requireAdmin />}
+          </Route>
           <Route path="/characters">
             {() => <ProtectedRoute component={CharactersPage} requireAdmin />}
           </Route>

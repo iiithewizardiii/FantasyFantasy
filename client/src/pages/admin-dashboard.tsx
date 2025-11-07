@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { Character } from "@shared/schema";
 
-export default function HomePage() {
+export default function AdminDashboardPage() {
   const { data: characters = [], isLoading } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
   });
@@ -27,7 +27,7 @@ export default function HomePage() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-medieval text-secondary">Fantasy Fantasy Dashboard</h1>
+        <h1 className="text-3xl font-medieval text-secondary">Admin Dashboard</h1>
         <Link href="/characters/new">
           <Button className="bg-primary text-primary-foreground hover:bg-primary/80 transition">
             <i className="fas fa-plus mr-2"></i> Create Character

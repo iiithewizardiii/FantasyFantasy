@@ -50,10 +50,17 @@ export function Layout({ children }: LayoutProps) {
           <nav>
             <ul className="flex space-x-6 font-ui items-center">
               <li>
-                <Link href="/" className={`text-foreground hover:text-secondary transition ${location === '/' ? 'text-primary font-bold' : ''}`}>
+                <Link href="/" className={`text-foreground hover:text-secondary transition ${location === '/' ? 'text-primary font-bold' : ''}`} data-testid="link-dashboard">
                   Dashboard
                 </Link>
               </li>
+              {isAdmin && (
+                <li>
+                  <Link href="/admin-dashboard" className={`text-foreground hover:text-secondary transition ${location === '/admin-dashboard' ? 'text-primary font-bold' : ''}`} data-testid="link-admin-dashboard">
+                    AdminDash
+                  </Link>
+                </li>
+              )}
               {isAdmin && (
                 <li>
                   <DropdownMenu>
