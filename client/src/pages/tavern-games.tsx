@@ -44,18 +44,6 @@ export default function TavernGamesPage() {
 
   return (
     <div className="container mx-auto p-6">
-      {/* Header Image */}
-      {tavernHeaderImage && (
-        <div className="mb-6 rounded-lg overflow-hidden">
-          <img 
-            src={tavernHeaderImage} 
-            alt="Tavern Games Header" 
-            className="w-full h-auto object-cover"
-            data-testid="img-tavern-header"
-          />
-        </div>
-      )}
-
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-4xl font-bold text-primary mb-2">Tavern Games</h1>
@@ -87,6 +75,18 @@ export default function TavernGamesPage() {
           </div>
         </div>
       </div>
+
+      {/* Header Image */}
+      {tavernHeaderImage && (
+        <div className="mb-6 rounded-lg overflow-hidden">
+          <img 
+            src={tavernHeaderImage} 
+            alt="Tavern Games Header" 
+            className="w-full h-auto object-cover"
+            data-testid="img-tavern-header"
+          />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <Card>
