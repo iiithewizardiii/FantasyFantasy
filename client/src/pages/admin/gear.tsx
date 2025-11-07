@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Edit, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Trash2, Edit, ChevronDown, ChevronRight, Calculator } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -45,6 +45,10 @@ export function AdminGear() {
   const [currentSubsection, setCurrentSubsection] = useState<string>('');
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   
+  // Combinations dialog state
+  const [combinationsDialogOpen, setCombinationsDialogOpen] = useState(false);
+  const [combinationsSection, setCombinationsSection] = useState<string | null>(null);
+  
   // Form state
   const [name, setName] = useState('');
   const [effects, setEffects] = useState<Effect[]>([]);
@@ -52,6 +56,20 @@ export function AdminGear() {
   // Fetch all gear effects
   const { data: allEffects = [], isLoading } = useQuery<GearEffect[]>({
     queryKey: ['/api/gear-effects'],
+  });
+
+  // Fetch combinations data when dialog is open
+  const { data: combinationsData, isLoading: combinationsLoading } = useQuery({
+    queryKey: ['/api/gear/combinations', combinationsSection],
+    enabled: combinationsDialogOpen,
+    queryFn: async () => {
+      const url = combinationsSection 
+        ? `/api/gear/combinations?section=${combinationsSection}`
+        : '/api/gear/combinations';
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Failed to fetch combinations');
+      return response.json();
+    },
   });
 
   // Create mutation
@@ -122,6 +140,16 @@ export function AdminGear() {
     setEffects([]);
     setCurrentSection('');
     setCurrentSubsection('');
+  };
+
+  const openCombinationsDialog = (section: string | null = null) => {
+    setCombinationsSection(section);
+    setCombinationsDialogOpen(true);
+  };
+
+  const closeCombinationsDialog = () => {
+    setCombinationsDialogOpen(false);
+    setCombinationsSection(null);
   };
 
   const handleSave = () => {
@@ -537,6 +565,42 @@ export function AdminGear() {
         </p>
       </div>
 
+      {/* Combination Calculator Buttons */}
+      <div className="flex flex-wrap gap-3">
+        <Button
+          onClick={() => openCombinationsDialog(null)}
+          className="bg-purple-600 hover:bg-purple-700 text-white"
+          data-testid="button-total-gear"
+        >
+          <Calculator className="h-4 w-4 mr-2" />
+          Total Gear
+        </Button>
+        <Button
+          onClick={() => openCombinationsDialog('weapon')}
+          variant="outline"
+          data-testid="button-weapon-combinations"
+        >
+          <Calculator className="h-4 w-4 mr-2" />
+          Weapon Combinations
+        </Button>
+        <Button
+          onClick={() => openCombinationsDialog('armor')}
+          variant="outline"
+          data-testid="button-armor-combinations"
+        >
+          <Calculator className="h-4 w-4 mr-2" />
+          Armor Combinations
+        </Button>
+        <Button
+          onClick={() => openCombinationsDialog('item')}
+          variant="outline"
+          data-testid="button-item-combinations"
+        >
+          <Calculator className="h-4 w-4 mr-2" />
+          Item Combinations
+        </Button>
+      </div>
+
       {/* Weapon Section */}
       <Card>
         <CardHeader>
@@ -622,6 +686,125 @@ export function AdminGear() {
               data-testid="button-save"
             >
               {createMutation.isPending || updateMutation.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Combinations Calculator Dialog */}
+      <Dialog open={combinationsDialogOpen} onOpenChange={closeCombinationsDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {combinationsSection 
+                ? `${combinationsSection.charAt(0).toUpperCase() + combinationsSection.slice(1)} Combinations`
+                : 'Total Gear Combinations'}
+            </DialogTitle>
+          </DialogHeader>
+
+          {combinationsLoading ? (
+            <div className="text-center py-8">Loading calculations...</div>
+          ) : combinationsData ? (
+            <div className="space-y-4">
+              {!combinationsSection ? (
+                // Total view - show all sections
+                <>
+                  <div className="bg-purple-50 dark:bg-purple-950 p-4 rounded-lg border-2 border-purple-600">
+                    <h3 className="text-lg font-bold mb-2" data-testid="text-total-combinations">
+                      Grand Total: {combinationsData.total.total} unique gear combinations
+                    </h3>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div data-testid="text-total-affix1">1 Affix: {combinationsData.total.affix1}</div>
+                      <div data-testid="text-total-affix2">2 Affixes: {combinationsData.total.affix2}</div>
+                      <div data-testid="text-total-affix3">3 Affixes: {combinationsData.total.affix3}</div>
+                      <div data-testid="text-total-affix4">4 Affixes: {combinationsData.total.affix4}</div>
+                      <div data-testid="text-total-legendary">Legendary: {combinationsData.total.legendary}</div>
+                      <div data-testid="text-total-radiant">Radiant Legendary: {combinationsData.total.radiantLegendary}</div>
+                    </div>
+                  </div>
+
+                  {Object.entries(combinationsData.sections).map(([section, data]: [string, any]) => (
+                    <Card key={section}>
+                      <CardHeader>
+                        <CardTitle className="capitalize">{section}</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2">
+                          <div className="font-bold" data-testid={`text-${section}-total`}>
+                            Total: {data.combinations.total} combinations
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-sm">
+                            <div data-testid={`text-${section}-affix1`}>1 Affix: {data.combinations.affix1}</div>
+                            <div data-testid={`text-${section}-affix2`}>2 Affixes: {data.combinations.affix2}</div>
+                            <div data-testid={`text-${section}-affix3`}>3 Affixes: {data.combinations.affix3}</div>
+                            <div data-testid={`text-${section}-affix4`}>4 Affixes: {data.combinations.affix4}</div>
+                            <div data-testid={`text-${section}-legendary`}>Legendary: {data.combinations.legendary}</div>
+                            <div data-testid={`text-${section}-radiant`}>Radiant Legendary: {data.combinations.radiantLegendary}</div>
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-2">
+                            Counts: Modifiers ({data.counts.modifier || 0}), Prefixes ({data.counts.prefix || 0}), 
+                            Items ({data.counts.item || 0}), Suffixes ({data.counts.suffix || 0}), 
+                            Legendary ({data.counts.legendary || 0}), Radiant ({data.counts.radiant || 0})
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </>
+              ) : (
+                // Single section view
+                <>
+                  <div className="bg-primary/10 p-4 rounded-lg">
+                    <h3 className="text-lg font-bold mb-2" data-testid={`text-${combinationsSection}-total`}>
+                      Total: {combinationsData.combinations.total} unique combinations
+                    </h3>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div data-testid={`text-${combinationsSection}-affix1`}>1 Affix: {combinationsData.combinations.affix1}</div>
+                      <div data-testid={`text-${combinationsSection}-affix2`}>2 Affixes: {combinationsData.combinations.affix2}</div>
+                      <div data-testid={`text-${combinationsSection}-affix3`}>3 Affixes: {combinationsData.combinations.affix3}</div>
+                      <div data-testid={`text-${combinationsSection}-affix4`}>4 Affixes: {combinationsData.combinations.affix4}</div>
+                      <div data-testid={`text-${combinationsSection}-legendary`}>Legendary: {combinationsData.combinations.legendary}</div>
+                      <div data-testid={`text-${combinationsSection}-radiant`}>Radiant Legendary: {combinationsData.combinations.radiantLegendary}</div>
+                    </div>
+                  </div>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Current Data Counts</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div data-testid={`text-${combinationsSection}-count-modifier`}>Modifiers: {combinationsData.counts.modifier || 0}</div>
+                        <div data-testid={`text-${combinationsSection}-count-prefix`}>Prefixes: {combinationsData.counts.prefix || 0}</div>
+                        <div data-testid={`text-${combinationsSection}-count-item`}>Items: {combinationsData.counts.item || 0}</div>
+                        <div data-testid={`text-${combinationsSection}-count-suffix`}>Suffixes: {combinationsData.counts.suffix || 0}</div>
+                        <div data-testid={`text-${combinationsSection}-count-legendary`}>Legendary: {combinationsData.counts.legendary || 0}</div>
+                        <div data-testid={`text-${combinationsSection}-count-radiant`}>Radiant: {combinationsData.counts.radiant || 0}</div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  <div className="text-sm text-muted-foreground bg-secondary/50 p-3 rounded">
+                    <p className="font-semibold mb-1">Calculation Formula:</p>
+                    <ul className="space-y-1 ml-4 list-disc">
+                      <li>1 Affix = Items only</li>
+                      <li>2 Affixes = Items × (Modifiers + Prefixes + Suffixes)</li>
+                      <li>3 Affixes = Items × (Modifier+Prefix + Modifier+Suffix + Prefix+Suffix combinations)</li>
+                      <li>4 Affixes = Items × Modifiers × Prefixes × Suffixes</li>
+                      <li>Legendary = Legendary count</li>
+                      <li>Radiant Legendary = Legendary × Radiant</li>
+                    </ul>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="text-center py-8 text-muted-foreground">No data available</div>
+          )}
+
+          <DialogFooter>
+            <Button onClick={closeCombinationsDialog} data-testid="button-close-combinations">
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>
