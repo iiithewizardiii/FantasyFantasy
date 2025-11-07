@@ -27,16 +27,17 @@ Preferred communication style: Simple, everyday language.
   - **Battle Mode**: Clicking Battle or selecting an Encounter outcome initiates turn-based 1v1 combat using the FantasyBattleCore system. Features include:
     - Random NPC opponent selection from database
     - Player ability selection via A/B/C buttons
-    - Initiative-based combat with d20 rolls
+    - Initiative-based combat with d50 rolls
     - Attack/defense calculations using character stats (strength, intelligence, awareness, accuracy)
     - Damage and healing with stat modifiers
     - Active effects system for buffs/debuffs
     - Persistent action feed displaying complete combat history
+    - **Admin Debug Log**: Admin-only scrolling dialogue box below action feed showing detailed battle math including every RNG roll (d50 initiative, d100 attack/defense), ability usage with full damage/healing calculations (base + stat modifiers), status effects with durations, and complete round-by-round combat breakdowns. Styled with dark background, yellow border, and color-coded monospace text for readability.
     - Victory/defeat conditions with battle state persistence
-    - Database storage of battle state for round-by-round progression
+    - Database storage of battle state for round-by-round progression (including debugLog for admins)
   - Admin controls include: "New Game" button to restart the entire game session with character selection, "Scenario" button to reset from any mode back to initial Explore/Battle/Quest choices, and "Change Image" button for customizing RPG page images. The Change Image dialog allows admins to select both the main character portrait background image and the placeholder image (shown below the character when not in battle), with thumbnail previews in dropdown selectors for easy visual identification.
 - **The Stronghold**: A persistent idle game where players build and defend a stronghold. Features include resource management (Magic, Military, Monetary), a building and upgrade system, server-side game loop for resource generation and combat, and power distribution mechanics. Includes an extensive admin configuration panel for game mechanics, an admin-only reset function, and a manual attack trigger. Dynamic image switching, toast notifications, countdown timers, and an event feed with configurable retention enhance the user experience.
-- **Database Schema**: Utilizes PostgreSQL for various entities including characters, abilities, traits, NPCs, loot, images, authentication (with gold balance), player progress, tavern game history, stronghold state (using JSONB for items), stronghold configuration, event feeds, and RPG battle state (for tracking active battles with HP, effects, and combat logs).
+- **Database Schema**: Utilizes PostgreSQL for various entities including characters, abilities, traits, NPCs, loot, images, authentication (with gold balance and player progression stats: level, xp, element), player progress, tavern game history, stronghold state (using JSONB for items), stronghold configuration, event feeds, and RPG battle state (for tracking active battles with HP, effects, combat logs, and admin debugLog for detailed battle math).
 - **API Patterns**: Standard REST CRUD operations with Zod validation, role-based middleware, and consistent error handling.
 
 ## External Dependencies

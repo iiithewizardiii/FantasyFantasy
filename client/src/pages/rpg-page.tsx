@@ -49,6 +49,7 @@ interface BattleState {
     maxHp: number;
   };
   actionLog: string[];
+  debugLog?: string[];
 }
 
 // Explore branch data interface
@@ -1154,6 +1155,38 @@ export default function RpgPage() {
           </Card>
         </div>
       </div>
+
+      {/* Admin-Only Debug Log */}
+      {isAdmin && battleState && battleState.debugLog && battleState.debugLog.length > 0 && (
+        <div className="flex justify-center mt-4">
+          <div className="w-full" style={{ maxWidth: 'calc((calc(50vh - 100px) * 9 / 16) * 3 + 20px)' }}>
+            <Card className="p-4 bg-slate-900 border-yellow-600">
+              <div className="mb-2">
+                <h3 className="text-xs font-bold text-yellow-500 uppercase tracking-wide">
+                  Admin Debug Log - Battle Math & RNG
+                </h3>
+              </div>
+              <ScrollArea className="h-60" data-testid="scrollarea-debug-log">
+                <div className="space-y-1 font-mono text-xs">
+                  {battleState.debugLog.map((log, index) => (
+                    <p 
+                      key={index} 
+                      className={`${
+                        log.startsWith('===') ? 'text-yellow-400 font-bold mt-2' :
+                        log.startsWith('  ') ? 'text-green-300 pl-4' :
+                        'text-gray-300'
+                      }`}
+                      data-testid={`debug-log-${index}`}
+                    >
+                      {log}
+                    </p>
+                  ))}
+                </div>
+              </ScrollArea>
+            </Card>
+          </div>
+        </div>
+      )}
 
       {/* Character Selector Dialog */}
       <Dialog open={isCharacterSelectorOpen} onOpenChange={setIsCharacterSelectorOpen}>

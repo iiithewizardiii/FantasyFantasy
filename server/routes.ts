@@ -2661,6 +2661,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         playerEffects: battleState.player.activeEffects,
         npcEffects: battleState.npc.activeEffects,
         actionLog: battleState.actionLog,
+        debugLog: battleState.debugLog,
         isComplete: battleState.isComplete,
       });
 
@@ -2682,6 +2683,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           maxHp: battleState.npc.maxHp,
         },
         actionLog: battleState.actionLog,
+        debugLog: battleState.debugLog,
       });
     } catch (error) {
       console.error("Error starting RPG battle:", error);
@@ -2786,15 +2788,21 @@ Roleplay as this character. Stay in character, respond based on your personality
         currentRound: battle.currentRound,
         isComplete: battle.isComplete,
         actionLog: battle.actionLog as string[] || [],
+        debugLog: battle.debugLog as string[] || [],
       };
 
       // Execute the round
       const roundResult = await RPGBattleService.executeRound(battleState, abilityId);
 
-      // Update action log with new events
+      // Update action log and debug log with new events
       const updatedActionLog = [
         ...battleState.actionLog,
         ...roundResult.events.map(e => e.message),
+      ];
+      
+      const updatedDebugLog = [
+        ...battleState.debugLog,
+        ...roundResult.debugMessages,
       ];
 
       // Update battle state in database
@@ -2807,6 +2815,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           playerEffects: roundResult.playerEffects,
           npcEffects: roundResult.npcEffects,
           actionLog: updatedActionLog,
+          debugLog: updatedDebugLog,
           isComplete: roundResult.isComplete,
           winnerId: roundResult.winnerId,
         })
@@ -2819,6 +2828,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         isComplete: roundResult.isComplete,
         winnerId: roundResult.winnerId,
         actionLog: updatedActionLog,
+        debugLog: updatedDebugLog,
         npcId: battle.npcId,
       });
     } catch (error) {

@@ -1330,6 +1330,7 @@ export const rpgBattleState = pgTable("rpg_battle_state", {
   playerEffects: jsonb("player_effects").default([]).notNull(), // Active effects on player
   npcEffects: jsonb("npc_effects").default([]).notNull(), // Active effects on NPC
   actionLog: jsonb("action_log").default([]).notNull(), // Array of combat messages
+  debugLog: jsonb("debug_log").default([]).notNull(), // Detailed combat math for admin debugging
   isComplete: boolean("is_complete").notNull().default(false),
   winnerId: varchar("winner_id", { length: 10 }), // 'player' or 'npc'
 });
