@@ -229,6 +229,7 @@ export interface IStorage {
   createGearEffect(data: InsertGearEffect): Promise<GearEffect>;
   updateGearEffect(id: number, data: UpdateGearEffect): Promise<GearEffect | undefined>;
   deleteGearEffect(id: number): Promise<void>;
+  getGearEffectCounts(): Promise<Record<string, Record<string, number>>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1872,6 +1873,24 @@ export class DatabaseStorage implements IStorage {
   
   async deleteGearEffect(id: number): Promise<void> {
     await db.delete(gearEffects).where(eq(gearEffects.id, id));
+  }
+  
+  async getGearEffectCounts(): Promise<Record<string, Record<string, number>>> {
+    const allEffects = await db.select().from(gearEffects);
+    
+    const counts: Record<string, Record<string, number>> = {};
+    
+    for (const effect of allEffects) {
+      if (!counts[effect.section]) {
+        counts[effect.section] = {};
+      }
+      if (!counts[effect.section][effect.subsection]) {
+        counts[effect.section][effect.subsection] = 0;
+      }
+      counts[effect.section][effect.subsection]++;
+    }
+    
+    return counts;
   }
 }
 
