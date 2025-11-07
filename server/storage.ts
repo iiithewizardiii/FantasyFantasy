@@ -70,6 +70,7 @@ export interface IStorage {
   getAbility(id: number): Promise<Ability | undefined>;
   getAbilitiesByIds(ids: number[]): Promise<Ability[]>;
   getAbilityWithEffects(id: number): Promise<{ ability: Ability, effects: AbilityEffect[] } | undefined>;
+  getAbilitiesWithEffects(ids: number[]): Promise<Array<Ability & { effects: AbilityEffect[] }>>;
   createAbility(ability: InsertAbility): Promise<Ability>;
   updateAbility(id: number, ability: Partial<InsertAbility>): Promise<Ability | undefined>;
   deleteAbility(id: number): Promise<boolean>;
@@ -687,6 +688,24 @@ export class DatabaseStorage implements IStorage {
       ability,
       effects
     };
+  }
+  
+  async getAbilitiesWithEffects(ids: number[]): Promise<Array<Ability & { effects: AbilityEffect[] }>> {
+    if (ids.length === 0) return [];
+    
+    const abilitiesList = await this.getAbilitiesByIds(ids);
+    
+    const abilitiesWithEffects = await Promise.all(
+      abilitiesList.map(async (ability) => {
+        const effects = await this.getAbilityEffects(ability.id);
+        return {
+          ...ability,
+          effects
+        };
+      })
+    );
+    
+    return abilitiesWithEffects;
   }
   
   async createAbility(ability: InsertAbility): Promise<Ability> {

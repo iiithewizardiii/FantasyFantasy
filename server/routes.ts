@@ -2631,6 +2631,30 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // RPG Abilities route - Get abilities with effects for RPG use
+  app.get("/api/rpg/abilities", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const idsParam = req.query.ids as string | undefined;
+      
+      if (!idsParam) {
+        return res.status(400).json({ message: "Ability IDs are required" });
+      }
+      
+      // Parse comma-separated IDs
+      const ids = idsParam.split(',').map(id => parseInt(id.trim(), 10)).filter(id => !isNaN(id));
+      
+      if (ids.length === 0) {
+        return res.status(400).json({ message: "Valid ability IDs are required" });
+      }
+      
+      const abilitiesWithEffects = await storage.getAbilitiesWithEffects(ids);
+      res.json(abilitiesWithEffects);
+    } catch (error) {
+      console.error("Error fetching RPG abilities:", error);
+      res.status(500).json({ message: "Failed to fetch abilities" });
+    }
+  });
+
   // RPG Battle routes
   app.post("/api/rpg/battle/start", requireAuth, async (req: Request, res: Response) => {
     try {
