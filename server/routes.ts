@@ -82,7 +82,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username: validatedData.username,
         passwordHash: hashedPassword,
         role: "default",
-        gold: 500, // Default starting gold
+        gold: 100,
+        xp: 0,
+        level: 1,
+        element: 5,
       });
 
       const { passwordHash, ...userWithoutPassword } = user;

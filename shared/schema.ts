@@ -6,14 +6,17 @@ import { z } from "zod";
 // Auth Role Enum
 export const authRoleEnum = pgEnum('auth_role', ['admin', 'default']);
 
-// Auth Users table - includes gold for tavern games
+// Auth Users table - includes gold for tavern games and player progression
 export const authUsers = pgTable("auth_users", {
   id: serial("id").primaryKey(),
   email: varchar("email", { length: 255 }).notNull().unique(),
   username: varchar("username", { length: 50 }).notNull().unique(),
   passwordHash: text("password_hash").notNull(),
   role: authRoleEnum("role").notNull().default('default'),
-  gold: integer("gold").notNull().default(500),
+  gold: integer("gold").notNull().default(100),
+  xp: integer("xp").notNull().default(0),
+  level: integer("level").notNull().default(1),
+  element: integer("element").notNull().default(5),
 });
 
 export const insertAuthUserSchema = createInsertSchema(authUsers).omit({
