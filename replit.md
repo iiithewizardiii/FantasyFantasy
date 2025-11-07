@@ -31,7 +31,8 @@ Preferred communication style: Simple, everyday language.
     - Initiative-based combat with d50 rolls
     - Attack/defense calculations using character stats (strength, intelligence, awareness, accuracy)
     - Damage and healing with stat modifiers
-    - Active effects system for buffs/debuffs
+    - Active effects system for buffs/debuffs with visual indicators in the Stats area
+    - **Buff Display System**: Stat buttons dynamically change to reflect active buffs/debuffs. Buffed stats show green background (instead of purple), display the buffed value (base + buff amount), and show a yellow circular badge in the top-right corner indicating remaining rounds. Duration decrements each round, and buttons return to purple with base values when buffs expire.
     - Persistent action feed displaying complete combat history
     - **Admin Debug Log**: Admin-only scrolling dialogue box below action feed showing detailed battle math including every RNG roll (d50 initiative, d100 attack/defense), ability usage with full damage/healing calculations (base + stat modifiers), status effects with durations, and complete round-by-round combat breakdowns. Styled with dark background, yellow border, and color-coded monospace text for readability. Server-side security ensures debugLog data is only included in API responses for admin users, preventing non-admins from accessing detailed battle mechanics even via network inspection.
     - Victory/defeat conditions with battle state persistence
