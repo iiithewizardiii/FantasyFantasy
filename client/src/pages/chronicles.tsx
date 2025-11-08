@@ -216,7 +216,7 @@ export default function ChroniclesPage() {
                   <div key={event.id} className="relative pl-12" data-testid={`event-timeline-${event.id}`}>
                     {/* Timeline dot */}
                     <div 
-                      className="absolute left-[7px] top-2 w-2.5 h-2.5 rounded-full ring-4 ring-background" 
+                      className="absolute left-1 top-2 w-2.5 h-2.5 rounded-full ring-4 ring-background" 
                       style={{ backgroundColor: category?.color || '#a855f7' }}
                     />
                     
