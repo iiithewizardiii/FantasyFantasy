@@ -58,13 +58,19 @@ export default function WorldEventsPage() {
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
   const [aiPrompt, setAiPrompt] = useState("");
   const [generatingAI, setGeneratingAI] = useState(false);
+  const [imageSelectMode, setImageSelectMode] = useState<'upload' | 'select'>('upload');
+  const [imagePreview, setImagePreview] = useState('');
 
-  const { data: categories = [], isLoading: categoriesLoading } = useQuery({
+  const { data: categories = [], isLoading: categoriesLoading } = useQuery<EventCategory[]>({
     queryKey: ["/api/event-categories"],
   });
 
-  const { data: events = [], isLoading: eventsLoading } = useQuery({
+  const { data: events = [], isLoading: eventsLoading } = useQuery<Event[]>({
     queryKey: ["/api/world-events"],
+  });
+
+  const { data: images = [] } = useQuery<any[]>({
+    queryKey: ["/api/images"],
   });
 
   const categoryForm = useForm<InsertEventCategory>({
@@ -83,27 +89,27 @@ export default function WorldEventsPage() {
       year: new Date().getFullYear(),
       month: 1,
       day: 1,
+      hour: 0,
+      minute: 0,
       categoryId: 1,
       description: "",
-      longDescription: "",
-      effects: {
-        characters: [],
-        realms: [],
-        races: [],
-        factions: [],
-      },
+      location: "",
+      imageUrl: "",
+      imageAltText: "",
       participants: [],
-      locations: [],
+      effects: [],
       status: "draft",
-      aiGenerated: false,
-      aiPrompt: null,
-      generatedAt: null,
+      autoShare: false,
+      aiAssistance: false,
+      aiSystemPrompt: null,
+      aiUserPrompt: null,
+      aiResponse: null,
     },
   });
 
   const createCategoryMutation = useMutation({
     mutationFn: async (data: InsertEventCategory) => {
-      return await apiRequest("/api/event-categories", "POST", data);
+      return await apiRequest("POST", "/api/event-categories", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/event-categories"] });
@@ -118,7 +124,7 @@ export default function WorldEventsPage() {
 
   const updateCategoryMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Partial<InsertEventCategory> }) => {
-      return await apiRequest(`/api/event-categories/${id}`, "PATCH", data);
+      return await apiRequest("PATCH", `/api/event-categories/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/event-categories"] });
@@ -134,7 +140,7 @@ export default function WorldEventsPage() {
 
   const deleteCategoryMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/event-categories/${id}`, "DELETE");
+      return await apiRequest("DELETE", `/api/event-categories/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/event-categories"] });
@@ -147,7 +153,7 @@ export default function WorldEventsPage() {
 
   const createEventMutation = useMutation({
     mutationFn: async (data: InsertEvent) => {
-      return await apiRequest("/api/world-events", "POST", data);
+      return await apiRequest("POST", "/api/world-events", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/world-events"] });
@@ -162,7 +168,7 @@ export default function WorldEventsPage() {
 
   const updateEventMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Partial<InsertEvent> }) => {
-      return await apiRequest(`/api/world-events/${id}`, "PATCH", data);
+      return await apiRequest("PATCH", `/api/world-events/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/world-events"] });
@@ -178,7 +184,7 @@ export default function WorldEventsPage() {
 
   const deleteEventMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/world-events/${id}`, "DELETE");
+      return await apiRequest("DELETE", `/api/world-events/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/world-events"] });
@@ -197,21 +203,14 @@ export default function WorldEventsPage() {
 
     setGeneratingAI(true);
     try {
-      const response = await apiRequest("/api/world-events/generate", "POST", { prompt: aiPrompt });
+      const response: any = await apiRequest("POST", "/api/world-events/generate", { prompt: aiPrompt });
       
       eventForm.reset({
         ...response,
-        aiGenerated: true,
-        aiPrompt: aiPrompt,
-        generatedAt: new Date().toISOString(),
-        effects: response.effects || {
-          characters: [],
-          realms: [],
-          races: [],
-          factions: [],
-        },
-        participants: [],
-        locations: [],
+        aiAssistance: true,
+        aiUserPrompt: aiPrompt,
+        effects: response.effects || [],
+        participants: response.participants || [],
         status: "draft",
       });
       
@@ -242,32 +241,50 @@ export default function WorldEventsPage() {
     setCategoryDialogOpen(true);
   };
 
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64String = reader.result as string;
+        setImagePreview(base64String);
+        eventForm.setValue('imageUrl', base64String);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
   const openEventDialog = (event?: Event) => {
     if (event) {
       setEditingEvent(event);
-      eventForm.reset(event);
+      setImagePreview(event.imageUrl || '');
+      eventForm.reset({
+        ...event,
+        effects: event.effects || [],
+      });
     } else {
       setEditingEvent(null);
+      setImagePreview('');
       eventForm.reset({
         title: "",
         year: new Date().getFullYear(),
         month: 1,
         day: 1,
+        hour: 0,
+        minute: 0,
         categoryId: categories[0]?.id || 1,
         description: "",
-        longDescription: "",
-        effects: {
-          characters: [],
-          realms: [],
-          races: [],
-          factions: [],
-        },
+        location: "",
+        imageUrl: "",
+        imageAltText: "",
         participants: [],
-        locations: [],
+        effects: [],
         status: "draft",
-        aiGenerated: false,
-        aiPrompt: null,
-        generatedAt: null,
+        autoShare: false,
+        aiAssistance: false,
+        aiSystemPrompt: null,
+        aiUserPrompt: null,
+        aiResponse: null,
       });
     }
     setEventDialogOpen(true);
@@ -525,41 +542,39 @@ export default function WorldEventsPage() {
                   </FormItem>
                 )}
               />
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 gap-4">
+                <FormItem>
+                  <FormLabel>Date & Time</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="datetime-local"
+                      value={
+                        eventForm.watch('year') && eventForm.watch('month') && eventForm.watch('day')
+                          ? `${eventForm.watch('year')}-${String(eventForm.watch('month') || 1).padStart(2, '0')}-${String(eventForm.watch('day') || 1).padStart(2, '0')}T${String(eventForm.watch('hour') || 0).padStart(2, '0')}:${String(eventForm.watch('minute') || 0).padStart(2, '0')}`
+                          : ''
+                      }
+                      onChange={(e) => {
+                        const date = new Date(e.target.value);
+                        if (!isNaN(date.getTime())) {
+                          eventForm.setValue('year', date.getFullYear());
+                          eventForm.setValue('month', date.getMonth() + 1);
+                          eventForm.setValue('day', date.getDate());
+                          eventForm.setValue('hour', date.getHours());
+                          eventForm.setValue('minute', date.getMinutes());
+                        }
+                      }}
+                      data-testid="input-event-datetime"
+                    />
+                  </FormControl>
+                </FormItem>
                 <FormField
                   control={eventForm.control}
-                  name="year"
+                  name="location"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Year</FormLabel>
+                      <FormLabel>Location (Optional)</FormLabel>
                       <FormControl>
-                        <Input type="number" {...field} onChange={e => field.onChange(parseInt(e.target.value))} data-testid="input-event-year" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={eventForm.control}
-                  name="month"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Month</FormLabel>
-                      <FormControl>
-                        <Input type="number" min="1" max="12" {...field} onChange={e => field.onChange(parseInt(e.target.value))} data-testid="input-event-month" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={eventForm.control}
-                  name="day"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Day</FormLabel>
-                      <FormControl>
-                        <Input type="number" min="1" max="31" {...field} onChange={e => field.onChange(parseInt(e.target.value))} data-testid="input-event-day" />
+                        <Input {...field} value={field.value || ""} placeholder="e.g., Ancient Forest" data-testid="input-event-location" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -597,20 +612,87 @@ export default function WorldEventsPage() {
                   <FormItem>
                     <FormLabel>Description</FormLabel>
                     <FormControl>
-                      <Textarea {...field} placeholder="Brief description" rows={3} data-testid="input-event-description" />
+                      <Textarea {...field} placeholder="Brief description" rows={5} data-testid="input-event-description" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+              <div className="space-y-4">
+                <FormLabel>Event Image (Optional)</FormLabel>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant={imageSelectMode === 'upload' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setImageSelectMode('upload')}
+                    data-testid="button-image-upload-mode"
+                  >
+                    Upload New
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={imageSelectMode === 'select' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setImageSelectMode('select')}
+                    data-testid="button-image-select-mode"
+                  >
+                    Select Existing
+                  </Button>
+                </div>
+                {imageSelectMode === 'upload' ? (
+                  <FormItem>
+                    <FormControl>
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        data-testid="input-event-image-upload"
+                      />
+                    </FormControl>
+                  </FormItem>
+                ) : (
+                  <FormField
+                    control={eventForm.control}
+                    name="imageUrl"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            setImagePreview(value);
+                          }}
+                          value={field.value || ""}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-event-image">
+                              <SelectValue placeholder="Select an image" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {images.map((image: any) => (
+                              <SelectItem key={image.id} value={image.imageData}>
+                                {image.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )}
+                  />
+                )}
+                {imagePreview && (
+                  <img src={imagePreview} alt="Preview" className="mt-2 w-full max-h-48 object-contain rounded border" />
+                )}
+              </div>
               <FormField
                 control={eventForm.control}
-                name="longDescription"
+                name="imageAltText"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Long Description (Optional)</FormLabel>
+                    <FormLabel>Image Description (Alt Text) - Optional</FormLabel>
                     <FormControl>
-                      <Textarea {...field} value={field.value || ""} placeholder="Extended details" rows={5} data-testid="input-event-long-description" />
+                      <Input {...field} value={field.value || ""} placeholder="Describe the image for accessibility" data-testid="input-event-image-alt" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

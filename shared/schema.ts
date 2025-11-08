@@ -1446,6 +1446,8 @@ export const events = pgTable("events", {
   year: integer("year").notNull(),
   month: integer("month"),
   day: integer("day"),
+  hour: integer("hour"),
+  minute: integer("minute"),
   location: text("location"),
   participants: json("participants").$type<string[]>(),
   effects: jsonb("effects").$type<EventEffect[]>(),
