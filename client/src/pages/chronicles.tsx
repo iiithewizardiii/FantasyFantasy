@@ -3,9 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import {
   Dialog,
@@ -23,8 +20,19 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, MapPin as MapPinIcon, Users, Filter } from "lucide-react";
-import { type Event, type EventCategory } from "@shared/schema";
+import { MapPin as MapPinIcon, Users, Filter } from "lucide-react";
+import { type Event, type EventCategory, type EventEffect } from "@shared/schema";
+
+const formatEventDate = (event: Event): string => {
+  if (!event.month || !event.day) return `Year ${event.year}`;
+  
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+  
+  return `${monthNames[event.month - 1]} ${event.day}, ${event.year}`;
+};
 
 export default function ChroniclesPage() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
@@ -85,164 +93,190 @@ export default function ChroniclesPage() {
     return filtered;
   }, [publishedEvents, categoryFilter, locationFilter, searchQuery, sortBy]);
 
-  const groupedByYear = filteredEvents.reduce((acc: Record<number, Event[]>, event: Event) => {
-    if (!acc[event.year]) {
-      acc[event.year] = [];
-    }
-    acc[event.year].push(event);
-    return acc;
-  }, {});
-
-  const sortedYears = Object.keys(groupedByYear).sort((a, b) => parseInt(b) - parseInt(a));
-
   const getCategoryById = (id: number) => {
     return categories.find((c: EventCategory) => c.id === id);
   };
 
+  const getEffectBadges = (effects: EventEffect[] | null) => {
+    if (!effects || effects.length === 0) return [];
+    
+    return effects.map((effect: EventEffect, idx: number) => ({
+      id: effect.id || `effect-${idx}`,
+      text: `${effect.target_type === 'character' ? 'Unknown Target' : effect.target_type} +${effect.value} influence`,
+      type: effect.target_type
+    }));
+  };
+
   return (
-    <div className="min-h-screen" data-testid="page-chronicles">
-      {/* Gradient Header */}
-      <div className="bg-gradient-to-r from-purple-600 via-purple-500 to-orange-400 px-6 py-12">
-        <div className="container mx-auto">
-          <h1 className="text-4xl font-bold text-white mb-2">Chronicles of Thornveil</h1>
-          <p className="text-white/90">Live lore feed • Updated in real-time</p>
-        </div>
-      </div>
+    <div className="min-h-screen bg-background" data-testid="page-chronicles">
+      <div className="container mx-auto py-8 px-6">
+        {/* Card-wrapped Header and Filters */}
+        <Card className="mb-8 overflow-hidden">
+          {/* Gradient Header */}
+          <div className="bg-gradient-to-r from-purple-600 via-purple-500 to-orange-400 px-6 py-8">
+            <h1 className="text-3xl font-bold text-white mb-1">Chronicles of Thornveil</h1>
+            <p className="text-white/90 text-sm">Live lore feed • Updated in real-time</p>
+          </div>
 
-      {/* Filter Controls */}
-      <div className="bg-slate-900 border-b border-slate-800">
-        <div className="container mx-auto px-6 py-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-slate-400" />
-              <span className="text-sm text-slate-400">Filter by:</span>
-            </div>
+          {/* Filter Controls */}
+          <div className="bg-slate-900 px-6 py-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Filter className="h-4 w-4 text-slate-400" />
+                <span className="text-sm text-slate-400">Filter by:</span>
+              </div>
 
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-[180px] bg-slate-800 border-slate-700">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories.map((cat: EventCategory) => (
-                  <SelectItem key={cat.id} value={cat.id.toString()}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select value={locationFilter} onValueChange={setLocationFilter}>
-              <SelectTrigger className="w-[180px] bg-slate-800 border-slate-700">
-                <SelectValue placeholder="All Locations" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Locations</SelectItem>
-                {uniqueLocations.map((location: string) => (
-                  <SelectItem key={location} value={location}>
-                    {location}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-slate-400">Sort by:</span>
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="w-[140px] bg-slate-800 border-slate-700">
-                  <SelectValue />
+              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                <SelectTrigger className="w-[180px] bg-slate-800 border-slate-700">
+                  <SelectValue placeholder="All Categories" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="date">Date/Time</SelectItem>
-                  <SelectItem value="title">Title</SelectItem>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {categories.map((cat: EventCategory) => (
+                    <SelectItem key={cat.id} value={cat.id.toString()}>
+                      {cat.name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-            </div>
 
-            <div className="flex-1 min-w-[200px]">
-              <Input
-                placeholder="Search events..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-slate-800 border-slate-700"
-                data-testid="input-search-events"
-              />
-            </div>
+              <Select value={locationFilter} onValueChange={setLocationFilter}>
+                <SelectTrigger className="w-[180px] bg-slate-800 border-slate-700">
+                  <SelectValue placeholder="All Locations" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Locations</SelectItem>
+                  {uniqueLocations.map((location: string) => (
+                    <SelectItem key={location} value={location}>
+                      {location}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-            <div className="flex items-center gap-2 text-sm text-slate-400">
-              <span>Live updates</span>
-              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-slate-400">Sort by:</span>
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="w-[140px] bg-slate-800 border-slate-700">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="date">Date/Time</SelectItem>
+                    <SelectItem value="title">Title</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex-1 min-w-[200px]">
+                <Input
+                  placeholder="Search events..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="bg-slate-800 border-slate-700"
+                  data-testid="input-search-events"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 text-sm text-slate-400">
+                <span>Live updates</span>
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        </Card>
 
-      {/* Events Content */}
-      <div className="container mx-auto py-8 px-6">
-        <div className="max-w-4xl mx-auto">
-          {filteredEvents.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <p className="text-muted-foreground">
-                  {publishedEvents.length === 0 
-                    ? "No events have been published yet" 
-                    : "No events match your filters"}
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-8">
-              {sortedYears.map((year) => (
-                <div key={year} data-testid={`year-${year}`}>
-                  <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
-                    <Calendar className="h-6 w-6" />
-                    Year {year}
-                  </h2>
-                  <div className="space-y-4">
-                    {groupedByYear[parseInt(year)].map((event) => {
-                      const category = getCategoryById(event.categoryId);
-                      return (
-                        <Card
-                          key={event.id}
-                          className="cursor-pointer hover:shadow-lg transition-shadow"
-                          onClick={() => setSelectedEvent(event)}
-                          data-testid={`event-card-${event.id}`}
-                        >
-                          <CardHeader>
-                            <div className="flex justify-between items-start gap-4">
-                              <div className="flex-1">
-                                <CardTitle className="mb-2">{event.title}</CardTitle>
-                                <CardDescription className="flex items-center gap-2 mb-2">
-                                  <Calendar className="h-4 w-4" />
-                                  {event.month}/{event.day}/{event.year}
-                                  {event.location && (
-                                    <>
-                                      <span className="mx-1">•</span>
-                                      <MapPinIcon className="h-4 w-4" />
-                                      {event.location}
-                                    </>
-                                  )}
-                                </CardDescription>
-                              </div>
-                              {category && (
-                                <Badge style={{ backgroundColor: category.color }}>
-                                  {category.name}
-                                </Badge>
-                              )}
-                            </div>
-                          </CardHeader>
-                          <CardContent>
-                            <p className="text-muted-foreground line-clamp-3">{event.description}</p>
-                          </CardContent>
-                        </Card>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        {/* Historical Timeline Section */}
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold mb-2">Historical Timeline</h2>
+          <p className="text-muted-foreground">The complete chronological record of Thornveil's evolving saga</p>
         </div>
+
+        {/* Timeline Events */}
+        {filteredEvents.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <p className="text-muted-foreground">
+                {publishedEvents.length === 0 
+                  ? "No events have been published yet" 
+                  : "No events match your filters"}
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="relative">
+            {/* Timeline vertical line */}
+            <div className="absolute left-[19px] top-0 bottom-0 w-0.5 bg-purple-500/30" />
+            
+            <div className="space-y-8">
+              {filteredEvents.map((event, index) => {
+                const category = getCategoryById(event.categoryId);
+                const effectBadges = getEffectBadges(event.effects);
+                
+                return (
+                  <div key={event.id} className="relative pl-12" data-testid={`event-timeline-${event.id}`}>
+                    {/* Timeline dot */}
+                    <div className="absolute left-[15px] top-2 w-2.5 h-2.5 rounded-full bg-purple-500 ring-4 ring-background" />
+                    
+                    <Card 
+                      className="cursor-pointer hover:shadow-lg transition-shadow"
+                      onClick={() => setSelectedEvent(event)}
+                    >
+                      <CardContent className="p-6">
+                        {/* Header with title, category, and date */}
+                        <div className="flex justify-between items-start mb-3">
+                          <div className="flex-1 flex items-start gap-3">
+                            <h3 className="text-xl font-bold">{event.title}</h3>
+                            {category && (
+                              <Badge style={{ backgroundColor: category.color }}>
+                                {category.name}
+                              </Badge>
+                            )}
+                          </div>
+                          <span className="text-sm text-muted-foreground whitespace-nowrap ml-4">
+                            {formatEventDate(event)}
+                          </span>
+                        </div>
+
+                        {/* Description */}
+                        <p className="text-muted-foreground mb-4">{event.description}</p>
+
+                        {/* Event Image */}
+                        {event.imageUrl && (
+                          <div className="mb-4 rounded-lg overflow-hidden">
+                            <img
+                              src={event.imageUrl}
+                              alt={event.imageAltText || event.title}
+                              className="w-full h-64 object-cover"
+                            />
+                          </div>
+                        )}
+
+                        {/* Effect Badges */}
+                        {effectBadges.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mb-4">
+                            {effectBadges.map((badge) => (
+                              <Badge key={badge.id} variant="secondary" className="text-xs">
+                                {badge.text}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Location */}
+                        {event.location && (
+                          <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                            <MapPinIcon className="h-3 w-3" />
+                            {event.location}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Event Detail Dialog */}
@@ -253,9 +287,8 @@ export default function ChroniclesPage() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <DialogTitle className="text-2xl mb-2">{selectedEvent.title}</DialogTitle>
-                  <DialogDescription className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4" />
-                    {selectedEvent.month}/{selectedEvent.day}/{selectedEvent.year}
+                  <DialogDescription>
+                    {formatEventDate(selectedEvent)}
                     {selectedEvent.hour !== null && selectedEvent.minute !== null && (
                       <span> at {selectedEvent.hour}:{selectedEvent.minute.toString().padStart(2, '0')}</span>
                     )}
