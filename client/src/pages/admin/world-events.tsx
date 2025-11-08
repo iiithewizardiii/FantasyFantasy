@@ -746,11 +746,11 @@ export default function WorldEventsPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-3 max-h-[400px] overflow-y-auto">
+            <div className="grid grid-cols-3 gap-3 max-h-[400px] overflow-y-auto p-1">
               {images.map((image: any) => (
-                <Card
+                <div
                   key={image.id}
-                  className="cursor-pointer overflow-hidden hover:ring-2 hover:ring-primary transition-all relative"
+                  className="cursor-pointer rounded-lg border bg-card overflow-hidden hover:ring-2 hover:ring-primary transition-all relative"
                   onClick={() => handleSelectImage(image.imageData)}
                   data-testid={`card-select-image-${image.id}`}
                 >
@@ -759,11 +759,11 @@ export default function WorldEventsPage() {
                       <Check className="h-4 w-4" />
                     </div>
                   )}
-                  <div className="aspect-square relative bg-muted">
+                  <div className="w-full pt-[100%] relative bg-muted">
                     <img
                       src={image.imageData}
                       alt={image.name}
-                      className="w-full h-full object-cover"
+                      className="absolute inset-0 w-full h-full object-cover"
                     />
                   </div>
                   <div className="p-2">
@@ -772,7 +772,7 @@ export default function WorldEventsPage() {
                       {image.category}
                     </Badge>
                   </div>
-                </Card>
+                </div>
               ))}
             </div>
           )}
