@@ -344,7 +344,7 @@ export default function WorldEventsPage() {
                         <TableCell>
                           <div className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
-                            {event.year}/{event.month}/{event.day}
+                            {event.month}/{event.day}/{event.year}
                           </div>
                         </TableCell>
                         <TableCell>
