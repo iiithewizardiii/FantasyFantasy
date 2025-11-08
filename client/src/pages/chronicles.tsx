@@ -215,7 +215,10 @@ export default function ChroniclesPage() {
                 return (
                   <div key={event.id} className="relative pl-12" data-testid={`event-timeline-${event.id}`}>
                     {/* Timeline dot */}
-                    <div className="absolute left-[15px] top-2 w-2.5 h-2.5 rounded-full bg-purple-500 ring-4 ring-background" />
+                    <div 
+                      className="absolute left-[7px] top-2 w-2.5 h-2.5 rounded-full ring-4 ring-background" 
+                      style={{ backgroundColor: category?.color || '#a855f7' }}
+                    />
                     
                     <Card 
                       className="cursor-pointer hover:shadow-lg transition-shadow"
@@ -246,7 +249,7 @@ export default function ChroniclesPage() {
                             <img
                               src={event.imageUrl}
                               alt={event.imageAltText || event.title}
-                              className="w-full h-64 object-cover"
+                              className="w-full aspect-[16/9] object-cover"
                             />
                           </div>
                         )}
@@ -311,7 +314,7 @@ export default function ChroniclesPage() {
                   <img
                     src={selectedEvent.imageUrl}
                     alt={selectedEvent.imageAltText || selectedEvent.title}
-                    className="w-full h-64 object-cover"
+                    className="w-full aspect-[16/9] object-cover"
                   />
                 </div>
               )}
