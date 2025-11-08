@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Card,
@@ -14,25 +14,78 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Calendar, MapPin as MapPinIcon, Users, Scroll } from "lucide-react";
+import { Calendar, MapPin as MapPinIcon, Users, Filter } from "lucide-react";
 import { type Event, type EventCategory } from "@shared/schema";
 
 export default function ChroniclesPage() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [locationFilter, setLocationFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<string>("date");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  const { data: categories = [] } = useQuery({
+  const { data: categories = [] } = useQuery<EventCategory[]>({
     queryKey: ["/api/event-categories"],
   });
 
-  const { data: allEvents = [] } = useQuery({
+  const { data: allEvents = [] } = useQuery<Event[]>({
     queryKey: ["/api/world-events"],
   });
 
   const publishedEvents = allEvents.filter((event: Event) => event.status === "published");
 
-  const groupedByYear = publishedEvents.reduce((acc: Record<number, Event[]>, event: Event) => {
+  const uniqueLocations = useMemo(() => {
+    const locations = new Set<string>();
+    publishedEvents.forEach((event: Event) => {
+      if (event.location) {
+        locations.add(event.location);
+      }
+    });
+    return Array.from(locations).sort();
+  }, [publishedEvents]);
+
+  const filteredEvents = useMemo(() => {
+    let filtered = [...publishedEvents];
+
+    if (categoryFilter !== "all") {
+      filtered = filtered.filter((event: Event) => event.categoryId === parseInt(categoryFilter));
+    }
+
+    if (locationFilter !== "all") {
+      filtered = filtered.filter((event: Event) => event.location === locationFilter);
+    }
+
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter((event: Event) => 
+        event.title.toLowerCase().includes(query) || 
+        event.description.toLowerCase().includes(query)
+      );
+    }
+
+    if (sortBy === "date") {
+      filtered.sort((a: Event, b: Event) => {
+        if (a.year !== b.year) return b.year - a.year;
+        if ((a.month || 0) !== (b.month || 0)) return (b.month || 0) - (a.month || 0);
+        return (b.day || 0) - (a.day || 0);
+      });
+    } else if (sortBy === "title") {
+      filtered.sort((a: Event, b: Event) => a.title.localeCompare(b.title));
+    }
+
+    return filtered;
+  }, [publishedEvents, categoryFilter, locationFilter, searchQuery, sortBy]);
+
+  const groupedByYear = filteredEvents.reduce((acc: Record<number, Event[]>, event: Event) => {
     if (!acc[event.year]) {
       acc[event.year] = [];
     }
@@ -47,39 +100,106 @@ export default function ChroniclesPage() {
   };
 
   return (
-    <div className="container mx-auto py-8 px-4" data-testid="page-chronicles">
-      <div className="max-w-4xl mx-auto">
-        <div className="text-center mb-12">
-          <div className="flex justify-center mb-4">
-            <Scroll className="h-16 w-16 text-primary" />
-          </div>
-          <h1 className="text-4xl font-bold mb-4" data-testid="heading-chronicles">The Chronicles</h1>
-          <p className="text-xl text-muted-foreground">
-            Explore the rich history and epic events that shaped our world
-          </p>
+    <div className="min-h-screen" data-testid="page-chronicles">
+      {/* Gradient Header */}
+      <div className="bg-gradient-to-r from-purple-600 via-purple-500 to-orange-400 px-6 py-12">
+        <div className="container mx-auto">
+          <h1 className="text-4xl font-bold text-white mb-2">Chronicles of Thornveil</h1>
+          <p className="text-white/90">Live lore feed • Updated in real-time</p>
         </div>
+      </div>
 
-        {publishedEvents.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <p className="text-muted-foreground">No events have been published yet</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-8">
-            {sortedYears.map((year) => (
-              <div key={year} data-testid={`year-${year}`}>
-                <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
-                  <Calendar className="h-6 w-6" />
-                  Year {year}
-                </h2>
-                <div className="space-y-4">
-                  {groupedByYear[parseInt(year)]
-                    .sort((a, b) => {
-                      if (a.month !== b.month) return b.month - a.month;
-                      return b.day - a.day;
-                    })
-                    .map((event) => {
+      {/* Filter Controls */}
+      <div className="bg-slate-900 border-b border-slate-800">
+        <div className="container mx-auto px-6 py-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-slate-400" />
+              <span className="text-sm text-slate-400">Filter by:</span>
+            </div>
+
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-[180px] bg-slate-800 border-slate-700">
+                <SelectValue placeholder="All Categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {categories.map((cat: EventCategory) => (
+                  <SelectItem key={cat.id} value={cat.id.toString()}>
+                    {cat.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={locationFilter} onValueChange={setLocationFilter}>
+              <SelectTrigger className="w-[180px] bg-slate-800 border-slate-700">
+                <SelectValue placeholder="All Locations" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Locations</SelectItem>
+                {uniqueLocations.map((location: string) => (
+                  <SelectItem key={location} value={location}>
+                    {location}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-slate-400">Sort by:</span>
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="w-[140px] bg-slate-800 border-slate-700">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="date">Date/Time</SelectItem>
+                  <SelectItem value="title">Title</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex-1 min-w-[200px]">
+              <Input
+                placeholder="Search events..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="bg-slate-800 border-slate-700"
+                data-testid="input-search-events"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 text-sm text-slate-400">
+              <span>Live updates</span>
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Events Content */}
+      <div className="container mx-auto py-8 px-6">
+        <div className="max-w-4xl mx-auto">
+          {filteredEvents.length === 0 ? (
+            <Card>
+              <CardContent className="py-12 text-center">
+                <p className="text-muted-foreground">
+                  {publishedEvents.length === 0 
+                    ? "No events have been published yet" 
+                    : "No events match your filters"}
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-8">
+              {sortedYears.map((year) => (
+                <div key={year} data-testid={`year-${year}`}>
+                  <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
+                    <Calendar className="h-6 w-6" />
+                    Year {year}
+                  </h2>
+                  <div className="space-y-4">
+                    {groupedByYear[parseInt(year)].map((event) => {
                       const category = getCategoryById(event.categoryId);
                       return (
                         <Card
@@ -89,12 +209,19 @@ export default function ChroniclesPage() {
                           data-testid={`event-card-${event.id}`}
                         >
                           <CardHeader>
-                            <div className="flex justify-between items-start">
+                            <div className="flex justify-between items-start gap-4">
                               <div className="flex-1">
                                 <CardTitle className="mb-2">{event.title}</CardTitle>
                                 <CardDescription className="flex items-center gap-2 mb-2">
                                   <Calendar className="h-4 w-4" />
                                   {event.month}/{event.day}/{event.year}
+                                  {event.location && (
+                                    <>
+                                      <span className="mx-1">•</span>
+                                      <MapPinIcon className="h-4 w-4" />
+                                      {event.location}
+                                    </>
+                                  )}
                                 </CardDescription>
                               </div>
                               {category && (
@@ -105,23 +232,20 @@ export default function ChroniclesPage() {
                             </div>
                           </CardHeader>
                           <CardContent>
-                            <p className="text-muted-foreground">{event.description}</p>
-                            {event.aiGenerated && (
-                              <Badge variant="outline" className="mt-2">
-                                AI Generated
-                              </Badge>
-                            )}
+                            <p className="text-muted-foreground line-clamp-3">{event.description}</p>
                           </CardContent>
                         </Card>
                       );
                     })}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
+      {/* Event Detail Dialog */}
       <Dialog open={!!selectedEvent} onOpenChange={() => setSelectedEvent(null)}>
         {selectedEvent && (
           <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" data-testid="dialog-event-detail">
@@ -132,6 +256,9 @@ export default function ChroniclesPage() {
                   <DialogDescription className="flex items-center gap-2">
                     <Calendar className="h-4 w-4" />
                     {selectedEvent.month}/{selectedEvent.day}/{selectedEvent.year}
+                    {selectedEvent.hour !== null && selectedEvent.minute !== null && (
+                      <span> at {selectedEvent.hour}:{selectedEvent.minute.toString().padStart(2, '0')}</span>
+                    )}
                   </DialogDescription>
                 </div>
                 {(() => {
@@ -146,103 +273,39 @@ export default function ChroniclesPage() {
             </DialogHeader>
 
             <div className="space-y-6 mt-4">
+              {selectedEvent.imageUrl && (
+                <div className="rounded-lg overflow-hidden">
+                  <img
+                    src={selectedEvent.imageUrl}
+                    alt={selectedEvent.imageAltText || selectedEvent.title}
+                    className="w-full h-64 object-cover"
+                  />
+                </div>
+              )}
+
               <div>
                 <h3 className="font-semibold mb-2">Description</h3>
                 <p className="text-muted-foreground">{selectedEvent.description}</p>
               </div>
 
-              {selectedEvent.longDescription && (
+              {selectedEvent.location && (
                 <div>
-                  <h3 className="font-semibold mb-2">Full Account</h3>
-                  <p className="text-muted-foreground whitespace-pre-wrap">
-                    {selectedEvent.longDescription}
-                  </p>
-                </div>
-              )}
-
-              {selectedEvent.effects && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {selectedEvent.effects.characters && selectedEvent.effects.characters.length > 0 && (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-sm flex items-center gap-2">
-                          <Users className="h-4 w-4" />
-                          Character Impact
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <ul className="space-y-1 text-sm">
-                          {selectedEvent.effects.characters.map((effect: string, idx: number) => (
-                            <li key={idx} className="text-muted-foreground">
-                              • {effect}
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    </Card>
-                  )}
-
-                  {selectedEvent.effects.realms && selectedEvent.effects.realms.length > 0 && (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-sm flex items-center gap-2">
-                          <MapPinIcon className="h-4 w-4" />
-                          Realm Impact
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <ul className="space-y-1 text-sm">
-                          {selectedEvent.effects.realms.map((effect: string, idx: number) => (
-                            <li key={idx} className="text-muted-foreground">
-                              • {effect}
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    </Card>
-                  )}
-
-                  {selectedEvent.effects.races && selectedEvent.effects.races.length > 0 && (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-sm">Race Impact</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <ul className="space-y-1 text-sm">
-                          {selectedEvent.effects.races.map((effect: string, idx: number) => (
-                            <li key={idx} className="text-muted-foreground">
-                              • {effect}
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    </Card>
-                  )}
-
-                  {selectedEvent.effects.factions && selectedEvent.effects.factions.length > 0 && (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle className="text-sm">Faction Impact</CardTitle>
-                      </CardHeader>
-                      <CardContent>
-                        <ul className="space-y-1 text-sm">
-                          {selectedEvent.effects.factions.map((effect: string, idx: number) => (
-                            <li key={idx} className="text-muted-foreground">
-                              • {effect}
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    </Card>
-                  )}
+                  <h3 className="font-semibold mb-2 flex items-center gap-2">
+                    <MapPinIcon className="h-4 w-4" />
+                    Location
+                  </h3>
+                  <p className="text-muted-foreground">{selectedEvent.location}</p>
                 </div>
               )}
 
               {selectedEvent.participants && selectedEvent.participants.length > 0 && (
                 <div>
-                  <h3 className="font-semibold mb-2">Participants</h3>
+                  <h3 className="font-semibold mb-2 flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Participants
+                  </h3>
                   <div className="flex flex-wrap gap-2">
-                    {selectedEvent.participants.map((participant, idx) => (
+                    {selectedEvent.participants.map((participant: string, idx: number) => (
                       <Badge key={idx} variant="secondary">
                         {participant}
                       </Badge>
@@ -251,30 +314,11 @@ export default function ChroniclesPage() {
                 </div>
               )}
 
-              {selectedEvent.locations && selectedEvent.locations.length > 0 && (
-                <div>
-                  <h3 className="font-semibold mb-2">Locations</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedEvent.locations.map((location, idx) => (
-                      <Badge key={idx} variant="outline">
-                        <MapPinIcon className="h-3 w-3 mr-1" />
-                        {location}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {selectedEvent.aiGenerated && (
+              {selectedEvent.aiAssistance && (
                 <div className="pt-4 border-t">
                   <Badge variant="outline">
-                    This event was generated by AI
+                    AI Generated Event
                   </Badge>
-                  {selectedEvent.aiPrompt && (
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Prompt: {selectedEvent.aiPrompt}
-                    </p>
-                  )}
                 </div>
               )}
             </div>
