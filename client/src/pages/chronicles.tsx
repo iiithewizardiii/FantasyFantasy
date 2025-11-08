@@ -245,7 +245,7 @@ export default function ChroniclesPage() {
 
                         {/* Event Image */}
                         {event.imageUrl && (
-                          <div className="mb-4 rounded-lg overflow-hidden">
+                          <div className="mb-4 rounded-lg overflow-hidden max-w-sm">
                             <img
                               src={event.imageUrl}
                               alt={event.imageAltText || event.title}
