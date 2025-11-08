@@ -45,7 +45,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { PlusCircle, Trash2, Pencil, Sparkles, Calendar } from "lucide-react";
+import { PlusCircle, Trash2, Pencil, Sparkles, Calendar, Check, Image as ImageIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { insertEventCategorySchema, insertEventSchema, type InsertEventCategory, type InsertEvent, type EventCategory, type Event } from "@shared/schema";
 
@@ -58,8 +58,8 @@ export default function WorldEventsPage() {
   const [editingEvent, setEditingEvent] = useState<Event | null>(null);
   const [aiPrompt, setAiPrompt] = useState("");
   const [generatingAI, setGeneratingAI] = useState(false);
-  const [imageSelectMode, setImageSelectMode] = useState<'upload' | 'select'>('upload');
   const [imagePreview, setImagePreview] = useState('');
+  const [imageSelectDialogOpen, setImageSelectDialogOpen] = useState(false);
 
   const { data: categories = [], isLoading: categoriesLoading } = useQuery<EventCategory[]>({
     queryKey: ["/api/event-categories"],
@@ -252,6 +252,12 @@ export default function WorldEventsPage() {
       };
       reader.readAsDataURL(file);
     }
+  };
+
+  const handleSelectImage = (imageData: string) => {
+    setImagePreview(imageData);
+    eventForm.setValue('imageUrl', imageData);
+    setImageSelectDialogOpen(false);
   };
 
   const openEventDialog = (event?: Event) => {
@@ -620,70 +626,33 @@ export default function WorldEventsPage() {
               />
               <div className="space-y-4">
                 <FormLabel>Event Image (Optional)</FormLabel>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant={imageSelectMode === 'upload' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setImageSelectMode('upload')}
-                    data-testid="button-image-upload-mode"
-                  >
-                    Upload New
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={imageSelectMode === 'select' ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setImageSelectMode('select')}
-                    data-testid="button-image-select-mode"
-                  >
-                    Select Existing
-                  </Button>
+                <div className="flex flex-col gap-3">
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setImageSelectDialogOpen(true)}
+                      data-testid="button-open-image-selector"
+                    >
+                      <ImageIcon className="mr-2 h-4 w-4" />
+                      Choose from Library
+                    </Button>
+                    <FormItem className="flex-1">
+                      <FormControl>
+                        <Input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                          data-testid="input-event-image-upload"
+                        />
+                      </FormControl>
+                    </FormItem>
+                  </div>
+                  {imagePreview && (
+                    <img src={imagePreview} alt="Preview" className="mt-2 w-full max-h-48 object-contain rounded border" />
+                  )}
                 </div>
-                {imageSelectMode === 'upload' ? (
-                  <FormItem>
-                    <FormControl>
-                      <Input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleImageUpload}
-                        data-testid="input-event-image-upload"
-                      />
-                    </FormControl>
-                  </FormItem>
-                ) : (
-                  <FormField
-                    control={eventForm.control}
-                    name="imageUrl"
-                    render={({ field }) => (
-                      <FormItem>
-                        <Select
-                          onValueChange={(value) => {
-                            field.onChange(value);
-                            setImagePreview(value);
-                          }}
-                          value={field.value || ""}
-                        >
-                          <FormControl>
-                            <SelectTrigger data-testid="select-event-image">
-                              <SelectValue placeholder="Select an image" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {images.map((image: any) => (
-                              <SelectItem key={image.id} value={image.imageData}>
-                                {image.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )}
-                  />
-                )}
-                {imagePreview && (
-                  <img src={imagePreview} alt="Preview" className="mt-2 w-full max-h-48 object-contain rounded border" />
-                )}
               </div>
               <FormField
                 control={eventForm.control}
@@ -759,6 +728,54 @@ export default function WorldEventsPage() {
               </Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={imageSelectDialogOpen} onOpenChange={setImageSelectDialogOpen}>
+        <DialogContent className="sm:max-w-[700px]" data-testid="dialog-image-selector">
+          <DialogHeader>
+            <DialogTitle>Select Event Image</DialogTitle>
+            <DialogDescription>
+              Choose an image from the library for this event
+            </DialogDescription>
+          </DialogHeader>
+          {images.length === 0 ? (
+            <div className="text-center py-10">
+              <p className="text-muted-foreground">
+                No images found. Upload images via the Image Manager.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-3 max-h-[400px] overflow-y-auto">
+              {images.map((image: any) => (
+                <Card
+                  key={image.id}
+                  className="cursor-pointer overflow-hidden hover:ring-2 hover:ring-primary transition-all relative"
+                  onClick={() => handleSelectImage(image.imageData)}
+                  data-testid={`card-select-image-${image.id}`}
+                >
+                  {imagePreview === image.imageData && (
+                    <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1 z-10">
+                      <Check className="h-4 w-4" />
+                    </div>
+                  )}
+                  <div className="aspect-square relative bg-muted">
+                    <img
+                      src={image.imageData}
+                      alt={image.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="p-2">
+                    <h4 className="text-sm font-medium truncate">{image.name}</h4>
+                    <Badge variant="secondary" className="text-xs mt-1">
+                      {image.category}
+                    </Badge>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
