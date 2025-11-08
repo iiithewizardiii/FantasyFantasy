@@ -102,15 +102,7 @@ export default function WorldMapPage() {
 
   const createMapImageMutation = useMutation({
     mutationFn: async (data: InsertImage) => {
-      console.log('Mutation starting with data:', { ...data, imageData: data.imageData?.substring(0, 50) + '...' });
-      try {
-        const result = await apiRequest("/api/images", "POST", data);
-        console.log('Mutation success:', result);
-        return result;
-      } catch (error) {
-        console.error('Mutation error:', error);
-        throw error;
-      }
+      return await apiRequest("POST", "/api/images", data);
     },
     onSuccess: (newMap) => {
       queryClient.invalidateQueries({ queryKey: ["/api/images", { category: "map" }] });
@@ -121,19 +113,14 @@ export default function WorldMapPage() {
       setImagePreview('');
       toast({ title: "Map uploaded successfully" });
     },
-    onError: (error: any) => {
-      console.error('Mutation onError:', error);
-      toast({ 
-        title: "Failed to upload map", 
-        description: error?.message || "Unknown error occurred",
-        variant: "destructive" 
-      });
+    onError: () => {
+      toast({ title: "Failed to upload map", variant: "destructive" });
     },
   });
 
   const deleteMapImageMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/images/${id}`, "DELETE");
+      return await apiRequest("DELETE", `/api/images/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/images", { category: "map" }] });
@@ -148,7 +135,7 @@ export default function WorldMapPage() {
 
   const createPinMutation = useMutation({
     mutationFn: async (data: InsertMapPin) => {
-      return await apiRequest("/api/map-pins", "POST", data);
+      return await apiRequest("POST", "/api/map-pins", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/map-pins"] });
@@ -163,7 +150,7 @@ export default function WorldMapPage() {
 
   const updatePinMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Partial<InsertMapPin> }) => {
-      return await apiRequest(`/api/map-pins/${id}`, "PATCH", data);
+      return await apiRequest("PATCH", `/api/map-pins/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/map-pins"] });
@@ -179,7 +166,7 @@ export default function WorldMapPage() {
 
   const deletePinMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/map-pins/${id}`, "DELETE");
+      return await apiRequest("DELETE", `/api/map-pins/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/map-pins"] });
@@ -192,7 +179,7 @@ export default function WorldMapPage() {
 
   const createLocationMutation = useMutation({
     mutationFn: async (data: InsertLocation) => {
-      return await apiRequest("/api/locations", "POST", data);
+      return await apiRequest("POST", "/api/locations", data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/locations"] });
@@ -509,20 +496,9 @@ export default function WorldMapPage() {
           </DialogHeader>
           <Form {...mapImageForm}>
             <form
-              onSubmit={mapImageForm.handleSubmit(
-                (data) => {
-                  console.log('Form data:', data);
-                  createMapImageMutation.mutate(data);
-                },
-                (errors) => {
-                  console.error('Form validation errors:', errors);
-                  toast({
-                    title: "Validation Error",
-                    description: "Please fill in all required fields and upload an image",
-                    variant: "destructive",
-                  });
-                }
-              )}
+              onSubmit={mapImageForm.handleSubmit((data) => {
+                createMapImageMutation.mutate(data);
+              })}
               className="space-y-4"
             >
               <FormField
