@@ -102,7 +102,15 @@ export default function WorldMapPage() {
 
   const createMapImageMutation = useMutation({
     mutationFn: async (data: InsertImage) => {
-      return await apiRequest("/api/images", "POST", data);
+      console.log('Mutation starting with data:', { ...data, imageData: data.imageData?.substring(0, 50) + '...' });
+      try {
+        const result = await apiRequest("/api/images", "POST", data);
+        console.log('Mutation success:', result);
+        return result;
+      } catch (error) {
+        console.error('Mutation error:', error);
+        throw error;
+      }
     },
     onSuccess: (newMap) => {
       queryClient.invalidateQueries({ queryKey: ["/api/images", { category: "map" }] });
@@ -113,8 +121,13 @@ export default function WorldMapPage() {
       setImagePreview('');
       toast({ title: "Map uploaded successfully" });
     },
-    onError: () => {
-      toast({ title: "Failed to upload map", variant: "destructive" });
+    onError: (error: any) => {
+      console.error('Mutation onError:', error);
+      toast({ 
+        title: "Failed to upload map", 
+        description: error?.message || "Unknown error occurred",
+        variant: "destructive" 
+      });
     },
   });
 
