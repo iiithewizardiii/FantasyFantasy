@@ -329,8 +329,9 @@ export default function WorldEventsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
-                    <TableHead>Title</TableHead>
                     <TableHead>Category</TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Image</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
@@ -346,12 +347,26 @@ export default function WorldEventsPage() {
                             {event.year}/{event.month}/{event.day}
                           </div>
                         </TableCell>
-                        <TableCell className="font-medium">{event.title}</TableCell>
                         <TableCell>
                           {category && (
                             <Badge style={{ backgroundColor: category.color }}>
                               {category.name}
                             </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="font-medium">{event.title}</TableCell>
+                        <TableCell>
+                          {event.imageUrl ? (
+                            <img
+                              src={event.imageUrl}
+                              alt={event.imageAltText || event.title}
+                              className="h-10 w-10 rounded object-cover"
+                              data-testid={`img-event-thumbnail-${event.id}`}
+                            />
+                          ) : (
+                            <div className="h-10 w-10 rounded bg-muted flex items-center justify-center">
+                              <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                            </div>
                           )}
                         </TableCell>
                         <TableCell>
