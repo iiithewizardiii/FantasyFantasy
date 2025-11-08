@@ -287,59 +287,6 @@ export default function WorldEventsPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardHeader>
-            <div className="flex justify-between items-center">
-              <CardTitle>Event Categories</CardTitle>
-              <Button size="sm" onClick={() => openCategoryDialog()} data-testid="button-add-category">
-                <PlusCircle className="h-4 w-4" />
-              </Button>
-            </div>
-            <CardDescription>Organize events by category</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {categoriesLoading ? (
-              <p>Loading categories...</p>
-            ) : (
-              <div className="space-y-2">
-                {categories.map((category: EventCategory) => (
-                  <div
-                    key={category.id}
-                    className="flex items-center justify-between p-2 border rounded"
-                    data-testid={`category-${category.id}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <div
-                        className="w-4 h-4 rounded"
-                        style={{ backgroundColor: category.color }}
-                      />
-                      <span className="font-medium">{category.name}</span>
-                    </div>
-                    <div className="flex gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => openCategoryDialog(category)}
-                        data-testid={`button-edit-category-${category.id}`}
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => deleteCategoryMutation.mutate(category.id)}
-                        data-testid={`button-delete-category-${category.id}`}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
         <Card className="md:col-span-2">
           <CardHeader>
             <div className="flex justify-between items-center">
@@ -417,6 +364,59 @@ export default function WorldEventsPage() {
                   })}
                 </TableBody>
               </Table>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex justify-between items-center">
+              <CardTitle>Event Categories</CardTitle>
+              <Button size="sm" onClick={() => openCategoryDialog()} data-testid="button-add-category">
+                <PlusCircle className="h-4 w-4" />
+              </Button>
+            </div>
+            <CardDescription>Organize events by category</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {categoriesLoading ? (
+              <p>Loading categories...</p>
+            ) : (
+              <div className="space-y-2">
+                {categories.map((category: EventCategory) => (
+                  <div
+                    key={category.id}
+                    className="flex items-center justify-between p-2 border rounded"
+                    data-testid={`category-${category.id}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <div
+                        className="w-4 h-4 rounded"
+                        style={{ backgroundColor: category.color }}
+                      />
+                      <span className="font-medium">{category.name}</span>
+                    </div>
+                    <div className="flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openCategoryDialog(category)}
+                        data-testid={`button-edit-category-${category.id}`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => deleteCategoryMutation.mutate(category.id)}
+                        data-testid={`button-delete-category-${category.id}`}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>
