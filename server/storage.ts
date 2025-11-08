@@ -29,7 +29,6 @@ import {
   gearEffects, type GearEffect, type InsertGearEffect, type UpdateGearEffect,
   eventCategories, type EventCategory, type InsertEventCategory,
   events, type Event, type InsertEvent,
-  mapImage, type MapImage, type InsertMapImage,
   mapPins, type MapPin, type InsertMapPin,
   locations, type Location, type InsertLocation,
   auditLogs, type AuditLog, type InsertAuditLog
@@ -251,13 +250,6 @@ export interface IStorage {
   createEvent(data: any): Promise<any>;
   updateEvent(id: number, data: any): Promise<any | undefined>;
   deleteEvent(id: number): Promise<boolean>;
-  
-  // LoreEngine - Map Images methods
-  getMapImages(): Promise<any[]>;
-  getMapImage(id: number): Promise<any | undefined>;
-  createMapImage(data: any): Promise<any>;
-  updateMapImage(id: number, data: any): Promise<any | undefined>;
-  deleteMapImage(id: number): Promise<boolean>;
   
   // LoreEngine - Map Pins methods
   getMapPins(): Promise<any[]>;
@@ -2012,35 +2004,6 @@ export class DatabaseStorage implements IStorage {
   
   async deleteEvent(id: number): Promise<boolean> {
     const result = await db.delete(events).where(eq(events.id, id));
-    return result.rowCount !== null && result.rowCount > 0;
-  }
-  
-  // LoreEngine - Map Images methods
-  async getMapImages(): Promise<MapImage[]> {
-    return await db.select().from(mapImage).orderBy(desc(mapImage.setAt));
-  }
-  
-  async getMapImage(id: number): Promise<MapImage | undefined> {
-    const [image] = await db.select().from(mapImage).where(eq(mapImage.id, id));
-    return image;
-  }
-  
-  async createMapImage(data: InsertMapImage): Promise<MapImage> {
-    const [image] = await db.insert(mapImage).values(data).returning();
-    return image;
-  }
-  
-  async updateMapImage(id: number, data: Partial<InsertMapImage>): Promise<MapImage | undefined> {
-    const [updated] = await db
-      .update(mapImage)
-      .set(data)
-      .where(eq(mapImage.id, id))
-      .returning();
-    return updated;
-  }
-  
-  async deleteMapImage(id: number): Promise<boolean> {
-    const result = await db.delete(mapImage).where(eq(mapImage.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }
   

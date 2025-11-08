@@ -39,7 +39,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { PlusCircle, Trash2, Pencil, MapPin as MapPinIcon, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { insertMapImageSchema, insertMapPinSchema, insertLocationSchema, type InsertMapImage, type InsertMapPin, type InsertLocation, type MapImage, type MapPin, type Location } from "@shared/schema";
+import { insertImageSchema, insertMapPinSchema, insertLocationSchema, type InsertImage, type InsertMapPin, type InsertLocation, type Image, type MapPin, type Location } from "@shared/schema";
 
 export default function WorldMapPage() {
   const { toast } = useToast();
@@ -53,7 +53,7 @@ export default function WorldMapPage() {
   const [imagePreview, setImagePreview] = useState<string>('');
 
   const { data: mapImages = [], isLoading: mapsLoading } = useQuery({
-    queryKey: ["/api/map-images"],
+    queryKey: ["/api/images", { category: "map" }],
   });
 
   const { data: pins = [], isLoading: pinsLoading } = useQuery({
@@ -64,15 +64,15 @@ export default function WorldMapPage() {
     queryKey: ["/api/locations"],
   });
 
-  const currentMap = selectedMapId ? mapImages.find((m: MapImage) => m.id === selectedMapId) : mapImages[0];
+  const currentMap = selectedMapId ? mapImages.find((m: Image) => m.id === selectedMapId) : mapImages[0];
 
-  const mapImageForm = useForm<InsertMapImage>({
-    resolver: zodResolver(insertMapImageSchema),
+  const mapImageForm = useForm<InsertImage>({
+    resolver: zodResolver(insertImageSchema),
     defaultValues: {
       name: "",
+      description: "",
       imageData: "",
-      width: 1000,
-      height: 1000,
+      category: "map",
     },
   });
 
@@ -101,11 +101,12 @@ export default function WorldMapPage() {
   });
 
   const createMapImageMutation = useMutation({
-    mutationFn: async (data: InsertMapImage) => {
-      return await apiRequest("/api/map-images", "POST", data);
+    mutationFn: async (data: InsertImage) => {
+      return await apiRequest("/api/images", "POST", data);
     },
     onSuccess: (newMap) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/map-images"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images", { category: "map" }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
       setMapImageDialogOpen(false);
       setSelectedMapId(newMap.id);
       mapImageForm.reset();
@@ -119,10 +120,11 @@ export default function WorldMapPage() {
 
   const deleteMapImageMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/map-images/${id}`, "DELETE");
+      return await apiRequest(`/api/images/${id}`, "DELETE");
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/map-images"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images", { category: "map" }] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
       setSelectedMapId(null);
       toast({ title: "Map deleted successfully" });
     },
@@ -246,13 +248,6 @@ export default function WorldMapPage() {
       const dataUrl = e.target?.result as string;
       setImagePreview(dataUrl);
       mapImageForm.setValue('imageData', dataUrl);
-      
-      const img = new Image();
-      img.onload = () => {
-        mapImageForm.setValue('width', img.width);
-        mapImageForm.setValue('height', img.height);
-      };
-      img.src = dataUrl;
     };
     reader.readAsDataURL(file);
   };
@@ -514,6 +509,19 @@ export default function WorldMapPage() {
                     <FormLabel>Map Name</FormLabel>
                     <FormControl>
                       <Input {...field} placeholder="e.g., World of Eldoria" data-testid="input-map-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={mapImageForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description (Optional)</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={field.value || ""} placeholder="e.g., Main world map" data-testid="input-map-description" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

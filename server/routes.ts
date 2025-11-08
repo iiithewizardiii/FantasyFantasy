@@ -1229,9 +1229,13 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Image routes
   
   // Get all images (all authenticated users can view)
-  app.get("/api/images", requireAuth, async (_req: Request, res: Response) => {
+  // Supports optional category query parameter: /api/images?category=map
+  app.get("/api/images", requireAuth, async (req: Request, res: Response) => {
     try {
-      const images = await storage.getImages();
+      const category = req.query.category as string | undefined;
+      const images = category 
+        ? await storage.getImagesByCategory(category)
+        : await storage.getImages();
       res.json(images);
     } catch (error) {
       console.error("Error fetching images:", error);

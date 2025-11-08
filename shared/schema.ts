@@ -1474,19 +1474,10 @@ export const auditLogs = pgTable("audit_logs", {
   timestamp: timestamp("timestamp").defaultNow().notNull(),
 });
 
-// Map Image table - Stores the current world map
-export const mapImage = pgTable("map_image", {
-  id: serial("id").primaryKey(),
-  imageId: varchar("image_id", { length: 255 }).notNull(),
-  imageUrl: text("image_url").notNull(),
-  imageName: varchar("image_name", { length: 255 }).notNull(),
-  setBy: integer("set_by").references(() => authUsers.id).notNull(),
-  setAt: timestamp("set_at").defaultNow().notNull(),
-});
-
 // Map Pins table - Points of interest on the map
 export const mapPins = pgTable("map_pins", {
   id: serial("id").primaryKey(),
+  mapImageId: integer("map_image_id").references(() => images.id),
   name: varchar("name", { length: 255 }).notNull(),
   description: text("description"),
   x: integer("x").notNull(),
@@ -1532,14 +1523,11 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
   }),
 }));
 
-export const mapImageRelations = relations(mapImage, ({ one }) => ({
-  setBy: one(authUsers, {
-    fields: [mapImage.setBy],
-    references: [authUsers.id],
-  }),
-}));
-
 export const mapPinsRelations = relations(mapPins, ({ one }) => ({
+  mapImage: one(images, {
+    fields: [mapPins.mapImageId],
+    references: [images.id],
+  }),
   createdBy: one(authUsers, {
     fields: [mapPins.createdBy],
     references: [authUsers.id],
@@ -1573,12 +1561,6 @@ export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
   timestamp: true,
 });
 
-export const insertMapImageSchema = createInsertSchema(mapImage).omit({
-  id: true,
-  setAt: true,
-  setBy: true, // Set from authenticated user
-});
-
 export const insertMapPinSchema = createInsertSchema(mapPins).omit({
   id: true,
   createdAt: true,
@@ -1601,9 +1583,6 @@ export type InsertEvent = z.infer<typeof insertEventSchema>;
 
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
-
-export type MapImage = typeof mapImage.$inferSelect;
-export type InsertMapImage = z.infer<typeof insertMapImageSchema>;
 
 export type MapPin = typeof mapPins.$inferSelect;
 export type InsertMapPin = z.infer<typeof insertMapPinSchema>;

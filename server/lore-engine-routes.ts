@@ -6,7 +6,6 @@ import { openai, AI_MODEL } from "./openai";
 import {
   insertEventCategorySchema,
   insertEventSchema,
-  insertMapImageSchema,
   insertMapPinSchema,
   insertLocationSchema,
 } from "@shared/schema";
@@ -306,94 +305,6 @@ Ensure all fields are present and properly typed.`;
     } catch (error) {
       console.error("Error generating event:", error);
       res.status(500).json({ message: "Failed to generate event with AI" });
-    }
-  });
-
-  app.get("/api/map-images", requireRole("admin"), async (_req: Request, res: Response) => {
-    try {
-      const mapImages = await storage.getMapImages();
-      res.json(mapImages);
-    } catch (error) {
-      console.error("Error fetching map images:", error);
-      res.status(500).json({ message: "Failed to fetch map images" });
-    }
-  });
-
-  app.get("/api/map-images/:id", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) {
-        return res.status(400).json({ message: "Invalid map image ID" });
-      }
-
-      const mapImage = await storage.getMapImage(id);
-      if (!mapImage) {
-        return res.status(404).json({ message: "Map image not found" });
-      }
-
-      res.json(mapImage);
-    } catch (error) {
-      console.error("Error fetching map image:", error);
-      res.status(500).json({ message: "Failed to fetch map image" });
-    }
-  });
-
-  app.post("/api/map-images", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const validatedData = insertMapImageSchema.parse(req.body);
-      const mapImage = await storage.createMapImage(validatedData);
-      res.status(201).json(mapImage);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        const validationError = fromZodError(error);
-        return res.status(400).json({ message: validationError.message });
-      }
-      console.error("Error creating map image:", error);
-      res.status(500).json({ message: "Failed to create map image" });
-    }
-  });
-
-  app.patch("/api/map-images/:id", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) {
-        return res.status(400).json({ message: "Invalid map image ID" });
-      }
-
-      const updates = req.body;
-      const mapImage = await storage.updateMapImage(id, updates);
-
-      if (!mapImage) {
-        return res.status(404).json({ message: "Map image not found" });
-      }
-
-      res.json(mapImage);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        const validationError = fromZodError(error);
-        return res.status(400).json({ message: validationError.message });
-      }
-      console.error("Error updating map image:", error);
-      res.status(500).json({ message: "Failed to update map image" });
-    }
-  });
-
-  app.delete("/api/map-images/:id", requireRole("admin"), async (req: Request, res: Response) => {
-    try {
-      const id = parseInt(req.params.id);
-      if (isNaN(id)) {
-        return res.status(400).json({ message: "Invalid map image ID" });
-      }
-
-      const deleted = await storage.deleteMapImage(id);
-      if (!deleted) {
-        return res.status(404).json({ message: "Map image not found" });
-      }
-
-      res.json({ message: "Map image deleted successfully" });
-    } catch (error) {
-      console.error("Error deleting map image:", error);
-      res.status(500).json({ message: "Failed to delete map image" });
     }
   });
 
