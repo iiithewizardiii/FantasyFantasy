@@ -496,9 +496,20 @@ export default function WorldMapPage() {
           </DialogHeader>
           <Form {...mapImageForm}>
             <form
-              onSubmit={mapImageForm.handleSubmit((data) => {
-                createMapImageMutation.mutate(data);
-              })}
+              onSubmit={mapImageForm.handleSubmit(
+                (data) => {
+                  console.log('Form data:', data);
+                  createMapImageMutation.mutate(data);
+                },
+                (errors) => {
+                  console.error('Form validation errors:', errors);
+                  toast({
+                    title: "Validation Error",
+                    description: "Please fill in all required fields and upload an image",
+                    variant: "destructive",
+                  });
+                }
+              )}
               className="space-y-4"
             >
               <FormField
