@@ -746,24 +746,24 @@ export default function WorldEventsPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-3 max-h-[400px] overflow-y-auto p-1">
+            <div className="grid grid-cols-3 gap-3 max-h-[500px] overflow-y-auto p-1">
               {images.map((image: any) => (
                 <div
                   key={image.id}
-                  className="cursor-pointer rounded-lg border bg-card overflow-hidden hover:ring-2 hover:ring-primary transition-all relative"
+                  className="cursor-pointer rounded-lg border bg-card hover:ring-2 hover:ring-primary transition-all flex flex-col"
                   onClick={() => handleSelectImage(image.imageData)}
                   data-testid={`card-select-image-${image.id}`}
                 >
-                  {imagePreview === image.imageData && (
-                    <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1 z-10">
-                      <Check className="h-4 w-4" />
-                    </div>
-                  )}
-                  <div className="w-full pt-[100%] relative bg-muted">
+                  <div className="relative aspect-square bg-muted overflow-hidden rounded-t-lg">
+                    {imagePreview === image.imageData && (
+                      <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1 z-10">
+                        <Check className="h-4 w-4" />
+                      </div>
+                    )}
                     <img
                       src={image.imageData}
                       alt={image.name}
-                      className="absolute inset-0 w-full h-full object-cover"
+                      className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="p-2">
