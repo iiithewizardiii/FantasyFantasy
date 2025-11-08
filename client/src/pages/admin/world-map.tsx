@@ -40,6 +40,7 @@ import { Badge } from "@/components/ui/badge";
 import { PlusCircle, Trash2, Pencil, MapPin as MapPinIcon, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { insertImageSchema, insertMapPinSchema, insertLocationSchema, type InsertImage, type InsertMapPin, type InsertLocation, type Image, type MapPin, type Location } from "@shared/schema";
+import { ImageSelector } from "@/components/ImageSelector";
 
 export default function WorldMapPage() {
   const { toast } = useToast();
@@ -97,6 +98,7 @@ export default function WorldMapPage() {
       coordinates: null,
       population: null,
       ruler: null,
+      imageUrl: null,
     },
   });
 
@@ -297,6 +299,7 @@ export default function WorldMapPage() {
         coordinates: null,
         population: null,
         ruler: null,
+        imageUrl: null,
       });
     }
     setLocationDialogOpen(true);
@@ -688,6 +691,25 @@ export default function WorldMapPage() {
                     <FormLabel>Description</FormLabel>
                     <FormControl>
                       <Textarea {...field} placeholder="Location description" rows={3} data-testid="input-location-description" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={locationForm.control}
+                name="imageUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Thumbnail Image (Optional)</FormLabel>
+                    <FormControl>
+                      <ImageSelector
+                        value={field.value || ""}
+                        onChange={field.onChange}
+                        category="Location"
+                        label="Location Thumbnail"
+                        allowUpload={true}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
