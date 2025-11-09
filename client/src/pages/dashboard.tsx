@@ -1,5 +1,5 @@
 import { useAuth } from "@/lib/auth";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +15,15 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { WorldMapViewer } from "@/components/WorldMapViewer";
 import { 
   Castle, 
@@ -24,12 +33,18 @@ import {
   Package, 
   Hammer,
   User,
-  Shield
+  Shield,
+  Check
 } from "lucide-react";
 import { type Image, type Location, type Character } from "@shared/schema";
+import { useState } from "react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const [isPortraitDialogOpen, setIsPortraitDialogOpen] = useState(false);
 
   // Fetch characters
   const { data: characters = [] } = useQuery<Character[]>({
@@ -49,6 +64,43 @@ export default function DashboardPage() {
     queryKey: ["/api/locations"],
   });
 
+  // Fetch Character category images for portrait selection
+  const { data: characterImages = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
+    enabled: isPortraitDialogOpen,
+    select: (data) => data.filter((img) => img.category === "Character"),
+  });
+
+  // Mutation to update character portrait
+  const updatePortraitMutation = useMutation({
+    mutationFn: async ({ characterId, portrait }: { characterId: number; portrait: string }) => {
+      const response = await apiRequest("PATCH", `/api/characters/${characterId}`, { portrait });
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/characters"] });
+      toast({
+        title: "Portrait updated",
+        description: "Your character portrait has been changed successfully.",
+      });
+      setIsPortraitDialogOpen(false);
+    },
+    onError: (error) => {
+      console.error("Failed to update portrait:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update portrait. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handlePortraitSelect = (imageData: string) => {
+    if (primaryCharacter?.id) {
+      updatePortraitMutation.mutate({ characterId: primaryCharacter.id, portrait: imageData });
+    }
+  };
+
   const currentMap = mapImages[0];
   const defaultPortrait = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
 
@@ -65,19 +117,68 @@ export default function DashboardPage() {
 
           {/* Portrait */}
           <div className="flex flex-col items-center" data-testid="stat-portrait">
-            <div className="w-16 h-16 rounded-lg border-2 border-primary overflow-hidden">
-              {primaryCharacter?.portrait ? (
-                <img 
-                  src={primaryCharacter.portrait} 
-                  alt={primaryCharacter.name}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full bg-primary/10 flex items-center justify-center">
-                  <User className="h-8 w-8 text-primary" />
-                </div>
-              )}
-            </div>
+            <Dialog open={isPortraitDialogOpen} onOpenChange={setIsPortraitDialogOpen}>
+              <DialogTrigger asChild>
+                <button
+                  className="w-16 h-16 rounded-lg border-2 border-primary overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all"
+                  disabled={!primaryCharacter}
+                  data-testid="button-change-portrait"
+                >
+                  {primaryCharacter?.portrait ? (
+                    <img 
+                      src={primaryCharacter.portrait} 
+                      alt={primaryCharacter.name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-primary/10 flex items-center justify-center">
+                      <User className="h-8 w-8 text-primary" />
+                    </div>
+                  )}
+                </button>
+              </DialogTrigger>
+              <DialogContent className="max-w-3xl max-h-[80vh]">
+                <DialogHeader>
+                  <DialogTitle>Change Portrait</DialogTitle>
+                  <DialogDescription>
+                    Select a new portrait for {primaryCharacter?.name || "your character"} from the Character images.
+                  </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="h-[500px] pr-4">
+                  {characterImages.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No character images available. Ask an admin to upload some!
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 md:grid-cols-4 gap-4">
+                      {characterImages.map((image) => (
+                        <button
+                          key={image.id}
+                          onClick={() => handlePortraitSelect(image.imageData)}
+                          className="relative aspect-square rounded-lg border-2 border-border overflow-hidden hover:border-primary transition-all group"
+                          disabled={updatePortraitMutation.isPending}
+                          data-testid={`image-select-${image.id}`}
+                        >
+                          <img
+                            src={image.imageData}
+                            alt={image.name}
+                            className="w-full h-full object-cover"
+                          />
+                          {primaryCharacter?.portrait === image.imageData && (
+                            <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                              <Check className="h-8 w-8 text-primary" data-testid="icon-current-portrait" />
+                            </div>
+                          )}
+                          <div className="absolute inset-x-0 bottom-0 bg-black/70 p-2 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                            {image.name}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </ScrollArea>
+              </DialogContent>
+            </Dialog>
             <p className="text-xs text-muted-foreground mt-1">
               {primaryCharacter?.name || "No Character"}
             </p>
