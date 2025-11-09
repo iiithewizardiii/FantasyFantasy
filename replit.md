@@ -24,7 +24,7 @@ Preferred communication style: Simple, everyday language.
     - **World Events**: Create and manage historical events with date/time, custom categories, location, images, effects tracking (characters, realms, races, factions), participants, and publish status. Features AI event generation.
     - **Event Categories**: Customizable color-coded categories for events.
     - **World Map**: Interactive map system for uploading maps, placing x/y pinned locations, and linking to location data.
-    - **Locations**: Management of world locations with detailed information.
+    - **Locations**: Management of world locations with detailed information and optional thumbnail images (using ImageSelector component for upload/selection).
     - **Chronicles Page**: Public-facing timeline view with filters and search for exploring world history.
     - **Audit Logs**: Automatic tracking of all create/update/delete operations with user attribution.
 - **Database Schema**: PostgreSQL with Drizzle ORM. Tables for characters, abilities, traits, NPCs, loot, images, authentication, player progression, tavern game history, stronghold state, RPG battle state (including debug logs), and LoreEngine entities (eventCategories, events, mapPins, locations, auditLogs).
