@@ -54,22 +54,22 @@ export default function DashboardPage() {
   // Get primary character (first one for now)
   const primaryCharacter = characters.find((c) => c.createdBy === user?.id) || characters[0];
 
-  // Fetch map data
-  const { data: mapImages = [], isLoading: mapsLoading } = useQuery<Image[]>({
-    queryKey: ["/api/images", { category: "map" }],
+  // Fetch all images once and cache them
+  const { data: cachedImages = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
   });
+
+  // Filter map images from cache
+  const mapImages = cachedImages.filter((img) => img.category === "map");
+  const mapsLoading = false;
 
   // Fetch locations
   const { data: locations = [], isLoading: locationsLoading } = useQuery<Location[]>({
     queryKey: ["/api/locations"],
   });
 
-  // Fetch Character category images for portrait selection
-  const { data: characterImages = [] } = useQuery<Image[]>({
-    queryKey: ["/api/images"],
-    enabled: isPortraitDialogOpen,
-    select: (data) => data.filter((img) => img.category === "Character"),
-  });
+  // Filter Character images from cache
+  const characterImages = cachedImages.filter((img) => img.category === "Character");
 
   // Mutation to update character portrait
   const updatePortraitMutation = useMutation({
@@ -77,8 +77,9 @@ export default function DashboardPage() {
       const response = await apiRequest("PATCH", `/api/characters/${characterId}`, { portrait });
       return await response.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/characters"] });
+    onSuccess: async () => {
+      // Wait for refetch to complete before closing dialog
+      await queryClient.refetchQueries({ queryKey: ["/api/characters"] });
       toast({
         title: "Portrait updated",
         description: "Your character portrait has been changed successfully.",
@@ -151,29 +152,36 @@ export default function DashboardPage() {
                     </div>
                   ) : (
                     <div className="grid grid-cols-3 md:grid-cols-4 gap-4">
-                      {characterImages.map((image) => (
-                        <button
-                          key={image.id}
-                          onClick={() => handlePortraitSelect(image.imageData)}
-                          className="relative aspect-square rounded-lg border-2 border-border overflow-hidden hover:border-primary transition-all group"
-                          disabled={updatePortraitMutation.isPending}
-                          data-testid={`image-select-${image.id}`}
-                        >
-                          <img
-                            src={image.imageData}
-                            alt={image.name}
-                            className="w-full h-full object-cover"
-                          />
-                          {primaryCharacter?.portrait === image.imageData && (
-                            <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                              <Check className="h-8 w-8 text-primary" data-testid="icon-current-portrait" />
+                      {characterImages.map((image) => {
+                        const isSelected = primaryCharacter?.portrait === image.imageData;
+                        // Debug logging
+                        if (isSelected) {
+                          console.log("Selected image:", image.name, "ID:", image.id);
+                        }
+                        return (
+                          <button
+                            key={image.id}
+                            onClick={() => handlePortraitSelect(image.imageData)}
+                            className="relative aspect-square rounded-lg border-2 border-border overflow-hidden hover:border-primary transition-all group"
+                            disabled={updatePortraitMutation.isPending}
+                            data-testid={`image-select-${image.id}`}
+                          >
+                            <img
+                              src={image.imageData}
+                              alt={image.name}
+                              className="w-full h-full object-cover"
+                            />
+                            {isSelected && (
+                              <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                                <Check className="h-8 w-8 text-primary" data-testid="icon-current-portrait" />
+                              </div>
+                            )}
+                            <div className="absolute inset-x-0 bottom-0 bg-black/70 p-2 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                              {image.name}
                             </div>
-                          )}
-                          <div className="absolute inset-x-0 bottom-0 bg-black/70 p-2 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                            {image.name}
-                          </div>
-                        </button>
-                      ))}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </ScrollArea>
