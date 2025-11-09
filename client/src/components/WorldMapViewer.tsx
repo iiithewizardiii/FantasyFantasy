@@ -34,7 +34,7 @@ export function WorldMapViewer({
       className={`relative border-2 border-dashed rounded-lg overflow-hidden ${className}`}
       style={{
         width: '100%',
-        aspectRatio: `${map.width}/${map.height}`,
+        minHeight: '400px',
       }}
       data-testid="world-map-viewer"
     >

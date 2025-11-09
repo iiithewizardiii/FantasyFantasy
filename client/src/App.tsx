@@ -40,6 +40,7 @@ import AdminPage from "@/pages/admin";
 import LoginPage from "@/pages/login";
 import SignupPage from "@/pages/signup";
 import ChroniclesPage from "@/pages/chronicles";
+import PoolPage from "@/pages/pool";
 
 function ProtectedRoute({ component: Component, requireAdmin = false }: { component: any; requireAdmin?: boolean }) {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
@@ -153,6 +154,9 @@ function Router() {
           </Route>
           <Route path="/stronghold-config">
             {() => <ProtectedRoute component={StrongholdConfigPage} requireAdmin />}
+          </Route>
+          <Route path="/pool">
+            {() => <ProtectedRoute component={PoolPage} />}
           </Route>
           <Route path="/settings" component={SettingsPage} />
           <Route path="/images">

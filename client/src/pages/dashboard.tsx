@@ -1,37 +1,289 @@
 import { useAuth } from "@/lib/auth";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+import { WorldMapViewer } from "@/components/WorldMapViewer";
+import { 
+  Castle, 
+  Swords, 
+  Beer, 
+  Waves, 
+  Package, 
+  Hammer,
+  User,
+  Shield
+} from "lucide-react";
+import { type Image, type Location, type Character } from "@shared/schema";
 
 export default function DashboardPage() {
   const { user } = useAuth();
 
+  // Fetch characters
+  const { data: characters = [] } = useQuery<Character[]>({
+    queryKey: ["/api/characters"],
+  });
+
+  // Get primary character (first one for now)
+  const primaryCharacter = characters.find((c) => c.createdBy === user?.id) || characters[0];
+
+  // Fetch map data
+  const { data: mapImages = [], isLoading: mapsLoading } = useQuery<Image[]>({
+    queryKey: ["/api/images", { category: "map" }],
+  });
+
+  // Fetch locations
+  const { data: locations = [], isLoading: locationsLoading } = useQuery<Location[]>({
+    queryKey: ["/api/locations"],
+  });
+
+  const currentMap = mapImages[0];
+  const defaultPortrait = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
+
   return (
-    <div>
-      <h1 className="text-3xl font-medieval text-secondary mb-2" data-testid="text-dashboard-header">
-        {user?.username}'s Dashboard
-      </h1>
-      
-      {/* Player Stats Sub-header */}
-      <div className="mb-6 flex gap-6 text-lg font-ui text-foreground/90" data-testid="container-player-stats">
-        <div data-testid="text-level">
-          <span className="font-bold">Level:</span> {user?.level || 1}
-        </div>
-        <div data-testid="text-xp">
-          <span className="font-bold">XP:</span> {user?.xp || 0}
-        </div>
-        <div data-testid="text-gold">
-          <span className="font-bold">Gold:</span> {user?.gold || 100}
-        </div>
-        <div data-testid="text-element">
-          <span className="font-bold">Element:</span> {user?.element || 5}
+    <div className="space-y-6">
+      {/* Sticky Stats Bar */}
+      <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b pb-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 items-center">
+          {/* Gold */}
+          <div className="text-center" data-testid="stat-gold">
+            <p className="text-sm text-muted-foreground">Gold</p>
+            <p className="text-2xl font-bold text-yellow-500">{user?.gold || 100}</p>
+          </div>
+
+          {/* Portrait */}
+          <div className="flex flex-col items-center" data-testid="stat-portrait">
+            <div className="w-16 h-16 rounded-lg border-2 border-primary overflow-hidden">
+              {primaryCharacter?.portrait ? (
+                <img 
+                  src={primaryCharacter.portrait} 
+                  alt={primaryCharacter.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-primary/10 flex items-center justify-center">
+                  <User className="h-8 w-8 text-primary" />
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {primaryCharacter?.name || "No Character"}
+            </p>
+          </div>
+
+          {/* Username / Level / XP */}
+          <div className="text-center col-span-2 md:col-span-1" data-testid="stat-player">
+            <p className="text-lg font-bold">{user?.username || "Player"}</p>
+            <p className="text-sm text-muted-foreground">Level {user?.level || 1}</p>
+            <div className="w-full bg-secondary/20 rounded-full h-2 mt-1">
+              <div 
+                className="bg-primary h-2 rounded-full transition-all" 
+                style={{ width: `${Math.min(((user?.xp || 0) % 100), 100)}%` }}
+                data-testid="xp-bar"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">{user?.xp || 0} XP</p>
+          </div>
+
+          {/* Faction */}
+          <div className="flex flex-col items-center" data-testid="stat-faction">
+            <div className="w-16 h-16 rounded-lg border-2 border-muted bg-muted/10 flex items-center justify-center">
+              <Shield className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {primaryCharacter?.faction || "Unaffiliated"}
+            </p>
+          </div>
+
+          {/* Element */}
+          <div className="text-center" data-testid="stat-element">
+            <p className="text-sm text-muted-foreground">Element</p>
+            <p className="text-2xl font-bold text-blue-500">{user?.element || 100}</p>
+          </div>
         </div>
       </div>
-      
-      {/* Dashboard content will be added here later */}
-      <div className="fantasy-border p-[2px] rounded-lg">
-        <div className="bg-background rounded-lg p-6 text-center">
-          <p className="text-foreground/60 font-ui">
-            Your personal dashboard content will appear here soon.
-          </p>
-        </div>
+
+      {/* Main Dashboard Grid */}
+      <div className="grid grid-cols-1 xl:grid-cols-[280px_1fr_320px] gap-6">
+        {/* Left Sidebar - Navigation */}
+        <aside className="space-y-3">
+          <Button 
+            variant="outline" 
+            className="w-full justify-start h-auto py-4"
+            data-testid="nav-stronghold"
+            asChild
+          >
+            <Link href="/stronghold">
+              <Castle className="mr-3 h-5 w-5" />
+              <span className="text-lg">Stronghold</span>
+            </Link>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="w-full justify-start h-auto py-4"
+            data-testid="nav-rpg"
+            asChild
+          >
+            <Link href="/ai-rpg">
+              <Swords className="mr-3 h-5 w-5" />
+              <span className="text-lg">RPG</span>
+            </Link>
+          </Button>
+
+          <Button 
+            variant="outline" 
+            className="w-full justify-start h-auto py-4"
+            data-testid="nav-tavern"
+            asChild
+          >
+            <Link href="/tavern-games">
+              <Beer className="mr-3 h-5 w-5" />
+              <span className="text-lg">Tavern Games</span>
+            </Link>
+          </Button>
+
+          <Button 
+            variant="outline" 
+            className="w-full justify-start h-auto py-4"
+            data-testid="nav-pool"
+            asChild
+          >
+            <Link href="/pool">
+              <Waves className="mr-3 h-5 w-5" />
+              <span className="text-lg">The Pool</span>
+            </Link>
+          </Button>
+        </aside>
+
+        {/* Main Content - Tabbed Area */}
+        <main>
+          <Tabs defaultValue="world-map" className="w-full">
+            <TabsList className="w-full" data-testid="tabs-main">
+              <TabsTrigger value="world-map" className="flex-1" data-testid="tab-world-map">
+                World Map
+              </TabsTrigger>
+              <TabsTrigger value="fantasy" className="flex-1" data-testid="tab-fantasy">
+                Fantasy
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="world-map" className="mt-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>World Map</CardTitle>
+                  <CardDescription>
+                    Explore the fantasy world geography and locations
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {mapsLoading || locationsLoading ? (
+                    <div className="h-96 flex items-center justify-center">
+                      <p className="text-muted-foreground">Loading map...</p>
+                    </div>
+                  ) : currentMap ? (
+                    <WorldMapViewer 
+                      map={currentMap} 
+                      locations={locations}
+                    />
+                  ) : (
+                    <div className="h-96 flex items-center justify-center border-2 border-dashed rounded-lg">
+                      <p className="text-muted-foreground">No map available yet</p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="fantasy" className="mt-6">
+              <Card className="h-[500px]">
+                <CardContent className="flex items-center justify-center h-full">
+                  <div className="text-center space-y-2">
+                    <p className="text-2xl font-bold text-muted-foreground">
+                      Fantasy Tab: Coming Soon
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      (the fantasy sports)
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </main>
+
+        {/* Right Sidebar - Collections & Forge */}
+        <aside className="space-y-4">
+          {/* Collection Cards */}
+          <Card data-testid="card-collection-1">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Package className="h-4 w-4" />
+                Collection
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                Your collected items will appear here
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="card-collection-2">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Package className="h-4 w-4" />
+                Collection
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                Your collected items will appear here
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="card-collection-3">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Package className="h-4 w-4" />
+                Collection
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                Your collected items will appear here
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* The Forge */}
+          <Card data-testid="card-forge">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Hammer className="h-4 w-4" />
+                The Forge
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">
+                Craft and upgrade your gear
+              </p>
+            </CardContent>
+          </Card>
+        </aside>
       </div>
     </div>
   );
