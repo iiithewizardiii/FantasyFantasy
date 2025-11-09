@@ -153,11 +153,10 @@ export default function DashboardPage() {
                   ) : (
                     <div className="grid grid-cols-3 md:grid-cols-4 gap-4">
                       {characterImages.map((image) => {
-                        const isSelected = primaryCharacter?.portrait === image.imageData;
-                        // Debug logging
-                        if (isSelected) {
-                          console.log("Selected image:", image.name, "ID:", image.id);
-                        }
+                        // Compare first 100 chars of base64 to avoid issues with full string comparison
+                        const portraitPrefix = primaryCharacter?.portrait?.substring(0, 100) || "";
+                        const imagePrefix = image.imageData.substring(0, 100);
+                        const isSelected = portraitPrefix === imagePrefix && portraitPrefix.length > 0;
                         return (
                           <button
                             key={image.id}
