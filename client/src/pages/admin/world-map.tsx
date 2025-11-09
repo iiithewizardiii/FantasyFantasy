@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,36 +29,28 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
-import { PlusCircle, Trash2, Pencil, MapPin as MapPinIcon, Upload } from "lucide-react";
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { MapPin as MapPinIcon, Upload, X, Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { insertImageSchema, insertMapPinSchema, insertLocationSchema, type InsertImage, type InsertMapPin, type InsertLocation, type Image, type MapPin, type Location } from "@shared/schema";
+import { insertImageSchema, insertLocationSchema, type InsertImage, type InsertLocation, type Image, type Location } from "@shared/schema";
 import { ImageSelector } from "@/components/ImageSelector";
 
 export default function WorldMapPage() {
   const { toast } = useToast();
   const mapRef = useRef<HTMLDivElement>(null);
   const [mapImageDialogOpen, setMapImageDialogOpen] = useState(false);
-  const [pinDialogOpen, setPinDialogOpen] = useState(false);
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
-  const [editingPin, setEditingPin] = useState<MapPin | null>(null);
   const [editingLocation, setEditingLocation] = useState<Location | null>(null);
   const [selectedMapId, setSelectedMapId] = useState<number | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
+  const [placementMode, setPlacementMode] = useState(false);
+  const [hoveredLocation, setHoveredLocation] = useState<Location | null>(null);
 
   const { data: mapImages = [], isLoading: mapsLoading } = useQuery({
     queryKey: ["/api/images", { category: "map" }],
-  });
-
-  const { data: pins = [], isLoading: pinsLoading } = useQuery({
-    queryKey: ["/api/map-pins"],
   });
 
   const { data: locations = [], isLoading: locationsLoading } = useQuery({
@@ -66,6 +58,19 @@ export default function WorldMapPage() {
   });
 
   const currentMap = selectedMapId ? mapImages.find((m: Image) => m.id === selectedMapId) : mapImages[0];
+
+  // Handle ESC key to cancel placement mode
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && placementMode) {
+        setPlacementMode(false);
+        toast({ title: "Location placement cancelled" });
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [placementMode, toast]);
 
   const mapImageForm = useForm<InsertImage>({
     resolver: zodResolver(insertImageSchema),
@@ -77,27 +82,13 @@ export default function WorldMapPage() {
     },
   });
 
-  const pinForm = useForm<InsertMapPin>({
-    resolver: zodResolver(insertMapPinSchema),
-    defaultValues: {
-      x: 0,
-      y: 0,
-      label: "",
-      description: "",
-      locationId: null,
-    },
-  });
-
   const locationForm = useForm<InsertLocation>({
     resolver: zodResolver(insertLocationSchema),
     defaultValues: {
       name: "",
       description: "",
-      type: "",
-      region: null,
-      coordinates: null,
-      population: null,
-      ruler: null,
+      x: 0,
+      y: 0,
       imageUrl: null,
     },
   });
@@ -135,50 +126,6 @@ export default function WorldMapPage() {
     },
   });
 
-  const createPinMutation = useMutation({
-    mutationFn: async (data: InsertMapPin) => {
-      return await apiRequest("POST", "/api/map-pins", data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/map-pins"] });
-      setPinDialogOpen(false);
-      pinForm.reset();
-      toast({ title: "Pin created successfully" });
-    },
-    onError: () => {
-      toast({ title: "Failed to create pin", variant: "destructive" });
-    },
-  });
-
-  const updatePinMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: number; data: Partial<InsertMapPin> }) => {
-      return await apiRequest("PATCH", `/api/map-pins/${id}`, data);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/map-pins"] });
-      setPinDialogOpen(false);
-      setEditingPin(null);
-      pinForm.reset();
-      toast({ title: "Pin updated successfully" });
-    },
-    onError: () => {
-      toast({ title: "Failed to update pin", variant: "destructive" });
-    },
-  });
-
-  const deletePinMutation = useMutation({
-    mutationFn: async (id: number) => {
-      return await apiRequest("DELETE", `/api/map-pins/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/map-pins"] });
-      toast({ title: "Pin deleted successfully" });
-    },
-    onError: () => {
-      toast({ title: "Failed to delete pin", variant: "destructive" });
-    },
-  });
-
   const createLocationMutation = useMutation({
     mutationFn: async (data: InsertLocation) => {
       return await apiRequest("POST", "/api/locations", data);
@@ -196,7 +143,7 @@ export default function WorldMapPage() {
 
   const updateLocationMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Partial<InsertLocation> }) => {
-      return await apiRequest(`/api/locations/${id}`, "PATCH", data);
+      return await apiRequest("PATCH", `/api/locations/${id}`, data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/locations"] });
@@ -212,7 +159,7 @@ export default function WorldMapPage() {
 
   const deleteLocationMutation = useMutation({
     mutationFn: async (id: number) => {
-      return await apiRequest(`/api/locations/${id}`, "DELETE");
+      return await apiRequest("DELETE", `/api/locations/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/locations"] });
@@ -255,7 +202,7 @@ export default function WorldMapPage() {
   };
 
   const handleMapClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!currentMap || editingPin) return;
+    if (!currentMap || !placementMode) return;
 
     const rect = mapRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -263,46 +210,54 @@ export default function WorldMapPage() {
     const x = ((event.clientX - rect.left) / rect.width) * 100;
     const y = ((event.clientY - rect.top) / rect.height) * 100;
 
-    pinForm.setValue('x', Math.round(x * 100) / 100);
-    pinForm.setValue('y', Math.round(y * 100) / 100);
-    setPinDialogOpen(true);
+    // Set coordinates in form and open dialog
+    locationForm.setValue('x', Math.round(x * 100) / 100);
+    locationForm.setValue('y', Math.round(y * 100) / 100);
+    setPlacementMode(false);
+    setLocationDialogOpen(true);
   };
 
-  const openPinDialog = (pin?: MapPin) => {
-    if (pin) {
-      setEditingPin(pin);
-      pinForm.reset(pin);
-    } else {
-      setEditingPin(null);
-      pinForm.reset({
-        x: 0,
-        y: 0,
-        label: "",
-        description: "",
-        locationId: null,
+  const startLocationPlacement = () => {
+    if (!currentMap) {
+      toast({ 
+        title: "No map available", 
+        description: "Please upload a map first",
+        variant: "destructive" 
       });
+      return;
     }
-    setPinDialogOpen(true);
+    setPlacementMode(true);
+    toast({ title: "Click on the map to place location", description: "Press ESC to cancel" });
   };
 
   const openLocationDialog = (location?: Location) => {
     if (location) {
       setEditingLocation(location);
-      locationForm.reset(location);
+      locationForm.reset({
+        name: location.name,
+        description: location.description || "",
+        x: location.x,
+        y: location.y,
+        imageUrl: location.imageUrl || null,
+      });
     } else {
       setEditingLocation(null);
       locationForm.reset({
         name: "",
         description: "",
-        type: "",
-        region: null,
-        coordinates: null,
-        population: null,
-        ruler: null,
+        x: 0,
+        y: 0,
         imageUrl: null,
       });
     }
     setLocationDialogOpen(true);
+  };
+
+  const getCursorStyle = () => {
+    if (placementMode) {
+      return 'crosshair';
+    }
+    return 'default';
   };
 
   return (
@@ -317,12 +272,35 @@ export default function WorldMapPage() {
             <Upload className="mr-2 h-4 w-4" />
             Upload Map
           </Button>
-          <Button onClick={() => openLocationDialog()} data-testid="button-add-location">
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Add Location
+          <Button 
+            onClick={startLocationPlacement}
+            variant={placementMode ? "destructive" : "default"}
+            data-testid="button-add-location"
+          >
+            {placementMode ? (
+              <>
+                <X className="mr-2 h-4 w-4" />
+                Cancel Placement
+              </>
+            ) : (
+              <>
+                <MapPinIcon className="mr-2 h-4 w-4" />
+                Add Location
+              </>
+            )}
           </Button>
         </div>
       </div>
+
+      {placementMode && (
+        <Card className="bg-green-500/10 border-green-500">
+          <CardContent className="py-4">
+            <p className="text-green-700 dark:text-green-300 font-medium">
+              📍 Location Placement Mode Active - Click on the map to place a location or press ESC to cancel
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
@@ -340,14 +318,20 @@ export default function WorldMapPage() {
                     Delete Map
                   </Button>
                 </div>
-                <CardDescription>Click on the map to add pins</CardDescription>
+                <CardDescription>
+                  {placementMode ? "Click on the map to place a location" : `${locations.length} locations placed`}
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <div
                   ref={mapRef}
-                  className="relative cursor-crosshair border-2 border-dashed rounded-lg overflow-hidden"
+                  className="relative border-2 border-dashed rounded-lg overflow-hidden"
                   onClick={handleMapClick}
-                  style={{ width: '100%', aspectRatio: `${currentMap.width}/${currentMap.height}` }}
+                  style={{ 
+                    width: '100%', 
+                    aspectRatio: `${currentMap.width}/${currentMap.height}`,
+                    cursor: getCursorStyle()
+                  }}
                   data-testid="interactive-map"
                 >
                   <img
@@ -355,27 +339,77 @@ export default function WorldMapPage() {
                     alt={currentMap.name}
                     className="w-full h-full object-contain"
                   />
-                  {pins.map((pin: MapPin) => {
-                    const location = pin.locationId ? locations.find((l: Location) => l.id === pin.locationId) : null;
-                    return (
-                      <div
-                        key={pin.id}
-                        className="absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer group"
-                        style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openPinDialog(pin);
-                        }}
-                        data-testid={`map-pin-${pin.id}`}
-                      >
-                        <MapPinIcon className="h-6 w-6 text-red-500 drop-shadow-lg" />
-                        <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-1 bg-black text-white text-xs px-2 py-1 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
-                          {pin.label}
-                          {location && <div className="text-xs text-gray-300">{location.name}</div>}
+                  
+                  {/* Render location pins */}
+                  {locations.map((location: Location) => (
+                    <Popover key={location.id}>
+                      <PopoverTrigger asChild>
+                        <div
+                          className="absolute transform -translate-x-1/2 -translate-y-full cursor-pointer group"
+                          style={{ left: `${location.x}%`, top: `${location.y}%` }}
+                          onMouseEnter={() => setHoveredLocation(location)}
+                          onMouseLeave={() => setHoveredLocation(null)}
+                          data-testid={`location-pin-${location.id}`}
+                        >
+                          <div className="flex flex-col items-center">
+                            <MapPinIcon className="h-8 w-8 text-green-500 drop-shadow-[0_2px_8px_rgba(34,197,94,0.6)] group-hover:scale-110 transition-transform" />
+                            <div className="mt-1 bg-green-500 text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap">
+                              {location.name}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      </PopoverTrigger>
+                      <PopoverContent 
+                        className="w-80 p-0 overflow-hidden" 
+                        side="top"
+                        data-testid={`location-popover-${location.id}`}
+                      >
+                        {location.imageUrl && (
+                          <div className="w-full h-48 bg-black">
+                            <img
+                              src={location.imageUrl}
+                              alt={location.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        )}
+                        <div className="p-4 space-y-3">
+                          <div>
+                            <h3 className="font-bold text-lg">{location.name}</h3>
+                            {location.description && (
+                              <p className="text-sm text-muted-foreground mt-1">{location.description}</p>
+                            )}
+                          </div>
+                          <div className="text-xs text-muted-foreground flex items-center gap-1">
+                            <MapPinIcon className="h-3 w-3 text-green-500" />
+                            <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
+                          </div>
+                          <div className="flex gap-2 pt-2 border-t">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1"
+                              onClick={() => openLocationDialog(location)}
+                              data-testid={`button-edit-location-${location.id}`}
+                            >
+                              <Pencil className="h-3 w-3 mr-1" />
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              className="flex-1"
+                              onClick={() => deleteLocationMutation.mutate(location.id)}
+                              data-testid={`button-delete-location-${location.id}`}
+                            >
+                              <Trash2 className="h-3 w-3 mr-1" />
+                              Delete
+                            </Button>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  ))}
                 </div>
               </CardContent>
             </Card>
@@ -403,87 +437,53 @@ export default function WorldMapPage() {
               {locationsLoading ? (
                 <p>Loading locations...</p>
               ) : (
-                <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                  {locations.map((location: Location) => (
-                    <div
-                      key={location.id}
-                      className="flex items-center justify-between p-2 border rounded"
-                      data-testid={`location-${location.id}`}
-                    >
-                      <div>
-                        <div className="font-medium">{location.name}</div>
-                        <div className="text-xs text-muted-foreground">{location.type}</div>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => openLocationDialog(location)}
-                          data-testid={`button-edit-location-${location.id}`}
-                        >
-                          <Pencil className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => deleteLocationMutation.mutate(location.id)}
-                          data-testid={`button-delete-location-${location.id}`}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Map Pins</CardTitle>
-              <CardDescription>{pins.length} pins placed</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {pinsLoading ? (
-                <p>Loading pins...</p>
-              ) : (
-                <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                  {pins.map((pin: MapPin) => {
-                    const location = pin.locationId ? locations.find((l: Location) => l.id === pin.locationId) : null;
-                    return (
+                <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                  {locations.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">
+                      No locations yet. Click "Add Location" to get started.
+                    </p>
+                  ) : (
+                    locations.map((location: Location) => (
                       <div
-                        key={pin.id}
-                        className="flex items-center justify-between p-2 border rounded"
-                        data-testid={`pin-item-${pin.id}`}
+                        key={location.id}
+                        className="flex items-start justify-between p-3 border rounded hover:bg-accent transition-colors"
+                        data-testid={`location-item-${location.id}`}
                       >
-                        <div>
-                          <div className="font-medium">{pin.label}</div>
-                          {location && (
-                            <Badge variant="secondary" className="text-xs">{location.name}</Badge>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <MapPinIcon className="h-4 w-4 text-green-500 flex-shrink-0" />
+                            <div className="font-medium truncate">{location.name}</div>
+                          </div>
+                          {location.description && (
+                            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                              {location.description}
+                            </p>
                           )}
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {location.x.toFixed(1)}%, {location.y.toFixed(1)}%
+                          </div>
                         </div>
-                        <div className="flex gap-1">
+                        <div className="flex gap-1 ml-2">
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => openPinDialog(pin)}
-                            data-testid={`button-edit-pin-${pin.id}`}
+                            onClick={() => openLocationDialog(location)}
+                            data-testid={`button-edit-location-sidebar-${location.id}`}
                           >
                             <Pencil className="h-3 w-3" />
                           </Button>
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => deletePinMutation.mutate(pin.id)}
-                            data-testid={`button-delete-pin-${pin.id}`}
+                            onClick={() => deleteLocationMutation.mutate(location.id)}
+                            data-testid={`button-delete-location-sidebar-${location.id}`}
                           >
                             <Trash2 className="h-3 w-3" />
                           </Button>
                         </div>
                       </div>
-                    );
-                  })}
+                    ))
+                  )}
                 </div>
               )}
             </CardContent>
@@ -552,98 +552,12 @@ export default function WorldMapPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={pinDialogOpen} onOpenChange={setPinDialogOpen}>
-        <DialogContent data-testid="dialog-pin">
-          <DialogHeader>
-            <DialogTitle>{editingPin ? "Edit Pin" : "Add Pin"}</DialogTitle>
-            <DialogDescription>
-              {editingPin ? "Update" : "Place a new"} map pin
-            </DialogDescription>
-          </DialogHeader>
-          <Form {...pinForm}>
-            <form
-              onSubmit={pinForm.handleSubmit((data) => {
-                if (editingPin) {
-                  updatePinMutation.mutate({ id: editingPin.id, data });
-                } else {
-                  createPinMutation.mutate(data);
-                }
-              })}
-              className="space-y-4"
-            >
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={pinForm.control}
-                  name="x"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>X Position (%)</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.01" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} data-testid="input-pin-x" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={pinForm.control}
-                  name="y"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Y Position (%)</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.01" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} data-testid="input-pin-y" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <FormField
-                control={pinForm.control}
-                name="label"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Label</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="Pin label" data-testid="input-pin-label" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={pinForm.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Description (Optional)</FormLabel>
-                    <FormControl>
-                      <Textarea {...field} value={field.value || ""} rows={2} data-testid="input-pin-description" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setPinDialogOpen(false)} data-testid="button-cancel-pin">
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={createPinMutation.isPending || updatePinMutation.isPending} data-testid="button-save-pin">
-                  {editingPin ? "Update" : "Create"}
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={locationDialogOpen} onOpenChange={setLocationDialogOpen}>
         <DialogContent data-testid="dialog-location">
           <DialogHeader>
             <DialogTitle>{editingLocation ? "Edit Location" : "Add Location"}</DialogTitle>
             <DialogDescription>
-              {editingLocation ? "Update" : "Create a new"} location
+              {editingLocation ? "Update" : "Create a new"} location on your world map
             </DialogDescription>
           </DialogHeader>
           <Form {...locationForm}>
@@ -657,6 +571,46 @@ export default function WorldMapPage() {
               })}
               className="space-y-4"
             >
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={locationForm.control}
+                  name="x"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>X Position (%)</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          step="0.01" 
+                          {...field} 
+                          onChange={e => field.onChange(parseFloat(e.target.value))} 
+                          data-testid="input-location-x" 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={locationForm.control}
+                  name="y"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Y Position (%)</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="number" 
+                          step="0.01" 
+                          {...field} 
+                          onChange={e => field.onChange(parseFloat(e.target.value))} 
+                          data-testid="input-location-y" 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
               <FormField
                 control={locationForm.control}
                 name="name"
@@ -672,25 +626,12 @@ export default function WorldMapPage() {
               />
               <FormField
                 control={locationForm.control}
-                name="type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="e.g., City, Forest, Mountain" data-testid="input-location-type" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={locationForm.control}
                 name="description"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Description</FormLabel>
+                    <FormLabel>Description (Optional)</FormLabel>
                     <FormControl>
-                      <Textarea {...field} placeholder="Location description" rows={3} data-testid="input-location-description" />
+                      <Textarea {...field} value={field.value || ""} placeholder="Location description" rows={3} data-testid="input-location-description" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

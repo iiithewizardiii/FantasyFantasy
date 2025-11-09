@@ -428,7 +428,10 @@ Ensure all fields are present and properly typed.`;
   app.post("/api/locations", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const validatedData = insertLocationSchema.parse(req.body);
-      const location = await storage.createLocation(validatedData);
+      const location = await storage.createLocation({
+        ...validatedData,
+        createdBy: req.user!.id,
+      });
       res.status(201).json(location);
     } catch (error) {
       if (error instanceof ZodError) {
