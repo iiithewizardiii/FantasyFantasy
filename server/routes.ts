@@ -4,7 +4,7 @@ import passport from "passport";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { db } from "./db";
-import { characters, strongholds } from "@shared/schema";
+import { characters, strongholds, authUsers } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
 import { 
   insertUserSchema,
@@ -87,6 +87,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         level: 1,
         element: 5,
         factionPortrait: null,
+        lastActiveAt: new Date(),
       });
 
       const { passwordHash, ...userWithoutPassword } = user;
@@ -139,12 +140,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  app.get("/api/auth/session", (req: Request, res: Response) => {
+  app.get("/api/auth/session", async (req: Request, res: Response) => {
     if (req.user) {
+      // Update last active timestamp
+      const user = req.user as AuthUser;
+      await storage.updateAuthUser(user.id, { lastActiveAt: new Date() });
+      
       const { passwordHash, ...userWithoutPassword } = req.user;
       res.json(userWithoutPassword);
     } else {
       res.status(401).json({ message: "Not authenticated" });
+    }
+  });
+
+  // Get count of active users (within last 30 minutes)
+  app.get("/api/auth/active-keepers", async (_req: Request, res: Response) => {
+    try {
+      const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
+      const activeUsers = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(authUsers)
+        .where(sql`${authUsers.lastActiveAt} >= ${thirtyMinutesAgo}`)
+        .then(result => Number(result[0]?.count || 0));
+      
+      res.json({ count: activeUsers });
+    } catch (error) {
+      console.error("Error fetching active keepers:", error);
+      res.status(500).json({ message: "Failed to fetch active keepers" });
     }
   });
 

@@ -18,6 +18,7 @@ export const authUsers = pgTable("auth_users", {
   level: integer("level").notNull().default(1),
   element: integer("element").notNull().default(5),
   factionPortrait: text("faction_portrait"),
+  lastActiveAt: timestamp("last_active_at"),
 });
 
 export const insertAuthUserSchema = createInsertSchema(authUsers).omit({

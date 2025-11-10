@@ -75,6 +75,14 @@ export default function DashboardPage() {
   // Filter Faction images from cache
   const factionImages = cachedImages.filter((img) => img.category === "Faction");
 
+  // Fetch active keepers count
+  const { data: activeKeepersData } = useQuery<{ count: number }>({
+    queryKey: ["/api/auth/active-keepers"],
+    refetchInterval: 60000, // Refetch every minute
+  });
+
+  const activeKeepersCount = activeKeepersData?.count;
+
   // Mutation to update character portrait
   const updatePortraitMutation = useMutation({
     mutationFn: async ({ characterId, portrait }: { characterId: number; portrait: string }) => {
@@ -396,10 +404,15 @@ export default function DashboardPage() {
             <TabsContent value="world-map" className="mt-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>World Map</CardTitle>
-                  <CardDescription>
-                    Explore the fantasy world geography and locations
-                  </CardDescription>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>World Map</CardTitle>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <span className="font-semibold">Active Keepers:</span>
+                      <span className="text-foreground font-bold" data-testid="text-active-keepers">
+                        {activeKeepersCount ?? '...'}
+                      </span>
+                    </div>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   {mapsLoading || locationsLoading ? (
