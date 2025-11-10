@@ -459,15 +459,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Log the incoming data to debug
-      console.log("Character update request body:", JSON.stringify(req.body));
+      console.log("=== SERVER CHARACTER UPDATE DEBUG ===");
+      console.log("Character ID:", id);
+      if (req.body.portrait) {
+        console.log("Portrait data length:", req.body.portrait.length);
+        console.log("Portrait data prefix (first 100 chars):", req.body.portrait.substring(0, 100));
+      }
+      console.log("=====================================");
 
       // Make sure abilities is an array if present
       const updates = {
         ...req.body,
         abilities: Array.isArray(req.body.abilities) ? req.body.abilities : []
       };
-
-      console.log("Processed character update:", JSON.stringify(updates));
 
       const character = await storage.updateCharacter(id, updates);
 

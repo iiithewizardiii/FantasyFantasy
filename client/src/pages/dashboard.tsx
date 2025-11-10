@@ -96,8 +96,17 @@ export default function DashboardPage() {
     },
   });
 
-  const handlePortraitSelect = (imageData: string) => {
+  const handlePortraitSelect = (imageData: string, imageName: string, imageId: number) => {
     if (primaryCharacter?.id) {
+      // Debug: Log what we're sending
+      console.log("=== PORTRAIT SELECTION DEBUG ===");
+      console.log("Image name clicked:", imageName);
+      console.log("Image ID clicked:", imageId);
+      console.log("Image data length:", imageData.length);
+      console.log("Image data prefix (first 100 chars):", imageData.substring(0, 100));
+      console.log("Character ID being updated:", primaryCharacter.id);
+      console.log("================================");
+      
       updatePortraitMutation.mutate({ characterId: primaryCharacter.id, portrait: imageData });
     }
   };
@@ -160,7 +169,7 @@ export default function DashboardPage() {
                         return (
                           <button
                             key={image.id}
-                            onClick={() => handlePortraitSelect(image.imageData)}
+                            onClick={() => handlePortraitSelect(image.imageData, image.name, image.id)}
                             className="relative aspect-square rounded-lg border-2 border-border overflow-hidden hover:border-primary transition-all group"
                             disabled={updatePortraitMutation.isPending}
                             data-testid={`image-select-${image.id}`}
