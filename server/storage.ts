@@ -46,6 +46,7 @@ export interface IStorage {
   createAuthUser(user: Omit<AuthUser, 'id'>): Promise<AuthUser>;
   updateAuthUser(id: number, updates: Partial<AuthUser>): Promise<AuthUser | undefined>;
   deleteAuthUser(id: number): Promise<boolean>;
+  awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }>;
   
   // User methods (tavern games users)
   getUsers(): Promise<User[]>;
@@ -309,6 +310,41 @@ export class DatabaseStorage implements IStorage {
       .where(eq(authUsers.id, id))
       .returning();
     return result.length > 0;
+  }
+
+  async awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }> {
+    // Get current user
+    const currentUser = await this.getAuthUser(userId);
+    if (!currentUser) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    const oldLevel = currentUser.level;
+    const oldXp = currentUser.xp || 0;
+    const newXp = oldXp + xpAmount;
+
+    // Calculate new level based on XP
+    const { calculateUserLevel } = await import('./levelUtils');
+    const newLevel = await calculateUserLevel(newXp);
+
+    // Update user with new XP and level
+    const updatedUser = await this.updateAuthUser(userId, {
+      xp: newXp,
+      level: newLevel,
+    });
+
+    if (!updatedUser) {
+      throw new Error(`Failed to update user ${userId}`);
+    }
+
+    const leveledUp = newLevel > oldLevel;
+
+    return {
+      user: updatedUser,
+      leveledUp,
+      oldLevel,
+      newLevel,
+    };
   }
 
   // User methods (tavern games users)

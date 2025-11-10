@@ -187,9 +187,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/auth/session", async (req: Request, res: Response) => {
     if (req.user) {
-      // Update last active timestamp
+      // Update last active timestamp and recalculate level based on current XP
       const user = req.user as AuthUser;
-      await storage.updateAuthUser(user.id, { lastActiveAt: new Date() });
+      
+      // Calculate correct level based on current XP
+      const { calculateUserLevel } = await import('./levelUtils');
+      const correctLevel = await calculateUserLevel(user.xp || 0);
+      
+      // Update last active timestamp and level if it changed
+      const updates: Partial<AuthUser> = { lastActiveAt: new Date() };
+      if (correctLevel !== user.level) {
+        updates.level = correctLevel;
+      }
+      
+      await storage.updateAuthUser(user.id, updates);
       
       // Fetch faction data if user has a factionId
       let factionData: { factionName: string | null; factionThumbnail: string | null } = {
@@ -213,7 +224,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const { passwordHash, ...userWithoutPassword } = req.user;
-      res.json({ ...userWithoutPassword, ...factionData });
+      // Return updated level if it changed
+      const sessionData = { ...userWithoutPassword, ...factionData };
+      if (correctLevel !== user.level) {
+        sessionData.level = correctLevel;
+      }
+      res.json(sessionData);
     } else {
       res.status(401).json({ message: "Not authenticated" });
     }
@@ -286,6 +302,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating faction:", error);
       res.status(500).json({ message: "Failed to update faction" });
+    }
+  });
+
+  // Award XP to user (admin only for manual awards; game systems should call storage.awardUserXp directly)
+  app.post("/api/auth/user/award-xp", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { xp, targetUserId } = req.body;
+
+      // Validate XP amount
+      if (typeof xp !== 'number' || xp <= 0) {
+        return res.status(400).json({ message: "XP must be a positive number" });
+      }
+
+      // Allow admins to award XP to other users, regular users can only award to themselves
+      const userId = (user.role === 'admin' && targetUserId) ? targetUserId : user.id;
+
+      // Award XP and recalculate level
+      const result = await storage.awardUserXp(userId, xp);
+
+      res.json({
+        message: result.leveledUp 
+          ? `Gained ${xp} XP and leveled up from ${result.oldLevel} to ${result.newLevel}!`
+          : `Gained ${xp} XP`,
+        xp: result.user.xp,
+        level: result.user.level,
+        leveledUp: result.leveledUp,
+        oldLevel: result.oldLevel,
+        newLevel: result.newLevel,
+      });
+    } catch (error) {
+      console.error("Error awarding XP:", error);
+      res.status(500).json({ message: "Failed to award XP" });
+    }
+  });
+
+  // Get user's XP progress (current XP, level, and progress to next level)
+  app.get("/api/auth/user/xp-progress", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { getXpProgress } = await import('./levelUtils');
+      
+      const progress = await getXpProgress(user.xp || 0, user.level || 1);
+      
+      res.json(progress);
+    } catch (error) {
+      console.error("Error fetching XP progress:", error);
+      res.status(500).json({ message: "Failed to fetch XP progress" });
     }
   });
 
