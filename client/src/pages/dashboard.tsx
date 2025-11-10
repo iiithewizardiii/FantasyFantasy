@@ -45,6 +45,7 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [isPortraitDialogOpen, setIsPortraitDialogOpen] = useState(false);
+  const [isFactionPortraitDialogOpen, setIsFactionPortraitDialogOpen] = useState(false);
 
   // Fetch characters
   const { data: characters = [] } = useQuery<Character[]>({
@@ -71,6 +72,9 @@ export default function DashboardPage() {
   // Filter Character images from cache
   const characterImages = cachedImages.filter((img) => img.category === "Character");
 
+  // Filter Faction images from cache
+  const factionImages = cachedImages.filter((img) => img.category === "Faction");
+
   // Mutation to update character portrait
   const updatePortraitMutation = useMutation({
     mutationFn: async ({ characterId, portrait }: { characterId: number; portrait: string }) => {
@@ -96,6 +100,31 @@ export default function DashboardPage() {
     },
   });
 
+  // Mutation to update user's faction portrait
+  const updateFactionPortraitMutation = useMutation({
+    mutationFn: async ({ factionPortrait }: { factionPortrait: string }) => {
+      const response = await apiRequest("PATCH", "/api/auth/user/faction-portrait", { factionPortrait });
+      return await response.json();
+    },
+    onSuccess: async () => {
+      // Refetch session to get updated user data
+      await queryClient.refetchQueries({ queryKey: ["/api/auth/session"] });
+      toast({
+        title: "Faction portrait updated",
+        description: "Your faction portrait has been changed successfully.",
+      });
+      setIsFactionPortraitDialogOpen(false);
+    },
+    onError: (error) => {
+      console.error("Failed to update faction portrait:", error);
+      toast({
+        title: "Error",
+        description: "Failed to update faction portrait. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handlePortraitSelect = (imageData: string, imageName: string, imageId: number) => {
     if (primaryCharacter?.id) {
       // Debug: Log what we're sending
@@ -109,6 +138,10 @@ export default function DashboardPage() {
       
       updatePortraitMutation.mutate({ characterId: primaryCharacter.id, portrait: imageData });
     }
+  };
+
+  const handleFactionPortraitSelect = (imageData: string) => {
+    updateFactionPortraitMutation.mutate({ factionPortrait: imageData });
   };
 
   const currentMap = mapImages[0];
@@ -216,9 +249,72 @@ export default function DashboardPage() {
 
           {/* Faction */}
           <div className="flex flex-col items-center" data-testid="stat-faction">
-            <div className="w-16 h-16 rounded-lg border-2 border-muted bg-muted/10 flex items-center justify-center">
-              <Shield className="h-8 w-8 text-muted-foreground" />
-            </div>
+            <Dialog open={isFactionPortraitDialogOpen} onOpenChange={setIsFactionPortraitDialogOpen}>
+              <DialogTrigger asChild>
+                <button
+                  className="w-16 h-16 rounded-lg border-2 border-muted overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all"
+                  data-testid="button-change-faction-portrait"
+                >
+                  {user?.factionPortrait ? (
+                    <img 
+                      src={user.factionPortrait} 
+                      alt="Faction"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-muted/10 flex items-center justify-center">
+                      <Shield className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                  )}
+                </button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Change Faction Portrait</DialogTitle>
+                  <DialogDescription>
+                    Select a new faction portrait from the Faction images.
+                  </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="h-[400px] pr-4">
+                  {factionImages.length === 0 ? (
+                    <div className="text-center text-muted-foreground py-8">
+                      No faction images available. Ask an admin to upload some!
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 md:grid-cols-4 gap-4">
+                      {factionImages.map((image) => {
+                        const factionPortraitPrefix = user?.factionPortrait?.substring(0, 100) || "";
+                        const imagePrefix = image.imageData.substring(0, 100);
+                        const isSelected = factionPortraitPrefix === imagePrefix && factionPortraitPrefix.length > 0;
+                        return (
+                          <button
+                            key={image.id}
+                            onClick={() => handleFactionPortraitSelect(image.imageData)}
+                            className="relative aspect-square rounded-lg border-2 border-border overflow-hidden hover:border-primary transition-all group"
+                            disabled={updateFactionPortraitMutation.isPending}
+                            data-testid={`faction-image-select-${image.id}`}
+                          >
+                            <img
+                              src={image.imageData}
+                              alt={image.name}
+                              className="w-full h-full object-cover"
+                            />
+                            {isSelected && (
+                              <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
+                                <Check className="h-8 w-8 text-primary" data-testid="icon-current-faction-portrait" />
+                              </div>
+                            )}
+                            <div className="absolute inset-x-0 bottom-0 bg-black/70 p-2 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                              {image.name}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </ScrollArea>
+              </DialogContent>
+            </Dialog>
             <p className="text-xs text-muted-foreground mt-1">
               {primaryCharacter?.faction || "Unaffiliated"}
             </p>

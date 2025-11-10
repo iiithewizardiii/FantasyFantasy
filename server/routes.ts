@@ -86,6 +86,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         xp: 0,
         level: 1,
         element: 5,
+        factionPortrait: null,
       });
 
       const { passwordHash, ...userWithoutPassword } = user;
@@ -144,6 +145,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(userWithoutPassword);
     } else {
       res.status(401).json({ message: "Not authenticated" });
+    }
+  });
+
+  // Update user's faction portrait
+  app.patch("/api/auth/user/faction-portrait", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { factionPortrait } = req.body;
+
+      if (!factionPortrait || typeof factionPortrait !== 'string') {
+        return res.status(400).json({ message: "Invalid faction portrait data" });
+      }
+
+      const updatedUser = await storage.updateAuthUser(user.id, { factionPortrait });
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const { passwordHash, ...userWithoutPassword } = updatedUser;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error updating faction portrait:", error);
+      res.status(500).json({ message: "Failed to update faction portrait" });
     }
   });
 
