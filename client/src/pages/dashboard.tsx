@@ -373,7 +373,7 @@ export default function DashboardPage() {
         <aside className="flex flex-col gap-3">
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto py-4"
+            className="w-full justify-start h-auto py-8"
             data-testid="nav-stronghold"
             asChild
           >
@@ -385,7 +385,7 @@ export default function DashboardPage() {
           
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto py-4"
+            className="w-full justify-start h-auto py-8"
             data-testid="nav-rpg"
             asChild
           >
@@ -397,7 +397,7 @@ export default function DashboardPage() {
 
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto py-4"
+            className="w-full justify-start h-auto py-8"
             data-testid="nav-tavern"
             asChild
           >
@@ -409,7 +409,7 @@ export default function DashboardPage() {
 
           <Button 
             variant="outline" 
-            className="w-full justify-start h-auto py-4"
+            className="w-full justify-start h-auto py-8"
             data-testid="nav-pool"
             asChild
           >
@@ -419,8 +419,8 @@ export default function DashboardPage() {
             </Link>
           </Button>
 
-          {/* Collection & Forge at bottom */}
-          <div className="mt-auto space-y-3">
+          {/* Collection & Forge directly below buttons */}
+          <div className="space-y-3">
             <Card data-testid="card-collection-1">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base flex items-center gap-2">
