@@ -546,10 +546,10 @@ export default function DashboardPage() {
                 <CardContent className="flex items-center justify-center h-full">
                   <div className="text-center space-y-2">
                     <p className="text-2xl font-bold text-muted-foreground">
-                      Fantasy Tab: Coming Soon
+                      Fantasy Fantasy: Coming Soon
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      (the fantasy sports)
+                      (where fantasy... meets fantasy)
                     </p>
                   </div>
                 </CardContent>
