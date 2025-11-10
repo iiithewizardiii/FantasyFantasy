@@ -56,6 +56,17 @@ export default function DashboardPage() {
 
   // Get primary character (first one for now)
   const primaryCharacter = characters.find((c) => c.createdBy === user?.id) || characters[0];
+  
+  // Debug logging to understand which character is being shown
+  console.log("=== DASHBOARD PRIMARY CHARACTER DEBUG ===");
+  console.log("User ID:", user?.id);
+  console.log("Total characters:", characters.length);
+  console.log("Primary character ID:", primaryCharacter?.id);
+  console.log("Primary character name:", primaryCharacter?.name);
+  console.log("Primary character portrait (first 50 chars):", primaryCharacter?.portrait?.substring(0, 50));
+  console.log("Primary character createdBy:", primaryCharacter?.createdBy);
+  console.log("First 3 characters:", characters.slice(0, 3).map(c => ({ id: c.id, name: c.name, createdBy: c.createdBy })));
+  console.log("=========================================");
 
   // Fetch all images once and cache them
   const { data: cachedImages = [] } = useQuery<Image[]>({
