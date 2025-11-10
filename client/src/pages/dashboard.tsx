@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { WorldMapViewer } from "@/components/WorldMapViewer";
+import { Feed } from "@/components/Feed";
 import { 
   Castle, 
   Swords, 
@@ -369,7 +370,7 @@ export default function DashboardPage() {
       {/* Main Dashboard Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-[280px_1fr_320px] gap-6">
         {/* Left Sidebar - Navigation */}
-        <aside className="space-y-3">
+        <aside className="flex flex-col gap-3">
           <Button 
             variant="outline" 
             className="w-full justify-start h-auto py-4"
@@ -417,6 +418,37 @@ export default function DashboardPage() {
               <span className="text-lg">The Pool</span>
             </Link>
           </Button>
+
+          {/* Collection & Forge at bottom */}
+          <div className="mt-auto space-y-3">
+            <Card data-testid="card-collection-1">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Package className="h-4 w-4" />
+                  Collection
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  Your collected items will appear here
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card data-testid="card-forge">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Hammer className="h-4 w-4" />
+                  The Forge
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  Craft and upgrade your gear
+                </p>
+              </CardContent>
+            </Card>
+          </div>
         </aside>
 
         {/* Main Content - Tabbed Area */}
@@ -526,65 +558,9 @@ export default function DashboardPage() {
           </Tabs>
         </main>
 
-        {/* Right Sidebar - Collections & Forge */}
-        <aside className="space-y-4">
-          {/* Collection Cards */}
-          <Card data-testid="card-collection-1">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Package className="h-4 w-4" />
-                Collection
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Your collected items will appear here
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card data-testid="card-collection-2">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Package className="h-4 w-4" />
-                Collection
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Your collected items will appear here
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card data-testid="card-collection-3">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Package className="h-4 w-4" />
-                Collection
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Your collected items will appear here
-              </p>
-            </CardContent>
-          </Card>
-
-          {/* The Forge */}
-          <Card data-testid="card-forge">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Hammer className="h-4 w-4" />
-                The Forge
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Craft and upgrade your gear
-              </p>
-            </CardContent>
-          </Card>
+        {/* Right Sidebar - Feed */}
+        <aside className="flex flex-col">
+          <Feed />
         </aside>
       </div>
     </div>
