@@ -86,9 +86,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
         xp: 0,
         level: 1,
         element: 5,
+        factionId: null,
         factionPortrait: null,
         lastActiveAt: new Date(),
       });
+
+      // Create a default character for the new user
+      try {
+        const defaultCharacter = await storage.createCharacter({
+          name: validatedData.username,
+          portrait: "",
+          race: "Human",
+          age: 25,
+          sex: "Male",
+          class: "Adventurer",
+          faction: "Unaligned",
+          level: 1,
+          currentHp: 100,
+          maxHp: 100,
+          strength: 10,
+          intelligence: 10,
+          awareness: 10,
+          speed: 10,
+          charisma: 10,
+          accuracy: 10,
+          xFactor: 10,
+          constitution: 10,
+          abilities: [],
+          traits: [],
+          backstory: "A new adventurer beginning their journey.",
+        } as any);
+        
+        // Update the character to set ownership
+        await storage.updateCharacter(defaultCharacter.id, { createdBy: user.id } as any);
+
+        // Create initial progress record for the default character
+        await storage.createPlayerProgress({
+          playerId: defaultCharacter.id,
+          currentXp: 0,
+          totalXp: 0,
+          unspentAbilityPoints: 0,
+          unspentStatPoints: 0,
+          killCount: 0,
+          questsCompleted: 0
+        });
+      } catch (charError) {
+        console.error("Error creating default character:", charError);
+        // Don't fail signup if character creation fails
+      }
 
       const { passwordHash, ...userWithoutPassword } = user;
       res.status(201).json(userWithoutPassword);
@@ -146,8 +191,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = req.user as AuthUser;
       await storage.updateAuthUser(user.id, { lastActiveAt: new Date() });
       
+      // Fetch faction data if user has a factionId
+      let factionData: { factionName: string | null; factionThumbnail: string | null } = {
+        factionName: null,
+        factionThumbnail: null,
+      };
+      
+      if (user.factionId) {
+        const faction = await storage.getFaction(user.factionId);
+        if (faction) {
+          factionData.factionName = faction.name;
+          
+          // Fetch faction thumbnail if it exists
+          if (faction.thumbnailId) {
+            const thumbnail = await storage.getImage(faction.thumbnailId);
+            if (thumbnail) {
+              factionData.factionThumbnail = thumbnail.imageData;
+            }
+          }
+        }
+      }
+      
       const { passwordHash, ...userWithoutPassword } = req.user;
-      res.json(userWithoutPassword);
+      res.json({ ...userWithoutPassword, ...factionData });
     } else {
       res.status(401).json({ message: "Not authenticated" });
     }
@@ -192,16 +258,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update user's faction portrait
-  app.patch("/api/auth/user/faction-portrait", requireAuth, async (req: Request, res: Response) => {
+  // Update user's faction - now using factionId instead of raw image data
+  app.patch("/api/auth/user/faction", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
-      const { factionPortrait } = req.body;
+      const { factionId } = req.body;
 
-      if (!factionPortrait || typeof factionPortrait !== 'string') {
-        return res.status(400).json({ message: "Invalid faction portrait data" });
+      if (factionId !== null && (typeof factionId !== 'number' || factionId <= 0)) {
+        return res.status(400).json({ message: "Invalid faction ID" });
       }
 
-      const updatedUser = await storage.updateAuthUser(user.id, { factionPortrait });
+      // Verify faction exists if provided
+      if (factionId !== null) {
+        const faction = await storage.getFaction(factionId);
+        if (!faction) {
+          return res.status(404).json({ message: "Faction not found" });
+        }
+      }
+
+      const updatedUser = await storage.updateAuthUser(user.id, { factionId });
       if (!updatedUser) {
         return res.status(404).json({ message: "User not found" });
       }
@@ -209,8 +284,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { passwordHash, ...userWithoutPassword } = updatedUser;
       res.json(userWithoutPassword);
     } catch (error) {
-      console.error("Error updating faction portrait:", error);
-      res.status(500).json({ message: "Failed to update faction portrait" });
+      console.error("Error updating faction:", error);
+      res.status(500).json({ message: "Failed to update faction" });
     }
   });
 

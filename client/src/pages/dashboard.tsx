@@ -37,7 +37,7 @@ import {
   Shield,
   Check
 } from "lucide-react";
-import { type Image, type Location, type Character } from "@shared/schema";
+import { type Image, type Location, type Character, type Faction } from "@shared/schema";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -57,16 +57,6 @@ export default function DashboardPage() {
   // Get primary character (first one for now)
   const primaryCharacter = characters.find((c) => c.createdBy === user?.id) || characters[0];
   
-  // Debug logging to understand which character is being shown
-  console.log("=== DASHBOARD PRIMARY CHARACTER DEBUG ===");
-  console.log("User ID:", user?.id);
-  console.log("Total characters:", characters.length);
-  console.log("Primary character ID:", primaryCharacter?.id);
-  console.log("Primary character name:", primaryCharacter?.name);
-  console.log("Primary character portrait (first 50 chars):", primaryCharacter?.portrait?.substring(0, 50));
-  console.log("Primary character createdBy:", primaryCharacter?.createdBy);
-  console.log("First 3 characters:", characters.slice(0, 3).map(c => ({ id: c.id, name: c.name, createdBy: c.createdBy })));
-  console.log("=========================================");
 
   // Fetch all images once and cache them
   const { data: cachedImages = [] } = useQuery<Image[]>({
@@ -84,9 +74,6 @@ export default function DashboardPage() {
 
   // Filter Character images from cache
   const characterImages = cachedImages.filter((img) => img.category === "Character");
-
-  // Filter Faction images from cache
-  const factionImages = cachedImages.filter((img) => img.category === "Faction");
 
   // Fetch active keepers count
   const { data: activeKeepersData } = useQuery<{ count: number }>({
@@ -128,48 +115,44 @@ export default function DashboardPage() {
     },
   });
 
-  // Mutation to update user's faction portrait
-  const updateFactionPortraitMutation = useMutation({
-    mutationFn: async ({ factionPortrait }: { factionPortrait: string }) => {
-      const response = await apiRequest("PATCH", "/api/auth/user/faction-portrait", { factionPortrait });
+  // Fetch factions with their images
+  const { data: factions = [] } = useQuery<Faction[]>({
+    queryKey: ["/api/factions"],
+  });
+
+  // Mutation to update user's faction
+  const updateFactionMutation = useMutation({
+    mutationFn: async ({ factionId }: { factionId: number | null }) => {
+      const response = await apiRequest("PATCH", "/api/auth/user/faction", { factionId });
       return await response.json();
     },
     onSuccess: async () => {
       // Refetch session to get updated user data
       await queryClient.refetchQueries({ queryKey: ["/api/auth/session"] });
       toast({
-        title: "Faction portrait updated",
-        description: "Your faction portrait has been changed successfully.",
+        title: "Faction updated",
+        description: "Your faction has been changed successfully.",
       });
       setIsFactionPortraitDialogOpen(false);
     },
     onError: (error) => {
-      console.error("Failed to update faction portrait:", error);
+      console.error("Failed to update faction:", error);
       toast({
         title: "Error",
-        description: "Failed to update faction portrait. Please try again.",
+        description: "Failed to update faction. Please try again.",
         variant: "destructive",
       });
     },
   });
 
-  const handlePortraitSelect = (imageData: string, imageName: string, imageId: number) => {
+  const handlePortraitSelect = (imageData: string) => {
     if (primaryCharacter?.id) {
-      // Debug: Log what we're sending
-      console.log("=== PORTRAIT SELECTION DEBUG ===");
-      console.log("Image name clicked:", imageName);
-      console.log("Image ID clicked:", imageId);
-      console.log("Image data length:", imageData.length);
-      console.log("Image data prefix (first 100 chars):", imageData.substring(0, 100));
-      console.log("Character ID being updated:", primaryCharacter.id);
-      console.log("================================");
-      
       updatePortraitMutation.mutate({ characterId: primaryCharacter.id, portrait: imageData });
     }
   };
 
-  const handleFactionPortraitSelect = (imageData: string) => {
-    updateFactionPortraitMutation.mutate({ factionPortrait: imageData });
+  const handleFactionSelect = (factionId: number) => {
+    updateFactionMutation.mutate({ factionId });
   };
 
   const formatRelativeTime = (date: Date) => {
@@ -252,7 +235,7 @@ export default function DashboardPage() {
                         return (
                           <button
                             key={image.id}
-                            onClick={() => handlePortraitSelect(image.imageData, image.name, image.id)}
+                            onClick={() => handlePortraitSelect(image.imageData)}
                             className="relative aspect-square rounded-lg border-2 border-border overflow-hidden hover:border-primary transition-all group"
                             disabled={updatePortraitMutation.isPending}
                             data-testid={`image-select-${image.id}`}
@@ -303,12 +286,12 @@ export default function DashboardPage() {
               <DialogTrigger asChild>
                 <button
                   className="w-16 h-16 rounded-lg border-2 border-muted overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all"
-                  data-testid="button-change-faction-portrait"
+                  data-testid="button-change-faction"
                 >
-                  {user?.factionPortrait ? (
+                  {user?.factionThumbnail ? (
                     <img 
-                      src={user.factionPortrait} 
-                      alt="Faction"
+                      src={user.factionThumbnail} 
+                      alt={user.factionName || "Faction"}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -320,42 +303,63 @@ export default function DashboardPage() {
               </DialogTrigger>
               <DialogContent className="max-w-2xl">
                 <DialogHeader>
-                  <DialogTitle>Change Faction Portrait</DialogTitle>
+                  <DialogTitle>Choose Your Faction</DialogTitle>
                   <DialogDescription>
-                    Select a new faction portrait from the Faction images.
+                    Select a faction to represent your allegiance in Fantasy Fantasy.
                   </DialogDescription>
                 </DialogHeader>
-                <ScrollArea className="h-[400px] pr-4">
-                  {factionImages.length === 0 ? (
+                <ScrollArea className="h-[500px] pr-4">
+                  {factions.length === 0 ? (
                     <div className="text-center text-muted-foreground py-8">
-                      No faction images available. Ask an admin to upload some!
+                      No factions available. Ask an admin to create some!
                     </div>
                   ) : (
-                    <div className="grid grid-cols-3 md:grid-cols-4 gap-4">
-                      {factionImages.map((image) => {
-                        const factionPortraitPrefix = user?.factionPortrait?.substring(0, 100) || "";
-                        const imagePrefix = image.imageData.substring(0, 100);
-                        const isSelected = factionPortraitPrefix === imagePrefix && factionPortraitPrefix.length > 0;
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {factions.map((faction) => {
+                        const isSelected = user?.factionId === faction.id;
+                        // Fetch thumbnail if faction has one
+                        const thumbnail = faction.thumbnailId 
+                          ? cachedImages.find(img => img.id === faction.thumbnailId)
+                          : null;
+                        
                         return (
                           <button
-                            key={image.id}
-                            onClick={() => handleFactionPortraitSelect(image.imageData)}
-                            className="relative aspect-square rounded-lg border-2 border-border overflow-hidden hover:border-primary transition-all group"
-                            disabled={updateFactionPortraitMutation.isPending}
-                            data-testid={`faction-image-select-${image.id}`}
+                            key={faction.id}
+                            onClick={() => handleFactionSelect(faction.id)}
+                            className={`relative rounded-lg border-2 overflow-hidden hover:border-primary transition-all text-left ${
+                              isSelected ? 'border-primary bg-primary/5' : 'border-border'
+                            }`}
+                            disabled={updateFactionMutation.isPending}
+                            data-testid={`faction-select-${faction.id}`}
                           >
-                            <img
-                              src={image.imageData}
-                              alt={image.name}
-                              className="w-full h-full object-cover"
-                            />
-                            {isSelected && (
-                              <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                                <Check className="h-8 w-8 text-primary" data-testid="icon-current-faction-portrait" />
+                            <div className="flex gap-4 p-4">
+                              {/* Faction thumbnail */}
+                              <div className="w-20 h-20 rounded-lg border border-border overflow-hidden flex-shrink-0">
+                                {thumbnail ? (
+                                  <img
+                                    src={thumbnail.imageData}
+                                    alt={faction.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full bg-muted/20 flex items-center justify-center">
+                                    <Shield className="h-8 w-8 text-muted-foreground" />
+                                  </div>
+                                )}
                               </div>
-                            )}
-                            <div className="absolute inset-x-0 bottom-0 bg-black/70 p-2 text-xs text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                              {image.name}
+                              
+                              {/* Faction info */}
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <h3 className="font-bold text-lg truncate">{faction.name}</h3>
+                                  {isSelected && (
+                                    <Check className="h-5 w-5 text-primary flex-shrink-0" data-testid="icon-current-faction" />
+                                  )}
+                                </div>
+                                <p className="text-sm text-muted-foreground line-clamp-2">
+                                  {faction.description}
+                                </p>
+                              </div>
                             </div>
                           </button>
                         );
@@ -366,7 +370,7 @@ export default function DashboardPage() {
               </DialogContent>
             </Dialog>
             <p className="text-xs text-muted-foreground mt-1">
-              {primaryCharacter?.faction || "Unaffiliated"}
+              {user?.factionName || "No Faction"}
             </p>
           </div>
 

@@ -17,6 +17,7 @@ export const authUsers = pgTable("auth_users", {
   xp: integer("xp").notNull().default(0),
   level: integer("level").notNull().default(1),
   element: integer("element").notNull().default(5),
+  factionId: integer("faction_id"),
   factionPortrait: text("faction_portrait"),
   lastActiveAt: timestamp("last_active_at"),
 });
