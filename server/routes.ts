@@ -170,6 +170,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get detailed list of active users (admin only)
+  app.get("/api/auth/active-keepers/details", requireRole("admin"), async (_req: Request, res: Response) => {
+    try {
+      const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
+      const activeUsersList = await db
+        .select({
+          id: authUsers.id,
+          username: authUsers.username,
+          lastActiveAt: authUsers.lastActiveAt,
+        })
+        .from(authUsers)
+        .where(sql`${authUsers.lastActiveAt} >= ${thirtyMinutesAgo}`)
+        .orderBy(sql`${authUsers.lastActiveAt} DESC`);
+      
+      res.json(activeUsersList);
+    } catch (error) {
+      console.error("Error fetching active keepers details:", error);
+      res.status(500).json({ message: "Failed to fetch active keepers details" });
+    }
+  });
+
   // Update user's faction portrait
   app.patch("/api/auth/user/faction-portrait", requireAuth, async (req: Request, res: Response) => {
     try {

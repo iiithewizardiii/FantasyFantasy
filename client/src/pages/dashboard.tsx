@@ -46,6 +46,7 @@ export default function DashboardPage() {
   const { toast } = useToast();
   const [isPortraitDialogOpen, setIsPortraitDialogOpen] = useState(false);
   const [isFactionPortraitDialogOpen, setIsFactionPortraitDialogOpen] = useState(false);
+  const [isActiveKeepersDialogOpen, setIsActiveKeepersDialogOpen] = useState(false);
 
   // Fetch characters
   const { data: characters = [] } = useQuery<Character[]>({
@@ -82,6 +83,13 @@ export default function DashboardPage() {
   });
 
   const activeKeepersCount = activeKeepersData?.count;
+
+  // Fetch active keepers details (admin only, only when dialog is open)
+  const { data: activeKeepersDetails = [] } = useQuery<Array<{ id: number; username: string; lastActiveAt: string | null }>>({
+    queryKey: ["/api/auth/active-keepers/details"],
+    enabled: user?.role === "admin" && isActiveKeepersDialogOpen,
+    refetchInterval: isActiveKeepersDialogOpen ? 60000 : false, // Refetch every minute if dialog open
+  });
 
   // Mutation to update character portrait
   const updatePortraitMutation = useMutation({
@@ -150,6 +158,28 @@ export default function DashboardPage() {
 
   const handleFactionPortraitSelect = (imageData: string) => {
     updateFactionPortraitMutation.mutate({ factionPortrait: imageData });
+  };
+
+  const formatRelativeTime = (date: Date) => {
+    const now = new Date();
+    const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
+    
+    if (diffInSeconds < 60) {
+      return `${diffInSeconds} second${diffInSeconds !== 1 ? 's' : ''} ago`;
+    }
+    
+    const diffInMinutes = Math.floor(diffInSeconds / 60);
+    if (diffInMinutes < 60) {
+      return `${diffInMinutes} minute${diffInMinutes !== 1 ? 's' : ''} ago`;
+    }
+    
+    const diffInHours = Math.floor(diffInMinutes / 60);
+    if (diffInHours < 24) {
+      return `${diffInHours} hour${diffInHours !== 1 ? 's' : ''} ago`;
+    }
+    
+    const diffInDays = Math.floor(diffInHours / 24);
+    return `${diffInDays} day${diffInDays !== 1 ? 's' : ''} ago`;
   };
 
   const currentMap = mapImages[0];
@@ -408,9 +438,55 @@ export default function DashboardPage() {
                     <CardTitle>World Map</CardTitle>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <span className="font-semibold">Active Keepers:</span>
-                      <span className="text-foreground font-bold" data-testid="text-active-keepers">
-                        {activeKeepersCount ?? '...'}
-                      </span>
+                      {user?.role === "admin" ? (
+                        <Dialog open={isActiveKeepersDialogOpen} onOpenChange={setIsActiveKeepersDialogOpen}>
+                          <DialogTrigger asChild>
+                            <button 
+                              className="text-foreground font-bold hover:text-primary cursor-pointer transition-colors"
+                              data-testid="button-active-keepers"
+                            >
+                              {activeKeepersCount ?? '...'}
+                            </button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Active Keepers</DialogTitle>
+                              <DialogDescription>
+                                Users active within the last 30 minutes
+                              </DialogDescription>
+                            </DialogHeader>
+                            <ScrollArea className="h-[400px] pr-4">
+                              <div className="space-y-2">
+                                {activeKeepersDetails.length === 0 ? (
+                                  <p className="text-sm text-muted-foreground text-center py-8">
+                                    No active keepers
+                                  </p>
+                                ) : (
+                                  activeKeepersDetails.map((keeper) => (
+                                    <div 
+                                      key={keeper.id}
+                                      className="flex items-center justify-between p-3 rounded-lg border"
+                                      data-testid={`keeper-${keeper.username}`}
+                                    >
+                                      <span className="font-medium">{keeper.username}</span>
+                                      <span className="text-sm text-muted-foreground">
+                                        {keeper.lastActiveAt 
+                                          ? formatRelativeTime(new Date(keeper.lastActiveAt))
+                                          : 'Never'
+                                        }
+                                      </span>
+                                    </div>
+                                  ))
+                                )}
+                              </div>
+                            </ScrollArea>
+                          </DialogContent>
+                        </Dialog>
+                      ) : (
+                        <span className="text-foreground font-bold" data-testid="text-active-keepers">
+                          {activeKeepersCount ?? '...'}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </CardHeader>
