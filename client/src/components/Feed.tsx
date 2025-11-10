@@ -1,41 +1,200 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { MapPin as MapPinIcon, Users, Clock } from "lucide-react";
+import { type Event, type EventCategory } from "@shared/schema";
 
-interface FeedItem {
-  id: number;
-  title: string;
-  timestamp: string;
-}
-
-const placeholderFeed: FeedItem[] = [
-  { id: 1, title: "Welcome to Fantasy Fantasy!", timestamp: "Just now" },
-  { id: 2, title: "Your character has been created", timestamp: "2 minutes ago" },
-  { id: 3, title: "New quest available", timestamp: "1 hour ago" },
-];
+const formatEventDate = (event: Event): string => {
+  if (!event.month || !event.day) return `Year ${event.year}`;
+  
+  const monthNames = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+  ];
+  
+  return `${monthNames[event.month - 1]} ${event.day}, ${event.year}`;
+};
 
 export function Feed() {
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+
+  const { data: categories = [] } = useQuery<EventCategory[]>({
+    queryKey: ["/api/event-categories"],
+  });
+
+  const { data: allEvents = [] } = useQuery<Event[]>({
+    queryKey: ["/api/world-events"],
+  });
+
+  const publishedEvents = allEvents
+    .filter((event: Event) => event.status === "published")
+    .sort((a: Event, b: Event) => {
+      if (a.year !== b.year) return b.year - a.year;
+      if ((a.month || 0) !== (b.month || 0)) return (b.month || 0) - (a.month || 0);
+      return (b.day || 0) - (a.day || 0);
+    });
+
+  const getCategoryById = (id: number) => {
+    return categories.find((c: EventCategory) => c.id === id);
+  };
+
   return (
-    <Card className="flex flex-col h-full" data-testid="feed-panel">
-      <CardHeader>
-        <CardTitle>Feed</CardTitle>
-      </CardHeader>
-      <CardContent className="p-0 flex-1 min-h-0">
-        <ScrollArea className="h-full">
-          <div className="p-6 space-y-4">
-            {placeholderFeed.map((item) => (
-              <div key={item.id} className="border-b pb-4" data-testid={`feed-item-${item.id}`}>
-                <p className="text-sm">
-                  <span className="font-semibold">System:</span> {item.title}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">{item.timestamp}</p>
-              </div>
-            ))}
-            <div className="text-sm text-muted-foreground">
-              More activity will appear here as you play
+    <>
+      <Card className="flex flex-col h-full" data-testid="feed-panel">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg">Chronicles Feed</CardTitle>
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
+              <span className="text-xs text-muted-foreground">Live</span>
             </div>
           </div>
-        </ScrollArea>
-      </CardContent>
-    </Card>
+        </CardHeader>
+        <CardContent className="p-0 flex-1 min-h-0">
+          <ScrollArea className="h-full">
+            <div className="px-4 pb-4 space-y-3">
+              {publishedEvents.length === 0 ? (
+                <div className="text-sm text-muted-foreground text-center py-8">
+                  No events have been published yet
+                </div>
+              ) : (
+                publishedEvents.map((event) => {
+                  const category = getCategoryById(event.categoryId);
+                  
+                  return (
+                    <div
+                      key={event.id}
+                      className="border rounded-lg p-3 cursor-pointer hover:bg-accent transition-colors"
+                      onClick={() => setSelectedEvent(event)}
+                      data-testid={`feed-event-${event.id}`}
+                    >
+                      <div className="flex items-start gap-2 mb-2">
+                        {category && (
+                          <Badge 
+                            className="text-xs px-1.5 py-0.5 flex-shrink-0"
+                            style={{ backgroundColor: category.color }}
+                          >
+                            {category.name}
+                          </Badge>
+                        )}
+                        <h4 className="text-sm font-semibold leading-tight flex-1">
+                          {event.title}
+                        </h4>
+                      </div>
+                      
+                      <p className="text-xs text-muted-foreground line-clamp-2 mb-2">
+                        {event.description}
+                      </p>
+                      
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {formatEventDate(event)}
+                        </div>
+                        {event.location && (
+                          <div className="flex items-center gap-1">
+                            <MapPinIcon className="h-3 w-3" />
+                            <span className="truncate max-w-[100px]">{event.location}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </ScrollArea>
+        </CardContent>
+      </Card>
+
+      {/* Event Detail Dialog */}
+      <Dialog open={!!selectedEvent} onOpenChange={() => setSelectedEvent(null)}>
+        {selectedEvent && (
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" data-testid="dialog-feed-event-detail">
+            <DialogHeader>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <DialogTitle className="text-2xl mb-2">{selectedEvent.title}</DialogTitle>
+                  <DialogDescription>
+                    {formatEventDate(selectedEvent)}
+                    {selectedEvent.hour !== null && selectedEvent.minute !== null && (
+                      <span> at {selectedEvent.hour}:{selectedEvent.minute.toString().padStart(2, '0')}</span>
+                    )}
+                  </DialogDescription>
+                </div>
+                {(() => {
+                  const category = getCategoryById(selectedEvent.categoryId);
+                  return category ? (
+                    <Badge style={{ backgroundColor: category.color }}>
+                      {category.name}
+                    </Badge>
+                  ) : null;
+                })()}
+              </div>
+            </DialogHeader>
+
+            <div className="space-y-6 mt-4">
+              {selectedEvent.imageUrl && (
+                <div className="rounded-lg overflow-hidden">
+                  <img
+                    src={selectedEvent.imageUrl}
+                    alt={selectedEvent.imageAltText || selectedEvent.title}
+                    className="w-full aspect-[16/9] object-cover"
+                  />
+                </div>
+              )}
+
+              <div>
+                <h3 className="font-semibold mb-2">Description</h3>
+                <p className="text-muted-foreground">{selectedEvent.description}</p>
+              </div>
+
+              {selectedEvent.location && (
+                <div>
+                  <h3 className="font-semibold mb-2 flex items-center gap-2">
+                    <MapPinIcon className="h-4 w-4" />
+                    Location
+                  </h3>
+                  <p className="text-muted-foreground">{selectedEvent.location}</p>
+                </div>
+              )}
+
+              {selectedEvent.participants && selectedEvent.participants.length > 0 && (
+                <div>
+                  <h3 className="font-semibold mb-2 flex items-center gap-2">
+                    <Users className="h-4 w-4" />
+                    Participants
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedEvent.participants.map((participant: string, idx: number) => (
+                      <Badge key={idx} variant="secondary">
+                        {participant}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selectedEvent.aiAssistance && (
+                <div className="pt-4 border-t">
+                  <Badge variant="outline">
+                    AI Generated Event
+                  </Badge>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+    </>
   );
 }
