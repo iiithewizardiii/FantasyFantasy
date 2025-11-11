@@ -13,7 +13,8 @@ import {
   BarChart3,
   Castle,
   TrendingUp,
-  Shield
+  Shield,
+  Package
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -49,6 +50,9 @@ import { AdminRpgQuests } from "@/pages/admin/rpg-quests";
 import { AdminGear } from "@/pages/admin/gear";
 import WorldEventsPage from "@/pages/admin/world-events";
 import WorldMapPage from "@/pages/admin/world-map";
+import { AdminRecipes } from "@/pages/admin/recipes";
+import { AdminCraftingMaterials } from "@/pages/admin/crafting-materials";
+import { AdminTreasure } from "@/pages/admin/treasure";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -98,6 +102,30 @@ function AdminSidebar() {
                   <Link href="/admin/gear" data-testid="nav-gear">
                     <Shield className="h-4 w-4" />
                     <span>Gear</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/recipes'}>
+                  <Link href="/admin/recipes" data-testid="nav-recipes">
+                    <ScrollText className="h-4 w-4" />
+                    <span>Recipes</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/crafting-materials'}>
+                  <Link href="/admin/crafting-materials" data-testid="nav-crafting-materials">
+                    <Package className="h-4 w-4" />
+                    <span>Crafting Materials</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/treasure'}>
+                  <Link href="/admin/treasure" data-testid="nav-treasure">
+                    <Coins className="h-4 w-4" />
+                    <span>Treasure</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -326,6 +354,9 @@ export default function AdminPage() {
             <Route path="/admin" component={AdminDashboard} />
             <Route path="/admin/levels" component={AdminLevels} />
             <Route path="/admin/gear" component={AdminGear} />
+            <Route path="/admin/recipes" component={AdminRecipes} />
+            <Route path="/admin/crafting-materials" component={AdminCraftingMaterials} />
+            <Route path="/admin/treasure" component={AdminTreasure} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />
             <Route path="/admin/quests" component={AdminQuests} />

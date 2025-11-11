@@ -1,0 +1,425 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Plus, Trash2, Edit, Loader2, BookOpen } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { CraftingMaterial, Image, Recipe } from "@shared/schema";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Badge } from "@/components/ui/badge";
+
+const craftingMaterialFormSchema = z.object({
+  name: z.string().min(1, "Name is required").max(100),
+  thumbnailId: z.number().nullable().optional(),
+  description: z.string().optional(),
+  recipeId: z.number().nullable().optional(),
+});
+
+type CraftingMaterialFormValues = z.infer<typeof craftingMaterialFormSchema>;
+
+export function AdminCraftingMaterials() {
+  const { toast } = useToast();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingMaterial, setEditingMaterial] = useState<CraftingMaterial | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>("Item");
+
+  const form = useForm<CraftingMaterialFormValues>({
+    resolver: zodResolver(craftingMaterialFormSchema),
+    defaultValues: {
+      name: "",
+      thumbnailId: null,
+      description: "",
+      recipeId: null,
+    },
+  });
+
+  // Fetch all crafting materials
+  const { data: materials = [], isLoading } = useQuery<CraftingMaterial[]>({
+    queryKey: ["/api/crafting-materials"],
+  });
+
+  // Fetch all images for thumbnail selection
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
+  });
+
+  // Fetch all recipes for tome assignment
+  const { data: recipes = [] } = useQuery<Recipe[]>({
+    queryKey: ["/api/recipes"],
+  });
+
+  // Create mutation
+  const createMutation = useMutation({
+    mutationFn: async (data: CraftingMaterialFormValues) =>
+      apiRequest("POST", "/api/crafting-materials", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+      toast({ title: "Success", description: "Crafting material created successfully" });
+      resetAndCloseDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create crafting material", variant: "destructive" });
+    },
+  });
+
+  // Update mutation
+  const updateMutation = useMutation({
+    mutationFn: async (data: { id: number } & CraftingMaterialFormValues) =>
+      apiRequest("PATCH", `/api/crafting-materials/${data.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+      toast({ title: "Success", description: "Crafting material updated successfully" });
+      resetAndCloseDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update crafting material", variant: "destructive" });
+    },
+  });
+
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => apiRequest("DELETE", `/api/crafting-materials/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+      toast({ title: "Success", description: "Crafting material deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete crafting material", variant: "destructive" });
+    },
+  });
+
+  const openCreateDialog = () => {
+    setEditingMaterial(null);
+    form.reset({
+      name: "",
+      thumbnailId: null,
+      description: "",
+      recipeId: null,
+    });
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (material: CraftingMaterial) => {
+    setEditingMaterial(material);
+    form.reset({
+      name: material.name,
+      thumbnailId: material.thumbnailId,
+      description: material.description || "",
+      recipeId: material.recipeId,
+    });
+    setDialogOpen(true);
+  };
+
+  const resetAndCloseDialog = () => {
+    setDialogOpen(false);
+    setEditingMaterial(null);
+    form.reset();
+  };
+
+  const handleSave = (data: CraftingMaterialFormValues) => {
+    if (editingMaterial) {
+      updateMutation.mutate({ id: editingMaterial.id, ...data });
+    } else {
+      createMutation.mutate(data);
+    }
+  };
+
+  const handleDelete = (id: number) => {
+    if (confirm("Are you sure you want to delete this crafting material?")) {
+      deleteMutation.mutate(id);
+    }
+  };
+
+  const filteredImages = images.filter((img) => img.category === selectedCategory);
+
+  const getThumbnailUrl = (thumbnailId: number | null) => {
+    if (!thumbnailId) return null;
+    const image = images.find((img) => img.id === thumbnailId);
+    return image?.imageData || null;
+  };
+
+  const getRecipeName = (recipeId: number | null) => {
+    if (!recipeId) return null;
+    const recipe = recipes.find((r) => r.id === recipeId);
+    return recipe?.name || null;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="flex items-center justify-center">
+          <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-3xl font-bold">Crafting Materials</h1>
+          <p className="text-muted-foreground mt-2">
+            Manage crafting materials and tomes used in recipes
+          </p>
+        </div>
+        <Button onClick={openCreateDialog} data-testid="button-add-crafting-material">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Crafting Material
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>All Crafting Materials</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Thumbnail</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {materials.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground">
+                    No crafting materials found. Create one to get started.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                materials.map((material) => {
+                  const thumbnailUrl = getThumbnailUrl(material.thumbnailId);
+                  const recipeName = getRecipeName(material.recipeId);
+                  const isTome = !!material.recipeId;
+                  
+                  return (
+                    <TableRow key={material.id} data-testid={`row-material-${material.id}`}>
+                      <TableCell>
+                        {thumbnailUrl ? (
+                          <img
+                            src={thumbnailUrl}
+                            alt={material.name}
+                            className="w-12 h-12 object-cover rounded"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center text-xs">
+                            No image
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-medium" data-testid={`text-material-name-${material.id}`}>
+                        <div className="flex items-center gap-2">
+                          {material.name}
+                          {isTome && <BookOpen className="h-4 w-4 text-primary" />}
+                        </div>
+                      </TableCell>
+                      <TableCell className="max-w-md truncate" data-testid={`text-material-description-${material.id}`}>
+                        {material.description || "—"}
+                      </TableCell>
+                      <TableCell>
+                        {isTome ? (
+                          <Badge variant="secondary" data-testid={`badge-material-type-${material.id}`}>
+                            Tome: {recipeName}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" data-testid={`badge-material-type-${material.id}`}>
+                            Material
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditDialog(material)}
+                            data-testid={`button-edit-material-${material.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleDelete(material.id)}
+                            data-testid={`button-delete-material-${material.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {editingMaterial ? "Edit Crafting Material" : "Create Crafting Material"}
+            </DialogTitle>
+          </DialogHeader>
+
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleSave)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter material name" data-testid="input-material-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="space-y-2">
+                <Label>Thumbnail Category Filter</Label>
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger data-testid="select-image-category">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Item">Item</SelectItem>
+                    <SelectItem value="Character">Character</SelectItem>
+                    <SelectItem value="NPC">NPC</SelectItem>
+                    <SelectItem value="Location">Location</SelectItem>
+                    <SelectItem value="Faction">Faction</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="thumbnailId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Thumbnail</FormLabel>
+                    <FormControl>
+                      <Select
+                        value={field.value?.toString() || ""}
+                        onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                      >
+                        <SelectTrigger data-testid="select-material-thumbnail">
+                          <SelectValue placeholder="Select an image" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">No thumbnail</SelectItem>
+                          {filteredImages.map((image) => (
+                            <SelectItem key={image.id} value={image.id.toString()}>
+                              {image.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description (Optional)</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        placeholder="Enter material description"
+                        rows={3}
+                        data-testid="input-material-description"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="recipeId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Recipe (Optional - for Tomes)</FormLabel>
+                    <FormControl>
+                      <Select
+                        value={field.value?.toString() || ""}
+                        onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                      >
+                        <SelectTrigger data-testid="select-material-recipe">
+                          <SelectValue placeholder="Select a recipe (makes this a Tome)" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="">Not a Tome</SelectItem>
+                          {recipes.map((recipe) => (
+                            <SelectItem key={recipe.id} value={recipe.id.toString()}>
+                              {recipe.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormControl>
+                    <FormDescription>
+                      If a recipe is selected, this material becomes a Tome that teaches the recipe
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={resetAndCloseDialog}
+                  data-testid="button-cancel-material"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createMutation.isPending || updateMutation.isPending}
+                  data-testid="button-save-material"
+                >
+                  {createMutation.isPending || updateMutation.isPending ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save"
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
