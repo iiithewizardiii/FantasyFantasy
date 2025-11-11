@@ -107,6 +107,14 @@ function AdminSidebar() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/all-gear'}>
+                  <Link href="/admin/all-gear" data-testid="nav-all-gear">
+                    <BarChart3 className="h-4 w-4" />
+                    <span>All Gear</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location === '/admin/recipes'}>
                   <Link href="/admin/recipes" data-testid="nav-recipes">
                     <ScrollText className="h-4 w-4" />
@@ -206,14 +214,6 @@ function AdminSidebar() {
                   <Link href="/admin/tavern-analytics" data-testid="nav-tavern-analytics">
                     <BarChart3 className="h-4 w-4" />
                     <span>Tavern Analytics</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location === '/admin/all-gear'}>
-                  <Link href="/admin/all-gear" data-testid="nav-all-gear">
-                    <Package className="h-4 w-4" />
-                    <span>All Gear</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
