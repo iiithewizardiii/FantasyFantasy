@@ -1511,6 +1511,8 @@ export const inventory = pgTable("inventory", {
   itemId: integer("item_id").notNull(), // References appropriate table based on itemType
   quantity: integer("quantity").notNull().default(1),
   gearPayload: jsonb("gear_payload"), // For instantiated gear (stores affix data)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
   // Unique constraint: each user can only have one inventory entry per item
   // (for stackable items like materials/treasure, we increment quantity)
@@ -1521,6 +1523,8 @@ export const inventory = pgTable("inventory", {
 export const insertInventorySchema = createInsertSchema(inventory).omit({
   id: true,
   userId: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export const updateInventorySchema = insertInventorySchema.partial();
