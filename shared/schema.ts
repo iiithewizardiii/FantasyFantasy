@@ -1413,6 +1413,122 @@ export type InsertGearEffect = z.infer<typeof insertGearEffectSchema>;
 export type UpdateGearEffect = z.infer<typeof updateGearEffectSchema>;
 
 // ========================================
+// CRAFTING & FORGING SYSTEM
+// ========================================
+
+// Item type enum for inventory
+export const itemTypeEnum = pgEnum('item_type', ['gear', 'treasure', 'craftingMaterial']);
+export const resultTypeEnum = pgEnum('result_type', ['gear', 'treasure', 'craftingMaterial']);
+
+// Crafting Materials table (includes Tomes which have a recipeId)
+export const craftingMaterials = pgTable("crafting_materials", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  thumbnailId: integer("thumbnail_id").references(() => images.id),
+  description: text("description"),
+  recipeId: integer("recipe_id"), // If set, this material is a Tome for the recipe
+});
+
+export const insertCraftingMaterialSchema = createInsertSchema(craftingMaterials).omit({
+  id: true,
+});
+
+export const updateCraftingMaterialSchema = insertCraftingMaterialSchema.partial();
+
+export type CraftingMaterial = typeof craftingMaterials.$inferSelect;
+export type InsertCraftingMaterial = z.infer<typeof insertCraftingMaterialSchema>;
+export type UpdateCraftingMaterial = z.infer<typeof updateCraftingMaterialSchema>;
+
+// Treasure table
+export const treasure = pgTable("treasure", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  thumbnailId: integer("thumbnail_id").references(() => images.id),
+  description: text("description"),
+});
+
+export const insertTreasureSchema = createInsertSchema(treasure).omit({
+  id: true,
+});
+
+export const updateTreasureSchema = insertTreasureSchema.partial();
+
+export type Treasure = typeof treasure.$inferSelect;
+export type InsertTreasure = z.infer<typeof insertTreasureSchema>;
+export type UpdateTreasure = z.infer<typeof updateTreasureSchema>;
+
+// Recipe ingredient schema
+const recipeIngredientSchema = z.object({
+  itemType: z.enum(['gear', 'treasure', 'craftingMaterial']),
+  itemId: z.number().int().positive().nullable(), // null means "any item of this type"
+  quantity: z.number().int().min(1).default(1),
+});
+
+// Gear result payload schema (for crafting gear)
+const gearResultPayloadSchema = z.object({
+  section: z.enum(['weapon', 'armor', 'item']),
+  baseItemId: z.number().int().positive().nullable(), // Which base gear item to use
+  fixedAffixes: z.array(z.object({
+    subsection: z.enum(['modifier', 'prefix', 'suffix', 'legendary', 'radiant']),
+    gearEffectId: z.number().int().positive(),
+  })).default([]),
+  randomAffixCount: z.number().int().min(0).max(4).default(0), // How many random affixes to add
+});
+
+// Recipes table
+export const recipes = pgTable("recipes", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  ingredients: jsonb("ingredients").notNull().default([]), // Array of recipeIngredientSchema
+  resultType: resultTypeEnum("result_type").notNull(),
+  resultItemId: integer("result_item_id"), // For treasure/craftingMaterial results
+  resultGearPayload: jsonb("result_gear_payload"), // For gear results
+  baseChance: integer("base_chance").notNull().default(100), // Base percentage chance of success
+});
+
+export const insertRecipeSchema = createInsertSchema(recipes).omit({
+  id: true,
+}).extend({
+  ingredients: z.array(recipeIngredientSchema).min(1).max(5),
+  resultGearPayload: gearResultPayloadSchema.nullable().optional(),
+});
+
+export const updateRecipeSchema = insertRecipeSchema.partial();
+
+export type Recipe = typeof recipes.$inferSelect;
+export type InsertRecipe = z.infer<typeof insertRecipeSchema>;
+export type UpdateRecipe = z.infer<typeof updateRecipeSchema>;
+export type RecipeIngredient = z.infer<typeof recipeIngredientSchema>;
+export type GearResultPayload = z.infer<typeof gearResultPayloadSchema>;
+
+// Player Inventory table (polymorphic - stores all item types)
+export const inventory = pgTable("inventory", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  itemType: itemTypeEnum("item_type").notNull(),
+  itemId: integer("item_id").notNull(), // References appropriate table based on itemType
+  quantity: integer("quantity").notNull().default(1),
+  gearPayload: jsonb("gear_payload"), // For instantiated gear (stores affix data)
+}, (table) => ({
+  // Unique constraint: each user can only have one inventory entry per item
+  // (for stackable items like materials/treasure, we increment quantity)
+  // For gear with gearPayload, each instance gets its own row with quantity=1
+  uniqueUserItem: unique().on(table.userId, table.itemType, table.itemId, table.gearPayload),
+}));
+
+export const insertInventorySchema = createInsertSchema(inventory).omit({
+  id: true,
+});
+
+export const updateInventorySchema = insertInventorySchema.partial();
+
+export type InventoryItem = typeof inventory.$inferSelect;
+export type InsertInventoryItem = z.infer<typeof insertInventorySchema>;
+export type UpdateInventoryItem = z.infer<typeof updateInventorySchema>;
+
+// ========================================
 // LORE ENGINE - World Events & Map System
 // ========================================
 
