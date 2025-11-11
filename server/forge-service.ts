@@ -120,8 +120,8 @@ export async function forgeItems(
     // Generate gear with affixes
     const gearPayload = await generateGearPayload(recipe);
     
-    // Use storage method for atomic, collision-proof gear ID generation with fallback
-    const uniqueGearId = await storage.getNextGearId();
+    // All gear uses itemId: 0 and stacks by gearPayload
+    const uniqueGearId = 0;
     
     await storage.addInventoryItem(
       user.id,

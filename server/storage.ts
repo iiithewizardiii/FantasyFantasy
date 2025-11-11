@@ -40,13 +40,6 @@ import {
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
 
-// Module-level fallback counter for gear ID generation
-let gearIdCounter = 1000000000;
-
-function getNextGearIdFallback(): number {
-  return gearIdCounter++;
-}
-
 // modify the interface with any CRUD methods
 // you might need
 export interface IStorage {
@@ -310,7 +303,6 @@ export interface IStorage {
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
-  getNextGearId(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2283,6 +2275,42 @@ export class DatabaseStorage implements IStorage {
   }
   
   async addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem> {
+    if (itemType === 'gear' && gearPayload) {
+      const existing = await db
+        .select()
+        .from(inventory)
+        .where(
+          and(
+            eq(inventory.userId, userId),
+            eq(inventory.itemType, 'gear'),
+            eq(inventory.itemId, 0),
+            sql`${inventory.gearPayload} = ${gearPayload}::jsonb`
+          )
+        )
+        .limit(1);
+      
+      if (existing.length > 0) {
+        const [updated] = await db
+          .update(inventory)
+          .set({ quantity: existing[0].quantity + quantity })
+          .where(eq(inventory.id, existing[0].id))
+          .returning();
+        return updated;
+      }
+      
+      const [item] = await db
+        .insert(inventory)
+        .values({
+          userId,
+          itemType: itemType as any,
+          itemId,
+          quantity,
+          gearPayload
+        })
+        .returning();
+      return item;
+    }
+    
     if (gearPayload) {
       const [item] = await db
         .insert(inventory)
@@ -2367,16 +2395,6 @@ export class DatabaseStorage implements IStorage {
     }
     
     return true;
-  }
-
-  async getNextGearId(): Promise<number> {
-    try {
-      const result = await db.execute(sql`SELECT nextval('gear_id_seq') as id`);
-      return Number(result.rows[0].id);
-    } catch (error) {
-      console.warn("Gear sequence unavailable, using fallback counter:", error);
-      return getNextGearIdFallback();
-    }
   }
 }
 

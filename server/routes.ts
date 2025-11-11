@@ -4855,17 +4855,10 @@ Roleplay as this character. Stay in character, respond based on your personality
       const user = req.user as AuthUser;
       const validatedData = insertInventorySchema.parse(req.body);
       
-      let itemId = validatedData.itemId;
-      
-      // For gear items with itemId === 0, auto-generate from sequence
-      if (validatedData.itemType === 'gear' && validatedData.itemId === 0) {
-        itemId = await storage.getNextGearId();
-      }
-      
       const inventoryItem = await storage.addInventoryItem(
         user.id,
         validatedData.itemType,
-        itemId,
+        validatedData.itemId,
         validatedData.quantity,
         validatedData.gearPayload
       );
