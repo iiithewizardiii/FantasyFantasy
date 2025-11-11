@@ -1520,6 +1520,7 @@ export const inventory = pgTable("inventory", {
 
 export const insertInventorySchema = createInsertSchema(inventory).omit({
   id: true,
+  userId: true,
 });
 
 export const updateInventorySchema = insertInventorySchema.partial();
