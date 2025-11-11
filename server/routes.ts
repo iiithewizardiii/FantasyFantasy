@@ -37,6 +37,13 @@ import {
   mapSettingsSchema,
   insertGearEffectSchema,
   updateGearEffectSchema,
+  insertCraftingMaterialSchema,
+  updateCraftingMaterialSchema,
+  insertTreasureSchema,
+  updateTreasureSchema,
+  insertRecipeSchema,
+  updateRecipeSchema,
+  insertInventorySchema,
   type Stronghold,
   type StrongholdConfig
 } from "@shared/schema";
@@ -4452,6 +4459,338 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error updating stronghold config:", error);
       res.status(500).json({ message: "Failed to update stronghold config" });
+    }
+  });
+
+  // ========================================
+  // CRAFTING SYSTEM ROUTES
+  // ========================================
+
+  // GET /api/crafting-materials - Get all crafting materials (Admin only)
+  app.get("/api/crafting-materials", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const materials = await storage.getAllCraftingMaterials();
+      res.json(materials);
+    } catch (error) {
+      console.error("Error fetching crafting materials:", error);
+      res.status(500).json({ message: "Failed to fetch crafting materials" });
+    }
+  });
+
+  // POST /api/crafting-materials - Create new crafting material (Admin only)
+  app.post("/api/crafting-materials", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertCraftingMaterialSchema.parse(req.body);
+      const material = await storage.createCraftingMaterial(validatedData);
+      res.status(201).json(material);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating crafting material:", error);
+      res.status(500).json({ message: "Failed to create crafting material" });
+    }
+  });
+
+  // PATCH /api/crafting-materials/:id - Update crafting material (Admin only)
+  app.patch("/api/crafting-materials/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      // Check if material exists
+      const existingMaterial = await storage.getCraftingMaterialById(id);
+      if (!existingMaterial) {
+        return res.status(404).json({ message: "Crafting material not found" });
+      }
+
+      const validatedData = updateCraftingMaterialSchema.parse(req.body);
+      const updatedMaterial = await storage.updateCraftingMaterial(id, validatedData);
+      
+      if (!updatedMaterial) {
+        return res.status(404).json({ message: "Crafting material not found" });
+      }
+
+      res.json(updatedMaterial);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating crafting material:", error);
+      res.status(500).json({ message: "Failed to update crafting material" });
+    }
+  });
+
+  // DELETE /api/crafting-materials/:id - Delete crafting material (Admin only)
+  app.delete("/api/crafting-materials/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const deleted = await storage.deleteCraftingMaterial(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Crafting material not found" });
+      }
+
+      res.json({ message: "Crafting material deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting crafting material:", error);
+      res.status(500).json({ message: "Failed to delete crafting material" });
+    }
+  });
+
+  // GET /api/treasure - Get all treasure items (Admin only)
+  app.get("/api/treasure", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const treasureItems = await storage.getAllTreasure();
+      res.json(treasureItems);
+    } catch (error) {
+      console.error("Error fetching treasure:", error);
+      res.status(500).json({ message: "Failed to fetch treasure" });
+    }
+  });
+
+  // POST /api/treasure - Create new treasure (Admin only)
+  app.post("/api/treasure", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertTreasureSchema.parse(req.body);
+      const treasure = await storage.createTreasure(validatedData);
+      res.status(201).json(treasure);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating treasure:", error);
+      res.status(500).json({ message: "Failed to create treasure" });
+    }
+  });
+
+  // PATCH /api/treasure/:id - Update treasure (Admin only)
+  app.patch("/api/treasure/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      // Check if treasure exists
+      const existingTreasure = await storage.getTreasureById(id);
+      if (!existingTreasure) {
+        return res.status(404).json({ message: "Treasure not found" });
+      }
+
+      const validatedData = updateTreasureSchema.parse(req.body);
+      const updatedTreasure = await storage.updateTreasure(id, validatedData);
+      
+      if (!updatedTreasure) {
+        return res.status(404).json({ message: "Treasure not found" });
+      }
+
+      res.json(updatedTreasure);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating treasure:", error);
+      res.status(500).json({ message: "Failed to update treasure" });
+    }
+  });
+
+  // DELETE /api/treasure/:id - Delete treasure (Admin only)
+  app.delete("/api/treasure/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const deleted = await storage.deleteTreasure(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Treasure not found" });
+      }
+
+      res.json({ message: "Treasure deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting treasure:", error);
+      res.status(500).json({ message: "Failed to delete treasure" });
+    }
+  });
+
+  // GET /api/recipes - Get all recipes (Authenticated users can view recipes)
+  app.get("/api/recipes", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const recipes = await storage.getAllRecipes();
+      res.json(recipes);
+    } catch (error) {
+      console.error("Error fetching recipes:", error);
+      res.status(500).json({ message: "Failed to fetch recipes" });
+    }
+  });
+
+  // GET /api/recipes/:id - Get single recipe (Authenticated users can view)
+  app.get("/api/recipes/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const recipe = await storage.getRecipeById(id);
+      if (!recipe) {
+        return res.status(404).json({ message: "Recipe not found" });
+      }
+
+      res.json(recipe);
+    } catch (error) {
+      console.error("Error fetching recipe:", error);
+      res.status(500).json({ message: "Failed to fetch recipe" });
+    }
+  });
+
+  // POST /api/recipes - Create new recipe (Admin only)
+  app.post("/api/recipes", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertRecipeSchema.parse(req.body);
+      const recipe = await storage.createRecipe(validatedData);
+      res.status(201).json(recipe);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating recipe:", error);
+      res.status(500).json({ message: "Failed to create recipe" });
+    }
+  });
+
+  // PATCH /api/recipes/:id - Update recipe (Admin only)
+  app.patch("/api/recipes/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      // Check if recipe exists
+      const existingRecipe = await storage.getRecipeById(id);
+      if (!existingRecipe) {
+        return res.status(404).json({ message: "Recipe not found" });
+      }
+
+      const validatedData = updateRecipeSchema.parse(req.body);
+      const updatedRecipe = await storage.updateRecipe(id, validatedData);
+      
+      if (!updatedRecipe) {
+        return res.status(404).json({ message: "Recipe not found" });
+      }
+
+      res.json(updatedRecipe);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating recipe:", error);
+      res.status(500).json({ message: "Failed to update recipe" });
+    }
+  });
+
+  // DELETE /api/recipes/:id - Delete recipe (Admin only)
+  app.delete("/api/recipes/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const deleted = await storage.deleteRecipe(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Recipe not found" });
+      }
+
+      res.json({ message: "Recipe deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting recipe:", error);
+      res.status(500).json({ message: "Failed to delete recipe" });
+    }
+  });
+
+  // GET /api/inventory - Get current user's inventory
+  app.get("/api/inventory", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const inventory = await storage.getInventoryByUserId(user.id);
+      res.json(inventory);
+    } catch (error) {
+      console.error("Error fetching inventory:", error);
+      res.status(500).json({ message: "Failed to fetch inventory" });
+    }
+  });
+
+  // POST /api/inventory - Add item to current user's inventory
+  app.post("/api/inventory", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const validatedData = insertInventorySchema.parse(req.body);
+      
+      const inventoryItem = await storage.addInventoryItem(
+        user.id,
+        validatedData.itemType,
+        validatedData.itemId,
+        validatedData.quantity,
+        validatedData.gearPayload
+      );
+
+      res.status(201).json(inventoryItem);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error adding inventory item:", error);
+      res.status(500).json({ message: "Failed to add inventory item" });
+    }
+  });
+
+  // GET /api/inventory/tomes - Get all tomes in current user's inventory
+  app.get("/api/inventory/tomes", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const inventory = await storage.getInventoryByUserId(user.id);
+      
+      // Filter for crafting materials only
+      const tomeInventory = inventory.filter(item => item.itemType === 'craftingMaterial');
+      
+      // Get all tomes to check which inventory items are actually tomes
+      const allTomes = await storage.getTomes();
+      const tomeIds = new Set(allTomes.map(tome => tome.id));
+      
+      // Filter to only include items that are actual tomes
+      const tomes = tomeInventory.filter(item => tomeIds.has(item.itemId));
+      
+      res.json(tomes);
+    } catch (error) {
+      console.error("Error fetching tomes inventory:", error);
+      res.status(500).json({ message: "Failed to fetch tomes inventory" });
+    }
+  });
+
+  // GET /api/tomes - Get all tomes (crafting materials with recipeId)
+  app.get("/api/tomes", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const tomes = await storage.getTomes();
+      res.json(tomes);
+    } catch (error) {
+      console.error("Error fetching tomes:", error);
+      res.status(500).json({ message: "Failed to fetch tomes" });
     }
   });
 
