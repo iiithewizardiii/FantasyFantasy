@@ -8,6 +8,10 @@ Fantasy Fantasy is a web-based platform for a fantasy role-playing game (RPG) de
 
 Preferred communication style: Simple, everyday language.
 
+**Testing Credentials (CRITICAL):**
+- Admin testing account: test@fantasyfantasy.com / password321
+- Always use this account for all automated testing and manual verification
+
 ## System Architecture
 
 ### Core Features & Design
