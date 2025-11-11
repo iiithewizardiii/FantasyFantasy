@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, Edit, Loader2 } from "lucide-react";
+import { Plus, Trash2, Edit, Loader2, PackagePlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Treasure, Image } from "@shared/schema";
@@ -30,6 +30,9 @@ export function AdminTreasure() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTreasure, setEditingTreasure] = useState<Treasure | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("Item");
+  const [inventoryDialogOpen, setInventoryDialogOpen] = useState(false);
+  const [treasureToAdd, setTreasureToAdd] = useState<Treasure | null>(null);
+  const [quantity, setQuantity] = useState<number>(1);
 
   const form = useForm<TreasureFormValues>({
     resolver: zodResolver(treasureFormSchema),
@@ -90,6 +93,22 @@ export function AdminTreasure() {
     },
   });
 
+  // Add to inventory mutation
+  const addToInventoryMutation = useMutation({
+    mutationFn: async (data: { itemType: string; itemId: number; quantity: number }) =>
+      apiRequest("POST", "/api/inventory", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      toast({ title: "Success", description: "Added to inventory successfully" });
+      setInventoryDialogOpen(false);
+      setTreasureToAdd(null);
+      setQuantity(1);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add to inventory", variant: "destructive" });
+    },
+  });
+
   const openCreateDialog = () => {
     setEditingTreasure(null);
     form.reset({
@@ -127,6 +146,22 @@ export function AdminTreasure() {
   const handleDelete = (id: number) => {
     if (confirm("Are you sure you want to delete this treasure item?")) {
       deleteMutation.mutate(id);
+    }
+  };
+
+  const openInventoryDialog = (treasure: Treasure) => {
+    setTreasureToAdd(treasure);
+    setQuantity(1);
+    setInventoryDialogOpen(true);
+  };
+
+  const handleAddToInventory = () => {
+    if (treasureToAdd) {
+      addToInventoryMutation.mutate({
+        itemType: "treasure",
+        itemId: treasureToAdd.id,
+        quantity: quantity,
+      });
     }
   };
 
@@ -210,6 +245,14 @@ export function AdminTreasure() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => openInventoryDialog(treasure)}
+                            data-testid={`button-add-inventory-treasure-${treasure.id}`}
+                          >
+                            <PackagePlus className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
@@ -352,6 +395,57 @@ export function AdminTreasure() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={inventoryDialogOpen} onOpenChange={setInventoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add to My Inventory</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-muted-foreground mb-2">
+                Adding: <span className="font-medium text-foreground">{treasureToAdd?.name}</span>
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="quantity">Quantity</Label>
+              <Input
+                id="quantity"
+                type="number"
+                min="1"
+                value={quantity}
+                onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
+                data-testid="input-inventory-quantity"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setInventoryDialogOpen(false)}
+              data-testid="button-cancel-inventory"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleAddToInventory}
+              disabled={addToInventoryMutation.isPending}
+              data-testid="button-confirm-add-inventory"
+            >
+              {addToInventoryMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                "Add to Inventory"
+              )}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

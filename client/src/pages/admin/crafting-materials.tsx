@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, Edit, Loader2, BookOpen } from "lucide-react";
+import { Plus, Trash2, Edit, Loader2, BookOpen, PackagePlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { CraftingMaterial, Image, Recipe } from "@shared/schema";
@@ -32,6 +32,9 @@ export function AdminCraftingMaterials() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState<CraftingMaterial | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("Item");
+  const [inventoryDialogOpen, setInventoryDialogOpen] = useState(false);
+  const [materialToAdd, setMaterialToAdd] = useState<CraftingMaterial | null>(null);
+  const [quantity, setQuantity] = useState<number>(1);
 
   const form = useForm<CraftingMaterialFormValues>({
     resolver: zodResolver(craftingMaterialFormSchema),
@@ -98,6 +101,22 @@ export function AdminCraftingMaterials() {
     },
   });
 
+  // Add to inventory mutation
+  const addToInventoryMutation = useMutation({
+    mutationFn: async (data: { itemType: string; itemId: number; quantity: number }) =>
+      apiRequest("POST", "/api/inventory", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      toast({ title: "Success", description: "Added to inventory successfully" });
+      setInventoryDialogOpen(false);
+      setMaterialToAdd(null);
+      setQuantity(1);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add to inventory", variant: "destructive" });
+    },
+  });
+
   const openCreateDialog = () => {
     setEditingMaterial(null);
     form.reset({
@@ -137,6 +156,22 @@ export function AdminCraftingMaterials() {
   const handleDelete = (id: number) => {
     if (confirm("Are you sure you want to delete this crafting material?")) {
       deleteMutation.mutate(id);
+    }
+  };
+
+  const openInventoryDialog = (material: CraftingMaterial) => {
+    setMaterialToAdd(material);
+    setQuantity(1);
+    setInventoryDialogOpen(true);
+  };
+
+  const handleAddToInventory = () => {
+    if (materialToAdd) {
+      addToInventoryMutation.mutate({
+        itemType: "craftingMaterial",
+        itemId: materialToAdd.id,
+        quantity: quantity,
+      });
     }
   };
 
@@ -244,6 +279,14 @@ export function AdminCraftingMaterials() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => openInventoryDialog(material)}
+                            data-testid={`button-add-inventory-material-${material.id}`}
+                          >
+                            <PackagePlus className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="outline"
                             size="sm"
@@ -418,6 +461,57 @@ export function AdminCraftingMaterials() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={inventoryDialogOpen} onOpenChange={setInventoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add to My Inventory</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm text-muted-foreground mb-2">
+                Adding: <span className="font-medium text-foreground">{materialToAdd?.name}</span>
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="quantity">Quantity</Label>
+              <Input
+                id="quantity"
+                type="number"
+                min="1"
+                value={quantity}
+                onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
+                data-testid="input-inventory-quantity"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setInventoryDialogOpen(false)}
+              data-testid="button-cancel-inventory"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleAddToInventory}
+              disabled={addToInventoryMutation.isPending}
+              data-testid="button-confirm-add-inventory"
+            >
+              {addToInventoryMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                "Add to Inventory"
+              )}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

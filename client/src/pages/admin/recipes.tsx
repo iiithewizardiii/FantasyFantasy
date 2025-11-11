@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, Edit, Loader2, X } from "lucide-react";
+import { Plus, Trash2, Edit, Loader2, X, PackagePlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Recipe, CraftingMaterial, Treasure, GearEffect, RecipeIngredient, GearResultPayload } from "@shared/schema";
@@ -40,6 +40,11 @@ export function AdminRecipes() {
   const [baseItemId, setBaseItemId] = useState<number | null>(null);
   const [fixedAffixes, setFixedAffixes] = useState<FixedAffix[]>([]);
   const [randomAffixCount, setRandomAffixCount] = useState<number>(0);
+
+  // Inventory dialog state
+  const [inventoryDialogOpen, setInventoryDialogOpen] = useState(false);
+  const [recipeToAdd, setRecipeToAdd] = useState<Recipe | null>(null);
+  const [quantity, setQuantity] = useState<number>(1);
 
   // Fetch all recipes
   const { data: recipes = [], isLoading } = useQuery<Recipe[]>({
@@ -98,6 +103,22 @@ export function AdminRecipes() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to delete recipe", variant: "destructive" });
+    },
+  });
+
+  // Add to inventory mutation
+  const addToInventoryMutation = useMutation({
+    mutationFn: async (data: { itemType: string; itemId: number; quantity: number }) =>
+      apiRequest("POST", "/api/inventory", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      toast({ title: "Success", description: "Added to inventory successfully" });
+      setInventoryDialogOpen(false);
+      setRecipeToAdd(null);
+      setQuantity(1);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add to inventory", variant: "destructive" });
     },
   });
 
@@ -263,6 +284,43 @@ export function AdminRecipes() {
     return gearEffects.filter(e => e.subsection === "item" && e.section === gearSection);
   };
 
+  const openInventoryDialog = (recipe: Recipe) => {
+    setRecipeToAdd(recipe);
+    setQuantity(1);
+    setInventoryDialogOpen(true);
+  };
+
+  const determineItemType = (recipe: Recipe): string | null => {
+    if (!recipe.resultItemId) return null;
+    
+    const isTreasure = treasureItems.some(t => t.id === recipe.resultItemId);
+    if (isTreasure) return "treasure";
+    
+    const isCraftingMaterial = craftingMaterials.some(m => m.id === recipe.resultItemId);
+    if (isCraftingMaterial) return "craftingMaterial";
+    
+    return null;
+  };
+
+  const handleAddToInventory = () => {
+    if (!recipeToAdd || !recipeToAdd.resultItemId) {
+      toast({ title: "Error", description: "Invalid recipe result", variant: "destructive" });
+      return;
+    }
+
+    const itemType = determineItemType(recipeToAdd);
+    if (!itemType) {
+      toast({ title: "Error", description: "Could not determine item type", variant: "destructive" });
+      return;
+    }
+
+    addToInventoryMutation.mutate({
+      itemType,
+      itemId: recipeToAdd.resultItemId,
+      quantity,
+    });
+  };
+
   if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -333,6 +391,16 @@ export function AdminRecipes() {
                       <TableCell>{recipe.baseChance}%</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
+                          {recipe.resultType !== "gear" && (
+                            <Button
+                              variant="default"
+                              size="sm"
+                              onClick={() => openInventoryDialog(recipe)}
+                              data-testid={`button-add-inventory-recipe-${recipe.id}`}
+                            >
+                              <PackagePlus className="h-4 w-4" />
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"
@@ -688,6 +756,56 @@ export function AdminRecipes() {
                 </>
               ) : (
                 "Save"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={inventoryDialogOpen} onOpenChange={setInventoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Result to Inventory</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Add <strong>{recipeToAdd?.name}</strong> result to your inventory
+            </p>
+
+            <div className="space-y-2">
+              <Label>Quantity</Label>
+              <Input
+                type="number"
+                min="1"
+                value={quantity}
+                onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
+                data-testid="input-inventory-quantity"
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setInventoryDialogOpen(false)}
+              data-testid="button-cancel-inventory"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleAddToInventory}
+              disabled={addToInventoryMutation.isPending}
+              data-testid="button-confirm-inventory"
+            >
+              {addToInventoryMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Adding...
+                </>
+              ) : (
+                "Add to Inventory"
               )}
             </Button>
           </DialogFooter>
