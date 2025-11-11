@@ -286,14 +286,14 @@ export function AdminTreasure() {
                     <FormLabel>Thumbnail</FormLabel>
                     <FormControl>
                       <Select
-                        value={field.value?.toString() || ""}
-                        onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                        value={field.value?.toString() || "none"}
+                        onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))}
                       >
                         <SelectTrigger data-testid="select-treasure-thumbnail">
                           <SelectValue placeholder="Select an image" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">No thumbnail</SelectItem>
+                          <SelectItem value="none">No thumbnail</SelectItem>
                           {filteredImages.map((image) => (
                             <SelectItem key={image.id} value={image.id.toString()}>
                               {image.name}

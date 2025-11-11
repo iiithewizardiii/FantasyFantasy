@@ -439,16 +439,16 @@ export function AdminRecipes() {
                         <div className="space-y-1">
                           <Label className="text-xs">Item</Label>
                           <Select
-                            value={ingredient.itemId?.toString() || ""}
+                            value={ingredient.itemId?.toString() || "none"}
                             onValueChange={(value) =>
-                              updateIngredient(idx, { itemId: value ? parseInt(value) : null })
+                              updateIngredient(idx, { itemId: value === "none" ? null : parseInt(value) })
                             }
                           >
                             <SelectTrigger data-testid={`select-ingredient-item-${idx}`}>
                               <SelectValue placeholder="Any" />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">Any</SelectItem>
+                              <SelectItem value="none">Any</SelectItem>
                               {ingredient.itemType === "treasure" &&
                                 treasureItems.map((item) => (
                                   <SelectItem key={item.id} value={item.id.toString()}>
@@ -550,14 +550,14 @@ export function AdminRecipes() {
                 <div className="space-y-2">
                   <Label>Base Item (Optional)</Label>
                   <Select
-                    value={baseItemId?.toString() || ""}
-                    onValueChange={(value) => setBaseItemId(value ? parseInt(value) : null)}
+                    value={baseItemId?.toString() || "none"}
+                    onValueChange={(value) => setBaseItemId(value === "none" ? null : parseInt(value))}
                   >
                     <SelectTrigger data-testid="select-base-item">
                       <SelectValue placeholder="Select base item" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="none">None</SelectItem>
                       {getBaseGearEffects().map((effect) => (
                         <SelectItem key={effect.id} value={effect.id.toString()}>
                           {effect.name}

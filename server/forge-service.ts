@@ -87,7 +87,15 @@ export async function forgeItems(
     roll
   };
 
-  // Consume ingredients regardless of success
+  if (!success) {
+    return {
+      success: false,
+      message: "The forging failed! No items were consumed.",
+      debugInfo
+    };
+  }
+
+  // Only consume ingredients if successful
   await storage.consumeInventoryItems(
     user.id,
     ingredients.map(ing => ({
@@ -96,14 +104,6 @@ export async function forgeItems(
       quantity: ing.quantity
     }))
   );
-
-  if (!success) {
-    return {
-      success: false,
-      message: "The forging failed! Your items were consumed in the attempt.",
-      debugInfo
-    };
-  }
 
   // Success! Create the result item
   if (!recipe) {

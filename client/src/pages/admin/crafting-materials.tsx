@@ -320,14 +320,14 @@ export function AdminCraftingMaterials() {
                     <FormLabel>Thumbnail</FormLabel>
                     <FormControl>
                       <Select
-                        value={field.value?.toString() || ""}
-                        onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                        value={field.value?.toString() || "none"}
+                        onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))}
                       >
                         <SelectTrigger data-testid="select-material-thumbnail">
                           <SelectValue placeholder="Select an image" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">No thumbnail</SelectItem>
+                          <SelectItem value="none">No thumbnail</SelectItem>
                           {filteredImages.map((image) => (
                             <SelectItem key={image.id} value={image.id.toString()}>
                               {image.name}
@@ -368,14 +368,14 @@ export function AdminCraftingMaterials() {
                     <FormLabel>Recipe (Optional - for Tomes)</FormLabel>
                     <FormControl>
                       <Select
-                        value={field.value?.toString() || ""}
-                        onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                        value={field.value?.toString() || "none"}
+                        onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))}
                       >
                         <SelectTrigger data-testid="select-material-recipe">
                           <SelectValue placeholder="Select a recipe (makes this a Tome)" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="">Not a Tome</SelectItem>
+                          <SelectItem value="none">Not a Tome</SelectItem>
                           {recipes.map((recipe) => (
                             <SelectItem key={recipe.id} value={recipe.id.toString()}>
                               {recipe.name}
