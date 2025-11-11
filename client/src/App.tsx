@@ -41,6 +41,8 @@ import LoginPage from "@/pages/login";
 import SignupPage from "@/pages/signup";
 import ChroniclesPage from "@/pages/chronicles";
 import PoolPage from "@/pages/pool";
+import CollectionPage from "@/pages/collection";
+import ForgePage from "@/pages/forge";
 
 function ProtectedRoute({ component: Component, requireAdmin = false }: { component: any; requireAdmin?: boolean }) {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
@@ -167,6 +169,12 @@ function Router() {
           </Route>
           <Route path="/chronicles">
             {() => <ProtectedRoute component={ChroniclesPage} />}
+          </Route>
+          <Route path="/collection">
+            {() => <ProtectedRoute component={CollectionPage} />}
+          </Route>
+          <Route path="/forge">
+            {() => <ProtectedRoute component={ForgePage} />}
           </Route>
           <Route component={NotFound} />
         </Switch>

@@ -1,0 +1,257 @@
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Package, Gem, Scroll, Sparkles } from "lucide-react";
+import type { InventoryItem, CraftingMaterial, Treasure, Image } from "@shared/schema";
+
+export default function CollectionPage() {
+  const { user } = useAuth();
+
+  // Fetch inventory
+  const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
+    queryKey: ["/api/inventory"],
+  });
+
+  // Fetch crafting materials details
+  const { data: craftingMaterials = [], isLoading: materialsLoading } = useQuery<CraftingMaterial[]>({
+    queryKey: ["/api/crafting-materials"],
+  });
+
+  // Fetch treasure details
+  const { data: treasureItems = [], isLoading: treasureLoading } = useQuery<Treasure[]>({
+    queryKey: ["/api/treasure"],
+  });
+
+  // Fetch images for thumbnails
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
+  });
+
+  // Create lookup maps
+  const materialMap = new Map(craftingMaterials.map(m => [m.id, m]));
+  const treasureMap = new Map(treasureItems.map(t => [t.id, t]));
+  const imageMap = new Map(images.map(i => [i.id, i]));
+
+  // Filter inventory by type
+  const gearItems = inventory.filter(item => item.itemType === 'gear');
+  const treasureInventory = inventory.filter(item => item.itemType === 'treasure');
+  const materialInventory = inventory.filter(item => item.itemType === 'craftingMaterial');
+
+  // Check if an item is a tome
+  const isTome = (materialId: number) => {
+    const material = materialMap.get(materialId);
+    return material && material.recipeId !== null;
+  };
+
+  return (
+    <div className="container mx-auto py-8 space-y-6">
+      <div className="flex items-center gap-3">
+        <Package className="h-8 w-8 text-primary" />
+        <div>
+          <h1 className="text-3xl font-bold">The Collection</h1>
+          <p className="text-muted-foreground">Your inventory of gear, treasure, and crafting materials</p>
+        </div>
+      </div>
+
+      <Tabs defaultValue="gear" className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="gear" data-testid="tab-gear">
+            <Sparkles className="h-4 w-4 mr-2" />
+            Gear ({gearItems.length})
+          </TabsTrigger>
+          <TabsTrigger value="treasure" data-testid="tab-treasure">
+            <Gem className="h-4 w-4 mr-2" />
+            Treasure ({treasureInventory.length})
+          </TabsTrigger>
+          <TabsTrigger value="materials" data-testid="tab-materials">
+            <Scroll className="h-4 w-4 mr-2" />
+            Crafting Materials ({materialInventory.length})
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Gear Tab */}
+        <TabsContent value="gear" className="space-y-4" data-testid="content-gear">
+          {inventoryLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map(i => (
+                <Skeleton key={i} className="h-40" />
+              ))}
+            </div>
+          ) : gearItems.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <Sparkles className="h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-muted-foreground text-center">
+                  You don't have any gear yet. Visit The Forge to craft your first piece!
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {gearItems.map((item, index) => (
+                <Card key={`${item.id}-${index}`} data-testid={`gear-item-${item.itemId}`}>
+                  <CardHeader>
+                    <CardTitle className="flex items-center justify-between">
+                      <span>Gear #{item.itemId}</span>
+                      <Badge variant="secondary">×{item.quantity}</Badge>
+                    </CardTitle>
+                    {item.gearPayload && (
+                      <CardDescription>
+                        {item.gearPayload.section && (
+                          <span className="capitalize">{item.gearPayload.section}</span>
+                        )}
+                      </CardDescription>
+                    )}
+                  </CardHeader>
+                  {item.gearPayload && item.gearPayload.affixes && item.gearPayload.affixes.length > 0 && (
+                    <CardContent>
+                      <div className="space-y-2">
+                        <p className="text-sm font-semibold">Affixes:</p>
+                        {item.gearPayload.affixes.map((affix: any, idx: number) => (
+                          <div key={idx} className="text-sm">
+                            <Badge variant="outline" className="mr-2 capitalize">
+                              {affix.subsection}
+                            </Badge>
+                            <span className="text-muted-foreground">{affix.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  )}
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Treasure Tab */}
+        <TabsContent value="treasure" className="space-y-4" data-testid="content-treasure">
+          {inventoryLoading || treasureLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map(i => (
+                <Skeleton key={i} className="h-40" />
+              ))}
+            </div>
+          ) : treasureInventory.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <Gem className="h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-muted-foreground text-center">
+                  Your treasure chest is empty. Explore the world to find valuable items!
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {treasureInventory.map((item, index) => {
+                const treasureDetails = treasureMap.get(item.itemId);
+                const thumbnail = treasureDetails?.thumbnailId
+                  ? imageMap.get(treasureDetails.thumbnailId)
+                  : null;
+
+                return (
+                  <Card key={`${item.id}-${index}`} data-testid={`treasure-item-${item.itemId}`}>
+                    <CardHeader>
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <CardTitle>{treasureDetails?.name || `Treasure #${item.itemId}`}</CardTitle>
+                          {treasureDetails?.description && (
+                            <CardDescription className="mt-2">
+                              {treasureDetails.description}
+                            </CardDescription>
+                          )}
+                        </div>
+                        <Badge variant="secondary" className="ml-2">×{item.quantity}</Badge>
+                      </div>
+                    </CardHeader>
+                    {thumbnail && (
+                      <CardContent>
+                        <img
+                          src={thumbnail.imageData}
+                          alt={treasureDetails?.name || 'Treasure'}
+                          className="w-full h-32 object-cover rounded-md"
+                        />
+                      </CardContent>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Crafting Materials Tab */}
+        <TabsContent value="materials" className="space-y-4" data-testid="content-materials">
+          {inventoryLoading || materialsLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map(i => (
+                <Skeleton key={i} className="h-40" />
+              ))}
+            </div>
+          ) : materialInventory.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <Scroll className="h-12 w-12 text-muted-foreground mb-4" />
+                <p className="text-muted-foreground text-center">
+                  You don't have any crafting materials yet. Start your crafting journey!
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {materialInventory.map((item, index) => {
+                const materialDetails = materialMap.get(item.itemId);
+                const thumbnail = materialDetails?.thumbnailId
+                  ? imageMap.get(materialDetails.thumbnailId)
+                  : null;
+                const isItemTome = isTome(item.itemId);
+
+                return (
+                  <Card
+                    key={`${item.id}-${index}`}
+                    className={isItemTome ? "border-purple-500 bg-purple-50 dark:bg-purple-950/20" : ""}
+                    data-testid={`material-item-${item.itemId}`}
+                  >
+                    <CardHeader>
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1">
+                          <CardTitle className="flex items-center gap-2">
+                            {materialDetails?.name || `Material #${item.itemId}`}
+                            {isItemTome && (
+                              <Badge variant="default" className="bg-purple-600">
+                                <Scroll className="h-3 w-3 mr-1" />
+                                Tome
+                              </Badge>
+                            )}
+                          </CardTitle>
+                          {materialDetails?.description && (
+                            <CardDescription className="mt-2">
+                              {materialDetails.description}
+                            </CardDescription>
+                          )}
+                        </div>
+                        <Badge variant="secondary" className="ml-2">×{item.quantity}</Badge>
+                      </div>
+                    </CardHeader>
+                    {thumbnail && (
+                      <CardContent>
+                        <img
+                          src={thumbnail.imageData}
+                          alt={materialDetails?.name || 'Material'}
+                          className="w-full h-32 object-cover rounded-md"
+                        />
+                      </CardContent>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

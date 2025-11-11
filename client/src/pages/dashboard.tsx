@@ -436,33 +436,37 @@ export default function DashboardPage() {
 
           {/* Collection & Forge directly below buttons */}
           <div className="space-y-3">
-            <Card data-testid="card-collection-1">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Package className="h-4 w-4" />
-                  Collection
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Your collected items will appear here
-                </p>
-              </CardContent>
-            </Card>
+            <Link href="/collection">
+              <Card data-testid="card-collection-1" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Package className="h-4 w-4" />
+                    Collection
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    Your collected items will appear here
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
 
-            <Card data-testid="card-forge">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Hammer className="h-4 w-4" />
-                  The Forge
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground">
-                  Craft and upgrade your gear
-                </p>
-              </CardContent>
-            </Card>
+            <Link href="/forge">
+              <Card data-testid="card-forge" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Hammer className="h-4 w-4" />
+                    The Forge
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    Craft and upgrade your gear
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
           </div>
         </aside>
 

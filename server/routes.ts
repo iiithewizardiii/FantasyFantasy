@@ -4466,8 +4466,8 @@ Roleplay as this character. Stay in character, respond based on your personality
   // CRAFTING SYSTEM ROUTES
   // ========================================
 
-  // GET /api/crafting-materials - Get all crafting materials (Admin only)
-  app.get("/api/crafting-materials", requireRole('admin'), async (_req: Request, res: Response) => {
+  // GET /api/crafting-materials - Get all crafting materials (Public read for players)
+  app.get("/api/crafting-materials", requireAuth, async (_req: Request, res: Response) => {
     try {
       const materials = await storage.getAllCraftingMaterials();
       res.json(materials);
@@ -4545,8 +4545,8 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // GET /api/treasure - Get all treasure items (Admin only)
-  app.get("/api/treasure", requireRole('admin'), async (_req: Request, res: Response) => {
+  // GET /api/treasure - Get all treasure items (Public read for players)
+  app.get("/api/treasure", requireAuth, async (_req: Request, res: Response) => {
     try {
       const treasureItems = await storage.getAllTreasure();
       res.json(treasureItems);
@@ -4791,6 +4791,44 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error fetching tomes:", error);
       res.status(500).json({ message: "Failed to fetch tomes" });
+    }
+  });
+
+  // POST /api/forge - Forge items using a recipe or random combination
+  app.post("/api/forge", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { ingredients, tomeId } = req.body;
+
+      // Validate ingredients
+      if (!Array.isArray(ingredients) || ingredients.length === 0 || ingredients.length > 5) {
+        return res.status(400).json({ message: "Must provide 1-5 ingredients" });
+      }
+
+      // Validate each ingredient
+      for (const ing of ingredients) {
+        if (!ing.itemType || !ing.itemId || !ing.quantity) {
+          return res.status(400).json({ message: "Invalid ingredient format" });
+        }
+        if (!['gear', 'treasure', 'craftingMaterial'].includes(ing.itemType)) {
+          return res.status(400).json({ message: "Invalid item type" });
+        }
+        if (typeof ing.itemId !== 'number' || ing.itemId <= 0) {
+          return res.status(400).json({ message: "Invalid item ID" });
+        }
+        if (typeof ing.quantity !== 'number' || ing.quantity <= 0) {
+          return res.status(400).json({ message: "Invalid quantity" });
+        }
+      }
+
+      // Import and call forge service
+      const { forgeItems } = await import('./forge-service');
+      const result = await forgeItems(user, ingredients, tomeId);
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error forging items:", error);
+      res.status(500).json({ message: "Failed to forge items" });
     }
   });
 

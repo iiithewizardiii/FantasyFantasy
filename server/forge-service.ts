@@ -1,0 +1,277 @@
+import { storage } from "./storage";
+import type { AuthUser, Recipe, RecipeIngredient, GearEffect } from "@shared/schema";
+
+export interface ForgeIngredient {
+  itemType: 'gear' | 'treasure' | 'craftingMaterial';
+  itemId: number;
+  quantity: number;
+}
+
+export interface ForgeResult {
+  success: boolean;
+  resultItem?: {
+    itemType: 'gear' | 'treasure' | 'craftingMaterial';
+    itemId: number;
+    name: string;
+    gearPayload?: any;
+  };
+  message: string;
+  debugInfo?: {
+    recipeMatched: string | null;
+    baseChance: number;
+    factionBonus: number;
+    elementBonus: number;
+    totalChance: number;
+    roll: number;
+  };
+}
+
+/**
+ * Attempts to forge items based on a recipe or random combination
+ */
+export async function forgeItems(
+  user: AuthUser,
+  ingredients: ForgeIngredient[],
+  tomeId?: number
+): Promise<ForgeResult> {
+  // Validate that user has all ingredients
+  const hasItems = await storage.hasInventoryItems(
+    user.id,
+    ingredients.map(ing => ({
+      itemType: ing.itemType,
+      itemId: ing.itemId,
+      quantity: ing.quantity
+    }))
+  );
+
+  if (!hasItems) {
+    return {
+      success: false,
+      message: "You don't have all the required items!"
+    };
+  }
+
+  // If tome is provided, get the recipe from it
+  let recipe: Recipe | null = null;
+  if (tomeId) {
+    const tome = await storage.getCraftingMaterialById(tomeId);
+    if (tome && tome.recipeId) {
+      recipe = (await storage.getRecipeById(tome.recipeId)) || null;
+    }
+  }
+
+  // If no tome, try to match ingredients to a recipe
+  if (!recipe) {
+    const allRecipes = await storage.getAllRecipes();
+    recipe = findMatchingRecipe(allRecipes, ingredients);
+  }
+
+  // Calculate success chance
+  const baseChance = recipe ? recipe.baseChance : 50; // 50% base for random forging
+  const factionBonus = calculateFactionBonus(user);
+  const elementBonus = calculateElementBonus(user);
+  const totalChance = Math.min(100, baseChance + factionBonus + elementBonus);
+
+  // Roll for success
+  const roll = Math.random() * 100;
+  const success = roll <= totalChance;
+
+  const debugInfo = {
+    recipeMatched: recipe?.name || null,
+    baseChance,
+    factionBonus,
+    elementBonus,
+    totalChance,
+    roll
+  };
+
+  // Consume ingredients regardless of success
+  await storage.consumeInventoryItems(
+    user.id,
+    ingredients.map(ing => ({
+      itemType: ing.itemType,
+      itemId: ing.itemId,
+      quantity: ing.quantity
+    }))
+  );
+
+  if (!success) {
+    return {
+      success: false,
+      message: "The forging failed! Your items were consumed in the attempt.",
+      debugInfo
+    };
+  }
+
+  // Success! Create the result item
+  if (!recipe) {
+    return {
+      success: false,
+      message: "No recipe matched your ingredients. Items were consumed.",
+      debugInfo
+    };
+  }
+
+  let resultItem;
+  
+  if (recipe.resultType === 'gear') {
+    // Generate gear with affixes
+    const gearPayload = await generateGearPayload(recipe);
+    await storage.addInventoryItem(
+      user.id,
+      'gear',
+      recipe.resultItemId || 1,
+      1,
+      gearPayload
+    );
+    
+    resultItem = {
+      itemType: 'gear' as const,
+      itemId: recipe.resultItemId || 1,
+      name: recipe.name,
+      gearPayload
+    };
+  } else {
+    // Simple item (treasure or crafting material)
+    await storage.addInventoryItem(
+      user.id,
+      recipe.resultType,
+      recipe.resultItemId || 1,
+      1
+    );
+    
+    resultItem = {
+      itemType: recipe.resultType,
+      itemId: recipe.resultItemId || 1,
+      name: recipe.name
+    };
+  }
+
+  return {
+    success: true,
+    resultItem,
+    message: `You successfully forged ${recipe.name}!`,
+    debugInfo
+  };
+}
+
+/**
+ * Find a recipe that matches the given ingredients
+ */
+function findMatchingRecipe(recipes: Recipe[], ingredients: ForgeIngredient[]): Recipe | null {
+  for (const recipe of recipes) {
+    if (ingredientsMatchRecipe(ingredients, recipe.ingredients as RecipeIngredient[])) {
+      return recipe;
+    }
+  }
+  return null;
+}
+
+/**
+ * Check if ingredients match a recipe
+ */
+function ingredientsMatchRecipe(
+  provided: ForgeIngredient[],
+  required: RecipeIngredient[]
+): boolean {
+  // Must have same number of ingredients
+  if (provided.length !== required.length) {
+    return false;
+  }
+
+  // Create a map of required ingredients
+  const requiredMap = new Map<string, RecipeIngredient>();
+  for (const req of required) {
+    const key = `${req.itemType}-${req.itemId}`;
+    requiredMap.set(key, req);
+  }
+
+  // Check each provided ingredient
+  for (const prov of provided) {
+    const key = `${prov.itemType}-${prov.itemId}`;
+    const req = requiredMap.get(key);
+    
+    if (!req) {
+      // Check if there's a wildcard (itemId: null) for this type
+      const wildcardKey = `${prov.itemType}-null`;
+      const wildcardReq = requiredMap.get(wildcardKey);
+      if (!wildcardReq || prov.quantity < wildcardReq.quantity) {
+        return false;
+      }
+    } else if (prov.quantity < req.quantity) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Calculate faction bonus (0-10 based on faction)
+ */
+function calculateFactionBonus(user: AuthUser): number {
+  // Placeholder: Different factions could give different bonuses
+  return user.factionId ? 5 : 0;
+}
+
+/**
+ * Calculate element bonus (0-10 based on element level)
+ */
+function calculateElementBonus(user: AuthUser): number {
+  // Element ranges from 1-10, gives 0-5 bonus
+  const element = user.element || 5;
+  return Math.floor(element / 2);
+}
+
+/**
+ * Generate gear payload with affixes based on recipe
+ */
+async function generateGearPayload(recipe: Recipe): Promise<any> {
+  const resultGearPayload = recipe.resultGearPayload as any;
+  
+  if (!resultGearPayload) {
+    return null;
+  }
+
+  const affixes = [];
+
+  // Add fixed affixes
+  if (resultGearPayload.fixedAffixes) {
+    for (const fixedAffix of resultGearPayload.fixedAffixes) {
+      const gearEffect = await storage.getGearEffect(fixedAffix.gearEffectId);
+      if (gearEffect) {
+        affixes.push({
+          subsection: fixedAffix.subsection,
+          name: gearEffect.name,
+          effects: gearEffect.effects
+        });
+      }
+    }
+  }
+
+  // Add random affixes
+  const randomAffixCount = resultGearPayload.randomAffixCount || 0;
+  if (randomAffixCount > 0) {
+    const availableAffixes = await storage.getGearEffects(
+      resultGearPayload.section
+    );
+    
+    // Randomly select affixes
+    const shuffled = availableAffixes.sort(() => 0.5 - Math.random());
+    const selected = shuffled.slice(0, randomAffixCount);
+    
+    for (const gearEffect of selected) {
+      affixes.push({
+        subsection: gearEffect.subsection,
+        name: gearEffect.name,
+        effects: gearEffect.effects
+      });
+    }
+  }
+
+  return {
+    section: resultGearPayload.section,
+    baseItemId: resultGearPayload.baseItemId,
+    affixes
+  };
+}
