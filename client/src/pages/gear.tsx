@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -184,6 +185,13 @@ export default function Gear() {
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-4xl font-medieval text-primary">Gear Generator</h1>
+        {user?.role === 'admin' && (
+          <Link href="/admin/all-gear">
+            <Button variant="outline" data-testid="button-all-gear">
+              All Gear
+            </Button>
+          </Link>
+        )}
       </div>
 
       <Card>

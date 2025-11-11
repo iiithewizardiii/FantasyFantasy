@@ -4,8 +4,8 @@ import passport from "passport";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { db } from "./db";
-import { characters, strongholds, authUsers } from "@shared/schema";
-import { sql, eq } from "drizzle-orm";
+import { characters, strongholds, authUsers, inventory, gearAnalytics } from "@shared/schema";
+import { sql, eq, desc } from "drizzle-orm";
 import { 
   insertUserSchema,
   insertAuthUserSchema,
@@ -4894,6 +4894,62 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error fetching tomes inventory:", error);
       res.status(500).json({ message: "Failed to fetch tomes inventory" });
+    }
+  });
+
+  // GET /api/admin/all-gear - Admin analytics for all unique gear ever added
+  app.get("/api/admin/all-gear", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const section = req.query.section as string | undefined;
+      
+      // Validate section parameter if provided
+      if (section && !['weapon', 'armor', 'item', 'all'].includes(section)) {
+        return res.status(400).json({ message: "Invalid section parameter. Must be 'weapon', 'armor', 'item', or 'all'" });
+      }
+
+      // Build query to join gear_analytics with aggregated inventory
+      // We need to:
+      // 1. Aggregate inventory by gearKey to get current count
+      // 2. Left join with gear_analytics to get historical data
+      // 3. Filter by section if specified
+      // 4. Order by lastAddedAt DESC
+
+      // Subquery: Aggregate inventory by gearKey
+      const inventoryAgg = db
+        .select({
+          gearKey: inventory.gearKey,
+          currentCount: sql<number>`COALESCE(SUM(${inventory.quantity}), 0)`.as('current_count'),
+        })
+        .from(inventory)
+        .where(eq(inventory.itemType, 'gear'))
+        .groupBy(inventory.gearKey)
+        .as('inventory_agg');
+
+      // Main query: Join gear_analytics with inventory aggregation
+      let query = db
+        .select({
+          gearKey: gearAnalytics.gearKey,
+          gearName: gearAnalytics.gearName,
+          section: gearAnalytics.section,
+          totalAdded: gearAnalytics.totalAdded,
+          lastAddedAt: gearAnalytics.lastAddedAt,
+          currentCount: sql<number>`COALESCE(${inventoryAgg.currentCount}, 0)`.as('current_count'),
+        })
+        .from(gearAnalytics)
+        .leftJoin(inventoryAgg, eq(gearAnalytics.gearKey, inventoryAgg.gearKey));
+
+      // Apply section filter if specified and not 'all'
+      if (section && section !== 'all') {
+        query = query.where(eq(gearAnalytics.section, section)) as any;
+      }
+
+      // Order by most recently added
+      const results = await query.orderBy(desc(gearAnalytics.lastAddedAt));
+
+      res.json(results);
+    } catch (error) {
+      console.error("Error fetching all gear analytics:", error);
+      res.status(500).json({ message: "Failed to fetch gear analytics" });
     }
   });
 

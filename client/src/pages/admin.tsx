@@ -43,6 +43,7 @@ import { AdminMapSettings } from "@/pages/admin/map-settings";
 import { AdminRpgImages } from "@/pages/admin/rpg-images";
 import { AdminExploreBranches } from "@/pages/admin/explore-branches";
 import { AdminTavernAnalytics } from "@/pages/admin/tavern-analytics";
+import { AdminAllGear } from "@/pages/admin/all-gear";
 import { AdminNpcs } from "@/pages/admin/npcs";
 import AdminLevels from "@/pages/admin/levels";
 import StrongholdConfigPage from "@/pages/stronghold-config";
@@ -204,7 +205,15 @@ function AdminSidebar() {
                 <SidebarMenuButton asChild isActive={location === '/admin/tavern-analytics'}>
                   <Link href="/admin/tavern-analytics" data-testid="nav-tavern-analytics">
                     <BarChart3 className="h-4 w-4" />
-                    <span>Analytics</span>
+                    <span>Tavern Analytics</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/all-gear'}>
+                  <Link href="/admin/all-gear" data-testid="nav-all-gear">
+                    <Package className="h-4 w-4" />
+                    <span>All Gear</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -369,6 +378,7 @@ export default function AdminPage() {
             <Route path="/admin/explore-branches" component={AdminExploreBranches} />
             <Route path="/admin/rpg-images" component={AdminRpgImages} />
             <Route path="/admin/tavern-analytics" component={AdminTavernAnalytics} />
+            <Route path="/admin/all-gear" component={AdminAllGear} />
             <Route path="/admin/stronghold-config" component={StrongholdConfigPage} />
             <Route path="/admin/world-events" component={WorldEventsPage} />
             <Route path="/admin/world-map" component={WorldMapPage} />

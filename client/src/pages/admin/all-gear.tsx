@@ -1,0 +1,206 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Package, RefreshCw } from "lucide-react";
+import { queryClient } from "@/lib/queryClient";
+import { getGearColorClass } from "@shared/gearUtils";
+import { formatDistanceToNow } from "date-fns";
+
+interface AllGearItem {
+  gearKey: string;
+  gearName: string;
+  section: 'weapon' | 'armor' | 'item';
+  currentCount: number;
+  totalAdded: number;
+  lastAddedAt: Date;
+  gearPayload?: any;
+}
+
+export function AdminAllGear() {
+  const [selectedSection, setSelectedSection] = useState<'all' | 'weapon' | 'armor' | 'item'>('all');
+
+  const { data: allGear = [], isLoading, isFetching } = useQuery<AllGearItem[]>({
+    queryKey: ["/api/admin/all-gear", selectedSection],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (selectedSection !== 'all') {
+        params.append('section', selectedSection);
+      }
+      const response = await fetch(`/api/admin/all-gear?${params.toString()}`, {
+        credentials: 'include',
+      });
+      if (!response.ok) {
+        throw new Error('Failed to fetch gear analytics');
+      }
+      return response.json();
+    },
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+    staleTime: 0,
+  });
+
+  const handleRefresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/admin/all-gear"] });
+  };
+
+  const getSectionBadgeVariant = (section: string) => {
+    switch (section) {
+      case 'weapon':
+        return 'default';
+      case 'armor':
+        return 'secondary';
+      case 'item':
+        return 'outline';
+      default:
+        return 'default';
+    }
+  };
+
+  const formatRelativeTime = (date: Date | string) => {
+    try {
+      const dateObj = typeof date === 'string' ? new Date(date) : date;
+      return formatDistanceToNow(dateObj, { addSuffix: true });
+    } catch {
+      return 'Unknown';
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="p-6">
+        <h1 className="text-3xl font-medieval text-primary mb-6">All Gear Analytics</h1>
+        <p className="text-muted-foreground">Loading gear data...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <div className="flex justify-between items-start mb-6">
+        <div>
+          <h1 className="text-3xl font-medieval text-primary mb-2" data-testid="text-page-title">
+            All Gear Analytics
+          </h1>
+          <p className="text-muted-foreground">
+            Track all gear ever added to player inventories
+          </p>
+        </div>
+        <Button 
+          onClick={handleRefresh}
+          disabled={isFetching}
+          variant="outline"
+          size="sm"
+          data-testid="button-refresh-analytics"
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
+          {isFetching ? 'Refreshing...' : 'Refresh Data'}
+        </Button>
+      </div>
+
+      <Tabs value={selectedSection} onValueChange={(value) => setSelectedSection(value as any)} className="w-full">
+        <TabsList className="mb-4" data-testid="tabs-section-filter">
+          <TabsTrigger value="all" data-testid="tab-all">All</TabsTrigger>
+          <TabsTrigger value="weapon" data-testid="tab-weapons">Weapons</TabsTrigger>
+          <TabsTrigger value="armor" data-testid="tab-armor">Armor</TabsTrigger>
+          <TabsTrigger value="item" data-testid="tab-items">Items</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value={selectedSection} className="mt-0">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Package className="h-5 w-5" />
+                {selectedSection === 'all' ? 'All Gear' : `${selectedSection.charAt(0).toUpperCase() + selectedSection.slice(1)}s`}
+                <Badge variant="secondary" data-testid="text-total-count">
+                  {allGear.length} unique {allGear.length === 1 ? 'item' : 'items'}
+                </Badge>
+              </CardTitle>
+              <CardDescription>
+                {selectedSection === 'all' 
+                  ? 'All unique gear pieces across all players'
+                  : `All unique ${selectedSection}s across all players`
+                }
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {allGear.length === 0 ? (
+                <div className="text-center py-12 text-muted-foreground" data-testid="text-empty-state">
+                  <Package className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>No gear found</p>
+                  <p className="text-sm mt-2">
+                    {selectedSection === 'all' 
+                      ? 'No gear has been added to any inventory yet.'
+                      : `No ${selectedSection}s have been added yet.`
+                    }
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table data-testid="table-all-gear">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Gear Name</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead className="text-right">Current Count</TableHead>
+                        <TableHead className="text-right">Total Added</TableHead>
+                        <TableHead className="text-right">Last Added</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {allGear.map((gear) => (
+                        <TableRow key={gear.gearKey} data-testid={`row-gear-${gear.gearKey}`}>
+                          <TableCell>
+                            <span 
+                              className={`font-medium ${getGearColorClass(gear.gearPayload || { affixes: gear.gearName.split(' ').map(name => ({ name, subsection: 'item' })) })}`}
+                              data-testid={`text-gear-name-${gear.gearKey}`}
+                            >
+                              {gear.gearName}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            <Badge 
+                              variant={getSectionBadgeVariant(gear.section)}
+                              data-testid={`badge-type-${gear.gearKey}`}
+                            >
+                              {gear.section.charAt(0).toUpperCase() + gear.section.slice(1)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right" data-testid={`text-current-count-${gear.gearKey}`}>
+                            {gear.currentCount}
+                          </TableCell>
+                          <TableCell className="text-right font-medium" data-testid={`text-total-added-${gear.gearKey}`}>
+                            {gear.totalAdded}
+                          </TableCell>
+                          <TableCell 
+                            className="text-right text-muted-foreground"
+                            data-testid={`text-last-added-${gear.gearKey}`}
+                          >
+                            {formatRelativeTime(gear.lastAddedAt)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <div className="mt-6 p-4 bg-muted rounded-lg">
+        <h3 className="font-semibold mb-2">About These Metrics</h3>
+        <ul className="text-sm text-muted-foreground space-y-1">
+          <li>• <strong>Current Count:</strong> Number of this gear currently in all player inventories</li>
+          <li>• <strong>Total Added:</strong> Historical count of how many times this gear was added (includes items that were later consumed/removed)</li>
+          <li>• <strong>Last Added:</strong> When this gear was most recently added to any player's inventory</li>
+          <li>• <strong>Rarity Colors:</strong> Gray (1 affix), Green (2), Blue (3), Purple (4), Yellow (5+/Legendary), Red (Radiant)</li>
+        </ul>
+      </div>
+    </div>
+  );
+}
