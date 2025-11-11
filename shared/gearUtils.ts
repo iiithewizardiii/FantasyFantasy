@@ -113,13 +113,14 @@ export function getGearSection(gearPayload: any): 'weapon' | 'armor' | 'item' | 
  * - suffix (if present, +1)
  * - legendary (if present, counts as 5 for rarity)
  * - radiant (if present, counts as 5 for rarity)
+ * - radiant + legendary (both present, counts as 6 for rarity)
  * 
  * Examples:
  * - "Bastard Sword" → 1 (item only)
  * - "Battleaxe of Poison" → 2 (item + suffix)
  * - "+1 Balanced Bastard Sword of Poison" → 4 (modifier + prefix + item + suffix)
  * - "Forgiveness" (legendary) → 5 (legendary rarity)
- * - "Radiant Forgiveness" → 5 (radiant legendary rarity)
+ * - "Radiant Forgiveness" (radiant + legendary) → 6 (radiant legendary rarity)
  */
 export function getAffixCount(gearPayload: any): number {
   if (!gearPayload || !gearPayload.affixes || gearPayload.affixes.length === 0) {
@@ -130,7 +131,12 @@ export function getAffixCount(gearPayload: any): number {
   const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
   const hasLegendary = affixes.some((a: any) => a.subsection === 'legendary');
   
-  // Legendary and Radiant items are considered to have 5 affixes for rarity purposes
+  // Radiant Legendary items (both radiant and legendary) are considered to have 6 affixes
+  if (hasRadiant && hasLegendary) {
+    return 6;
+  }
+  
+  // Legendary OR Radiant items are considered to have 5 affixes for rarity purposes
   if (hasRadiant || hasLegendary) {
     return 5;
   }
@@ -151,6 +157,7 @@ export function getAffixCount(gearPayload: any): number {
  * - 4 affixes → Purple (text-purple-500)
  * - 5 affixes with legendary → Gold (text-yellow-500)
  * - 5 affixes with radiant → Red (text-red-500)
+ * - 6 affixes (radiant + legendary) → Red (text-red-500)
  */
 export function getGearColorClass(gearPayload: any): string {
   if (!gearPayload || !gearPayload.affixes) {
