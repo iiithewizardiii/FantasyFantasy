@@ -40,6 +40,13 @@ import {
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
 
+// Module-level fallback counter for gear ID generation
+let gearIdCounter = 1000000000;
+
+function getNextGearIdFallback(): number {
+  return gearIdCounter++;
+}
+
 // modify the interface with any CRUD methods
 // you might need
 export interface IStorage {
@@ -303,6 +310,7 @@ export interface IStorage {
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
+  getNextGearId(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2359,6 +2367,16 @@ export class DatabaseStorage implements IStorage {
     }
     
     return true;
+  }
+
+  async getNextGearId(): Promise<number> {
+    try {
+      const result = await db.execute(sql`SELECT nextval('gear_id_seq') as id`);
+      return Number(result.rows[0].id);
+    } catch (error) {
+      console.warn("Gear sequence unavailable, using fallback counter:", error);
+      return getNextGearIdFallback();
+    }
   }
 }
 

@@ -2670,6 +2670,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       let generatedWeapon: string;
       let isRadiant = false;
+      const affixes: Array<{ subsection: string; name: string; effects: any }> = [];
 
       if (affixCount === 5) {
         // Legend: choose from legendary subsection
@@ -2681,6 +2682,13 @@ Roleplay as this character. Stay in character, respond based on your personality
         
         const randomLegendary = legendaries[Math.floor(Math.random() * legendaries.length)];
         generatedWeapon = randomLegendary.name;
+        
+        // Track legendary affix
+        affixes.push({
+          subsection: randomLegendary.subsection,
+          name: randomLegendary.name,
+          effects: randomLegendary.effects
+        });
 
         // Check for Radiant upgrade
         if (radiantPercent > 0 && radiants.length > 0) {
@@ -2689,33 +2697,77 @@ Roleplay as this character. Stay in character, respond based on your personality
             isRadiant = true;
             const randomRadiant = radiants[Math.floor(Math.random() * radiants.length)];
             generatedWeapon = `${randomRadiant.name} ${generatedWeapon}`;
+            
+            // Track radiant affix (add at beginning)
+            affixes.unshift({
+              subsection: randomRadiant.subsection,
+              name: randomRadiant.name,
+              effects: randomRadiant.effects
+            });
           }
         }
       } else if (affixCount === 1) {
         // 1 Affix: random Item only
         const randomItem = items[Math.floor(Math.random() * items.length)];
         generatedWeapon = randomItem.name;
+        
+        // Track item affix
+        affixes.push({
+          subsection: randomItem.subsection,
+          name: randomItem.name,
+          effects: randomItem.effects
+        });
       } else if (affixCount === 2) {
         // 2 Affix: Item + 1 random from (Modifier, Prefix, Suffix)
         const randomItem = items[Math.floor(Math.random() * items.length)];
         
-        // Build pool of available affixes
-        const availableAffixes: Array<{type: 'modifier' | 'prefix' | 'suffix', name: string}> = [];
-        modifiers.forEach(m => availableAffixes.push({type: 'modifier', name: m.name}));
-        prefixes.forEach(p => availableAffixes.push({type: 'prefix', name: p.name}));
-        suffixes.forEach(s => availableAffixes.push({type: 'suffix', name: s.name}));
+        // Build pool of available affixes with full gear effect data
+        const availableAffixes: Array<typeof modifiers[0]> = [
+          ...modifiers,
+          ...prefixes,
+          ...suffixes
+        ];
 
         if (availableAffixes.length === 0) {
           generatedWeapon = randomItem.name;
+          
+          // Track only item
+          affixes.push({
+            subsection: randomItem.subsection,
+            name: randomItem.name,
+            effects: randomItem.effects
+          });
         } else {
           const selectedAffix = availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
           
-          if (selectedAffix.type === 'modifier') {
+          if (selectedAffix.subsection === 'modifier' || selectedAffix.subsection === 'prefix') {
             generatedWeapon = `${selectedAffix.name} ${randomItem.name}`;
-          } else if (selectedAffix.type === 'prefix') {
-            generatedWeapon = `${selectedAffix.name} ${randomItem.name}`;
+            
+            // Track affixes in order: affix then item
+            affixes.push({
+              subsection: selectedAffix.subsection,
+              name: selectedAffix.name,
+              effects: selectedAffix.effects
+            });
+            affixes.push({
+              subsection: randomItem.subsection,
+              name: randomItem.name,
+              effects: randomItem.effects
+            });
           } else {
             generatedWeapon = `${randomItem.name} ${selectedAffix.name}`;
+            
+            // Track affixes in order: item then suffix
+            affixes.push({
+              subsection: randomItem.subsection,
+              name: randomItem.name,
+              effects: randomItem.effects
+            });
+            affixes.push({
+              subsection: selectedAffix.subsection,
+              name: selectedAffix.name,
+              effects: selectedAffix.effects
+            });
           }
         }
       } else if (affixCount === 3) {
@@ -2731,6 +2783,13 @@ Roleplay as this character. Stay in character, respond based on your personality
         if (availableTypes.length < 2) {
           // Not enough variety, fall back to simpler generation
           generatedWeapon = randomItem.name;
+          
+          // Track only item
+          affixes.push({
+            subsection: randomItem.subsection,
+            name: randomItem.name,
+            effects: randomItem.effects
+          });
         } else {
           // Randomly select 2 different types
           const selectedTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
@@ -2742,27 +2801,60 @@ Roleplay as this character. Stay in character, respond based on your personality
             typesCopy.splice(randomIndex, 1);
           }
 
-          // Get random items for each selected type
-          const parts: {modifier?: string, prefix?: string, suffix?: string, item: string} = {item: randomItem.name};
+          // Get random items for each selected type and track the full objects
+          const parts: {
+            modifier?: typeof modifiers[0],
+            prefix?: typeof prefixes[0],
+            suffix?: typeof suffixes[0],
+            item: typeof items[0]
+          } = { item: randomItem };
           
           selectedTypes.forEach(type => {
             if (type === 'modifier' && modifiers.length > 0) {
-              parts.modifier = modifiers[Math.floor(Math.random() * modifiers.length)].name;
+              parts.modifier = modifiers[Math.floor(Math.random() * modifiers.length)];
             } else if (type === 'prefix' && prefixes.length > 0) {
-              parts.prefix = prefixes[Math.floor(Math.random() * prefixes.length)].name;
+              parts.prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
             } else if (type === 'suffix' && suffixes.length > 0) {
-              parts.suffix = suffixes[Math.floor(Math.random() * suffixes.length)].name;
+              parts.suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
             }
           });
 
           // Build weapon name: modifier (if present) + prefix (if present) + item + suffix (if present)
           const nameParts: string[] = [];
-          if (parts.modifier) nameParts.push(parts.modifier);
-          if (parts.prefix) nameParts.push(parts.prefix);
-          nameParts.push(parts.item);
-          if (parts.suffix) nameParts.push(parts.suffix);
+          if (parts.modifier) nameParts.push(parts.modifier.name);
+          if (parts.prefix) nameParts.push(parts.prefix.name);
+          nameParts.push(parts.item.name);
+          if (parts.suffix) nameParts.push(parts.suffix.name);
           
           generatedWeapon = nameParts.join(' ');
+          
+          // Track affixes in the same order
+          if (parts.modifier) {
+            affixes.push({
+              subsection: parts.modifier.subsection,
+              name: parts.modifier.name,
+              effects: parts.modifier.effects
+            });
+          }
+          if (parts.prefix) {
+            affixes.push({
+              subsection: parts.prefix.subsection,
+              name: parts.prefix.name,
+              effects: parts.prefix.effects
+            });
+          }
+          affixes.push({
+            subsection: parts.item.subsection,
+            name: parts.item.name,
+            effects: parts.item.effects
+          });
+          if (parts.suffix) {
+            affixes.push({
+              subsection: parts.suffix.subsection,
+              name: parts.suffix.name,
+              effects: parts.suffix.effects
+            });
+          }
         }
       } else {
         // 4 Affix: Item + 1 from each (Modifier, Prefix, Suffix)
@@ -2778,9 +2870,31 @@ Roleplay as this character. Stay in character, respond based on your personality
         const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
 
         generatedWeapon = `${randomModifier.name} ${randomPrefix.name} ${randomItem.name} ${randomSuffix.name}`;
+        
+        // Track all affixes in order
+        affixes.push({
+          subsection: randomModifier.subsection,
+          name: randomModifier.name,
+          effects: randomModifier.effects
+        });
+        affixes.push({
+          subsection: randomPrefix.subsection,
+          name: randomPrefix.name,
+          effects: randomPrefix.effects
+        });
+        affixes.push({
+          subsection: randomItem.subsection,
+          name: randomItem.name,
+          effects: randomItem.effects
+        });
+        affixes.push({
+          subsection: randomSuffix.subsection,
+          name: randomSuffix.name,
+          effects: randomSuffix.effects
+        });
       }
 
-      res.json({ weapon: generatedWeapon, affixCount, isRadiant });
+      res.json({ weapon: generatedWeapon, affixCount, isRadiant, affixes });
     } catch (error) {
       console.error("Error generating weapon:", error);
       res.status(500).json({ 
@@ -4741,10 +4855,17 @@ Roleplay as this character. Stay in character, respond based on your personality
       const user = req.user as AuthUser;
       const validatedData = insertInventorySchema.parse(req.body);
       
+      let itemId = validatedData.itemId;
+      
+      // For gear items with itemId === 0, auto-generate from sequence
+      if (validatedData.itemType === 'gear' && validatedData.itemId === 0) {
+        itemId = await storage.getNextGearId();
+      }
+      
       const inventoryItem = await storage.addInventoryItem(
         user.id,
         validatedData.itemType,
-        validatedData.itemId,
+        itemId,
         validatedData.quantity,
         validatedData.gearPayload
       );

@@ -120,9 +120,8 @@ export async function forgeItems(
     // Generate gear with affixes
     const gearPayload = await generateGearPayload(recipe);
     
-    // Use PostgreSQL sequence for atomic, collision-proof gear ID generation
-    const result = await db.execute(sql`SELECT nextval('gear_id_seq') as id`);
-    const uniqueGearId = Number(result.rows[0].id);
+    // Use storage method for atomic, collision-proof gear ID generation with fallback
+    const uniqueGearId = await storage.getNextGearId();
     
     await storage.addInventoryItem(
       user.id,

@@ -1,10 +1,13 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, PackagePlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { AuthUser } from "@shared/schema";
 
 export default function Gear() {
   const [generatedGear, setGeneratedGear] = useState<string>("");
@@ -23,6 +26,7 @@ export default function Gear() {
   const [weaponAffixCount, setWeaponAffixCount] = useState<1 | 2 | 3 | 4 | 5 | null>(null);
   const [isWeaponRadiant, setIsWeaponRadiant] = useState(false);
   const [isGeneratingWeapon, setIsGeneratingWeapon] = useState(false);
+  const [weaponAffixes, setWeaponAffixes] = useState<any[]>([]);
   const [weaponOneAffixPercent, setWeaponOneAffixPercent] = useState(10);
   const [weaponTwoAffixPercent, setWeaponTwoAffixPercent] = useState(20);
   const [weaponThreeAffixPercent, setWeaponThreeAffixPercent] = useState(30);
@@ -31,6 +35,11 @@ export default function Gear() {
   const [weaponRadiantPercent, setWeaponRadiantPercent] = useState(0);
   
   const { toast } = useToast();
+
+  // Fetch user session to check if admin
+  const { data: user } = useQuery<AuthUser>({
+    queryKey: ["/api/auth/session"],
+  });
 
   const totalPercent = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
   const isValidTotal = totalPercent === 100;
@@ -93,6 +102,28 @@ export default function Gear() {
     }
   };
 
+  // Add to inventory mutation
+  const addToInventoryMutation = useMutation({
+    mutationFn: async () =>
+      apiRequest("POST", "/api/inventory", {
+        itemType: "gear",
+        itemId: 0, // Backend will generate from gear_id_seq
+        quantity: 1,
+        gearPayload: {
+          section: 'weapon',
+          baseItemId: 0,
+          affixes: weaponAffixes
+        }
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      toast({ title: "Success", description: "Weapon added to inventory successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to add weapon to inventory", variant: "destructive" });
+    },
+  });
+
   const generateWeapon = async () => {
     if (!isWeaponValidTotal) {
       toast({
@@ -126,6 +157,7 @@ export default function Gear() {
       setGeneratedWeapon(data.weapon);
       setWeaponAffixCount(data.affixCount);
       setIsWeaponRadiant(data.isRadiant || false);
+      setWeaponAffixes(data.affixes || []);
     } catch (error) {
       console.error("Error generating weapon:", error);
       toast({
@@ -426,10 +458,30 @@ export default function Gear() {
 
           {generatedWeapon && (
             <Card className="bg-secondary/10 border-secondary">
-              <CardContent className="pt-6">
+              <CardContent className="pt-6 space-y-4">
                 <p className={`text-2xl font-medieval text-center ${getWeaponColorClass()}`} data-testid="text-generated-weapon">
                   {generatedWeapon}
                 </p>
+                {user && user.role === 'admin' && (
+                  <Button
+                    onClick={() => addToInventoryMutation.mutate()}
+                    disabled={addToInventoryMutation.isPending}
+                    className="w-full"
+                    data-testid="button-add-weapon-inventory"
+                  >
+                    {addToInventoryMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Adding to Inventory...
+                      </>
+                    ) : (
+                      <>
+                        <PackagePlus className="mr-2 h-4 w-4" />
+                        Add to My Inventory
+                      </>
+                    )}
+                  </Button>
+                )}
               </CardContent>
             </Card>
           )}
