@@ -14,6 +14,7 @@ interface AllGearItem {
   gearKey: string;
   gearName: string;
   section: 'weapon' | 'armor' | 'item';
+  affixCount: number;
   currentCount: number;
   totalAdded: number;
   lastAddedAt: Date;
@@ -144,6 +145,7 @@ export function AdminAllGear() {
                     <TableHeader>
                       <TableRow>
                         <TableHead>Gear Name</TableHead>
+                        <TableHead className="text-center">Affixes</TableHead>
                         <TableHead>Type</TableHead>
                         <TableHead className="text-right">Current Count</TableHead>
                         <TableHead className="text-right">Total Added</TableHead>
@@ -160,6 +162,11 @@ export function AdminAllGear() {
                             >
                               {gear.gearName}
                             </span>
+                          </TableCell>
+                          <TableCell className="text-center" data-testid={`text-affix-count-${gear.gearKey}`}>
+                            <Badge variant="outline" className="font-mono">
+                              {gear.affixCount}
+                            </Badge>
                           </TableCell>
                           <TableCell>
                             <Badge 
@@ -195,10 +202,11 @@ export function AdminAllGear() {
       <div className="mt-6 p-4 bg-muted rounded-lg">
         <h3 className="font-semibold mb-2">About These Metrics</h3>
         <ul className="text-sm text-muted-foreground space-y-1">
+          <li>• <strong>Affixes:</strong> Number of unique subsections in the gear (modifier, prefix, item, suffix, legendary, radiant)</li>
           <li>• <strong>Current Count:</strong> Number of this gear currently in all player inventories</li>
           <li>• <strong>Total Added:</strong> Historical count of how many times this gear was added (includes items that were later consumed/removed)</li>
           <li>• <strong>Last Added:</strong> When this gear was most recently added to any player's inventory</li>
-          <li>• <strong>Rarity Colors:</strong> Gray (1 affix), Green (2), Blue (3), Purple (4), Yellow (5+/Legendary), Red (Radiant)</li>
+          <li>• <strong>Rarity Colors:</strong> Gray (1 affix), Green (2), Blue (3), Purple (4), Gold (Legendary), Red (Radiant)</li>
         </ul>
       </div>
     </div>

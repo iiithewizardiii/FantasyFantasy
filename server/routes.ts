@@ -4931,6 +4931,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           gearKey: gearAnalytics.gearKey,
           gearName: gearAnalytics.gearName,
           section: gearAnalytics.section,
+          gearPayload: gearAnalytics.gearPayload,
           totalAdded: gearAnalytics.totalAdded,
           lastAddedAt: gearAnalytics.lastAddedAt,
           currentCount: sql<number>`COALESCE(${inventoryAgg.currentCount}, 0)`.as('current_count'),
@@ -4946,7 +4947,14 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Order by most recently added
       const results = await query.orderBy(desc(gearAnalytics.lastAddedAt));
 
-      res.json(results);
+      // Add affixCount to each result using the getAffixCount function
+      const { getAffixCount } = await import('@shared/gearUtils');
+      const resultsWithAffixCount = results.map(gear => ({
+        ...gear,
+        affixCount: getAffixCount(gear.gearPayload),
+      }));
+
+      res.json(resultsWithAffixCount);
     } catch (error) {
       console.error("Error fetching all gear analytics:", error);
       res.status(500).json({ message: "Failed to fetch gear analytics" });

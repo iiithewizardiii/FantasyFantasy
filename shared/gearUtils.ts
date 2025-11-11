@@ -105,24 +105,77 @@ export function getGearSection(gearPayload: any): 'weapon' | 'armor' | 'item' | 
 }
 
 /**
- * Gets the rarity color class based on affix count
- * Used for consistent color coding across the app
+ * Counts the number of affix subsections present in the gearPayload
+ * Each unique subsection counts as +1:
+ * - modifier (if present, +1)
+ * - prefix (if present, +1)
+ * - item (always present, +1)
+ * - suffix (if present, +1)
+ * - legendary (if present, counts as 5 for rarity)
+ * - radiant (if present, counts as 5 for rarity)
+ * 
+ * Examples:
+ * - "Bastard Sword" → 1 (item only)
+ * - "Battleaxe of Poison" → 2 (item + suffix)
+ * - "+1 Balanced Bastard Sword of Poison" → 4 (modifier + prefix + item + suffix)
+ * - "Forgiveness" (legendary) → 5 (legendary rarity)
+ * - "Radiant Forgiveness" → 5 (radiant legendary rarity)
  */
-export function getGearColorClass(gearPayload: any): string {
-  if (!gearPayload || !gearPayload.affixes) {
-    return 'text-gray-400 dark:text-gray-500';
+export function getAffixCount(gearPayload: any): number {
+  if (!gearPayload || !gearPayload.affixes || gearPayload.affixes.length === 0) {
+    return 0;
   }
   
   const affixes = gearPayload.affixes;
   const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
-  const affixCount = affixes.length;
+  const hasLegendary = affixes.some((a: any) => a.subsection === 'legendary');
   
-  if (hasRadiant) return 'text-red-600 dark:text-red-400';
-  if (affixCount === 1) return 'text-gray-400 dark:text-gray-500';
-  if (affixCount === 2) return 'text-green-600 dark:text-green-400';
-  if (affixCount === 3) return 'text-blue-600 dark:text-blue-400';
-  if (affixCount === 4) return 'text-purple-600 dark:text-purple-400';
-  return 'text-yellow-600 dark:text-yellow-400'; // 5+ (legendary)
+  // Legendary and Radiant items are considered to have 5 affixes for rarity purposes
+  if (hasRadiant || hasLegendary) {
+    return 5;
+  }
+  
+  const uniqueSubsections = new Set(affixes.map((a: any) => a.subsection));
+  
+  return uniqueSubsections.size;
+}
+
+/**
+ * Gets the rarity color class based on affix count
+ * Used for consistent color coding across the app
+ * 
+ * Color Specification:
+ * - 1 affix → Gray (text-gray-400)
+ * - 2 affixes → Green (text-green-600)
+ * - 3 affixes → Blue (text-blue-500)
+ * - 4 affixes → Purple (text-purple-500)
+ * - 5 affixes with legendary → Gold (text-yellow-500)
+ * - 5 affixes with radiant → Red (text-red-500)
+ */
+export function getGearColorClass(gearPayload: any): string {
+  if (!gearPayload || !gearPayload.affixes) {
+    return 'text-gray-400';
+  }
+  
+  const affixes = gearPayload.affixes;
+  const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
+  const hasLegendary = affixes.some((a: any) => a.subsection === 'legendary');
+  const affixCount = getAffixCount(gearPayload);
+  
+  // Radiant Legendary (5 affixes with radiant subsection)
+  if (hasRadiant) return 'text-red-500';
+  
+  // Legendary (5 affixes with legendary subsection)
+  if (hasLegendary || affixCount === 5) return 'text-yellow-500';
+  
+  // Standard affix counts
+  if (affixCount === 1) return 'text-gray-400';
+  if (affixCount === 2) return 'text-green-600';
+  if (affixCount === 3) return 'text-blue-500';
+  if (affixCount === 4) return 'text-purple-500';
+  
+  // Fallback for any other count
+  return 'text-gray-400';
 }
 
 /**
