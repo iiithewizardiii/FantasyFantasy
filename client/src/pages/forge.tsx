@@ -59,10 +59,20 @@ export default function ForgePage() {
     queryKey: ["/api/images"],
   });
 
-  // Fetch selected tome's recipe
+  // Get the selected tome's recipeId from crafting materials
+  const selectedTome = craftingMaterials.find(m => m.id === selectedTomeId);
+  const selectedRecipeId = selectedTome?.recipeId;
+
+  // Fetch selected tome's recipe using the recipeId
   const { data: selectedRecipe } = useQuery<Recipe>({
-    queryKey: ["/api/recipes", selectedTomeId],
-    enabled: !!selectedTomeId,
+    queryKey: ["/api/recipes", selectedRecipeId],
+    queryFn: async () => {
+      if (!selectedRecipeId) return null;
+      const response = await fetch(`/api/recipes/${selectedRecipeId}`);
+      if (!response.ok) throw new Error('Failed to fetch recipe');
+      return response.json();
+    },
+    enabled: !!selectedRecipeId,
   });
 
   // Create lookup maps

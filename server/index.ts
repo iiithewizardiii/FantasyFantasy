@@ -130,6 +130,20 @@ app.use((req, res, next) => {
 
   await initializeLevels();
 
+  // Initialize gear ID sequence for crafting system
+  async function initializeGearSequence() {
+    try {
+      const { db } = await import("./db");
+      const { sql } = await import("drizzle-orm");
+      await db.execute(sql`CREATE SEQUENCE IF NOT EXISTS gear_id_seq START WITH 1000000000`);
+      log("Gear ID sequence initialized");
+    } catch (error) {
+      console.error("Error initializing gear sequence:", error);
+    }
+  }
+
+  await initializeGearSequence();
+
   const { startGameLoop } = await import("./gameLoop");
   await startGameLoop();
 

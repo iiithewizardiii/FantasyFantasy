@@ -1,5 +1,7 @@
 import { storage } from "./storage";
 import type { AuthUser, Recipe, RecipeIngredient, GearEffect } from "@shared/schema";
+import { db } from "./db";
+import { sql } from "drizzle-orm";
 
 export interface ForgeIngredient {
   itemType: 'gear' | 'treasure' | 'craftingMaterial';
@@ -117,32 +119,41 @@ export async function forgeItems(
   if (recipe.resultType === 'gear') {
     // Generate gear with affixes
     const gearPayload = await generateGearPayload(recipe);
+    
+    // Use PostgreSQL sequence for atomic, collision-proof gear ID generation
+    const result = await db.execute(sql`SELECT nextval('gear_id_seq') as id`);
+    const uniqueGearId = Number(result.rows[0].id);
+    
     await storage.addInventoryItem(
       user.id,
       'gear',
-      recipe.resultItemId || 1,
+      uniqueGearId,
       1,
       gearPayload
     );
     
     resultItem = {
       itemType: 'gear' as const,
-      itemId: recipe.resultItemId || 1,
+      itemId: uniqueGearId,
       name: recipe.name,
       gearPayload
     };
   } else {
     // Simple item (treasure or crafting material)
+    if (!recipe.resultItemId) {
+      throw new Error(`Recipe ${recipe.name} is missing resultItemId for ${recipe.resultType}`);
+    }
+    
     await storage.addInventoryItem(
       user.id,
       recipe.resultType,
-      recipe.resultItemId || 1,
+      recipe.resultItemId,
       1
     );
     
     resultItem = {
       itemType: recipe.resultType,
-      itemId: recipe.resultItemId || 1,
+      itemId: recipe.resultItemId,
       name: recipe.name
     };
   }
