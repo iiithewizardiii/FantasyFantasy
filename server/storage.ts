@@ -31,7 +31,11 @@ import {
   events, type Event, type InsertEvent,
   mapPins, type MapPin, type InsertMapPin,
   locations, type Location, type InsertLocation,
-  auditLogs, type AuditLog, type InsertAuditLog
+  auditLogs, type AuditLog, type InsertAuditLog,
+  craftingMaterials, type CraftingMaterial, type InsertCraftingMaterial,
+  treasure, type Treasure, type InsertTreasure,
+  recipes, type Recipe, type InsertRecipe,
+  inventory, type InventoryItem, type InsertInventoryItem
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -269,6 +273,36 @@ export interface IStorage {
   // LoreEngine - Audit Logs methods
   createAuditLog(data: any): Promise<any>;
   getAuditLogs(filters?: { entityType?: string; entityId?: string }): Promise<any[]>;
+  
+  // Crafting Materials methods
+  getAllCraftingMaterials(): Promise<CraftingMaterial[]>;
+  getCraftingMaterialById(id: number): Promise<CraftingMaterial | undefined>;
+  createCraftingMaterial(data: InsertCraftingMaterial): Promise<CraftingMaterial>;
+  updateCraftingMaterial(id: number, data: Partial<InsertCraftingMaterial>): Promise<CraftingMaterial | undefined>;
+  deleteCraftingMaterial(id: number): Promise<boolean>;
+  getTomes(): Promise<CraftingMaterial[]>;
+  
+  // Treasure methods
+  getAllTreasure(): Promise<Treasure[]>;
+  getTreasureById(id: number): Promise<Treasure | undefined>;
+  createTreasure(data: InsertTreasure): Promise<Treasure>;
+  updateTreasure(id: number, data: Partial<InsertTreasure>): Promise<Treasure | undefined>;
+  deleteTreasure(id: number): Promise<boolean>;
+  
+  // Recipes methods
+  getAllRecipes(): Promise<Recipe[]>;
+  getRecipeById(id: number): Promise<Recipe | undefined>;
+  createRecipe(data: InsertRecipe): Promise<Recipe>;
+  updateRecipe(id: number, data: Partial<InsertRecipe>): Promise<Recipe | undefined>;
+  deleteRecipe(id: number): Promise<boolean>;
+  
+  // Inventory methods
+  getInventoryByUserId(userId: number): Promise<InventoryItem[]>;
+  getInventoryItem(userId: number, itemType: string, itemId: number): Promise<InventoryItem | undefined>;
+  addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem>;
+  removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
+  hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
+  consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2125,6 +2159,206 @@ export class DatabaseStorage implements IStorage {
       .from(auditLogs)
       .where(and(...conditions))
       .orderBy(desc(auditLogs.timestamp));
+  }
+  
+  // Crafting Materials methods
+  async getAllCraftingMaterials(): Promise<CraftingMaterial[]> {
+    return await db.select().from(craftingMaterials);
+  }
+  
+  async getCraftingMaterialById(id: number): Promise<CraftingMaterial | undefined> {
+    const [material] = await db.select().from(craftingMaterials).where(eq(craftingMaterials.id, id));
+    return material;
+  }
+  
+  async createCraftingMaterial(data: InsertCraftingMaterial): Promise<CraftingMaterial> {
+    const [material] = await db.insert(craftingMaterials).values(data).returning();
+    return material;
+  }
+  
+  async updateCraftingMaterial(id: number, data: Partial<InsertCraftingMaterial>): Promise<CraftingMaterial | undefined> {
+    const [updated] = await db
+      .update(craftingMaterials)
+      .set(data)
+      .where(eq(craftingMaterials.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteCraftingMaterial(id: number): Promise<boolean> {
+    const result = await db.delete(craftingMaterials).where(eq(craftingMaterials.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  async getTomes(): Promise<CraftingMaterial[]> {
+    return await db
+      .select()
+      .from(craftingMaterials)
+      .where(sql`${craftingMaterials.recipeId} IS NOT NULL`);
+  }
+  
+  // Treasure methods
+  async getAllTreasure(): Promise<Treasure[]> {
+    return await db.select().from(treasure);
+  }
+  
+  async getTreasureById(id: number): Promise<Treasure | undefined> {
+    const [item] = await db.select().from(treasure).where(eq(treasure.id, id));
+    return item;
+  }
+  
+  async createTreasure(data: InsertTreasure): Promise<Treasure> {
+    const [item] = await db.insert(treasure).values(data).returning();
+    return item;
+  }
+  
+  async updateTreasure(id: number, data: Partial<InsertTreasure>): Promise<Treasure | undefined> {
+    const [updated] = await db
+      .update(treasure)
+      .set(data)
+      .where(eq(treasure.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteTreasure(id: number): Promise<boolean> {
+    const result = await db.delete(treasure).where(eq(treasure.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  // Recipes methods
+  async getAllRecipes(): Promise<Recipe[]> {
+    return await db.select().from(recipes);
+  }
+  
+  async getRecipeById(id: number): Promise<Recipe | undefined> {
+    const [recipe] = await db.select().from(recipes).where(eq(recipes.id, id));
+    return recipe;
+  }
+  
+  async createRecipe(data: InsertRecipe): Promise<Recipe> {
+    const [recipe] = await db.insert(recipes).values(data).returning();
+    return recipe;
+  }
+  
+  async updateRecipe(id: number, data: Partial<InsertRecipe>): Promise<Recipe | undefined> {
+    const [updated] = await db
+      .update(recipes)
+      .set(data)
+      .where(eq(recipes.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteRecipe(id: number): Promise<boolean> {
+    const result = await db.delete(recipes).where(eq(recipes.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  // Inventory methods
+  async getInventoryByUserId(userId: number): Promise<InventoryItem[]> {
+    return await db.select().from(inventory).where(eq(inventory.userId, userId));
+  }
+  
+  async getInventoryItem(userId: number, itemType: string, itemId: number): Promise<InventoryItem | undefined> {
+    const [item] = await db
+      .select()
+      .from(inventory)
+      .where(
+        and(
+          eq(inventory.userId, userId),
+          eq(inventory.itemType, itemType as any),
+          eq(inventory.itemId, itemId)
+        )
+      );
+    return item;
+  }
+  
+  async addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem> {
+    if (gearPayload) {
+      const [item] = await db
+        .insert(inventory)
+        .values({
+          userId,
+          itemType: itemType as any,
+          itemId,
+          quantity,
+          gearPayload
+        })
+        .returning();
+      return item;
+    }
+    
+    const existingItem = await this.getInventoryItem(userId, itemType, itemId);
+    
+    if (existingItem) {
+      const [updated] = await db
+        .update(inventory)
+        .set({ quantity: existingItem.quantity + quantity })
+        .where(eq(inventory.id, existingItem.id))
+        .returning();
+      return updated;
+    }
+    
+    const [newItem] = await db
+      .insert(inventory)
+      .values({
+        userId,
+        itemType: itemType as any,
+        itemId,
+        quantity
+      })
+      .returning();
+    return newItem;
+  }
+  
+  async removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean> {
+    const existingItem = await this.getInventoryItem(userId, itemType, itemId);
+    
+    if (!existingItem) {
+      return false;
+    }
+    
+    const newQuantity = existingItem.quantity - quantity;
+    
+    if (newQuantity <= 0) {
+      const result = await db.delete(inventory).where(eq(inventory.id, existingItem.id));
+      return result.rowCount !== null && result.rowCount > 0;
+    }
+    
+    const [updated] = await db
+      .update(inventory)
+      .set({ quantity: newQuantity })
+      .where(eq(inventory.id, existingItem.id))
+      .returning();
+    
+    return !!updated;
+  }
+  
+  async hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean> {
+    for (const item of items) {
+      const inventoryItem = await this.getInventoryItem(userId, item.itemType, item.itemId);
+      
+      if (!inventoryItem || inventoryItem.quantity < item.quantity) {
+        return false;
+      }
+    }
+    
+    return true;
+  }
+  
+  async consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean> {
+    const hasItems = await this.hasInventoryItems(userId, items);
+    
+    if (!hasItems) {
+      return false;
+    }
+    
+    for (const item of items) {
+      await this.removeInventoryItem(userId, item.itemType, item.itemId, item.quantity);
+    }
+    
+    return true;
   }
 }
 
