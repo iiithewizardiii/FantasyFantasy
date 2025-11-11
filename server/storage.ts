@@ -35,10 +35,12 @@ import {
   craftingMaterials, type CraftingMaterial, type InsertCraftingMaterial,
   treasure, type Treasure, type InsertTreasure,
   recipes, type Recipe, type InsertRecipe,
-  inventory, type InventoryItem, type InsertInventoryItem
+  inventory, type InventoryItem, type InsertInventoryItem,
+  gearAnalytics, type GearAnalytics, type InsertGearAnalytics
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
+import { getGearKey, getGearName, getGearSection } from "@shared/gearUtils";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -2275,42 +2277,94 @@ export class DatabaseStorage implements IStorage {
   }
   
   async addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem> {
+    // Handle gear items with analytics tracking
     if (itemType === 'gear' && gearPayload) {
-      const existing = await db
-        .select()
-        .from(inventory)
-        .where(
-          and(
-            eq(inventory.userId, userId),
-            eq(inventory.itemType, 'gear'),
-            eq(inventory.itemId, 0),
-            sql`${inventory.gearPayload} = ${gearPayload}::jsonb`
+      // Compute deterministic gearKey for analytics
+      const gearKey = getGearKey(gearPayload);
+      const gearName = getGearName(gearPayload);
+      const section = getGearSection(gearPayload);
+      
+      // Use transaction to ensure atomicity between inventory and analytics updates
+      return await db.transaction(async (tx) => {
+        // Check for existing gear in user's inventory
+        const existing = await tx
+          .select()
+          .from(inventory)
+          .where(
+            and(
+              eq(inventory.userId, userId),
+              eq(inventory.itemType, 'gear'),
+              eq(inventory.itemId, 0),
+              sql`${inventory.gearPayload} = ${gearPayload}::jsonb`
+            )
           )
-        )
-        .limit(1);
-      
-      if (existing.length > 0) {
-        const [updated] = await db
-          .update(inventory)
-          .set({ quantity: existing[0].quantity + quantity })
-          .where(eq(inventory.id, existing[0].id))
-          .returning();
-        return updated;
-      }
-      
-      const [item] = await db
-        .insert(inventory)
-        .values({
-          userId,
-          itemType: itemType as any,
-          itemId,
-          quantity,
-          gearPayload
-        })
-        .returning();
-      return item;
+          .limit(1);
+        
+        let inventoryItem: InventoryItem;
+        
+        if (existing.length > 0) {
+          // Update existing inventory entry (also set gearKey to ensure legacy rows get populated)
+          const [updated] = await tx
+            .update(inventory)
+            .set({ 
+              quantity: existing[0].quantity + quantity,
+              gearKey: gearKey,
+              updatedAt: new Date()
+            })
+            .where(eq(inventory.id, existing[0].id))
+            .returning();
+          inventoryItem = updated;
+        } else {
+          // Insert new inventory entry
+          const [item] = await tx
+            .insert(inventory)
+            .values({
+              userId,
+              itemType: itemType as any,
+              itemId,
+              quantity,
+              gearPayload,
+              gearKey
+            })
+            .returning();
+          inventoryItem = item;
+        }
+        
+        // Upsert gear_analytics (track total added and last added date)
+        const existingAnalytics = await tx
+          .select()
+          .from(gearAnalytics)
+          .where(eq(gearAnalytics.gearKey, gearKey))
+          .limit(1);
+        
+        if (existingAnalytics.length > 0) {
+          // Update existing analytics
+          await tx
+            .update(gearAnalytics)
+            .set({
+              totalAdded: existingAnalytics[0].totalAdded + quantity,
+              lastAddedAt: new Date()
+            })
+            .where(eq(gearAnalytics.gearKey, gearKey));
+        } else {
+          // Create new analytics entry
+          await tx
+            .insert(gearAnalytics)
+            .values({
+              gearKey,
+              section,
+              gearName,
+              gearPayload,
+              totalAdded: quantity,
+              lastAddedAt: new Date()
+            });
+        }
+        
+        return inventoryItem;
+      });
     }
     
+    // Handle non-gear items with gearPayload (shouldn't happen but handle defensively)
     if (gearPayload) {
       const [item] = await db
         .insert(inventory)
@@ -2325,12 +2379,16 @@ export class DatabaseStorage implements IStorage {
       return item;
     }
     
+    // Handle regular items (crafting materials, treasure)
     const existingItem = await this.getInventoryItem(userId, itemType, itemId);
     
     if (existingItem) {
       const [updated] = await db
         .update(inventory)
-        .set({ quantity: existingItem.quantity + quantity })
+        .set({ 
+          quantity: existingItem.quantity + quantity,
+          updatedAt: new Date()
+        })
         .where(eq(inventory.id, existingItem.id))
         .returning();
       return updated;

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal, unique, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal, unique, timestamp, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -1511,6 +1511,7 @@ export const inventory = pgTable("inventory", {
   itemId: integer("item_id").notNull(), // References appropriate table based on itemType
   quantity: integer("quantity").notNull().default(1),
   gearPayload: jsonb("gear_payload"), // For instantiated gear (stores affix data)
+  gearKey: text("gear_key"), // Deterministic key for grouping identical gear (used for analytics)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
@@ -1518,11 +1519,14 @@ export const inventory = pgTable("inventory", {
   // (for stackable items like materials/treasure, we increment quantity)
   // For gear with gearPayload, each instance gets its own row with quantity=1
   uniqueUserItem: unique().on(table.userId, table.itemType, table.itemId, table.gearPayload),
+  // Index on gearKey for performant analytics queries
+  gearKeyIdx: index('inventory_gear_key_idx').on(table.gearKey),
 }));
 
 export const insertInventorySchema = createInsertSchema(inventory).omit({
   id: true,
   userId: true,
+  gearKey: true,
   createdAt: true,
   updatedAt: true,
 });
@@ -1532,6 +1536,29 @@ export const updateInventorySchema = insertInventorySchema.partial();
 export type InventoryItem = typeof inventory.$inferSelect;
 export type InsertInventoryItem = z.infer<typeof insertInventorySchema>;
 export type UpdateInventoryItem = z.infer<typeof updateInventorySchema>;
+
+// Gear Analytics table - tracks historical gear addition metrics
+export const gearAnalytics = pgTable("gear_analytics", {
+  id: serial("id").primaryKey(),
+  gearKey: text("gear_key").notNull().unique(), // Deterministic key from gearPayload
+  section: varchar("section", { length: 20 }).notNull(), // weapon, armor, item
+  gearName: text("gear_name").notNull(), // Constructed name for display
+  gearPayload: jsonb("gear_payload").notNull(), // Sample gearPayload for reference
+  totalAdded: integer("total_added").notNull().default(0), // Total count ever added across all users
+  lastAddedAt: timestamp("last_added_at").defaultNow().notNull(), // When this gear was last added to any inventory
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertGearAnalyticsSchema = createInsertSchema(gearAnalytics).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const updateGearAnalyticsSchema = insertGearAnalyticsSchema.partial();
+
+export type GearAnalytics = typeof gearAnalytics.$inferSelect;
+export type InsertGearAnalytics = z.infer<typeof insertGearAnalyticsSchema>;
+export type UpdateGearAnalytics = z.infer<typeof updateGearAnalyticsSchema>;
 
 // ========================================
 // LORE ENGINE - World Events & Map System

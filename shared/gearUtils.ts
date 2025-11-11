@@ -1,0 +1,140 @@
+/**
+ * Shared utility functions for gear name generation and identification
+ * Used by both frontend (Collection, All Gear pages) and backend (analytics, storage)
+ */
+
+export interface GearAffix {
+  subsection: 'modifier' | 'prefix' | 'item' | 'suffix' | 'legendary' | 'radiant';
+  name: string;
+  effects?: any;
+}
+
+export interface GearPayload {
+  section: 'weapon' | 'armor' | 'item';
+  baseItemId?: number;
+  affixes: GearAffix[];
+}
+
+/**
+ * Constructs a display name for gear from its affixes
+ * Examples:
+ * - 1 affix: "Sword" (just item name)
+ * - 2+ affixes: "+1 Balanced Bastard Sword of Poison"
+ * - Legendary: "Radiant? Legendary" (e.g., "Forgiveness" or "Radiant Forgiveness")
+ */
+export function getGearName(gearPayload: any): string {
+  if (!gearPayload || !gearPayload.affixes || gearPayload.affixes.length === 0) {
+    return 'Unknown Gear';
+  }
+  
+  const affixes = gearPayload.affixes;
+  
+  // Separate affixes by type
+  const modifiers = affixes.filter((a: any) => a.subsection === 'modifier');
+  const prefixes = affixes.filter((a: any) => a.subsection === 'prefix');
+  const items = affixes.filter((a: any) => a.subsection === 'item');
+  const suffixes = affixes.filter((a: any) => a.subsection === 'suffix');
+  const legendaries = affixes.filter((a: any) => a.subsection === 'legendary');
+  const radiants = affixes.filter((a: any) => a.subsection === 'radiant');
+  
+  // Build name based on affix types
+  const parts: string[] = [];
+  
+  // Radiant comes first if exists
+  if (radiants.length > 0) parts.push(radiants[0].name);
+  
+  // Legendary items (just the legendary name)
+  if (legendaries.length > 0) {
+    parts.push(legendaries[0].name);
+    return parts.join(' ');
+  }
+  
+  // Regular gear: modifier + prefix + item + suffix
+  if (modifiers.length > 0) parts.push(modifiers[0].name);
+  if (prefixes.length > 0) parts.push(prefixes[0].name);
+  if (items.length > 0) parts.push(items[0].name);
+  if (suffixes.length > 0) parts.push(suffixes[0].name);
+  
+  return parts.length > 0 ? parts.join(' ') : 'Unknown Gear';
+}
+
+/**
+ * Generates a deterministic key for gear based on its affixes and section
+ * This key is used to group identical gear across all users
+ * Examples:
+ * - "weapon:+1:Balanced:Bastard Sword:of Poison"
+ * - "armor:Sturdy:Plate Mail"
+ * - "weapon:Legendary:Forgiveness"
+ * 
+ * CRITICAL: Must be fully deterministic to prevent identical gear from fragmenting
+ * Sorts by subsection first, then by name within each subsection
+ */
+export function getGearKey(gearPayload: any): string {
+  if (!gearPayload || !gearPayload.affixes || gearPayload.affixes.length === 0) {
+    return 'unknown';
+  }
+  
+  const section = gearPayload.section || 'unknown';
+  const affixes = gearPayload.affixes;
+  
+  // Sort affixes deterministically: first by subsection, then by name within subsection
+  const subsectionOrder = ['radiant', 'legendary', 'modifier', 'prefix', 'item', 'suffix'];
+  const sortedAffixes = [...affixes].sort((a, b) => {
+    const aIndex = subsectionOrder.indexOf(a.subsection);
+    const bIndex = subsectionOrder.indexOf(b.subsection);
+    
+    // First compare by subsection order
+    if (aIndex !== bIndex) {
+      return aIndex - bIndex;
+    }
+    
+    // If same subsection, sort by name for deterministic ordering
+    return (a.name || '').localeCompare(b.name || '');
+  });
+  
+  // Build key from section and affix names
+  const affixNames = sortedAffixes.map((a: any) => a.name);
+  return `${section}:${affixNames.join(':')}`;
+}
+
+/**
+ * Gets the gear section (weapon/armor/item) from gearPayload
+ */
+export function getGearSection(gearPayload: any): 'weapon' | 'armor' | 'item' | 'unknown' {
+  return gearPayload?.section || 'unknown';
+}
+
+/**
+ * Gets the rarity color class based on affix count
+ * Used for consistent color coding across the app
+ */
+export function getGearColorClass(gearPayload: any): string {
+  if (!gearPayload || !gearPayload.affixes) {
+    return 'text-gray-400 dark:text-gray-500';
+  }
+  
+  const affixes = gearPayload.affixes;
+  const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
+  const affixCount = affixes.length;
+  
+  if (hasRadiant) return 'text-red-600 dark:text-red-400';
+  if (affixCount === 1) return 'text-gray-400 dark:text-gray-500';
+  if (affixCount === 2) return 'text-green-600 dark:text-green-400';
+  if (affixCount === 3) return 'text-blue-600 dark:text-blue-400';
+  if (affixCount === 4) return 'text-purple-600 dark:text-purple-400';
+  return 'text-yellow-600 dark:text-yellow-400'; // 5+ (legendary)
+}
+
+/**
+ * Gets the rarity level as a number (1-6)
+ * Useful for sorting by rarity
+ */
+export function getGearRarity(gearPayload: any): number {
+  if (!gearPayload || !gearPayload.affixes) return 0;
+  
+  const affixes = gearPayload.affixes;
+  const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
+  
+  if (hasRadiant) return 6; // Radiant (rarest)
+  return Math.min(affixes.length, 5); // 1-5 based on affix count
+}

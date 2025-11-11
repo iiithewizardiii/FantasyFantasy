@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Package, Gem, Scroll, Sparkles } from "lucide-react";
 import type { InventoryItem, CraftingMaterial, Treasure, Image } from "@shared/schema";
+import { getGearName, getGearColorClass } from "@shared/gearUtils";
 
 export default function CollectionPage() {
   const { user } = useAuth();
@@ -44,61 +45,6 @@ export default function CollectionPage() {
   const isTome = (materialId: number) => {
     const material = materialMap.get(materialId);
     return material && material.recipeId !== null;
-  };
-
-  // Helper function to generate gear name from affixes
-  const getGearName = (gearPayload: any): string => {
-    if (!gearPayload || !gearPayload.affixes || gearPayload.affixes.length === 0) {
-      return 'Unknown Gear';
-    }
-    
-    const affixes = gearPayload.affixes;
-    
-    // Separate affixes by type
-    const modifiers = affixes.filter((a: any) => a.subsection === 'modifier');
-    const prefixes = affixes.filter((a: any) => a.subsection === 'prefix');
-    const items = affixes.filter((a: any) => a.subsection === 'item');
-    const suffixes = affixes.filter((a: any) => a.subsection === 'suffix');
-    const legendaries = affixes.filter((a: any) => a.subsection === 'legendary');
-    const radiants = affixes.filter((a: any) => a.subsection === 'radiant');
-    
-    // Build name based on affix types
-    const parts: string[] = [];
-    
-    // Radiant comes first if exists
-    if (radiants.length > 0) parts.push(radiants[0].name);
-    
-    // Legendary items (just the legendary name)
-    if (legendaries.length > 0) {
-      parts.push(legendaries[0].name);
-      return parts.join(' ');
-    }
-    
-    // Regular gear: modifier + prefix + item + suffix
-    if (modifiers.length > 0) parts.push(modifiers[0].name);
-    if (prefixes.length > 0) parts.push(prefixes[0].name);
-    if (items.length > 0) parts.push(items[0].name);
-    if (suffixes.length > 0) parts.push(suffixes[0].name);
-    
-    return parts.length > 0 ? parts.join(' ') : 'Unknown Gear';
-  };
-
-  // Helper function to get color class based on affix count
-  const getGearColorClass = (gearPayload: any): string => {
-    if (!gearPayload || !gearPayload.affixes) return "text-primary";
-    
-    const affixes = gearPayload.affixes;
-    const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
-    const affixCount = affixes.length;
-    
-    if (hasRadiant) return "text-red-600 dark:text-red-400";
-    if (affixCount === 1) return "text-gray-400 dark:text-gray-500";
-    if (affixCount === 2) return "text-green-600 dark:text-green-400";
-    if (affixCount === 3) return "text-blue-600 dark:text-blue-400";
-    if (affixCount === 4) return "text-purple-600 dark:text-purple-400";
-    if (affixCount >= 5) return "text-yellow-600 dark:text-yellow-400";
-    
-    return "text-primary";
   };
 
   return (
