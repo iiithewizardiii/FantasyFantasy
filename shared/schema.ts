@@ -6,6 +6,9 @@ import { z } from "zod";
 // Auth Role Enum
 export const authRoleEnum = pgEnum('auth_role', ['admin', 'default']);
 
+// Character Type Enum - distinguishes between admin-created and player-created characters
+export const characterTypeEnum = pgEnum('character_type', ['admin', 'player']);
+
 // Auth Users table - includes gold for tavern games and player progression
 export const authUsers = pgTable("auth_users", {
   id: serial("id").primaryKey(),
@@ -66,6 +69,8 @@ export const characters = pgTable("characters", {
   backstory: text("backstory").default(""),
   // Ownership tracking
   createdBy: integer("created_by").references(() => authUsers.id),
+  // Character type - distinguishes admin characters from player characters
+  characterType: characterTypeEnum("character_type").notNull().default('player'),
 });
 
 // NPCs table - mirrors the characters table structure
@@ -102,6 +107,8 @@ export const npcs = pgTable("npcs", {
 export const insertCharacterSchema = createInsertSchema(characters).omit({
   id: true,
   createdBy: true, // Set automatically from authenticated user
+}).extend({
+  characterType: z.enum(['admin', 'player']).default('player'),
 });
 
 export const insertNpcSchema = createInsertSchema(npcs).omit({
@@ -131,6 +138,7 @@ export const characterSchema = z.object({
   abilities: z.array(z.string()).default([]),
   traits: z.array(z.string()).default([]),
   backstory: z.string().default(""),
+  characterType: z.enum(['admin', 'player']).default('player').optional(),
 });
 
 export const npcSchema = z.object({

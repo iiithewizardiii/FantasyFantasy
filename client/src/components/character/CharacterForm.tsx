@@ -54,6 +54,7 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
       abilities: [],
       traits: [],
       backstory: "",
+      characterType: 'player',
     },
   });
 

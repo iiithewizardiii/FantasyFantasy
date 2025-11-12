@@ -33,10 +33,10 @@ export default function CharactersPage() {
             <TabsTrigger value="player" data-testid="tab-player-characters">Player Characters</TabsTrigger>
           </TabsList>
           <TabsContent value="admin">
-            <CharacterList filterByCreator="admin" />
+            <CharacterList filterByType="admin" />
           </TabsContent>
           <TabsContent value="player">
-            <CharacterList filterByCreator="player" />
+            <CharacterList filterByType="player" />
           </TabsContent>
         </Tabs>
       ) : (

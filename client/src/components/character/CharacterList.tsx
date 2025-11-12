@@ -13,10 +13,10 @@ import { useToast } from "@/hooks/use-toast";
 const DEFAULT_PORTRAIT = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
 
 interface CharacterListProps {
-  filterByCreator?: "admin" | "player";
+  filterByType?: "admin" | "player";
 }
 
-export function CharacterList({ filterByCreator }: CharacterListProps = {}) {
+export function CharacterList({ filterByType }: CharacterListProps = {}) {
   const [searchQuery, setSearchQuery] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [factionFilter, setFactionFilter] = useState("");
@@ -67,23 +67,10 @@ export function CharacterList({ filterByCreator }: CharacterListProps = {}) {
   // Filter and sort characters
   const filteredCharacters = characters
     .filter((character) => {
-      // Filter by creator type (admin vs player)
-      if (filterByCreator) {
-        // Use createdByRole if available (for admins), otherwise fallback to old logic
-        const createdByRole = (character as any).createdByRole;
-        if (createdByRole) {
-          if (filterByCreator === "admin" && createdByRole !== 'admin') return false;
-          if (filterByCreator === "player" && createdByRole === 'admin') return false;
-        } else {
-          // Fallback for non-admin users (shouldn't need this, but just in case)
-          if (filterByCreator === "admin") {
-            const isAdminCreated = character.createdBy === null || (user && character.createdBy === user.id);
-            if (!isAdminCreated) return false;
-          } else if (filterByCreator === "player") {
-            const isPlayerCreated = character.createdBy !== null && (user && character.createdBy !== user.id);
-            if (!isPlayerCreated) return false;
-          }
-        }
+      // Filter by character type (admin vs player)
+      if (filterByType) {
+        const characterType = (character as any).characterType || 'player'; // Default to player if not set
+        if (filterByType !== characterType) return false;
       }
       
       const matchesSearch = 
@@ -216,10 +203,20 @@ export function CharacterList({ filterByCreator }: CharacterListProps = {}) {
                     <span className="mx-1">•</span>
                     <span>Lvl {character.level}</span>
                   </div>
-                  <div className="mt-1">
+                  <div className="mt-1 flex gap-2 flex-wrap">
                     <span className="px-2 py-0.5 bg-primary/20 rounded text-primary text-xs font-ui">
                       {character.faction}
                     </span>
+                    {/* Character type badge */}
+                    {(character as any).characterType && (
+                      <span className={`px-2 py-0.5 rounded text-xs font-ui ${
+                        (character as any).characterType === 'admin' 
+                          ? 'bg-purple-500/20 text-purple-500' 
+                          : 'bg-blue-500/20 text-blue-500'
+                      }`} data-testid={`badge-character-type-${character.id}`}>
+                        {(character as any).characterType === 'admin' ? 'Admin Character' : 'Player Character'}
+                      </span>
+                    )}
                   </div>
                   {/* Show creator username for player-created characters (admin view only) */}
                   {user?.role === 'admin' && (character as any).createdByUsername && (

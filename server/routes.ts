@@ -626,10 +626,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = req.user as AuthUser;
       const validatedData = insertCharacterSchema.parse(req.body);
       
+      // Non-admins can only create player characters
+      const characterType = user.role === 'admin' ? (validatedData.characterType || 'player') : 'player';
+      
       // Set createdBy to current user
       const character = await storage.createCharacter({
         ...validatedData,
-        createdBy: user.id
+        createdBy: user.id,
+        characterType
       } as any);
       
       // Create initial progress record for the new character
@@ -674,20 +678,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Access denied" });
       }
 
-      // Log the incoming data to debug
-      console.log("=== SERVER CHARACTER UPDATE DEBUG ===");
-      console.log("Character ID:", id);
-      if (req.body.portrait) {
-        console.log("Portrait data length:", req.body.portrait.length);
-        console.log("Portrait data prefix (first 100 chars):", req.body.portrait.substring(0, 100));
-      }
-      console.log("=====================================");
-
       // Make sure abilities is an array if present
       const updates = {
         ...req.body,
         abilities: Array.isArray(req.body.abilities) ? req.body.abilities : []
       };
+
+      // Non-admins cannot change characterType
+      if (user.role !== 'admin' && updates.characterType) {
+        delete updates.characterType;
+      }
 
       const character = await storage.updateCharacter(id, updates);
 

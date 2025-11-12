@@ -199,6 +199,31 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
         )}
       />
 
+      {/* Character Type - Admin Only */}
+      {isAdmin && (
+        <FormField
+          control={form.control}
+          name="characterType"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-secondary font-ui text-sm">Character Type</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value || 'player'}>
+                <FormControl>
+                  <SelectTrigger className="w-full px-3 py-2 rounded fantasy-input font-ui" data-testid="select-character-type">
+                    <SelectValue placeholder="Select character type" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="player">Player Character</SelectItem>
+                  <SelectItem value="admin">Admin Character</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <FormField
           control={form.control}
