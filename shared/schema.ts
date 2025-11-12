@@ -1764,6 +1764,22 @@ export const userDailyClaims = pgTable("user_daily_claims", {
   lastRewardSnapshot: jsonb("last_reward_snapshot"), // { type: string, amount: number }
 });
 
+// New reward pool system
+export const dailyRewardsSettings = pgTable("daily_rewards_settings", {
+  id: serial("id").primaryKey(),
+  isActive: boolean("is_active").notNull().default(true),
+  cooldownMinutes: integer("cooldown_minutes").notNull().default(1440), // 24 hours = 1440 minutes
+  currentRewardIndex: integer("current_reward_index").notNull().default(0),
+});
+
+export const dailyRewardsPool = pgTable("daily_rewards_pool", {
+  id: serial("id").primaryKey(),
+  rewardType: rewardTypeEnum("reward_type").notNull().default('gold'),
+  minAmount: integer("min_amount").notNull().default(10),
+  maxAmount: integer("max_amount").notNull().default(50),
+  position: integer("position").notNull().default(0), // For ordering in rotation
+});
+
 export const insertDailyRewardsConfigSchema = createInsertSchema(dailyRewardsConfig).omit({
   id: true,
 });
@@ -1772,8 +1788,28 @@ export const insertUserDailyClaimSchema = createInsertSchema(userDailyClaims).om
   id: true,
 });
 
+export const insertDailyRewardsSettingsSchema = createInsertSchema(dailyRewardsSettings).omit({
+  id: true,
+});
+
+export const updateDailyRewardsSettingsSchema = insertDailyRewardsSettingsSchema.partial();
+
+export const insertDailyRewardsPoolSchema = createInsertSchema(dailyRewardsPool).omit({
+  id: true,
+});
+
+export const updateDailyRewardsPoolSchema = insertDailyRewardsPoolSchema.partial();
+
 export type DailyRewardsConfig = typeof dailyRewardsConfig.$inferSelect;
 export type InsertDailyRewardsConfig = z.infer<typeof insertDailyRewardsConfigSchema>;
 
 export type UserDailyClaim = typeof userDailyClaims.$inferSelect;
 export type InsertUserDailyClaim = z.infer<typeof insertUserDailyClaimSchema>;
+
+export type DailyRewardsSettings = typeof dailyRewardsSettings.$inferSelect;
+export type InsertDailyRewardsSettings = z.infer<typeof insertDailyRewardsSettingsSchema>;
+export type UpdateDailyRewardsSettings = z.infer<typeof updateDailyRewardsSettingsSchema>;
+
+export type DailyRewardsPool = typeof dailyRewardsPool.$inferSelect;
+export type InsertDailyRewardsPool = z.infer<typeof insertDailyRewardsPoolSchema>;
+export type UpdateDailyRewardsPool = z.infer<typeof updateDailyRewardsPoolSchema>;
