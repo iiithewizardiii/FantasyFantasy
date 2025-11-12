@@ -397,6 +397,7 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
                 data-testid="input-direct-upload"
               />
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => fileInputRef.current?.click()}
