@@ -35,10 +35,12 @@ import {
   Hammer,
   User,
   Shield,
-  Check
+  Check,
+  Gift,
+  Clock
 } from "lucide-react";
 import { type Image, type Location, type Character, type Faction } from "@shared/schema";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
@@ -48,6 +50,8 @@ export default function DashboardPage() {
   const [isPortraitDialogOpen, setIsPortraitDialogOpen] = useState(false);
   const [isFactionPortraitDialogOpen, setIsFactionPortraitDialogOpen] = useState(false);
   const [isActiveKeepersDialogOpen, setIsActiveKeepersDialogOpen] = useState(false);
+  const [isClaimDialogOpen, setIsClaimDialogOpen] = useState(false);
+  const [timeRemaining, setTimeRemaining] = useState<number>(0);
 
   // Fetch characters
   const { data: characters = [] } = useQuery<Character[]>({
@@ -153,6 +157,104 @@ export default function DashboardPage() {
 
   const handleFactionSelect = (factionId: number) => {
     updateFactionMutation.mutate({ factionId });
+  };
+
+  // Fetch daily reward status
+  const { data: rewardStatus } = useQuery<{
+    available: boolean;
+    timeUntilNext: number;
+    config: {
+      isActive: boolean;
+      rewardType: 'gold' | 'element' | 'gear';
+      minAmount: number;
+      maxAmount: number;
+      cooldownHours: number;
+    };
+  }>({
+    queryKey: ["/api/daily-rewards/status"],
+    refetchInterval: 60000, // Refetch every minute
+  });
+
+  // Mutation to claim daily reward
+  const claimRewardMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/daily-rewards/claim", {});
+      return await response.json();
+    },
+    onSuccess: async (data) => {
+      await queryClient.refetchQueries({ queryKey: ["/api/auth/session"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/daily-rewards/status"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/inventory"] });
+      
+      const reward = data.reward;
+      let description = "";
+      
+      if (reward.type === "gold") {
+        description = `You received ${reward.amount} Gold!`;
+      } else if (reward.type === "element") {
+        description = `You received ${reward.amount} Element!`;
+      } else if (reward.type === "gear") {
+        description = `You received ${reward.amount} random gear item${reward.amount !== 1 ? 's' : ''}!`;
+      }
+      
+      toast({
+        title: "Daily Reward Claimed!",
+        description,
+      });
+      setIsClaimDialogOpen(false);
+    },
+    onError: (error: any) => {
+      console.error("Failed to claim reward:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to claim reward. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update countdown timer
+  useEffect(() => {
+    if (rewardStatus) {
+      if (rewardStatus.available) {
+        // Reward is available, set time to 0
+        setTimeRemaining(0);
+        return;
+      }
+      
+      // Reward not available, start countdown
+      setTimeRemaining(rewardStatus.timeUntilNext);
+      
+      const interval = setInterval(() => {
+        setTimeRemaining((prev) => {
+          const newTime = Math.max(0, prev - 1000);
+          if (newTime === 0) {
+            // Refetch status once when countdown reaches zero, then clear interval
+            queryClient.refetchQueries({ queryKey: ["/api/daily-rewards/status"] });
+            clearInterval(interval);
+          }
+          return newTime;
+        });
+      }, 1000);
+      
+      return () => clearInterval(interval);
+    }
+  }, [rewardStatus?.available, rewardStatus?.timeUntilNext]);
+
+  // Format countdown time
+  const formatCountdown = (ms: number) => {
+    const totalSeconds = Math.floor(ms / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    
+    if (hours > 0) {
+      return `${hours}h ${minutes}m ${seconds}s`;
+    } else if (minutes > 0) {
+      return `${minutes}m ${seconds}s`;
+    } else {
+      return `${seconds}s`;
+    }
   };
 
   const formatRelativeTime = (date: Date) => {
@@ -433,6 +535,95 @@ export default function DashboardPage() {
               <span className="text-lg">The Pool</span>
             </Link>
           </Button>
+
+          {/* Daily Claim Card */}
+          {rewardStatus?.config.isActive && (
+            <Dialog open={isClaimDialogOpen} onOpenChange={setIsClaimDialogOpen}>
+              <DialogTrigger asChild>
+                <Card 
+                  data-testid="card-daily-claim" 
+                  className={`cursor-pointer transition-all ${
+                    rewardStatus.available 
+                      ? 'hover:bg-green-500/10 border-green-500/50 shadow-lg shadow-green-500/20' 
+                      : 'hover:bg-accent'
+                  }`}
+                >
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Gift className={`h-4 w-4 ${rewardStatus.available ? 'text-green-500' : ''}`} />
+                      Daily Claim
+                      {rewardStatus.available && (
+                        <span className="ml-auto px-2 py-0.5 bg-green-500 text-white text-xs rounded-full">
+                          Available!
+                        </span>
+                      )}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {rewardStatus.available ? (
+                      <p className="text-sm text-green-600 dark:text-green-400 font-semibold">
+                        Your reward is ready!
+                      </p>
+                    ) : (
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <Clock className="h-3 w-3" />
+                          <span>Next in:</span>
+                        </div>
+                        <p className="text-sm font-mono font-semibold" data-testid="text-countdown">
+                          {formatCountdown(timeRemaining)}
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </DialogTrigger>
+              <DialogContent data-testid="dialog-daily-claim">
+                <DialogHeader>
+                  <DialogTitle>Daily Reward</DialogTitle>
+                  <DialogDescription>
+                    Claim your free daily reward!
+                  </DialogDescription>
+                </DialogHeader>
+                
+                <div className="space-y-4">
+                  <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                    <h3 className="font-semibold text-sm">Today's Reward:</h3>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Type:</span>
+                      <span className="font-semibold capitalize">{rewardStatus.config.rewardType}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Amount:</span>
+                      <span className="font-semibold">
+                        {rewardStatus.config.minAmount === rewardStatus.config.maxAmount
+                          ? rewardStatus.config.minAmount
+                          : `${rewardStatus.config.minAmount} - ${rewardStatus.config.maxAmount}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {rewardStatus.available ? (
+                    <Button
+                      onClick={() => claimRewardMutation.mutate()}
+                      disabled={claimRewardMutation.isPending}
+                      className="w-full"
+                      data-testid="button-claim-reward"
+                    >
+                      {claimRewardMutation.isPending ? "Claiming..." : "Claim Reward"}
+                    </Button>
+                  ) : (
+                    <div className="text-center space-y-2">
+                      <p className="text-sm text-muted-foreground">Reward available in:</p>
+                      <p className="text-2xl font-mono font-bold" data-testid="text-dialog-countdown">
+                        {formatCountdown(timeRemaining)}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
 
           {/* Collection & Forge directly below buttons */}
           <div className="space-y-3">
