@@ -1550,8 +1550,20 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       res.status(204).end();
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error deleting image:", error);
+      
+      // Check if this is a foreign key constraint violation
+      if (error.code === '23503') {
+        // Extract which table is referencing this image
+        const tableMatch = error.detail?.match(/table "(\w+)"/);
+        const tableName = tableMatch ? tableMatch[1] : 'another table';
+        
+        return res.status(409).json({ 
+          message: `Cannot delete image because it is being used by ${tableName}. Please remove the reference first.`
+        });
+      }
+      
       res.status(500).json({ message: "Failed to delete image" });
     }
   });
