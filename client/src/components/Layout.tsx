@@ -144,11 +144,6 @@ export function Layout({ children }: LayoutProps) {
                 </Link>
               </li>
               <li>
-                <a href="#" className="text-foreground hover:text-secondary transition">
-                  Campaigns
-                </a>
-              </li>
-              <li>
                 <DropdownMenu>
                   <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/settings') || location.startsWith('/images') || location.startsWith('/users') || location.startsWith('/admin') ? 'text-primary font-bold' : ''}`}>
                     Settings <ChevronDown className="h-4 w-4" />
