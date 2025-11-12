@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/tooltip";
 import { MapPin as MapPinIcon, Upload, X, Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { insertImageSchema, insertLocationSchema, type InsertImage, type InsertLocation, type Image, type Location } from "@shared/schema";
+import { insertImageSchema, insertLocationSchema, type InsertImage, type InsertLocation, type Image, type Location, type MapSettings } from "@shared/schema";
 import { ImageSelector } from "@/components/ImageSelector";
 
 export default function WorldMapPage() {
@@ -55,15 +55,18 @@ export default function WorldMapPage() {
   const [placementMode, setPlacementMode] = useState(false);
   const [hoveredLocation, setHoveredLocation] = useState<Location | null>(null);
 
-  const { data: mapImages = [], isLoading: mapsLoading } = useQuery({
-    queryKey: ["/api/images", { category: "map" }],
+  // Fetch map settings to get the current configured map
+  const { data: mapSettings, isLoading: mapSettingsLoading } = useQuery<MapSettings | null>({
+    queryKey: ["/api/map-settings"],
   });
 
   const { data: locations = [], isLoading: locationsLoading } = useQuery({
     queryKey: ["/api/locations"],
   });
 
-  const currentMap = selectedMapId ? mapImages.find((m: Image) => m.id === selectedMapId) : mapImages[0];
+  // Use the map image from settings - this ensures we show the same map as Dashboard
+  const currentMapImageUrl = mapSettings?.mapImage || null;
+  const mapsLoading = mapSettingsLoading;
 
   // Handle ESC key to cancel placement mode
   useEffect(() => {
@@ -208,7 +211,7 @@ export default function WorldMapPage() {
   };
 
   const handleMapClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!currentMap || !placementMode) return;
+    if (!currentMapImageUrl || !placementMode) return;
 
     const rect = mapRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -224,10 +227,10 @@ export default function WorldMapPage() {
   };
 
   const startLocationPlacement = () => {
-    if (!currentMap) {
+    if (!currentMapImageUrl) {
       toast({ 
         title: "No map available", 
-        description: "Please upload a map first",
+        description: "Please configure a map in General Settings first",
         variant: "destructive" 
       });
       return;
@@ -274,10 +277,6 @@ export default function WorldMapPage() {
           <p className="text-muted-foreground">Manage your fantasy world's geography and locations</p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => setMapImageDialogOpen(true)} data-testid="button-upload-map">
-            <Upload className="mr-2 h-4 w-4" />
-            Upload Map
-          </Button>
           <Button 
             onClick={startLocationPlacement}
             variant={placementMode ? "destructive" : "default"}
@@ -310,19 +309,11 @@ export default function WorldMapPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">
-          {currentMap && (
+          {currentMapImageUrl && (
             <Card>
               <CardHeader>
                 <div className="flex justify-between items-center">
-                  <CardTitle>{currentMap.name}</CardTitle>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() => deleteMapImageMutation.mutate(currentMap.id)}
-                    data-testid="button-delete-map"
-                  >
-                    Delete Map
-                  </Button>
+                  <CardTitle>World Map</CardTitle>
                 </div>
                 <CardDescription>
                   {placementMode ? "Click on the map to place a location" : `${locations.length} locations placed`}
@@ -335,14 +326,13 @@ export default function WorldMapPage() {
                   onClick={handleMapClick}
                   style={{ 
                     width: '100%', 
-                    aspectRatio: `${currentMap.width}/${currentMap.height}`,
                     cursor: getCursorStyle()
                   }}
                   data-testid="interactive-map"
                 >
                   <img
-                    src={currentMap.imageData}
-                    alt={currentMap.name}
+                    src={currentMapImageUrl}
+                    alt="World Map"
                     className="w-full h-full object-contain"
                   />
                   
@@ -451,14 +441,13 @@ export default function WorldMapPage() {
               </CardContent>
             </Card>
           )}
-          {!currentMap && !mapsLoading && (
+          {!currentMapImageUrl && !mapsLoading && (
             <Card>
               <CardContent className="py-12 text-center">
-                <p className="text-muted-foreground mb-4">No map uploaded yet</p>
-                <Button onClick={() => setMapImageDialogOpen(true)} data-testid="button-upload-first-map">
-                  <Upload className="mr-2 h-4 w-4" />
-                  Upload Your First Map
-                </Button>
+                <p className="text-muted-foreground mb-4">No map configured</p>
+                <p className="text-sm text-muted-foreground">
+                  Please configure a map in General Settings first
+                </p>
               </CardContent>
             </Card>
           )}
