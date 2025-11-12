@@ -4979,17 +4979,26 @@ Roleplay as this character. Stay in character, respond based on your personality
           element: (user.element || 0) + amount
         });
       } else if (currentReward.rewardType === 'gear') {
-        // Generate gear using the existing gear generator
-        const { generateRandomGear } = await import('./gearGenerator');
-        const gearItems = [];
+        // Award random crafting materials instead of gear
+        const allMaterials = await storage.getAllCraftingMaterials();
         
-        for (let i = 0; i < amount; i++) {
-          const gear = await generateRandomGear();
-          await storage.addInventoryItem(user.id, 'Gear', 0, 1, gear);
-          gearItems.push(gear);
+        if (allMaterials.length > 0) {
+          // Pick a random crafting material
+          const randomMaterial = allMaterials[Math.floor(Math.random() * allMaterials.length)];
+          
+          // Add to inventory
+          await storage.addInventoryItem(user.id, 'CraftingMaterial', randomMaterial.id, amount);
+          
+          rewardDetails.materialId = randomMaterial.id;
+          rewardDetails.materialName = randomMaterial.name;
+        } else {
+          // Fallback to gold if no materials exist
+          await storage.updateAuthUser(user.id, {
+            gold: (user.gold || 0) + (amount * 100)
+          });
+          rewardDetails.type = 'gold';
+          rewardDetails.amount = amount * 100;
         }
-        
-        rewardDetails.items = gearItems;
       }
 
       // Record the claim
