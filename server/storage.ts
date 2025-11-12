@@ -38,7 +38,9 @@ import {
   inventory, type InventoryItem, type InsertInventoryItem,
   gearAnalytics, type GearAnalytics, type InsertGearAnalytics,
   dailyRewardsConfig, type DailyRewardsConfig, type InsertDailyRewardsConfig,
-  userDailyClaims, type UserDailyClaim, type InsertUserDailyClaim
+  userDailyClaims, type UserDailyClaim, type InsertUserDailyClaim,
+  dailyRewardsSettings, type DailyRewardsSettings, type InsertDailyRewardsSettings,
+  dailyRewardsPool, type DailyRewardsPool, type InsertDailyRewardsPool
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -308,11 +310,21 @@ export interface IStorage {
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   
-  // Daily Rewards methods
+  // Daily Rewards methods (legacy)
   getDailyRewardsConfig(): Promise<DailyRewardsConfig>;
   updateDailyRewardsConfig(data: Partial<InsertDailyRewardsConfig>): Promise<DailyRewardsConfig>;
   getUserDailyClaim(userId: number): Promise<UserDailyClaim | undefined>;
   createOrUpdateUserDailyClaim(userId: number, rewardSnapshot: any): Promise<UserDailyClaim>;
+  
+  // Daily Rewards Pool System (new)
+  getDailyRewardsSettings(): Promise<DailyRewardsSettings>;
+  updateDailyRewardsSettings(data: Partial<InsertDailyRewardsSettings>): Promise<DailyRewardsSettings>;
+  getDailyRewardsPool(): Promise<DailyRewardsPool[]>;
+  createDailyRewardsPoolReward(data: InsertDailyRewardsPool): Promise<DailyRewardsPool>;
+  updateDailyRewardsPoolReward(id: number, data: Partial<InsertDailyRewardsPool>): Promise<DailyRewardsPool | undefined>;
+  deleteDailyRewardsPoolReward(id: number): Promise<boolean>;
+  getCurrentReward(): Promise<DailyRewardsPool | undefined>;
+  rotateToNextReward(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2534,6 +2546,93 @@ export class DatabaseStorage implements IStorage {
       .returning();
     
     return newClaim;
+  }
+  
+  // Daily Rewards Pool System methods
+  async getDailyRewardsSettings(): Promise<DailyRewardsSettings> {
+    const [settings] = await db.select().from(dailyRewardsSettings).limit(1);
+    
+    // If no settings exist, create default
+    if (!settings) {
+      const [newSettings] = await db
+        .insert(dailyRewardsSettings)
+        .values({
+          isActive: true,
+          cooldownMinutes: 1440, // 24 hours
+          currentRewardIndex: 0,
+        })
+        .returning();
+      return newSettings;
+    }
+    
+    return settings;
+  }
+  
+  async updateDailyRewardsSettings(data: Partial<InsertDailyRewardsSettings>): Promise<DailyRewardsSettings> {
+    const existingSettings = await this.getDailyRewardsSettings();
+    
+    const [updated] = await db
+      .update(dailyRewardsSettings)
+      .set(data)
+      .where(eq(dailyRewardsSettings.id, existingSettings.id))
+      .returning();
+    
+    return updated;
+  }
+  
+  async getDailyRewardsPool(): Promise<DailyRewardsPool[]> {
+    return await db.select().from(dailyRewardsPool).orderBy(asc(dailyRewardsPool.position));
+  }
+  
+  async createDailyRewardsPoolReward(data: InsertDailyRewardsPool): Promise<DailyRewardsPool> {
+    const [reward] = await db
+      .insert(dailyRewardsPool)
+      .values(data)
+      .returning();
+    
+    return reward;
+  }
+  
+  async updateDailyRewardsPoolReward(id: number, data: Partial<InsertDailyRewardsPool>): Promise<DailyRewardsPool | undefined> {
+    const [updated] = await db
+      .update(dailyRewardsPool)
+      .set(data)
+      .where(eq(dailyRewardsPool.id, id))
+      .returning();
+    
+    return updated;
+  }
+  
+  async deleteDailyRewardsPoolReward(id: number): Promise<boolean> {
+    const result = await db.delete(dailyRewardsPool).where(eq(dailyRewardsPool.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  async getCurrentReward(): Promise<DailyRewardsPool | undefined> {
+    const settings = await this.getDailyRewardsSettings();
+    const pool = await this.getDailyRewardsPool();
+    
+    if (pool.length === 0) {
+      return undefined;
+    }
+    
+    // Use modulo to wrap around if index is out of bounds
+    const currentIndex = settings.currentRewardIndex % pool.length;
+    return pool[currentIndex];
+  }
+  
+  async rotateToNextReward(): Promise<void> {
+    const settings = await this.getDailyRewardsSettings();
+    const pool = await this.getDailyRewardsPool();
+    
+    if (pool.length === 0) {
+      return;
+    }
+    
+    // Calculate next index (wrap to 0 if at end)
+    const nextIndex = (settings.currentRewardIndex + 1) % pool.length;
+    
+    await this.updateDailyRewardsSettings({ currentRewardIndex: nextIndex });
   }
 }
 
