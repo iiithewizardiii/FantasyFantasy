@@ -4,9 +4,29 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Package, Gem, Scroll, Sparkles } from "lucide-react";
+import { Package, Gem, Scroll, Sparkles, Zap } from "lucide-react";
 import type { InventoryItem, CraftingMaterial, Treasure, Image } from "@shared/schema";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
+
+// Helper function to format effect descriptions
+function formatEffect(effect: any): string {
+  if (!effect || !effect.type) return '';
+  
+  if (effect.type === 'stat') {
+    const sign = effect.value > 0 ? '+' : '';
+    const statName = effect.stat.charAt(0).toUpperCase() + effect.stat.slice(1);
+    const target = effect.target === 'enemy' ? ' (to enemy)' : '';
+    return `${sign}${effect.value} ${statName}${target}`;
+  } else if (effect.type === 'damage') {
+    const target = effect.target === 'enemy' ? ' (to enemy)' : '';
+    const rounds = effect.rounds > 1 ? ` for ${effect.rounds} rounds` : '';
+    return `${effect.minDamage}-${effect.maxDamage} Damage${rounds}${target}`;
+  } else if (effect.type === 'trigger') {
+    const triggeredDesc = formatEffect(effect.triggeredEffect);
+    return `Trigger: ${triggeredDesc}`;
+  }
+  return '';
+}
 
 export default function CollectionPage() {
   const { user } = useAuth();
@@ -109,16 +129,49 @@ export default function CollectionPage() {
                   </CardHeader>
                   {item.gearPayload && item.gearPayload.affixes && item.gearPayload.affixes.length > 0 && (
                     <CardContent>
-                      <div className="space-y-2">
-                        <p className="text-sm font-semibold">Affixes:</p>
-                        {item.gearPayload.affixes.map((affix: any, idx: number) => (
-                          <div key={idx} className="text-sm">
-                            <Badge variant="outline" className="mr-2 capitalize">
-                              {affix.subsection}
-                            </Badge>
-                            <span className="text-muted-foreground">{affix.name}</span>
+                      <div className="space-y-3">
+                        <div>
+                          <p className="text-sm font-semibold mb-2">Affixes:</p>
+                          <div className="space-y-1">
+                            {item.gearPayload.affixes.map((affix: any, idx: number) => (
+                              <div key={idx} className="text-sm">
+                                <Badge variant="outline" className="mr-2 capitalize">
+                                  {affix.subsection}
+                                </Badge>
+                                <span className="text-muted-foreground">{affix.name}</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        </div>
+                        
+                        {/* Effects Section */}
+                        {item.gearPayload.affixes.some((a: any) => a.effects && a.effects.length > 0) && (
+                          <div className="pt-2 border-t">
+                            <p className="text-sm font-semibold mb-2 flex items-center gap-1">
+                              <Zap className="h-3 w-3" />
+                              Effects:
+                            </p>
+                            <div className="space-y-1">
+                              {item.gearPayload.affixes.map((affix: any, idx: number) => (
+                                affix.effects && affix.effects.length > 0 && (
+                                  <div key={idx}>
+                                    {affix.effects.map((effect: any, effectIdx: number) => {
+                                      const effectText = formatEffect(effect);
+                                      if (!effectText) return null;
+                                      
+                                      return (
+                                        <div key={effectIdx} className="text-sm flex items-start gap-2">
+                                          <span className="text-primary">•</span>
+                                          <span className="text-foreground font-medium">{effectText}</span>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </CardContent>
                   )}
