@@ -1,4 +1,5 @@
 import { Route, Switch, Link, useLocation } from "wouter";
+import { useState } from "react";
 import { 
   Settings, 
   Map, 
@@ -15,7 +16,9 @@ import {
   TrendingUp,
   Shield,
   Package,
-  Gift
+  Gift,
+  ChevronDown,
+  ChevronRight
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -26,8 +29,12 @@ import {
   SidebarMenu, 
   SidebarMenuButton, 
   SidebarMenuItem, 
-  SidebarProvider 
+  SidebarProvider,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton
 } from "@/components/ui/sidebar";
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -69,6 +76,7 @@ const adminSections = [
 
 function AdminSidebar() {
   const [location] = useLocation();
+  const [aiRpgOpen, setAiRpgOpen] = useState(false);
 
   return (
     <Sidebar>
@@ -156,21 +164,40 @@ function AdminSidebar() {
           <SidebarGroupLabel className="text-lg font-medieval">AI RPG</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {adminSections.map((section) => {
-                const Icon = section.icon;
-                const isActive = location === section.path;
-                
-                return (
-                  <SidebarMenuItem key={section.path}>
-                    <SidebarMenuButton asChild isActive={isActive}>
-                      <Link href={section.path} data-testid={`nav-${section.title.toLowerCase()}`}>
-                        <Icon className="h-4 w-4" />
-                        <span>{section.title}</span>
-                      </Link>
+              <Collapsible open={aiRpgOpen} onOpenChange={setAiRpgOpen}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="nav-ai-rpg-toggle">
+                      <LayoutDashboard className="h-4 w-4" />
+                      <span>AI RPG</span>
+                      {aiRpgOpen ? (
+                        <ChevronDown className="ml-auto h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="ml-auto h-4 w-4" />
+                      )}
                     </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {adminSections.map((section) => {
+                        const Icon = section.icon;
+                        const isActive = location === section.path;
+                        
+                        return (
+                          <SidebarMenuSubItem key={section.path}>
+                            <SidebarMenuSubButton asChild isActive={isActive}>
+                              <Link href={section.path} data-testid={`nav-${section.title.toLowerCase()}`}>
+                                <Icon className="h-4 w-4" />
+                                <span>{section.title}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
