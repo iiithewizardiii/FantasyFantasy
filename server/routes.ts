@@ -5110,6 +5110,21 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // POST /api/daily-rewards/pool/reorder - Reorder rewards in pool (Admin only)
+  app.post("/api/daily-rewards/pool/reorder", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const { orderedIds } = req.body;
+      if (!Array.isArray(orderedIds)) {
+        return res.status(400).json({ message: "orderedIds must be an array" });
+      }
+      await storage.reorderDailyRewardsPool(orderedIds);
+      res.json({ message: "Rewards reordered successfully" });
+    } catch (error) {
+      console.error("Error reordering rewards:", error);
+      res.status(500).json({ message: "Failed to reorder rewards" });
+    }
+  });
+
   // GET /api/inventory - Get current user's inventory
   app.get("/api/inventory", requireAuth, async (req: Request, res: Response) => {
     try {

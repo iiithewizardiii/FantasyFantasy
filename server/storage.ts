@@ -323,6 +323,7 @@ export interface IStorage {
   createDailyRewardsPoolReward(data: InsertDailyRewardsPool): Promise<DailyRewardsPool>;
   updateDailyRewardsPoolReward(id: number, data: Partial<InsertDailyRewardsPool>): Promise<DailyRewardsPool | undefined>;
   deleteDailyRewardsPoolReward(id: number): Promise<boolean>;
+  reorderDailyRewardsPool(orderedIds: number[]): Promise<void>;
   getCurrentReward(): Promise<DailyRewardsPool | undefined>;
   rotateToNextReward(): Promise<void>;
 }
@@ -2606,6 +2607,14 @@ export class DatabaseStorage implements IStorage {
   async deleteDailyRewardsPoolReward(id: number): Promise<boolean> {
     const result = await db.delete(dailyRewardsPool).where(eq(dailyRewardsPool.id, id));
     return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  async reorderDailyRewardsPool(orderedIds: number[]): Promise<void> {
+    for (let i = 0; i < orderedIds.length; i++) {
+      await db.update(dailyRewardsPool)
+        .set({ position: i })
+        .where(eq(dailyRewardsPool.id, orderedIds[i]));
+    }
   }
   
   async getCurrentReward(): Promise<DailyRewardsPool | undefined> {
