@@ -4987,7 +4987,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           const randomMaterial = allMaterials[Math.floor(Math.random() * allMaterials.length)];
           
           // Add to inventory
-          await storage.addInventoryItem(user.id, 'CraftingMaterial', randomMaterial.id, amount);
+          await storage.addInventoryItem(user.id, 'craftingMaterial', randomMaterial.id, amount);
           
           rewardDetails.materialId = randomMaterial.id;
           rewardDetails.materialName = randomMaterial.name;
