@@ -404,7 +404,7 @@ export default function DashboardPage() {
             data-testid="nav-rpg"
             asChild
           >
-            <Link href="/rpg">
+            <Link href="/rpg-page">
               <Swords className="mr-3 h-5 w-5" />
               <span className="text-lg">RPG</span>
             </Link>
