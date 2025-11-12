@@ -45,6 +45,8 @@ import {
   updateRecipeSchema,
   insertInventorySchema,
   insertDailyRewardsConfigSchema,
+  insertDailyRewardsSettingsSchema,
+  insertDailyRewardsPoolSchema,
   type Stronghold,
   type StrongholdConfig
 } from "@shared/schema";
@@ -4871,9 +4873,25 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.get("/api/daily-rewards/status", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
-      const config = await storage.getDailyRewardsConfig();
+      const settings = await storage.getDailyRewardsSettings();
+      const currentReward = await storage.getCurrentReward();
       
-      if (!config.isActive) {
+      // Build config object for backwards compatibility with frontend
+      const config = currentReward ? {
+        isActive: settings.isActive,
+        rewardType: currentReward.rewardType,
+        minAmount: currentReward.minAmount,
+        maxAmount: currentReward.maxAmount,
+        cooldownHours: Math.floor(settings.cooldownMinutes / 60), // Convert to hours for display
+      } : {
+        isActive: settings.isActive,
+        rewardType: 'gold' as const,
+        minAmount: 0,
+        maxAmount: 0,
+        cooldownHours: Math.floor(settings.cooldownMinutes / 60),
+      };
+      
+      if (!settings.isActive || !currentReward) {
         return res.json({ 
           available: false, 
           timeUntilNext: null,
@@ -4892,9 +4910,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         });
       }
 
-      // Calculate time until next claim
+      // Calculate time until next claim (cooldown is in minutes now)
       const lastClaimTime = new Date(userClaim.lastClaimAt).getTime();
-      const cooldownMs = config.cooldownHours * 60 * 60 * 1000;
+      const cooldownMs = settings.cooldownMinutes * 60 * 1000;
       const nextClaimTime = lastClaimTime + cooldownMs;
       const now = Date.now();
       const timeUntilNext = Math.max(0, nextClaimTime - now);
@@ -4915,10 +4933,15 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/daily-rewards/claim", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
-      const config = await storage.getDailyRewardsConfig();
+      const settings = await storage.getDailyRewardsSettings();
+      const currentReward = await storage.getCurrentReward();
       
-      if (!config.isActive) {
+      if (!settings.isActive) {
         return res.status(400).json({ message: "Daily rewards are currently disabled" });
+      }
+      
+      if (!currentReward) {
+        return res.status(400).json({ message: "No rewards configured in the pool" });
       }
 
       // Check if user can claim
@@ -4926,7 +4949,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       
       if (userClaim) {
         const lastClaimTime = new Date(userClaim.lastClaimAt).getTime();
-        const cooldownMs = config.cooldownHours * 60 * 60 * 1000;
+        const cooldownMs = settings.cooldownMinutes * 60 * 1000;
         const nextClaimTime = lastClaimTime + cooldownMs;
         const now = Date.now();
         
@@ -4939,23 +4962,23 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       // Generate random reward amount
-      const amount = Math.floor(Math.random() * (config.maxAmount - config.minAmount + 1)) + config.minAmount;
+      const amount = Math.floor(Math.random() * (currentReward.maxAmount - currentReward.minAmount + 1)) + currentReward.minAmount;
       
       let rewardDetails: any = {
-        type: config.rewardType,
+        type: currentReward.rewardType,
         amount
       };
 
       // Award the reward based on type
-      if (config.rewardType === 'gold') {
+      if (currentReward.rewardType === 'gold') {
         await storage.updateAuthUser(user.id, {
           gold: (user.gold || 0) + amount
         });
-      } else if (config.rewardType === 'element') {
+      } else if (currentReward.rewardType === 'element') {
         await storage.updateAuthUser(user.id, {
           element: (user.element || 0) + amount
         });
-      } else if (config.rewardType === 'gear') {
+      } else if (currentReward.rewardType === 'gear') {
         // Generate gear using the existing gear generator
         const { generateRandomGear } = await import('./gearGenerator');
         const gearItems = [];
@@ -4971,6 +4994,9 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Record the claim
       await storage.createOrUpdateUserDailyClaim(user.id, rewardDetails);
+      
+      // Rotate to next reward in the pool for the next claim
+      await storage.rotateToNextReward();
 
       res.json({
         message: "Reward claimed successfully",
@@ -4979,6 +5005,108 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error claiming daily reward:", error);
       res.status(500).json({ message: "Failed to claim daily reward" });
+    }
+  });
+
+  // ============ Daily Rewards Settings & Pool Management (Admin) ============
+  
+  // GET /api/daily-rewards/settings - Get reward settings (Admin only)
+  app.get("/api/daily-rewards/settings", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const settings = await storage.getDailyRewardsSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching daily rewards settings:", error);
+      res.status(500).json({ message: "Failed to fetch daily rewards settings" });
+    }
+  });
+
+  // PATCH /api/daily-rewards/settings - Update reward settings (Admin only)
+  app.patch("/api/daily-rewards/settings", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertDailyRewardsSettingsSchema.parse(req.body);
+      const updatedSettings = await storage.updateDailyRewardsSettings(validatedData);
+      res.json(updatedSettings);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating daily rewards settings:", error);
+      res.status(500).json({ message: "Failed to update daily rewards settings" });
+    }
+  });
+
+  // GET /api/daily-rewards/pool - Get all rewards in pool (Admin only)
+  app.get("/api/daily-rewards/pool", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const pool = await storage.getDailyRewardsPool();
+      res.json(pool);
+    } catch (error) {
+      console.error("Error fetching daily rewards pool:", error);
+      res.status(500).json({ message: "Failed to fetch daily rewards pool" });
+    }
+  });
+
+  // POST /api/daily-rewards/pool - Add reward to pool (Admin only)
+  app.post("/api/daily-rewards/pool", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertDailyRewardsPoolSchema.parse(req.body);
+      const newReward = await storage.createDailyRewardsPoolReward(validatedData);
+      res.status(201).json(newReward);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating daily reward in pool:", error);
+      res.status(500).json({ message: "Failed to create daily reward in pool" });
+    }
+  });
+
+  // PATCH /api/daily-rewards/pool/:id - Update reward in pool (Admin only)
+  app.patch("/api/daily-rewards/pool/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const validatedData = insertDailyRewardsPoolSchema.partial().parse(req.body);
+      const updated = await storage.updateDailyRewardsPoolReward(id, validatedData);
+      
+      if (!updated) {
+        return res.status(404).json({ message: "Reward not found" });
+      }
+
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating daily reward in pool:", error);
+      res.status(500).json({ message: "Failed to update daily reward in pool" });
+    }
+  });
+
+  // DELETE /api/daily-rewards/pool/:id - Delete reward from pool (Admin only)
+  app.delete("/api/daily-rewards/pool/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const deleted = await storage.deleteDailyRewardsPoolReward(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Reward not found" });
+      }
+
+      res.json({ message: "Reward deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting daily reward from pool:", error);
+      res.status(500).json({ message: "Failed to delete daily reward from pool" });
     }
   });
 
