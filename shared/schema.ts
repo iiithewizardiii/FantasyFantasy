@@ -1742,3 +1742,38 @@ export type InsertMapPin = z.infer<typeof insertMapPinSchema>;
 
 export type Location = typeof locations.$inferSelect;
 export type InsertLocation = z.infer<typeof insertLocationSchema>;
+
+// Daily Rewards System
+export const rewardTypeEnum = pgEnum('reward_type', ['gold', 'element', 'gear']);
+
+export const dailyRewardsConfig = pgTable("daily_rewards_config", {
+  id: serial("id").primaryKey(),
+  rewardType: rewardTypeEnum("reward_type").notNull().default('gold'),
+  minAmount: integer("min_amount").notNull().default(10),
+  maxAmount: integer("max_amount").notNull().default(50),
+  cooldownHours: integer("cooldown_hours").notNull().default(24),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const userDailyClaims = pgTable("user_daily_claims", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, {
+    onDelete: 'cascade'
+  }).notNull(),
+  lastClaimAt: timestamp("last_claim_at").notNull(),
+  lastRewardSnapshot: jsonb("last_reward_snapshot"), // { type: string, amount: number }
+});
+
+export const insertDailyRewardsConfigSchema = createInsertSchema(dailyRewardsConfig).omit({
+  id: true,
+});
+
+export const insertUserDailyClaimSchema = createInsertSchema(userDailyClaims).omit({
+  id: true,
+});
+
+export type DailyRewardsConfig = typeof dailyRewardsConfig.$inferSelect;
+export type InsertDailyRewardsConfig = z.infer<typeof insertDailyRewardsConfigSchema>;
+
+export type UserDailyClaim = typeof userDailyClaims.$inferSelect;
+export type InsertUserDailyClaim = z.infer<typeof insertUserDailyClaimSchema>;
