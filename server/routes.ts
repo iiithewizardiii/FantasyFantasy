@@ -44,6 +44,7 @@ import {
   insertRecipeSchema,
   updateRecipeSchema,
   insertInventorySchema,
+  insertDailyRewardsConfigSchema,
   type Stronghold,
   type StrongholdConfig
 } from "@shared/schema";
@@ -4834,6 +4835,150 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error deleting recipe:", error);
       res.status(500).json({ message: "Failed to delete recipe" });
+    }
+  });
+
+  // ============ Daily Rewards Routes ============
+  
+  // GET /api/daily-rewards/config - Get daily rewards configuration (Admin only)
+  app.get("/api/daily-rewards/config", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const config = await storage.getDailyRewardsConfig();
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching daily rewards config:", error);
+      res.status(500).json({ message: "Failed to fetch daily rewards configuration" });
+    }
+  });
+
+  // PATCH /api/daily-rewards/config - Update daily rewards configuration (Admin only)
+  app.patch("/api/daily-rewards/config", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertDailyRewardsConfigSchema.parse(req.body);
+      const updatedConfig = await storage.updateDailyRewardsConfig(validatedData);
+      res.json(updatedConfig);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating daily rewards config:", error);
+      res.status(500).json({ message: "Failed to update daily rewards configuration" });
+    }
+  });
+
+  // GET /api/daily-rewards/status - Get current user's claim status
+  app.get("/api/daily-rewards/status", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const config = await storage.getDailyRewardsConfig();
+      
+      if (!config.isActive) {
+        return res.json({ 
+          available: false, 
+          timeUntilNext: null,
+          config 
+        });
+      }
+
+      const userClaim = await storage.getUserDailyClaim(user.id);
+      
+      if (!userClaim) {
+        // User has never claimed, reward is available
+        return res.json({ 
+          available: true, 
+          timeUntilNext: 0,
+          config 
+        });
+      }
+
+      // Calculate time until next claim
+      const lastClaimTime = new Date(userClaim.lastClaimAt).getTime();
+      const cooldownMs = config.cooldownHours * 60 * 60 * 1000;
+      const nextClaimTime = lastClaimTime + cooldownMs;
+      const now = Date.now();
+      const timeUntilNext = Math.max(0, nextClaimTime - now);
+
+      res.json({
+        available: timeUntilNext === 0,
+        timeUntilNext,
+        config,
+        lastClaim: userClaim
+      });
+    } catch (error) {
+      console.error("Error fetching daily rewards status:", error);
+      res.status(500).json({ message: "Failed to fetch daily rewards status" });
+    }
+  });
+
+  // POST /api/daily-rewards/claim - Claim daily reward
+  app.post("/api/daily-rewards/claim", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const config = await storage.getDailyRewardsConfig();
+      
+      if (!config.isActive) {
+        return res.status(400).json({ message: "Daily rewards are currently disabled" });
+      }
+
+      // Check if user can claim
+      const userClaim = await storage.getUserDailyClaim(user.id);
+      
+      if (userClaim) {
+        const lastClaimTime = new Date(userClaim.lastClaimAt).getTime();
+        const cooldownMs = config.cooldownHours * 60 * 60 * 1000;
+        const nextClaimTime = lastClaimTime + cooldownMs;
+        const now = Date.now();
+        
+        if (now < nextClaimTime) {
+          return res.status(400).json({ 
+            message: "Reward not yet available",
+            timeUntilNext: nextClaimTime - now
+          });
+        }
+      }
+
+      // Generate random reward amount
+      const amount = Math.floor(Math.random() * (config.maxAmount - config.minAmount + 1)) + config.minAmount;
+      
+      let rewardDetails: any = {
+        type: config.rewardType,
+        amount
+      };
+
+      // Award the reward based on type
+      if (config.rewardType === 'gold') {
+        await storage.updateAuthUser(user.id, {
+          gold: (user.gold || 0) + amount
+        });
+      } else if (config.rewardType === 'element') {
+        await storage.updateAuthUser(user.id, {
+          element: (user.element || 0) + amount
+        });
+      } else if (config.rewardType === 'gear') {
+        // Generate gear using the existing gear generator
+        const { generateRandomGear } = await import('./gearGenerator');
+        const gearItems = [];
+        
+        for (let i = 0; i < amount; i++) {
+          const gear = await generateRandomGear();
+          await storage.addInventoryItem(user.id, 'Gear', 0, 1, gear);
+          gearItems.push(gear);
+        }
+        
+        rewardDetails.items = gearItems;
+      }
+
+      // Record the claim
+      await storage.createOrUpdateUserDailyClaim(user.id, rewardDetails);
+
+      res.json({
+        message: "Reward claimed successfully",
+        reward: rewardDetails
+      });
+    } catch (error) {
+      console.error("Error claiming daily reward:", error);
+      res.status(500).json({ message: "Failed to claim daily reward" });
     }
   });
 

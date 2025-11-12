@@ -36,7 +36,9 @@ import {
   treasure, type Treasure, type InsertTreasure,
   recipes, type Recipe, type InsertRecipe,
   inventory, type InventoryItem, type InsertInventoryItem,
-  gearAnalytics, type GearAnalytics, type InsertGearAnalytics
+  gearAnalytics, type GearAnalytics, type InsertGearAnalytics,
+  dailyRewardsConfig, type DailyRewardsConfig, type InsertDailyRewardsConfig,
+  userDailyClaims, type UserDailyClaim, type InsertUserDailyClaim
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
@@ -305,6 +307,12 @@ export interface IStorage {
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
+  
+  // Daily Rewards methods
+  getDailyRewardsConfig(): Promise<DailyRewardsConfig>;
+  updateDailyRewardsConfig(data: Partial<InsertDailyRewardsConfig>): Promise<DailyRewardsConfig>;
+  getUserDailyClaim(userId: number): Promise<UserDailyClaim | undefined>;
+  createOrUpdateUserDailyClaim(userId: number, rewardSnapshot: any): Promise<UserDailyClaim>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2453,6 +2461,79 @@ export class DatabaseStorage implements IStorage {
     }
     
     return true;
+  }
+  
+  // Daily Rewards methods
+  async getDailyRewardsConfig(): Promise<DailyRewardsConfig> {
+    const [config] = await db.select().from(dailyRewardsConfig).limit(1);
+    
+    // If no config exists, create default
+    if (!config) {
+      const [newConfig] = await db
+        .insert(dailyRewardsConfig)
+        .values({
+          rewardType: 'gold',
+          minAmount: 50,
+          maxAmount: 100,
+          cooldownHours: 24,
+          isActive: true,
+        })
+        .returning();
+      return newConfig;
+    }
+    
+    return config;
+  }
+  
+  async updateDailyRewardsConfig(data: Partial<InsertDailyRewardsConfig>): Promise<DailyRewardsConfig> {
+    // Get or create config first
+    const existingConfig = await this.getDailyRewardsConfig();
+    
+    const [updated] = await db
+      .update(dailyRewardsConfig)
+      .set(data)
+      .where(eq(dailyRewardsConfig.id, existingConfig.id))
+      .returning();
+    
+    return updated;
+  }
+  
+  async getUserDailyClaim(userId: number): Promise<UserDailyClaim | undefined> {
+    const [claim] = await db
+      .select()
+      .from(userDailyClaims)
+      .where(eq(userDailyClaims.userId, userId))
+      .limit(1);
+    
+    return claim;
+  }
+  
+  async createOrUpdateUserDailyClaim(userId: number, rewardSnapshot: any): Promise<UserDailyClaim> {
+    const existingClaim = await this.getUserDailyClaim(userId);
+    
+    if (existingClaim) {
+      const [updated] = await db
+        .update(userDailyClaims)
+        .set({
+          lastClaimAt: new Date(),
+          lastRewardSnapshot: rewardSnapshot,
+        })
+        .where(eq(userDailyClaims.id, existingClaim.id))
+        .returning();
+      
+      return updated;
+    }
+    
+    const [newClaim] = await db
+      .insert(userDailyClaims)
+      .values({
+        userId,
+        lastClaimAt: new Date(),
+        lastRewardSnapshot: rewardSnapshot,
+      })
+      .returning();
+    
+    return newClaim;
   }
 }
 
