@@ -2605,8 +2605,81 @@ export class DatabaseStorage implements IStorage {
   }
   
   async deleteDailyRewardsPoolReward(id: number): Promise<boolean> {
+    // Get the reward being deleted and current settings before deletion
+    const [rewardToDelete] = await db.select().from(dailyRewardsPool).where(eq(dailyRewardsPool.id, id));
+    if (!rewardToDelete) {
+      console.log(`[deleteDailyRewardsPoolReward] Reward ${id} not found`);
+      return false;
+    }
+    
+    const settings = await this.getDailyRewardsSettings();
+    const poolBeforeDeletion = await this.getDailyRewardsPool();
+    const currentIndexBeforeDeletion = settings.currentRewardIndex;
+    
+    console.log(`[deleteDailyRewardsPoolReward] BEFORE deletion:`, {
+      deletingRewardId: id,
+      deletingRewardPosition: rewardToDelete.position,
+      deletingRewardName: rewardToDelete.rewardName,
+      currentRewardIndex: currentIndexBeforeDeletion,
+      poolLength: poolBeforeDeletion.length,
+      currentReward: poolBeforeDeletion[currentIndexBeforeDeletion % poolBeforeDeletion.length]?.rewardName
+    });
+    
+    // Delete the reward
     const result = await db.delete(dailyRewardsPool).where(eq(dailyRewardsPool.id, id));
-    return result.rowCount !== null && result.rowCount > 0;
+    const deleted = result.rowCount !== null && result.rowCount > 0;
+    
+    if (!deleted) {
+      console.log(`[deleteDailyRewardsPoolReward] Failed to delete reward ${id}`);
+      return false;
+    }
+    
+    // Get updated pool after deletion
+    const poolAfterDeletion = await this.getDailyRewardsPool();
+    
+    console.log(`[deleteDailyRewardsPoolReward] AFTER deletion, pool length: ${poolAfterDeletion.length}`);
+    
+    // Adjust currentRewardIndex if needed
+    let newIndex = currentIndexBeforeDeletion;
+    
+    if (poolAfterDeletion.length === 0) {
+      // Pool is empty, reset to 0
+      newIndex = 0;
+      console.log(`[deleteDailyRewardsPoolReward] Pool is empty, setting index to 0`);
+    } else {
+      // Find what position in the array the deleted reward was at
+      const deletedArrayIndex = poolBeforeDeletion.findIndex(r => r.id === id);
+      const currentArrayIndex = currentIndexBeforeDeletion % poolBeforeDeletion.length;
+      
+      console.log(`[deleteDailyRewardsPoolReward] Deleted reward was at array index ${deletedArrayIndex}, current was at ${currentArrayIndex}`);
+      
+      if (deletedArrayIndex < currentArrayIndex) {
+        // Deleted reward was before current, decrement index
+        newIndex = Math.max(0, currentIndexBeforeDeletion - 1);
+        console.log(`[deleteDailyRewardsPoolReward] Deleted reward before current, decrementing index to ${newIndex}`);
+      } else if (deletedArrayIndex === currentArrayIndex) {
+        // Deleted the current reward, keep index but ensure it's within bounds
+        newIndex = Math.min(currentIndexBeforeDeletion, poolAfterDeletion.length - 1);
+        console.log(`[deleteDailyRewardsPoolReward] Deleted current reward, adjusting index to ${newIndex}`);
+      } else {
+        // Deleted reward was after current, no adjustment needed
+        console.log(`[deleteDailyRewardsPoolReward] Deleted reward after current, keeping index ${newIndex}`);
+      }
+      
+      // Ensure index is within bounds
+      if (newIndex >= poolAfterDeletion.length) {
+        newIndex = poolAfterDeletion.length - 1;
+        console.log(`[deleteDailyRewardsPoolReward] Index out of bounds, adjusting to ${newIndex}`);
+      }
+    }
+    
+    // Update settings if index changed
+    if (newIndex !== currentIndexBeforeDeletion) {
+      await this.updateDailyRewardsSettings({ currentRewardIndex: newIndex });
+      console.log(`[deleteDailyRewardsPoolReward] Updated currentRewardIndex from ${currentIndexBeforeDeletion} to ${newIndex}`);
+    }
+    
+    return true;
   }
   
   async reorderDailyRewardsPool(orderedIds: number[]): Promise<void> {
@@ -2621,25 +2694,41 @@ export class DatabaseStorage implements IStorage {
     const settings = await this.getDailyRewardsSettings();
     const pool = await this.getDailyRewardsPool();
     
+    console.log(`[getCurrentReward] Settings currentRewardIndex: ${settings.currentRewardIndex}, Pool length: ${pool.length}`);
+    
     if (pool.length === 0) {
+      console.log(`[getCurrentReward] Pool is empty, returning undefined`);
       return undefined;
     }
     
     // Use modulo to wrap around if index is out of bounds
     const currentIndex = settings.currentRewardIndex % pool.length;
-    return pool[currentIndex];
+    const currentReward = pool[currentIndex];
+    
+    console.log(`[getCurrentReward] Calculated index: ${currentIndex}, Reward: ${currentReward?.rewardName} (ID: ${currentReward?.id}, Position: ${currentReward?.position})`);
+    console.log(`[getCurrentReward] Full pool:`, pool.map(r => `${r.rewardName}(pos:${r.position},id:${r.id})`).join(', '));
+    
+    return currentReward;
   }
   
   async rotateToNextReward(): Promise<void> {
     const settings = await this.getDailyRewardsSettings();
     const pool = await this.getDailyRewardsPool();
     
+    const oldIndex = settings.currentRewardIndex;
+    
+    console.log(`[rotateToNextReward] BEFORE rotation - Old index: ${oldIndex}, Pool length: ${pool.length}`);
+    
     if (pool.length === 0) {
+      console.log(`[rotateToNextReward] Pool is empty, cannot rotate`);
       return;
     }
     
     // Calculate next index (wrap to 0 if at end)
     const nextIndex = (settings.currentRewardIndex + 1) % pool.length;
+    
+    console.log(`[rotateToNextReward] AFTER rotation - New index: ${nextIndex}`);
+    console.log(`[rotateToNextReward] Next reward will be: ${pool[nextIndex]?.rewardName} (ID: ${pool[nextIndex]?.id}, Position: ${pool[nextIndex]?.position})`);
     
     await this.updateDailyRewardsSettings({ currentRewardIndex: nextIndex });
   }
