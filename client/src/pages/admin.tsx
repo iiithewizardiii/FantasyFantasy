@@ -14,7 +14,8 @@ import {
   Castle,
   TrendingUp,
   Shield,
-  Package
+  Package,
+  Gift
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -54,6 +55,7 @@ import WorldMapPage from "@/pages/admin/world-map";
 import { AdminRecipes } from "@/pages/admin/recipes";
 import { AdminCraftingMaterials } from "@/pages/admin/crafting-materials";
 import { AdminTreasure } from "@/pages/admin/treasure";
+import { AdminRewards } from "@/pages/admin/rewards";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -135,6 +137,14 @@ function AdminSidebar() {
                   <Link href="/admin/treasure" data-testid="nav-treasure">
                     <Coins className="h-4 w-4" />
                     <span>Treasure</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/rewards'}>
+                  <Link href="/admin/rewards" data-testid="nav-rewards">
+                    <Gift className="h-4 w-4" />
+                    <span>Rewards</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -366,6 +376,7 @@ export default function AdminPage() {
             <Route path="/admin/recipes" component={AdminRecipes} />
             <Route path="/admin/crafting-materials" component={AdminCraftingMaterials} />
             <Route path="/admin/treasure" component={AdminTreasure} />
+            <Route path="/admin/rewards" component={AdminRewards} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />
             <Route path="/admin/quests" component={AdminQuests} />
