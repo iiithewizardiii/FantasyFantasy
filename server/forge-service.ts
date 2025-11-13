@@ -253,7 +253,8 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
         affixes.push({
           subsection: fixedAffix.subsection,
           name: gearEffect.name,
-          effects: gearEffect.effects
+          effects: gearEffect.effects,
+          thumbnailId: gearEffect.thumbnailId || null
         });
       }
     }
@@ -274,7 +275,8 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
       affixes.push({
         subsection: gearEffect.subsection,
         name: gearEffect.name,
-        effects: gearEffect.effects
+        effects: gearEffect.effects,
+        thumbnailId: gearEffect.thumbnailId || null
       });
     }
   }

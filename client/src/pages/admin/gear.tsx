@@ -31,6 +31,14 @@ interface GearEffect {
   section: string;
   subsection: string;
   effects: Effect[];
+  thumbnailId?: number | null;
+}
+
+interface Image {
+  id: number;
+  name: string;
+  imageData: string;
+  category: string;
 }
 
 const SECTIONS = ['weapon', 'armor', 'item'] as const;
@@ -52,10 +60,17 @@ export function AdminGear() {
   // Form state
   const [name, setName] = useState('');
   const [effects, setEffects] = useState<Effect[]>([]);
+  const [thumbnailId, setThumbnailId] = useState<number | null>(null);
+  const [selectedImageCategory, setSelectedImageCategory] = useState<string>('All');
 
   // Fetch all gear effects
   const { data: allEffects = [], isLoading } = useQuery<GearEffect[]>({
     queryKey: ['/api/gear-effects'],
+  });
+
+  // Fetch all images for thumbnail selection
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ['/api/images'],
   });
 
   // Fetch combinations data when dialog is open
@@ -74,7 +89,7 @@ export function AdminGear() {
 
   // Create mutation
   const createMutation = useMutation({
-    mutationFn: async (data: { name: string; section: string; subsection: string; effects: Effect[] }) =>
+    mutationFn: async (data: { name: string; section: string; subsection: string; effects: Effect[]; thumbnailId?: number | null }) =>
       apiRequest('POST', '/api/gear-effects', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
@@ -91,8 +106,8 @@ export function AdminGear() {
 
   // Update mutation
   const updateMutation = useMutation({
-    mutationFn: async (data: { id: number; name: string; effects: Effect[] }) =>
-      apiRequest('PATCH', `/api/gear-effects/${data.id}`, { name: data.name, effects: data.effects }),
+    mutationFn: async (data: { id: number; name: string; effects: Effect[]; thumbnailId?: number | null }) =>
+      apiRequest('PATCH', `/api/gear-effects/${data.id}`, { name: data.name, effects: data.effects, thumbnailId: data.thumbnailId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
       toast({ title: "Success", description: "Gear effect updated successfully" });
@@ -121,6 +136,8 @@ export function AdminGear() {
     setEditingEffect(null);
     setName('');
     setEffects([]);
+    setThumbnailId(null);
+    setSelectedImageCategory('All');
     setDialogOpen(true);
   };
 
@@ -130,6 +147,8 @@ export function AdminGear() {
     setCurrentSubsection(effect.subsection);
     setName(effect.name);
     setEffects(effect.effects || []);
+    setThumbnailId(effect.thumbnailId || null);
+    setSelectedImageCategory('All');
     setDialogOpen(true);
   };
 
@@ -138,6 +157,8 @@ export function AdminGear() {
     setEditingEffect(null);
     setName('');
     setEffects([]);
+    setThumbnailId(null);
+    setSelectedImageCategory('All');
     setCurrentSection('');
     setCurrentSubsection('');
   };
@@ -165,15 +186,15 @@ export function AdminGear() {
     }
 
     const payload = editingEffect 
-      ? { id: editingEffect.id, name, effects }
-      : { name, section: currentSection, subsection: currentSubsection, effects };
+      ? { id: editingEffect.id, name, effects, thumbnailId }
+      : { name, section: currentSection, subsection: currentSubsection, effects, thumbnailId };
     
     console.log('[GEAR DEBUG] Payload:', JSON.stringify(payload, null, 2));
 
     if (editingEffect) {
-      updateMutation.mutate({ id: editingEffect.id, name, effects });
+      updateMutation.mutate({ id: editingEffect.id, name, effects, thumbnailId });
     } else {
-      createMutation.mutate({ name, section: currentSection, subsection: currentSubsection, effects });
+      createMutation.mutate({ name, section: currentSection, subsection: currentSubsection, effects, thumbnailId });
     }
   };
 
@@ -649,6 +670,56 @@ export function AdminGear() {
                 placeholder="Enter effect name"
                 data-testid="input-effect-name"
               />
+            </div>
+
+            {/* Thumbnail Selector */}
+            <div className="space-y-2">
+              <Label>Thumbnail (Optional)</Label>
+              <div className="flex gap-2">
+                <Select
+                  value={selectedImageCategory}
+                  onValueChange={setSelectedImageCategory}
+                >
+                  <SelectTrigger className="w-[200px]">
+                    <SelectValue placeholder="Filter by category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All">All Categories</SelectItem>
+                    <SelectItem value="Character">Character</SelectItem>
+                    <SelectItem value="Item">Item</SelectItem>
+                    <SelectItem value="Monster">Monster</SelectItem>
+                    <SelectItem value="RPG">RPG</SelectItem>
+                    <SelectItem value="Treasure">Treasure</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={thumbnailId?.toString() || "none"}
+                  onValueChange={(value) => setThumbnailId(value === "none" ? null : parseInt(value))}
+                >
+                  <SelectTrigger className="flex-1" data-testid="select-effect-thumbnail">
+                    <SelectValue placeholder="Select thumbnail" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No thumbnail</SelectItem>
+                    {images
+                      .filter(img => selectedImageCategory === 'All' || img.category === selectedImageCategory)
+                      .map((image) => (
+                        <SelectItem key={image.id} value={image.id.toString()}>
+                          {image.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {thumbnailId && (
+                <div className="mt-2">
+                  <img
+                    src={images.find(img => img.id === thumbnailId)?.imageData}
+                    alt="Selected thumbnail"
+                    className="w-16 h-16 object-cover rounded border"
+                  />
+                </div>
+              )}
             </div>
 
             <div>

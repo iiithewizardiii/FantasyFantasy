@@ -143,6 +143,23 @@ export default function RpgPage() {
     item: equippedGear.find(g => g.slot === 'item') || null,
   };
 
+  // Create image lookup map
+  const imageMap = new Map(images.map(img => [img.id, img]));
+
+  // Helper to get gear thumbnail (first affix with thumbnail)
+  const getGearThumbnail = (slot: 'weapon' | 'armor' | 'item') => {
+    const gear = gearBySlot[slot];
+    if (!gear?.inventoryItem?.gearPayload?.affixes) return null;
+    
+    for (const affix of gear.inventoryItem.gearPayload.affixes) {
+      if (affix.thumbnailId) {
+        const image = imageMap.get(affix.thumbnailId);
+        if (image) return image.imageData;
+      }
+    }
+    return null;
+  };
+
   // Fetch all abilities (for displaying ability names in battle)
   const {
     data: abilities = [],
@@ -1133,8 +1150,8 @@ export default function RpgPage() {
                     {/* Weapon Slot */}
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-wpn">WPN</span>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
+                      <HoverCard>
+                        <HoverCardTrigger asChild>
                           <div>
                             <Button
                               className={`aspect-square w-11 h-11 text-xs p-1 ${gameMode === 'battle' || !!openGearSlot || isGearMutating ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -1142,21 +1159,46 @@ export default function RpgPage() {
                               onClick={() => gameMode !== 'battle' && !openGearSlot && !isGearMutating && selectedCharacterId && setOpenGearSlot('weapon')}
                               disabled={gameMode === 'battle' || !selectedCharacterId || !!openGearSlot || isGearMutating}
                             >
-                              <Sword className="h-5 w-5" />
+                              {getGearThumbnail('weapon') ? (
+                                <img src={getGearThumbnail('weapon')!} alt="weapon" className="w-full h-full object-cover rounded" />
+                              ) : (
+                                <Sword className="h-5 w-5" />
+                              )}
                             </Button>
                           </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {gameMode === 'battle' ? 'Cannot change gear during battle' : (gearBySlot.weapon ? getGearName(gearBySlot.weapon.inventoryItem.gearPayload) : 'No weapon equipped')}
-                        </TooltipContent>
-                      </Tooltip>
+                        </HoverCardTrigger>
+                        <HoverCardContent className="w-64">
+                          {gameMode === 'battle' ? (
+                            <p>Cannot change gear during battle</p>
+                          ) : gearBySlot.weapon ? (
+                            <div className="space-y-2">
+                              <p className="font-semibold">{getGearName(gearBySlot.weapon.inventoryItem.gearPayload)}</p>
+                              {gearBySlot.weapon.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
+                                <div className="text-sm space-y-1">
+                                  <p className="text-muted-foreground">Effects:</p>
+                                  {gearBySlot.weapon.inventoryItem.gearPayload.affixes.map((affix: any, idx: number) => 
+                                    affix.effects?.map((effect: any, eIdx: number) => (
+                                      <div key={`${idx}-${eIdx}`} className="text-xs">
+                                        • {effect.type === 'stat' ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat}` :
+                                           effect.type === 'damage' ? `${effect.minDamage}-${effect.maxDamage} damage` : ''}
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <p>No weapon equipped</p>
+                          )}
+                        </HoverCardContent>
+                      </HoverCard>
                     </div>
 
                     {/* Armor Slot */}
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-arm">ARM</span>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
+                      <HoverCard>
+                        <HoverCardTrigger asChild>
                           <div>
                             <Button
                               className={`aspect-square w-11 h-11 text-xs p-1 ${gameMode === 'battle' || !!openGearSlot || isGearMutating ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -1164,21 +1206,46 @@ export default function RpgPage() {
                               onClick={() => gameMode !== 'battle' && !openGearSlot && !isGearMutating && selectedCharacterId && setOpenGearSlot('armor')}
                               disabled={gameMode === 'battle' || !selectedCharacterId || !!openGearSlot || isGearMutating}
                             >
-                              <Shield className="h-5 w-5" />
+                              {getGearThumbnail('armor') ? (
+                                <img src={getGearThumbnail('armor')!} alt="armor" className="w-full h-full object-cover rounded" />
+                              ) : (
+                                <Shield className="h-5 w-5" />
+                              )}
                             </Button>
                           </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {gameMode === 'battle' ? 'Cannot change gear during battle' : (gearBySlot.armor ? getGearName(gearBySlot.armor.inventoryItem.gearPayload) : 'No armor equipped')}
-                        </TooltipContent>
-                      </Tooltip>
+                        </HoverCardTrigger>
+                        <HoverCardContent className="w-64">
+                          {gameMode === 'battle' ? (
+                            <p>Cannot change gear during battle</p>
+                          ) : gearBySlot.armor ? (
+                            <div className="space-y-2">
+                              <p className="font-semibold">{getGearName(gearBySlot.armor.inventoryItem.gearPayload)}</p>
+                              {gearBySlot.armor.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
+                                <div className="text-sm space-y-1">
+                                  <p className="text-muted-foreground">Effects:</p>
+                                  {gearBySlot.armor.inventoryItem.gearPayload.affixes.map((affix: any, idx: number) => 
+                                    affix.effects?.map((effect: any, eIdx: number) => (
+                                      <div key={`${idx}-${eIdx}`} className="text-xs">
+                                        • {effect.type === 'stat' ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat}` :
+                                           effect.type === 'damage' ? `${effect.minDamage}-${effect.maxDamage} damage` : ''}
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <p>No armor equipped</p>
+                          )}
+                        </HoverCardContent>
+                      </HoverCard>
                     </div>
 
                     {/* Item Slot */}
                     <div className="flex flex-col items-center gap-1">
                       <span className="text-xs font-semibold" data-testid="label-gear">GEAR</span>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
+                      <HoverCard>
+                        <HoverCardTrigger asChild>
                           <div>
                             <Button
                               className={`aspect-square w-11 h-11 text-xs p-1 ${gameMode === 'battle' || !!openGearSlot || isGearMutating ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -1186,14 +1253,39 @@ export default function RpgPage() {
                               onClick={() => gameMode !== 'battle' && !openGearSlot && !isGearMutating && selectedCharacterId && setOpenGearSlot('item')}
                               disabled={gameMode === 'battle' || !selectedCharacterId || !!openGearSlot || isGearMutating}
                             >
-                              <Package className="h-5 w-5" />
+                              {getGearThumbnail('item') ? (
+                                <img src={getGearThumbnail('item')!} alt="item" className="w-full h-full object-cover rounded" />
+                              ) : (
+                                <Package className="h-5 w-5" />
+                              )}
                             </Button>
                           </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {gameMode === 'battle' ? 'Cannot change gear during battle' : (gearBySlot.item ? getGearName(gearBySlot.item.inventoryItem.gearPayload) : 'No item equipped')}
-                        </TooltipContent>
-                      </Tooltip>
+                        </HoverCardTrigger>
+                        <HoverCardContent className="w-64">
+                          {gameMode === 'battle' ? (
+                            <p>Cannot change gear during battle</p>
+                          ) : gearBySlot.item ? (
+                            <div className="space-y-2">
+                              <p className="font-semibold">{getGearName(gearBySlot.item.inventoryItem.gearPayload)}</p>
+                              {gearBySlot.item.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
+                                <div className="text-sm space-y-1">
+                                  <p className="text-muted-foreground">Effects:</p>
+                                  {gearBySlot.item.inventoryItem.gearPayload.affixes.map((affix: any, idx: number) => 
+                                    affix.effects?.map((effect: any, eIdx: number) => (
+                                      <div key={`${idx}-${eIdx}`} className="text-xs">
+                                        • {effect.type === 'stat' ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat}` :
+                                           effect.type === 'damage' ? `${effect.minDamage}-${effect.maxDamage} damage` : ''}
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <p>No item equipped</p>
+                          )}
+                        </HoverCardContent>
+                      </HoverCard>
                     </div>
                   </TooltipProvider>
                 </div>

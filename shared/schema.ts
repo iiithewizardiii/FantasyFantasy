@@ -1381,6 +1381,7 @@ export const gearEffects = pgTable("gear_effects", {
   section: gearSectionEnum("section").notNull(),
   subsection: gearSubsectionEnum("subsection").notNull(),
   effects: jsonb("effects").notNull().default([]),
+  thumbnailId: integer("thumbnail_id").references(() => images.id),
 });
 
 // Effect schemas for validation with discriminated unions
@@ -1413,6 +1414,7 @@ export const insertGearEffectSchema = createInsertSchema(gearEffects).omit({
   id: true,
 }).extend({
   effects: z.array(effectSchema).default([]),
+  thumbnailId: z.number().nullable().optional(),
 });
 
 export const updateGearEffectSchema = insertGearEffectSchema.partial();

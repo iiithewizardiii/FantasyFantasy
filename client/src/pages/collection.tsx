@@ -133,14 +133,27 @@ export default function CollectionPage() {
                         <div>
                           <p className="text-sm font-semibold mb-2">Affixes:</p>
                           <div className="space-y-1">
-                            {item.gearPayload.affixes.map((affix: any, idx: number) => (
-                              <div key={idx} className="text-sm">
-                                <Badge variant="outline" className="mr-2 capitalize">
-                                  {affix.subsection}
-                                </Badge>
-                                <span className="text-muted-foreground">{affix.name}</span>
-                              </div>
-                            ))}
+                            {item.gearPayload.affixes.map((affix: any, idx: number) => {
+                              const thumbnail = affix.thumbnailId ? imageMap.get(affix.thumbnailId) : null;
+                              
+                              return (
+                                <div key={idx} className="text-sm flex items-center gap-2">
+                                  {thumbnail && (
+                                    <img
+                                      src={thumbnail.imageData}
+                                      alt={affix.name}
+                                      className="w-8 h-8 object-cover rounded border"
+                                    />
+                                  )}
+                                  <div>
+                                    <Badge variant="outline" className="mr-2 capitalize">
+                                      {affix.subsection}
+                                    </Badge>
+                                    <span className="text-muted-foreground">{affix.name}</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                         
