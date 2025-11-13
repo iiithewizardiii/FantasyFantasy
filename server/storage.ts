@@ -2494,12 +2494,20 @@ export class DatabaseStorage implements IStorage {
   
   async equipGear(characterId: number, slot: 'weapon' | 'armor' | 'item', inventoryId: number, userId: number): Promise<CharacterEquippedGear> {
     return await db.transaction(async (tx) => {
+      // Get user role to check admin privileges
+      const [user] = await tx.select().from(authUsers).where(eq(authUsers.id, userId));
+      if (!user) {
+        throw new Error('USER_NOT_FOUND');
+      }
+      const isAdmin = user.role === 'admin';
+      
       // Lock and validate character exists and ownership
       const [character] = await tx.select().from(characters).where(eq(characters.id, characterId)).for('update');
       if (!character) {
         throw new Error('CHARACTER_NOT_FOUND');
       }
-      if (character.createdBy !== userId) {
+      // Non-admins can only equip gear on their own characters
+      if (!isAdmin && character.createdBy !== userId) {
         throw new Error('OWNERSHIP_ERROR:character');
       }
       
@@ -2542,7 +2550,8 @@ export class DatabaseStorage implements IStorage {
       const [revalidatedChar] = await tx.select().from(characters).where(eq(characters.id, characterId));
       const [revalidatedInv] = await tx.select().from(inventory).where(eq(inventory.id, inventoryId));
       
-      if (!revalidatedChar || revalidatedChar.createdBy !== userId) {
+      // Non-admins must still own the character after delete
+      if (!revalidatedChar || (!isAdmin && revalidatedChar.createdBy !== userId)) {
         throw new Error('OWNERSHIP_ERROR:character_changed');
       }
       if (!revalidatedInv || revalidatedInv.userId !== userId) {

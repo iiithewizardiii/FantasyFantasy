@@ -58,6 +58,8 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
   const { data: availableGear = [], isLoading: availableLoading } = useQuery<InventoryItem[]>({
     queryKey: ['/api/characters', characterId, 'available-gear', slot],
     enabled: open && !!characterId,
+    staleTime: 0,
+    refetchOnMount: 'always',
   });
 
   // Equip mutation
@@ -73,7 +75,7 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'gear'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'available-gear', slot] });
+      queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'available-gear'] });
       toast({ title: "Gear equipped successfully" });
     },
     onError: (error: any) => {
@@ -107,7 +109,7 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'gear'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'available-gear', slot] });
+      queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'available-gear'] });
       
       // Set up 5-second undo window
       const timer = setTimeout(() => {
