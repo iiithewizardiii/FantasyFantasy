@@ -37,13 +37,14 @@ import {
   recipes, type Recipe, type InsertRecipe,
   inventory, type InventoryItem, type InsertInventoryItem,
   gearAnalytics, type GearAnalytics, type InsertGearAnalytics,
+  characterEquippedGear, type CharacterEquippedGear, type InsertCharacterEquippedGear,
   dailyRewardsConfig, type DailyRewardsConfig, type InsertDailyRewardsConfig,
   userDailyClaims, type UserDailyClaim, type InsertUserDailyClaim,
   dailyRewardsSettings, type DailyRewardsSettings, type InsertDailyRewardsSettings,
   dailyRewardsPool, type DailyRewardsPool, type InsertDailyRewardsPool
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, like, desc, asc, sql, and, inArray } from "drizzle-orm";
+import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
 import { getGearKey, getGearName, getGearSection } from "@shared/gearUtils";
 
 // modify the interface with any CRUD methods
@@ -309,6 +310,13 @@ export interface IStorage {
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
+  
+  // Character Equipped Gear methods
+  getCharacterEquippedGear(characterId: number): Promise<CharacterEquippedGear[]>;
+  equipGear(characterId: number, slot: 'weapon' | 'armor' | 'item', inventoryId: number, userId: number): Promise<CharacterEquippedGear>;
+  unequipGear(characterId: number, slot: 'weapon' | 'armor' | 'item'): Promise<boolean>;
+  getAvailableGearForSlot(userId: number, slot: 'weapon' | 'armor' | 'item'): Promise<InventoryItem[]>;
+  getCharacterWithGear(characterId: number): Promise<{ character: Character; equippedGear: CharacterEquippedGear[] }>;
   
   // Daily Rewards methods (legacy)
   getDailyRewardsConfig(): Promise<DailyRewardsConfig>;
@@ -2474,6 +2482,121 @@ export class DatabaseStorage implements IStorage {
     }
     
     return true;
+  }
+  
+  // Character Equipped Gear methods
+  async getCharacterEquippedGear(characterId: number): Promise<CharacterEquippedGear[]> {
+    return await db
+      .select()
+      .from(characterEquippedGear)
+      .where(eq(characterEquippedGear.characterId, characterId));
+  }
+  
+  async equipGear(characterId: number, slot: 'weapon' | 'armor' | 'item', inventoryId: number, userId: number): Promise<CharacterEquippedGear> {
+    return await db.transaction(async (tx) => {
+      // Validate character exists and ownership
+      const [character] = await tx.select().from(characters).where(eq(characters.id, characterId));
+      if (!character) {
+        throw new Error('Character not found');
+      }
+      if (character.createdBy !== userId) {
+        throw new Error('You do not own this character');
+      }
+      
+      // Validate inventory item exists and ownership
+      const [inventoryRow] = await tx.select().from(inventory).where(eq(inventory.id, inventoryId)).for('update');
+      if (!inventoryRow) {
+        throw new Error('Inventory item not found');
+      }
+      if (inventoryRow.userId !== userId) {
+        throw new Error('You do not own this gear');
+      }
+      if (inventoryRow.quantity <= 0) {
+        throw new Error('Inventory item has zero quantity');
+      }
+      
+      // Validate slot compatibility using gear section
+      const gearSection = getGearSection(inventoryRow.gearPayload);
+      if (gearSection !== slot) {
+        throw new Error(`This item cannot be equipped in the ${slot} slot (it's a ${gearSection})`);
+      }
+      
+      // Delete existing equipped gear in this slot OR with this inventory ID (auto-unequip from other characters/slots)
+      await tx
+        .delete(characterEquippedGear)
+        .where(
+          or(
+            and(
+              eq(characterEquippedGear.characterId, characterId),
+              eq(characterEquippedGear.slot, slot)
+            ),
+            eq(characterEquippedGear.inventoryId, inventoryId)
+          )
+        );
+      
+      // Insert new equipped gear
+      const [equipped] = await tx
+        .insert(characterEquippedGear)
+        .values({
+          characterId,
+          slot,
+          inventoryId,
+        })
+        .returning();
+      
+      return equipped;
+    });
+  }
+  
+  async unequipGear(characterId: number, slot: 'weapon' | 'armor' | 'item'): Promise<boolean> {
+    const result = await db
+      .delete(characterEquippedGear)
+      .where(
+        and(
+          eq(characterEquippedGear.characterId, characterId),
+          eq(characterEquippedGear.slot, slot)
+        )
+      );
+    
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+  
+  async getAvailableGearForSlot(userId: number, slot: 'weapon' | 'armor' | 'item'): Promise<InventoryItem[]> {
+    // Get all gear in user's inventory for this slot that isn't currently equipped
+    const items = await db
+      .select()
+      .from(inventory)
+      .where(
+        and(
+          eq(inventory.userId, userId),
+          eq(inventory.itemType, 'gear'),
+          notExists(
+            db
+              .select()
+              .from(characterEquippedGear)
+              .where(eq(characterEquippedGear.inventoryId, inventory.id))
+          )
+        )
+      );
+    
+    // Filter by gear section matching slot
+    return items.filter(item => {
+      if (!item.gearPayload) return false;
+      const gearSection = getGearSection(item.gearPayload);
+      return gearSection === slot;
+    });
+  }
+  
+  async getCharacterWithGear(characterId: number): Promise<{ character: Character; equippedGear: CharacterEquippedGear[] }> {
+    const [character] = await db.select().from(characters).where(eq(characters.id, characterId));
+    
+    if (!character) {
+      throw new Error('Character not found');
+    }
+    
+    const equippedGear = await this.getCharacterEquippedGear(characterId);
+    
+    return { character, equippedGear };
   }
   
   // Daily Rewards methods
