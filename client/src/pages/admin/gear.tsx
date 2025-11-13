@@ -73,6 +73,9 @@ export function AdminGear() {
     queryKey: ['/api/images'],
   });
 
+  // Create image lookup map
+  const imageMap = new Map(images.map(img => [img.id, img]));
+
   // Fetch combinations data when dialog is open
   const { data: combinationsData, isLoading: combinationsLoading } = useQuery({
     queryKey: ['/api/gear/combinations', combinationsSection],
@@ -543,9 +546,19 @@ export function AdminGear() {
           <div className="ml-8 mt-2 space-y-2">
             {effectsList.map(effect => (
               <div key={effect.id} className="flex items-center justify-between p-3 border rounded bg-muted/50">
-                <div>
-                  <p className="font-medium" data-testid={`text-effect-name-${effect.id}`}>{effect.name}</p>
-                  <p className="text-sm text-muted-foreground">{effect.effects?.length || 0} effect(s)</p>
+                <div className="flex items-center gap-3">
+                  {effect.thumbnailId && imageMap.get(effect.thumbnailId) && (
+                    <img 
+                      src={imageMap.get(effect.thumbnailId)!.imageData} 
+                      alt={effect.name}
+                      className="w-8 h-8 rounded border object-cover"
+                      data-testid={`img-effect-thumbnail-${effect.id}`}
+                    />
+                  )}
+                  <div>
+                    <p className="font-medium" data-testid={`text-effect-name-${effect.id}`}>{effect.name}</p>
+                    <p className="text-sm text-muted-foreground">{effect.effects?.length || 0} effect(s)</p>
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <Button 
