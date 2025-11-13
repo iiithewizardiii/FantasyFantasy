@@ -50,13 +50,13 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
 
   // Fetch currently equipped gear
   const { data: equippedGear = [], isLoading: equippedLoading } = useQuery<Array<CharacterEquippedGear & { inventoryItem: InventoryItem }>>({
-    queryKey: ['/api/characters', characterId, 'gear'],
+    queryKey: [`/api/characters/${characterId}/gear`],
     enabled: open && !!characterId,
   });
 
   // Fetch available gear for this slot
   const { data: availableGear = [], isLoading: availableLoading } = useQuery<InventoryItem[]>({
-    queryKey: ['/api/characters', characterId, 'available-gear', slot],
+    queryKey: [`/api/characters/${characterId}/available-gear/${slot}`],
     enabled: open && !!characterId,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -74,8 +74,8 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
       setIsGearMutating(true);
     },
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'gear'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'available-gear'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/characters/${characterId}/gear`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/characters/${characterId}/available-gear/${slot}`] });
       toast({ title: "Gear equipped successfully" });
     },
     onError: (error: any) => {
@@ -108,8 +108,8 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
       }
     },
     onSuccess: (_data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'gear'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'available-gear'] });
+      queryClient.invalidateQueries({ queryKey: [`/api/characters/${characterId}/gear`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/characters/${characterId}/available-gear/${slot}`] });
       
       // Set up 5-second undo window
       const timer = setTimeout(() => {
