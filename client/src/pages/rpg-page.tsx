@@ -2,17 +2,22 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useState, useEffect, useRef } from "react";
-import { Edit2, RefreshCw, RotateCcw, Swords } from "lucide-react";
+import { Edit2, RefreshCw, RotateCcw, Swords, Sword, Shield, Package } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import type { RpgPageSettings, Image, Character, Ability, AbilityEffect, ExploreBranch, ExploreOption, ExploreSubOption, Npc, PlayerProgress, Level } from "@shared/schema";
+import type { RpgPageSettings, Image, Character, Ability, AbilityEffect, ExploreBranch, ExploreOption, ExploreSubOption, Npc, PlayerProgress, Level, CharacterEquippedGear, InventoryItem } from "@shared/schema";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +36,8 @@ import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Progress } from "@/components/ui/progress";
 import wolfImage from "@assets/thewizard_httpss.mj.runKJu9qN7GFgM_this_--ar_916_--profile_zep1_55ba77ee-c09d-4752-8136-ec1a7dc93b4f_1761947487132.png";
+import { GearSwitchDialog } from "@/components/GearSwitchDialog";
+import { getGearName } from "@shared/gearUtils";
 
 // Active effect interface
 interface ActiveEffect {
@@ -85,6 +92,8 @@ export default function RpgPage() {
   const [selectedExploreOption, setSelectedExploreOption] = useState<ExploreOption & { subOptions: ExploreSubOption[] } | null>(null);
   const [actionFeed, setActionFeed] = useState<string[]>([]);
   const [defeatedNpcId, setDefeatedNpcId] = useState<number | null>(null);
+  const [openGearSlot, setOpenGearSlot] = useState<'weapon' | 'armor' | 'item' | null>(null);
+  const [isGearMutating, setIsGearMutating] = useState<boolean>(false);
   
   // Ref for auto-scrolling action feed
   const actionFeedRef = useRef<HTMLDivElement>(null);
@@ -118,6 +127,21 @@ export default function RpgPage() {
   } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
   });
+
+  // Fetch equipped gear for selected character
+  const {
+    data: equippedGear = [],
+  } = useQuery<Array<CharacterEquippedGear & { inventoryItem: InventoryItem }>>({
+    queryKey: ['/api/characters', selectedCharacterId, 'gear'],
+    enabled: !!selectedCharacterId,
+  });
+
+  // Create slot→item map for gear buttons
+  const gearBySlot: Record<'weapon' | 'armor' | 'item', (CharacterEquippedGear & { inventoryItem: InventoryItem }) | null> = {
+    weapon: equippedGear.find(g => g.slot === 'weapon') || null,
+    armor: equippedGear.find(g => g.slot === 'armor') || null,
+    item: equippedGear.find(g => g.slot === 'item') || null,
+  };
 
   // Fetch all abilities (for displaying ability names in battle)
   const {
@@ -1105,36 +1129,73 @@ export default function RpgPage() {
                 </svg>
                 {/* WPN, ARM, GEAR buttons with labels */}
                 <div className="absolute inset-0 flex flex-col items-center justify-evenly py-5">
-                  <div className="flex flex-col items-center gap-1">
-                    <span className="text-xs font-semibold" data-testid="label-wpn">WPN</span>
-                    <Button
-                      className="aspect-square w-11 h-11 text-xs font-bold"
-                      data-testid="button-weap"
-                      onClick={() => {}}
-                    >
-                      —
-                    </Button>
-                  </div>
-                  <div className="flex flex-col items-center gap-1">
-                    <span className="text-xs font-semibold" data-testid="label-arm">ARM</span>
-                    <Button
-                      className="aspect-square w-11 h-11 text-xs font-bold"
-                      data-testid="button-arm"
-                      onClick={() => {}}
-                    >
-                      —
-                    </Button>
-                  </div>
-                  <div className="flex flex-col items-center gap-1">
-                    <span className="text-xs font-semibold" data-testid="label-gear">GEAR</span>
-                    <Button
-                      className="aspect-square w-11 h-11 text-xs font-bold"
-                      data-testid="button-gear"
-                      onClick={() => {}}
-                    >
-                      —
-                    </Button>
-                  </div>
+                  <TooltipProvider>
+                    {/* Weapon Slot */}
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-wpn">WPN</span>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div>
+                            <Button
+                              className={`aspect-square w-11 h-11 text-xs p-1 ${gameMode === 'battle' || !!openGearSlot || isGearMutating ? 'opacity-50 cursor-not-allowed' : ''}`}
+                              data-testid="button-weap"
+                              onClick={() => gameMode !== 'battle' && !openGearSlot && !isGearMutating && selectedCharacterId && setOpenGearSlot('weapon')}
+                              disabled={gameMode === 'battle' || !selectedCharacterId || !!openGearSlot || isGearMutating}
+                            >
+                              <Sword className="h-5 w-5" />
+                            </Button>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {gameMode === 'battle' ? 'Cannot change gear during battle' : (gearBySlot.weapon ? getGearName(gearBySlot.weapon.inventoryItem.gearPayload) : 'No weapon equipped')}
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+
+                    {/* Armor Slot */}
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-arm">ARM</span>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div>
+                            <Button
+                              className={`aspect-square w-11 h-11 text-xs p-1 ${gameMode === 'battle' || !!openGearSlot || isGearMutating ? 'opacity-50 cursor-not-allowed' : ''}`}
+                              data-testid="button-arm"
+                              onClick={() => gameMode !== 'battle' && !openGearSlot && !isGearMutating && selectedCharacterId && setOpenGearSlot('armor')}
+                              disabled={gameMode === 'battle' || !selectedCharacterId || !!openGearSlot || isGearMutating}
+                            >
+                              <Shield className="h-5 w-5" />
+                            </Button>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {gameMode === 'battle' ? 'Cannot change gear during battle' : (gearBySlot.armor ? getGearName(gearBySlot.armor.inventoryItem.gearPayload) : 'No armor equipped')}
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+
+                    {/* Item Slot */}
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-xs font-semibold" data-testid="label-gear">GEAR</span>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div>
+                            <Button
+                              className={`aspect-square w-11 h-11 text-xs p-1 ${gameMode === 'battle' || !!openGearSlot || isGearMutating ? 'opacity-50 cursor-not-allowed' : ''}`}
+                              data-testid="button-gear"
+                              onClick={() => gameMode !== 'battle' && !openGearSlot && !isGearMutating && selectedCharacterId && setOpenGearSlot('item')}
+                              disabled={gameMode === 'battle' || !selectedCharacterId || !!openGearSlot || isGearMutating}
+                            >
+                              <Package className="h-5 w-5" />
+                            </Button>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {gameMode === 'battle' ? 'Cannot change gear during battle' : (gearBySlot.item ? getGearName(gearBySlot.item.inventoryItem.gearPayload) : 'No item equipped')}
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+                  </TooltipProvider>
                 </div>
               </div>
             </Card>
@@ -1609,6 +1670,18 @@ export default function RpgPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Gear Switch Dialog */}
+      {selectedCharacterId && openGearSlot && (
+        <GearSwitchDialog
+          characterId={selectedCharacterId}
+          slot={openGearSlot}
+          open={!!openGearSlot}
+          onOpenChange={(open) => !open && !isGearMutating && setOpenGearSlot(null)}
+          isGearMutating={isGearMutating}
+          setIsGearMutating={setIsGearMutating}
+        />
+      )}
     </div>
   );
 }
