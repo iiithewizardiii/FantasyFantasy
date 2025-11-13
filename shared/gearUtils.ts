@@ -81,7 +81,9 @@ export function getGearName(gearPayload: any): string {
   if (items.length > 0) parts.push(items[0].name);
   if (suffixes.length > 0) parts.push(suffixes[0].name);
   
-  return parts.length > 0 ? parts.join(' ') : 'Unknown Gear';
+  const finalName = parts.length > 0 ? parts.join(' ') : 'Unknown Gear';
+  console.log('[getGearName] Returning:', finalName);
+  return finalName;
 }
 
 /**
