@@ -2485,11 +2485,20 @@ export class DatabaseStorage implements IStorage {
   }
   
   // Character Equipped Gear methods
-  async getCharacterEquippedGear(characterId: number): Promise<CharacterEquippedGear[]> {
-    return await db
-      .select()
+  async getCharacterEquippedGear(characterId: number): Promise<Array<CharacterEquippedGear & { inventoryItem: InventoryItem }>> {
+    const results = await db
+      .select({
+        id: characterEquippedGear.id,
+        characterId: characterEquippedGear.characterId,
+        slot: characterEquippedGear.slot,
+        inventoryId: characterEquippedGear.inventoryId,
+        inventoryItem: inventory
+      })
       .from(characterEquippedGear)
+      .innerJoin(inventory, eq(characterEquippedGear.inventoryId, inventory.id))
       .where(eq(characterEquippedGear.characterId, characterId));
+    
+    return results;
   }
   
   async equipGear(characterId: number, slot: 'weapon' | 'armor' | 'item', inventoryId: number, userId: number): Promise<CharacterEquippedGear> {
