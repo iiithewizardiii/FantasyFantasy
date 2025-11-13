@@ -2611,12 +2611,19 @@ export class DatabaseStorage implements IStorage {
         )
       );
     
-    // Filter by gear section matching slot
-    return items.filter(item => {
-      if (!item.gearPayload) return false;
-      const gearSection = getGearSection(item.gearPayload);
-      return gearSection === slot;
-    });
+    // Parse gearPayload if it's a JSON string and filter by gear section matching slot
+    return items
+      .map(item => ({
+        ...item,
+        gearPayload: typeof item.gearPayload === 'string' 
+          ? JSON.parse(item.gearPayload) 
+          : item.gearPayload
+      }))
+      .filter(item => {
+        if (!item.gearPayload) return false;
+        const gearSection = getGearSection(item.gearPayload);
+        return gearSection === slot;
+      });
   }
   
   async getCharacterWithGear(characterId: number): Promise<{ character: Character; equippedGear: CharacterEquippedGear[] }> {
