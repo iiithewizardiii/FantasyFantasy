@@ -2537,6 +2537,18 @@ export class DatabaseStorage implements IStorage {
           )
         );
       
+      // Re-validate ownership after delete (defensive check - technically redundant since SELECT FOR UPDATE
+      // locks prevent ownership changes, but adds extra safety with minimal performance cost)
+      const [revalidatedChar] = await tx.select().from(characters).where(eq(characters.id, characterId));
+      const [revalidatedInv] = await tx.select().from(inventory).where(eq(inventory.id, inventoryId));
+      
+      if (!revalidatedChar || revalidatedChar.createdBy !== userId) {
+        throw new Error('OWNERSHIP_ERROR:character_changed');
+      }
+      if (!revalidatedInv || revalidatedInv.userId !== userId) {
+        throw new Error('OWNERSHIP_ERROR:inventory_changed');
+      }
+      
       // Insert new equipped gear
       try {
         const [equipped] = await tx
