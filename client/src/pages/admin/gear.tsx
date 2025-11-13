@@ -718,7 +718,14 @@ export function AdminGear() {
                       .filter(img => selectedImageCategory === 'All' || img.category === selectedImageCategory)
                       .map((image) => (
                         <SelectItem key={image.id} value={image.id.toString()}>
-                          {image.name}
+                          <div className="flex items-center gap-2">
+                            <img 
+                              src={image.imageData} 
+                              alt={image.name}
+                              className="w-6 h-6 object-cover rounded border"
+                            />
+                            <span>{image.name}</span>
+                          </div>
                         </SelectItem>
                       ))}
                   </SelectContent>
