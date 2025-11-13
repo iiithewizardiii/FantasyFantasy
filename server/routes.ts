@@ -1059,6 +1059,13 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
       
       const availableGear = await storage.getAvailableGearForSlot(user.id, slot as 'weapon' | 'armor' | 'item');
+      console.log(`[GET available-gear] User ${user.id}, slot ${slot}, found ${availableGear.length} items`);
+      availableGear.forEach((item, idx) => {
+        console.log(`  [${idx}] ID ${item.id}: gearPayload type=${typeof item.gearPayload}, isNull=${item.gearPayload === null}, keys=${item.gearPayload ? Object.keys(item.gearPayload).join(',') : 'N/A'}`);
+        if (item.gearPayload) {
+          console.log(`      section=${item.gearPayload.section}, affixes count=${item.gearPayload.affixes?.length || 0}`);
+        }
+      });
       res.json(availableGear);
     } catch (error) {
       console.error("Error fetching available gear:", error);
