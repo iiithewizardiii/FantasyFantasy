@@ -1001,6 +1001,163 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Character Gear Equipment routes
+  
+  // Get equipped gear for a character
+  app.get("/api/characters/:id/gear", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.id);
+      
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+      
+      // Validate character exists and ownership
+      const character = await storage.getCharacter(characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+      
+      // Non-admins can only access their own characters
+      if (user.role !== 'admin' && character.createdBy !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const equippedGear = await storage.getCharacterEquippedGear(characterId);
+      res.json(equippedGear);
+    } catch (error) {
+      console.error("Error fetching equipped gear:", error);
+      res.status(500).json({ message: "Failed to fetch equipped gear" });
+    }
+  });
+  
+  // Get available gear for a specific slot
+  app.get("/api/characters/:id/available-gear/:slot", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.id);
+      const slot = req.params.slot;
+      
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+      
+      if (!['weapon', 'armor', 'item'].includes(slot)) {
+        return res.status(400).json({ message: "Invalid slot type. Must be weapon, armor, or item" });
+      }
+      
+      // Validate character exists and ownership
+      const character = await storage.getCharacter(characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+      
+      // Non-admins can only access their own characters
+      if (user.role !== 'admin' && character.createdBy !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const availableGear = await storage.getAvailableGearForSlot(user.id, slot as 'weapon' | 'armor' | 'item');
+      res.json(availableGear);
+    } catch (error) {
+      console.error("Error fetching available gear:", error);
+      res.status(500).json({ message: "Failed to fetch available gear" });
+    }
+  });
+  
+  // Equip gear to a character
+  app.post("/api/characters/:id/equip", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.id);
+      const { slot, inventoryId } = req.body;
+      
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+      
+      if (!slot || !inventoryId) {
+        return res.status(400).json({ message: "Slot and inventoryId are required" });
+      }
+      
+      if (!['weapon', 'armor', 'item'].includes(slot)) {
+        return res.status(400).json({ message: "Invalid slot type. Must be weapon, armor, or item" });
+      }
+      
+      const equipped = await storage.equipGear(characterId, slot, inventoryId, user.id);
+      res.json(equipped);
+    } catch (error) {
+      console.error("Error equipping gear:", error);
+      const message = error instanceof Error ? error.message : "Failed to equip gear";
+      
+      // Parse structured error codes from storage layer
+      if (message.startsWith('OWNERSHIP_ERROR:')) {
+        return res.status(403).json({ message: "You do not own this " + message.split(':')[1] });
+      }
+      if (message === 'CHARACTER_NOT_FOUND') {
+        return res.status(404).json({ message: "Character not found" });
+      }
+      if (message === 'INVENTORY_NOT_FOUND') {
+        return res.status(404).json({ message: "Inventory item not found" });
+      }
+      if (message.startsWith('CONFLICT:')) {
+        return res.status(409).json({ message: "This gear is already equipped" });
+      }
+      if (message.startsWith('SLOT_MISMATCH:')) {
+        const [, requestedSlot, actualSection] = message.split(':');
+        return res.status(400).json({ message: `This item cannot be equipped in the ${requestedSlot} slot (it's a ${actualSection})` });
+      }
+      if (message === 'ZERO_QUANTITY' || message === 'NOT_GEAR') {
+        return res.status(400).json({ message: "Invalid inventory item" });
+      }
+      
+      res.status(500).json({ message: "Failed to equip gear" });
+    }
+  });
+  
+  // Unequip gear from a character
+  app.post("/api/characters/:id/unequip", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.id);
+      const { slot } = req.body;
+      
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+      
+      if (!slot) {
+        return res.status(400).json({ message: "Slot is required" });
+      }
+      
+      if (!['weapon', 'armor', 'item'].includes(slot)) {
+        return res.status(400).json({ message: "Invalid slot type. Must be weapon, armor, or item" });
+      }
+      
+      // Validate character exists and ownership
+      const character = await storage.getCharacter(characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+      
+      // Non-admins can only access their own characters
+      if (user.role !== 'admin' && character.createdBy !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const success = await storage.unequipGear(characterId, slot);
+      if (!success) {
+        return res.status(404).json({ message: "No gear equipped in this slot" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error unequipping gear:", error);
+      res.status(500).json({ message: "Failed to unequip gear" });
+    }
+  });
+
   // Ability routes
 
   // Get all abilities

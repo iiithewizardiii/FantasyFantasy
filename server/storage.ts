@@ -2494,31 +2494,34 @@ export class DatabaseStorage implements IStorage {
   
   async equipGear(characterId: number, slot: 'weapon' | 'armor' | 'item', inventoryId: number, userId: number): Promise<CharacterEquippedGear> {
     return await db.transaction(async (tx) => {
-      // Validate character exists and ownership
-      const [character] = await tx.select().from(characters).where(eq(characters.id, characterId));
+      // Lock and validate character exists and ownership
+      const [character] = await tx.select().from(characters).where(eq(characters.id, characterId)).for('update');
       if (!character) {
-        throw new Error('Character not found');
+        throw new Error('CHARACTER_NOT_FOUND');
       }
       if (character.createdBy !== userId) {
-        throw new Error('You do not own this character');
+        throw new Error('OWNERSHIP_ERROR:character');
       }
       
-      // Validate inventory item exists and ownership
+      // Lock and validate inventory item exists and ownership
       const [inventoryRow] = await tx.select().from(inventory).where(eq(inventory.id, inventoryId)).for('update');
       if (!inventoryRow) {
-        throw new Error('Inventory item not found');
+        throw new Error('INVENTORY_NOT_FOUND');
       }
       if (inventoryRow.userId !== userId) {
-        throw new Error('You do not own this gear');
+        throw new Error('OWNERSHIP_ERROR:inventory');
       }
       if (inventoryRow.quantity <= 0) {
-        throw new Error('Inventory item has zero quantity');
+        throw new Error('ZERO_QUANTITY');
+      }
+      if (inventoryRow.itemType !== 'gear') {
+        throw new Error('NOT_GEAR');
       }
       
       // Validate slot compatibility using gear section
       const gearSection = getGearSection(inventoryRow.gearPayload);
       if (gearSection !== slot) {
-        throw new Error(`This item cannot be equipped in the ${slot} slot (it's a ${gearSection})`);
+        throw new Error(`SLOT_MISMATCH:${slot}:${gearSection}`);
       }
       
       // Delete existing equipped gear in this slot OR with this inventory ID (auto-unequip from other characters/slots)
@@ -2535,16 +2538,24 @@ export class DatabaseStorage implements IStorage {
         );
       
       // Insert new equipped gear
-      const [equipped] = await tx
-        .insert(characterEquippedGear)
-        .values({
-          characterId,
-          slot,
-          inventoryId,
-        })
-        .returning();
-      
-      return equipped;
+      try {
+        const [equipped] = await tx
+          .insert(characterEquippedGear)
+          .values({
+            characterId,
+            slot,
+            inventoryId,
+          })
+          .returning();
+        
+        return equipped;
+      } catch (dbError: any) {
+        // Handle unique constraint violations
+        if (dbError.code === '23505') {
+          throw new Error('CONFLICT:already_equipped');
+        }
+        throw dbError;
+      }
     });
   }
   
