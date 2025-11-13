@@ -1373,6 +1373,7 @@ export type UpdateLevel = z.infer<typeof updateLevelSchema>;
 // Gear Effects - for the Gear Generator system
 export const gearSectionEnum = pgEnum('gear_section', ['weapon', 'armor', 'item']);
 export const gearSubsectionEnum = pgEnum('gear_subsection', ['modifier', 'prefix', 'item', 'suffix', 'legendary', 'radiant']);
+export const equipmentSlotEnum = pgEnum('equipment_slot', ['weapon', 'armor', 'item']);
 
 export const gearEffects = pgTable("gear_effects", {
   id: serial("id").primaryKey(),
@@ -1561,6 +1562,28 @@ export const insertGearAnalyticsSchema = createInsertSchema(gearAnalytics).omit(
   id: true,
   createdAt: true,
 });
+
+// Character Equipped Gear - tracks which gear each character has equipped
+export const characterEquippedGear = pgTable("character_equipped_gear", {
+  id: serial("id").primaryKey(),
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  slot: equipmentSlotEnum("slot").notNull(),
+  inventoryId: integer("inventory_id").references(() => inventory.id, { onDelete: 'cascade' }).notNull(),
+  equippedAt: timestamp("equipped_at").defaultNow().notNull(),
+}, (table) => ({
+  // Unique constraint: one item per slot per character
+  uniqueCharacterSlot: unique().on(table.characterId, table.slot),
+  // Unique constraint: one inventory item can only be equipped to one character at a time
+  inventoryUniqueIdx: unique().on(table.inventoryId),
+}));
+
+export const insertCharacterEquippedGearSchema = createInsertSchema(characterEquippedGear).omit({
+  id: true,
+  equippedAt: true,
+});
+
+export type CharacterEquippedGear = typeof characterEquippedGear.$inferSelect;
+export type InsertCharacterEquippedGear = z.infer<typeof insertCharacterEquippedGearSchema>;
 
 export const updateGearAnalyticsSchema = insertGearAnalyticsSchema.partial();
 
