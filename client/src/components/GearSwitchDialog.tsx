@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Search, X, Check, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { CharacterEquippedGear, InventoryItem } from "@shared/schema";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
@@ -43,8 +44,9 @@ function formatEffect(effect: any): string {
 }
 
 export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGearMutating, setIsGearMutating }: GearSwitchDialogProps) {
-  const { toast } = useToast();
+  const { toast, dismiss } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
+  const [pendingUndo, setPendingUndo] = useState<{ inventoryId: number; timer: NodeJS.Timeout; toastId?: string } | null>(null);
 
   // Fetch currently equipped gear
   const { data: equippedGear = [], isLoading: equippedLoading } = useQuery<Array<CharacterEquippedGear & { inventoryItem: InventoryItem }>>({
@@ -60,16 +62,16 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
 
   // Equip mutation
   const equipMutation = useMutation({
-    mutationFn: async (inventoryId: number) => {
+    mutationFn: async (variables: { inventoryId: number; closeDialog?: boolean }) => {
       return await apiRequest('POST', `/api/characters/${characterId}/equip`, {
         slot,
-        inventoryId,
+        inventoryId: variables.inventoryId,
       });
     },
     onMutate: () => {
       setIsGearMutating(true);
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'gear'] });
       queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'available-gear', slot] });
       toast({ title: "Gear equipped successfully" });
@@ -81,10 +83,10 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
         variant: "destructive",
       });
     },
-    onSettled: (data, error) => {
+    onSettled: (data, error, variables) => {
       setIsGearMutating(false);
-      // Auto-close dialog on success (after lock released)
-      if (!error) {
+      // Auto-close dialog on success (after lock released), unless closeDialog is explicitly false
+      if (!error && variables.closeDialog !== false) {
         onOpenChange(false);
       }
     },
@@ -92,16 +94,43 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
 
   // Unequip mutation
   const unequipMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (unequipData: { inventoryId: number; gearName: string }) => {
       return await apiRequest('POST', `/api/characters/${characterId}/unequip`, { slot });
     },
     onMutate: () => {
       setIsGearMutating(true);
+      // Clear any existing undo timer
+      if (pendingUndo) {
+        clearTimeout(pendingUndo.timer);
+        setPendingUndo(null);
+      }
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'gear'] });
       queryClient.invalidateQueries({ queryKey: ['/api/characters', characterId, 'available-gear', slot] });
-      toast({ title: "Gear unequipped successfully" });
+      
+      // Set up 5-second undo window
+      const timer = setTimeout(() => {
+        setPendingUndo(null);
+      }, 5000);
+      
+      // Show toast with undo action and capture its ID
+      const { id: toastId } = toast({
+        title: "Gear unequipped",
+        description: `${variables.gearName} has been unequipped. Click Undo to re-equip.`,
+        duration: 5000,
+        action: (
+          <ToastAction 
+            altText="Undo unequip" 
+            onClick={() => handleUndo(variables.inventoryId)}
+            data-testid="button-undo-unequip"
+          >
+            Undo
+          </ToastAction>
+        ),
+      });
+      
+      setPendingUndo({ inventoryId: variables.inventoryId, timer, toastId });
     },
     onError: (error: any) => {
       toast({
@@ -118,6 +147,36 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
   // Get currently equipped item for this slot
   const currentlyEquipped = equippedGear.find(g => g.slot === slot);
 
+  // Handle undo action
+  const handleUndo = (inventoryId: number) => {
+    if (pendingUndo) {
+      clearTimeout(pendingUndo.timer);
+      // Dismiss the toast using the stored toast ID
+      if (pendingUndo.toastId) {
+        dismiss(pendingUndo.toastId);
+      }
+      setPendingUndo(null);
+    }
+    // Re-equip the gear without closing the dialog
+    equipMutation.mutate({ inventoryId, closeDialog: false });
+  };
+
+  // Cleanup undo timer on unmount or dialog close
+  useEffect(() => {
+    if (!open && pendingUndo) {
+      clearTimeout(pendingUndo.timer);
+      setPendingUndo(null);
+    }
+  }, [open, pendingUndo]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingUndo) {
+        clearTimeout(pendingUndo.timer);
+      }
+    };
+  }, [pendingUndo]);
+
   // Filter available gear by search query
   const filteredGear = availableGear.filter(item => {
     if (!searchQuery) return true;
@@ -128,17 +187,23 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
   const slotLabel = slot === 'weapon' ? 'Weapon' : slot === 'armor' ? 'Armor' : 'Item';
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(open) => {
+      // Prevent closing if mutation is pending or undo window is active
+      if (!open && (isGearMutating || pendingUndo)) {
+        return;
+      }
+      onOpenChange(open);
+    }}>
       <DialogContent 
         className="max-w-3xl max-h-[80vh]" 
         data-testid="dialog-gear-switch"
         onEscapeKeyDown={(e) => {
-          if (isGearMutating) {
+          if (isGearMutating || pendingUndo) {
             e.preventDefault();
           }
         }}
         onPointerDownOutside={(e) => {
-          if (isGearMutating) {
+          if (isGearMutating || pendingUndo) {
             e.preventDefault();
           }
         }}
@@ -169,7 +234,10 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
                   <Button
                     size="sm"
                     variant="destructive"
-                    onClick={() => unequipMutation.mutate()}
+                    onClick={() => currentlyEquipped && unequipMutation.mutate({
+                      inventoryId: currentlyEquipped.inventoryId,
+                      gearName: getGearName(currentlyEquipped.inventoryItem.gearPayload)
+                    })}
                     disabled={unequipMutation.isPending || equipMutation.isPending}
                     data-testid="button-unequip"
                   >
@@ -238,7 +306,7 @@ export function GearSwitchDialog({ characterId, slot, open, onOpenChange, isGear
                             size="sm"
                             className="ml-4 shrink-0"
                             disabled={equipMutation.isPending || unequipMutation.isPending}
-                            onClick={() => equipMutation.mutate(item.id)}
+                            onClick={() => equipMutation.mutate({ inventoryId: item.id })}
                             data-testid={`button-equip-${item.id}`}
                           >
                             Equip
