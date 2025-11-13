@@ -45,8 +45,11 @@ function normalizeGearPayload(gearPayload: any): any {
  * - Legendary: "Radiant? Legendary" (e.g., "Forgiveness" or "Radiant Forgiveness")
  */
 export function getGearName(gearPayload: any): string {
+  console.log('[getGearName] Input gearPayload:', JSON.stringify(gearPayload));
   const normalized = normalizeGearPayload(gearPayload);
+  console.log('[getGearName] Normalized:', JSON.stringify(normalized));
   if (!normalized || !normalized.affixes || normalized.affixes.length === 0) {
+    console.log('[getGearName] Returning Unknown Gear - normalized:', !!normalized, 'has affixes:', !!normalized?.affixes, 'affix count:', normalized?.affixes?.length);
     return 'Unknown Gear';
   }
   
