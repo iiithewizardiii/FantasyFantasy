@@ -1,18 +1,40 @@
 /**
  * Shared utility functions for gear name generation and identification
  * Used by both frontend (Collection, All Gear pages) and backend (analytics, storage)
+ * 
+ * COMPATIBILITY: Handles both legacy forge gear and new CMS gear formats
  */
 
 export interface GearAffix {
-  subsection: 'modifier' | 'prefix' | 'item' | 'suffix' | 'legendary' | 'radiant';
+  subsection?: 'modifier' | 'prefix' | 'item' | 'suffix' | 'legendary' | 'radiant';
+  type?: 'modifier' | 'prefix' | 'item' | 'suffix' | 'legendary' | 'radiant';
   name: string;
   effects?: any;
 }
 
 export interface GearPayload {
-  section: 'weapon' | 'armor' | 'item';
+  section?: 'weapon' | 'armor' | 'item';
+  category?: 'weapon' | 'armor' | 'item';
   baseItemId?: number;
   affixes: GearAffix[];
+}
+
+/**
+ * Normalizes gear payload to handle both legacy and new formats
+ * Legacy format: { section: "weapon", affixes: [{ subsection: "item", ... }] }
+ * New format: { category: "weapon", affixes: [{ type: "modifier", ... }] }
+ */
+function normalizeGearPayload(gearPayload: any): any {
+  if (!gearPayload) return null;
+  
+  return {
+    ...gearPayload,
+    section: gearPayload.section || gearPayload.category,
+    affixes: (gearPayload.affixes || []).map((affix: any) => ({
+      ...affix,
+      subsection: affix.subsection || affix.type
+    }))
+  };
 }
 
 /**
@@ -23,11 +45,12 @@ export interface GearPayload {
  * - Legendary: "Radiant? Legendary" (e.g., "Forgiveness" or "Radiant Forgiveness")
  */
 export function getGearName(gearPayload: any): string {
-  if (!gearPayload || !gearPayload.affixes || gearPayload.affixes.length === 0) {
+  const normalized = normalizeGearPayload(gearPayload);
+  if (!normalized || !normalized.affixes || normalized.affixes.length === 0) {
     return 'Unknown Gear';
   }
   
-  const affixes = gearPayload.affixes;
+  const affixes = normalized.affixes;
   
   // Separate affixes by type
   const modifiers = affixes.filter((a: any) => a.subsection === 'modifier');
@@ -70,12 +93,13 @@ export function getGearName(gearPayload: any): string {
  * Sorts by subsection first, then by name within each subsection
  */
 export function getGearKey(gearPayload: any): string {
-  if (!gearPayload || !gearPayload.affixes || gearPayload.affixes.length === 0) {
+  const normalized = normalizeGearPayload(gearPayload);
+  if (!normalized || !normalized.affixes || normalized.affixes.length === 0) {
     return 'unknown';
   }
   
-  const section = gearPayload.section || 'unknown';
-  const affixes = gearPayload.affixes;
+  const section = normalized.section || 'unknown';
+  const affixes = normalized.affixes;
   
   // Sort affixes deterministically: first by subsection, then by name within subsection
   const subsectionOrder = ['radiant', 'legendary', 'modifier', 'prefix', 'item', 'suffix'];
@@ -101,7 +125,8 @@ export function getGearKey(gearPayload: any): string {
  * Gets the gear section (weapon/armor/item) from gearPayload
  */
 export function getGearSection(gearPayload: any): 'weapon' | 'armor' | 'item' | 'unknown' {
-  return gearPayload?.section || 'unknown';
+  const normalized = normalizeGearPayload(gearPayload);
+  return normalized?.section || 'unknown';
 }
 
 /**
@@ -123,11 +148,12 @@ export function getGearSection(gearPayload: any): 'weapon' | 'armor' | 'item' | 
  * - "Radiant Forgiveness" (radiant + legendary) → 6 (radiant legendary rarity)
  */
 export function getAffixCount(gearPayload: any): number {
-  if (!gearPayload || !gearPayload.affixes || gearPayload.affixes.length === 0) {
+  const normalized = normalizeGearPayload(gearPayload);
+  if (!normalized || !normalized.affixes || normalized.affixes.length === 0) {
     return 0;
   }
   
-  const affixes = gearPayload.affixes;
+  const affixes = normalized.affixes;
   const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
   const hasLegendary = affixes.some((a: any) => a.subsection === 'legendary');
   
@@ -160,11 +186,12 @@ export function getAffixCount(gearPayload: any): number {
  * - 6 affixes (radiant + legendary) → Red (text-red-500)
  */
 export function getGearColorClass(gearPayload: any): string {
-  if (!gearPayload || !gearPayload.affixes) {
+  const normalized = normalizeGearPayload(gearPayload);
+  if (!normalized || !normalized.affixes) {
     return 'text-gray-400';
   }
   
-  const affixes = gearPayload.affixes;
+  const affixes = normalized.affixes;
   const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
   const hasLegendary = affixes.some((a: any) => a.subsection === 'legendary');
   const affixCount = getAffixCount(gearPayload);
@@ -190,9 +217,10 @@ export function getGearColorClass(gearPayload: any): string {
  * Useful for sorting by rarity
  */
 export function getGearRarity(gearPayload: any): number {
-  if (!gearPayload || !gearPayload.affixes) return 0;
+  const normalized = normalizeGearPayload(gearPayload);
+  if (!normalized || !normalized.affixes) return 0;
   
-  const affixes = gearPayload.affixes;
+  const affixes = normalized.affixes;
   const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
   
   if (hasRadiant) return 6; // Radiant (rarest)
