@@ -8,6 +8,7 @@ import {
   gameCombatLogs
 } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
+import { GearAggregationService } from "./gear-aggregation-service";
 
 // Combat types
 export interface Combatant {
@@ -108,14 +109,10 @@ export class CombatService {
       throw new Error("Encounter not found");
     }
     
-    // Get player character
-    const player = await db.query.characters.findFirst({
-      where: eq(characters.id, playerId),
-    });
-    
-    if (!player) {
-      throw new Error("Player character not found");
-    }
+    // Get player character with enhanced stats (base stats + equipped gear bonuses)
+    const playerWithGear = await GearAggregationService.getCharacterEnhancedStats(playerId);
+    const player = playerWithGear.character;
+    const enhancedStats = playerWithGear.totalStats;
     
     // Get enemies for this encounter
     const encounterEnemies = await db.query.gameEncounterEnemies.findMany({
@@ -133,7 +130,7 @@ export class CombatService {
       })
     );
     
-    // Create player combatant
+    // Create player combatant using enhanced stats
     const playerCombatant: Combatant = {
       id: `player-${player.id}`,
       entityId: player.id,
@@ -142,18 +139,18 @@ export class CombatService {
       position: 2, // center position
       portrait: player.portrait,
       baseStats: {
-        maxHp: player.maxHp,
-        strength: player.strength,
-        intelligence: player.intelligence,
-        awareness: player.awareness,
-        speed: player.speed,
-        charisma: player.charisma,
-        accuracy: player.accuracy,
-        xFactor: player.xFactor,
-        constitution: player.constitution,
+        maxHp: enhancedStats.hp,
+        strength: enhancedStats.strength,
+        intelligence: enhancedStats.intelligence,
+        awareness: enhancedStats.awareness,
+        speed: enhancedStats.speed,
+        charisma: enhancedStats.charisma,
+        accuracy: enhancedStats.accuracy,
+        xFactor: enhancedStats.xFactor,
+        constitution: enhancedStats.constitution,
       },
       currentHp: player.currentHp,
-      initiative: this.calculateInitiative(player.speed, player.awareness),
+      initiative: this.calculateInitiative(enhancedStats.speed, enhancedStats.awareness),
       actionPoints: 2,
       abilities: Array.isArray(player.abilities) 
         ? (player.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id).filter(id => !isNaN(id))
