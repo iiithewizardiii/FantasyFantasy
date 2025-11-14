@@ -2013,6 +2013,10 @@ export class DatabaseStorage implements IStorage {
     const [effect] = await db.select().from(gearEffects).where(eq(gearEffects.id, id));
     return effect;
   }
+
+  async getGearById(id: number): Promise<GearEffect | undefined> {
+    return await this.getGearEffect(id);
+  }
   
   async createGearEffect(data: InsertGearEffect): Promise<GearEffect> {
     const [effect] = await db.insert(gearEffects).values(data).returning();

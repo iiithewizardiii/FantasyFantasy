@@ -79,14 +79,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/signup", async (req: Request, res: Response) => {
     try {
       const validatedData = insertAuthUserSchema.parse(req.body);
-      
+
       const existingUser = await storage.getAuthUserByEmail(validatedData.email);
       if (existingUser) {
         return res.status(400).json({ message: "Email already in use" });
       }
 
       const hashedPassword = await bcrypt.hash(validatedData.password, 10);
-      
+
       const user = await storage.createAuthUser({
         email: validatedData.email,
         username: validatedData.username,
@@ -126,7 +126,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           traits: [],
           backstory: "A new adventurer beginning their journey.",
         } as any);
-        
+
         // Update the character to set ownership
         await storage.updateCharacter(defaultCharacter.id, { createdBy: user.id } as any);
 
@@ -160,7 +160,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/login", (req: Request, res: Response, next: NextFunction) => {
     try {
       const validatedData = loginAuthUserSchema.parse(req.body);
-      
+
       passport.authenticate("local", (err: any, user: any, info: any) => {
         if (err) {
           return res.status(500).json({ message: "Authentication error" });
@@ -168,7 +168,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!user) {
           return res.status(401).json({ message: info?.message || "Invalid credentials" });
         }
-        
+
         req.logIn(user, (err) => {
           if (err) {
             return res.status(500).json({ message: "Login failed" });
@@ -199,30 +199,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (req.user) {
       // Update last active timestamp and recalculate level based on current XP
       const user = req.user as AuthUser;
-      
+
       // Calculate correct level based on current XP
       const { calculateUserLevel } = await import('./levelUtils');
       const correctLevel = await calculateUserLevel(user.xp || 0);
-      
+
       // Update last active timestamp and level if it changed
       const updates: Partial<AuthUser> = { lastActiveAt: new Date() };
       if (correctLevel !== user.level) {
         updates.level = correctLevel;
       }
-      
+
       await storage.updateAuthUser(user.id, updates);
-      
+
       // Fetch faction data if user has a factionId
       let factionData: { factionName: string | null; factionThumbnail: string | null } = {
         factionName: null,
         factionThumbnail: null,
       };
-      
+
       if (user.factionId) {
         const faction = await storage.getFaction(user.factionId);
         if (faction) {
           factionData.factionName = faction.name;
-          
+
           // Fetch faction thumbnail if it exists
           if (faction.thumbnailId) {
             const thumbnail = await storage.getImage(faction.thumbnailId);
@@ -232,7 +232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
       }
-      
+
       const { passwordHash, ...userWithoutPassword } = req.user;
       // Return updated level if it changed
       const sessionData = { ...userWithoutPassword, ...factionData };
@@ -254,7 +254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .from(authUsers)
         .where(sql`${authUsers.lastActiveAt} >= ${thirtyMinutesAgo}`)
         .then(result => Number(result[0]?.count || 0));
-      
+
       res.json({ count: activeUsers });
     } catch (error) {
       console.error("Error fetching active keepers:", error);
@@ -275,7 +275,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         .from(authUsers)
         .where(sql`${authUsers.lastActiveAt} >= ${thirtyMinutesAgo}`)
         .orderBy(sql`${authUsers.lastActiveAt} DESC`);
-      
+
       res.json(activeUsersList);
     } catch (error) {
       console.error("Error fetching active keepers details:", error);
@@ -353,9 +353,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const user = req.user as AuthUser;
       const { getXpProgress } = await import('./levelUtils');
-      
+
       const progress = await getXpProgress(user.xp || 0, user.level || 1);
-      
+
       res.json(progress);
     } catch (error) {
       console.error("Error fetching XP progress:", error);
@@ -367,26 +367,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/auth/users", requireRole("admin"), async (_req: Request, res: Response) => {
     try {
       const authUsers = await storage.getAuthUsers();
-      
+
       // Get character counts for each user
       const usersWithStats = await Promise.all(
         authUsers.map(async (user) => {
           const { passwordHash, ...userWithoutPassword } = user;
-          
+
           // Count characters created by this user
           const characterCount = await db
             .select({ count: sql<number>`count(*)` })
             .from(characters)
             .where(eq(characters.createdBy, user.id))
             .then(result => Number(result[0]?.count || 0));
-          
+
           return {
             ...userWithoutPassword,
             characterCount
           };
         })
       );
-      
+
       res.json(usersWithStats);
     } catch (error) {
       console.error("Error fetching auth users:", error);
@@ -450,7 +450,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // User routes
-  
+
   // Get all users
   app.get("/api/users", async (_req: Request, res: Response) => {
     try {
@@ -525,12 +525,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const user = req.user as AuthUser;
       let characters = await storage.getCharacters();
-      
+
       // Non-admins can only see their own characters
       if (user.role !== 'admin') {
         characters = characters.filter(c => c.createdBy === user.id);
       }
-      
+
       // For admins, add creator role and username information to help with tab filtering
       if (user.role === 'admin') {
         const authUsersList = await storage.getAuthUsers();
@@ -547,7 +547,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
         return res.json(charactersWithRoles);
       }
-      
+
       res.json(characters);
     } catch (error) {
       console.error("Error fetching characters:", error);
@@ -625,17 +625,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const user = req.user as AuthUser;
       const validatedData = insertCharacterSchema.parse(req.body);
-      
+
       // Non-admins can only create player characters
       const characterType = user.role === 'admin' ? (validatedData.characterType || 'player') : 'player';
-      
+
       // Set createdBy to current user
       const character = await storage.createCharacter({
         ...validatedData,
         createdBy: user.id,
         characterType
       } as any);
-      
+
       // Create initial progress record for the new character
       const progress = await storage.createPlayerProgress({
         playerId: character.id,
@@ -646,7 +646,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         killCount: 0,
         questsCompleted: 0
       });
-      
+
       res.status(201).json({ ...character, progress });
     } catch (error) {
       if (error instanceof ZodError) {
@@ -744,12 +744,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = req.user as AuthUser;
       const query = req.params.query || "";
       let characters = await storage.searchCharacters(query);
-      
+
       // Non-admins can only search their own characters
       if (user.role !== 'admin') {
         characters = characters.filter(c => c.createdBy === user.id);
       }
-      
+
       res.json(characters);
     } catch (error) {
       console.error("Error searching characters:", error);
@@ -766,7 +766,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const assistantMapping = await storage.getCharacterAssistant(id);
-      
+
       if (assistantMapping) {
         res.json({ hasAssistant: true, assistantId: assistantMapping.assistantId });
       } else {
@@ -809,7 +809,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (conversationHistory && Array.isArray(conversationHistory)) {
         // Limit history length to prevent token overflow
         const recentHistory = conversationHistory.slice(-10);
-        
+
         // Validate each message
         validatedHistory = recentHistory
           .filter(msg => {
@@ -830,11 +830,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const abilityIds = (Array.isArray(character.abilities) ? character.abilities : [])
         .map((id: any) => parseInt(String(id)))
         .filter((id: number) => !isNaN(id));
-      
+
       const traitIds = (Array.isArray(character.traits) ? character.traits : [])
         .map((id: any) => parseInt(String(id)))
         .filter((id: number) => !isNaN(id));
-      
+
       const characterAbilities = await storage.getAbilitiesByIds(abilityIds);
       const characterTraits = await storage.getTraitsByIds(traitIds);
 
@@ -902,7 +902,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           // Use OpenAI Assistant API
           let thread;
           let runCompleted = false;
-          
+
           try {
             // Create a thread with the character context
             thread = await openai.beta.threads.create({
@@ -944,7 +944,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             }
           } catch (assistantError) {
             console.error("Error in assistant streaming:", assistantError);
-            
+
             // Try to clean up thread on error
             if (thread?.id && !runCompleted) {
               try {
@@ -972,7 +972,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
           for await (const chunk of stream) {
             if (aborted) break;
-            
+
             const content = chunk.choices[0]?.delta?.content || '';
             if (content) {
               res.write(`data: ${JSON.stringify({ content })}\n\n`);
@@ -989,7 +989,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           res.write(`data: ${JSON.stringify({ error: "Stream error occurred" })}\n\n`);
         }
       }
-      
+
       res.end();
     } catch (error) {
       console.error("Error in character chat:", error);
@@ -1002,28 +1002,28 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Character Gear Equipment routes
-  
+
   // Get equipped gear for a character
   app.get("/api/characters/:id/gear", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
       const characterId = parseInt(req.params.id);
-      
+
       if (isNaN(characterId)) {
         return res.status(400).json({ message: "Invalid character ID" });
       }
-      
+
       // Validate character exists and ownership
       const character = await storage.getCharacter(characterId);
       if (!character) {
         return res.status(404).json({ message: "Character not found" });
       }
-      
+
       // Non-admins can only access their own characters
       if (user.role !== 'admin' && character.createdBy !== user.id) {
         return res.status(403).json({ message: "Access denied" });
       }
-      
+
       const equippedGear = await storage.getCharacterEquippedGear(characterId);
       res.json(equippedGear);
     } catch (error) {
@@ -1031,33 +1031,33 @@ Roleplay as this character. Stay in character, respond based on your personality
       res.status(500).json({ message: "Failed to fetch equipped gear" });
     }
   });
-  
+
   // Get available gear for a specific slot
   app.get("/api/characters/:id/available-gear/:slot", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
       const characterId = parseInt(req.params.id);
       const slot = req.params.slot;
-      
+
       if (isNaN(characterId)) {
         return res.status(400).json({ message: "Invalid character ID" });
       }
-      
+
       if (!['weapon', 'armor', 'item'].includes(slot)) {
         return res.status(400).json({ message: "Invalid slot type. Must be weapon, armor, or item" });
       }
-      
+
       // Validate character exists and ownership
       const character = await storage.getCharacter(characterId);
       if (!character) {
         return res.status(404).json({ message: "Character not found" });
       }
-      
+
       // Non-admins can only access their own characters
       if (user.role !== 'admin' && character.createdBy !== user.id) {
         return res.status(403).json({ message: "Access denied" });
       }
-      
+
       const availableGear = await storage.getAvailableGearForSlot(user.id, slot as 'weapon' | 'armor' | 'item');
       console.log(`[GET available-gear] User ${user.id}, slot ${slot}, found ${availableGear.length} items`);
       availableGear.forEach((item, idx) => {
@@ -1072,32 +1072,32 @@ Roleplay as this character. Stay in character, respond based on your personality
       res.status(500).json({ message: "Failed to fetch available gear" });
     }
   });
-  
+
   // Equip gear to a character
   app.post("/api/characters/:id/equip", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
       const characterId = parseInt(req.params.id);
       const { slot, inventoryId } = req.body;
-      
+
       if (isNaN(characterId)) {
         return res.status(400).json({ message: "Invalid character ID" });
       }
-      
+
       if (!slot || !inventoryId) {
         return res.status(400).json({ message: "Slot and inventoryId are required" });
       }
-      
+
       if (!['weapon', 'armor', 'item'].includes(slot)) {
         return res.status(400).json({ message: "Invalid slot type. Must be weapon, armor, or item" });
       }
-      
+
       const equipped = await storage.equipGear(characterId, slot, inventoryId, user.id);
       res.json(equipped);
     } catch (error) {
       console.error("Error equipping gear:", error);
       const message = error instanceof Error ? error.message : "Failed to equip gear";
-      
+
       // Parse structured error codes from storage layer
       if (message.startsWith('OWNERSHIP_ERROR:')) {
         return res.status(403).json({ message: "You do not own this " + message.split(':')[1] });
@@ -1118,46 +1118,46 @@ Roleplay as this character. Stay in character, respond based on your personality
       if (message === 'ZERO_QUANTITY' || message === 'NOT_GEAR') {
         return res.status(400).json({ message: "Invalid inventory item" });
       }
-      
+
       res.status(500).json({ message: "Failed to equip gear" });
     }
   });
-  
+
   // Unequip gear from a character
   app.post("/api/characters/:id/unequip", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
       const characterId = parseInt(req.params.id);
       const { slot } = req.body;
-      
+
       if (isNaN(characterId)) {
         return res.status(400).json({ message: "Invalid character ID" });
       }
-      
+
       if (!slot) {
         return res.status(400).json({ message: "Slot is required" });
       }
-      
+
       if (!['weapon', 'armor', 'item'].includes(slot)) {
         return res.status(400).json({ message: "Invalid slot type. Must be weapon, armor, or item" });
       }
-      
+
       // Validate character exists and ownership
       const character = await storage.getCharacter(characterId);
       if (!character) {
         return res.status(404).json({ message: "Character not found" });
       }
-      
+
       // Non-admins can only access their own characters
       if (user.role !== 'admin' && character.createdBy !== user.id) {
         return res.status(403).json({ message: "Access denied" });
       }
-      
+
       const success = await storage.unequipGear(characterId, slot);
       if (!success) {
         return res.status(404).json({ message: "No gear equipped in this slot" });
       }
-      
+
       res.json({ success: true });
     } catch (error) {
       console.error("Error unequipping gear:", error);
@@ -1346,13 +1346,13 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       console.log("Updating ability effect with ID:", id, "and data:", req.body);
-      
+
       // Ensure target field is explicitly included if present
       const updates = req.body;
       if (updates.target) {
         console.log("Target explicitly set to:", updates.target);
       }
-      
+
       const effect = await storage.updateAbilityEffect(id, updates);
       console.log("Updated effect result:", effect);
 
@@ -1500,7 +1500,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Faction routes
-  
+
   // Get all factions
   app.get("/api/factions", async (_req: Request, res: Response) => {
     try {
@@ -1611,7 +1611,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Image routes
-  
+
   // Get all images (all authenticated users can view)
   // Supports optional category query parameter: /api/images?category=map
   app.get("/api/images", requireAuth, async (req: Request, res: Response) => {
@@ -1716,18 +1716,18 @@ Roleplay as this character. Stay in character, respond based on your personality
       res.status(204).end();
     } catch (error: any) {
       console.error("Error deleting image:", error);
-      
+
       // Check if this is a foreign key constraint violation
       if (error.code === '23503') {
         // Extract which table is referencing this image
         const tableMatch = error.detail?.match(/table "(\w+)"/);
         const tableName = tableMatch ? tableMatch[1] : 'another table';
-        
+
         return res.status(409).json({ 
           message: `Cannot delete image because it is being used by ${tableName}. Please remove the reference first.`
         });
       }
-      
+
       res.status(500).json({ message: "Failed to delete image" });
     }
   });
@@ -1745,14 +1745,14 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // NPC routes
-  
+
   // Get all NPCs
   app.get("/api/npcs", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
       // Use the storage to fetch NPCs
       const npcs = await storage.getNpcs();
       console.log(`Retrieved ${npcs.length} NPCs from database:`, JSON.stringify(npcs));
-      
+
       // If no NPCs are found through storage, try a hard-coded test NPC for demonstration
       if (npcs.length === 0) {
         const testNpc = {
@@ -1814,7 +1814,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/npcs", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       console.log("Received NPC creation request with data:", JSON.stringify(req.body));
-      
+
       // Prepare data for validation
       const data = {
         ...req.body,
@@ -1826,15 +1826,15 @@ Roleplay as this character. Stay in character, respond based on your personality
         abilities: Array.isArray(req.body.abilities) ? req.body.abilities : [],
         traits: Array.isArray(req.body.traits) ? req.body.traits : []
       };
-      
+
       // Validate request body using Zod schema
       const validatedData = insertNpcSchema.parse(data);
-      
+
       console.log("Creating NPC with validated data:", JSON.stringify(validatedData));
-      
+
       const npc = await storage.createNpc(validatedData);
       console.log("NPC created successfully:", JSON.stringify(npc));
-      
+
       res.status(201).json(npc);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -1842,7 +1842,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         console.error("Validation error creating NPC:", validationError);
         return res.status(400).json({ message: validationError.message });
       }
-      
+
       console.error("Error creating NPC:", error);
       res.status(500).json({ message: "Failed to create NPC" });
     }
@@ -1858,13 +1858,13 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Validate request body using Zod schema
       const validatedData = npcSchema.partial().parse(req.body);
-      
+
       // Update the NPC
       const npc = await storage.updateNpc(id, validatedData);
       if (!npc) {
         return res.status(404).json({ message: "NPC not found" });
       }
-      
+
       res.json(npc);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -1872,7 +1872,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         console.error("Validation error:", validationError);
         return res.status(400).json({ message: validationError.message });
       }
-      
+
       console.error("Error updating NPC:", error);
       res.status(500).json({ message: "Failed to update NPC" });
     }
@@ -1885,12 +1885,12 @@ Roleplay as this character. Stay in character, respond based on your personality
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid NPC ID" });
       }
-      
+
       const success = await storage.deleteNpc(id);
       if (!success) {
         return res.status(404).json({ message: "NPC not found" });
       }
-      
+
       res.status(204).end();
     } catch (error) {
       console.error("Error deleting NPC:", error);
@@ -1902,14 +1902,14 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.get("/api/npcs/search/:query", async (req: Request, res: Response) => {
     try {
       const query = req.params.query;
-      
+
       if (!query || query.trim() === '') {
         return res.status(400).json({ 
           message: "Invalid search query provided",
           success: false
         });
       }
-      
+
       const npcs = await storage.searchNpcs(query);
       res.json(npcs);
     } catch (error) {
@@ -1919,7 +1919,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // NPC Traits routes
-  
+
   // Get all traits for an NPC
   app.get("/api/npcs/:npcId/traits", async (req: Request, res: Response) => {
     try {
@@ -1927,7 +1927,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       if (isNaN(npcId)) {
         return res.status(400).json({ message: "Invalid NPC ID" });
       }
-      
+
       const traits = await storage.getNpcTraits(npcId);
       res.json(traits);
     } catch (error) {
@@ -1941,11 +1941,11 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const npcId = parseInt(req.params.npcId);
       const traitId = parseInt(req.params.traitId);
-      
+
       if (isNaN(npcId) || isNaN(traitId)) {
         return res.status(400).json({ message: "Invalid NPC ID or Trait ID" });
       }
-      
+
       const npcTrait = await storage.addTraitToNpc(npcId, traitId);
       res.status(201).json(npcTrait);
     } catch (error) {
@@ -1959,16 +1959,16 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const npcId = parseInt(req.params.npcId);
       const traitId = parseInt(req.params.traitId);
-      
+
       if (isNaN(npcId) || isNaN(traitId)) {
         return res.status(400).json({ message: "Invalid NPC ID or Trait ID" });
       }
-      
+
       const success = await storage.removeTraitFromNpc(npcId, traitId);
       if (!success) {
         return res.status(404).json({ message: "NPC trait not found" });
       }
-      
+
       res.status(204).end();
     } catch (error) {
       console.error("Error removing trait from NPC:", error);
@@ -2329,14 +2329,14 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       const { lootTable, rewards } = lootTableData;
-      
+
       if (!rewards || rewards.length === 0) {
         return res.status(400).json({ message: "Loot table has no rewards to roll" });
       }
 
       // Generate random number between 1 and 100
       const roll = Math.random() * 100 + 1;
-      
+
       // Create cumulative ranges for each reward
       let cumulativeChance = 0;
       const ranges = rewards.map(reward => {
@@ -2354,7 +2354,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Find which reward was rolled
       const wonReward = ranges.find(range => roll >= range.start && roll <= range.end);
-      
+
       const rollResult = {
         lootTable: {
           id: lootTable.id,
@@ -2397,7 +2397,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // =============================================================================
-  // LOOT TABLE REWARDS ROUTES
+  // LOOT TABLE REWARDSROUTES
   // =============================================================================
 
   // Get all rewards for a loot table
@@ -2495,7 +2495,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/barkeep/chat", requireAuth, async (req, res) => {
     try {
       const { message, threadId } = req.body;
-      
+
       if (!message || typeof message !== 'string') {
         return res.status(400).json({ message: "Message is required" });
       }
@@ -2593,7 +2593,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/character-assistants", async (req, res) => {
     try {
       const { characterId, assistantId } = req.body;
-      
+
       if (!characterId || typeof characterId !== 'number') {
         return res.status(400).json({ message: "Valid character ID is required" });
       }
@@ -2614,7 +2614,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/gear/generate", async (req: Request, res: Response) => {
     try {
       const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 35, legendPercent = 5, radiantPercent = 0 } = req.body;
-      
+
       // Validate percentages
       const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
       if (total !== 100) {
@@ -2625,10 +2625,10 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       const spreadsheetId = "1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA";
-      
+
       // Get authenticated Google Sheets client
       const sheets = await getUncachableGoogleSheetClient();
-      
+
       // Fetch the "Gear" sheet data - get all columns
       const response = await sheets.spreadsheets.values.get({
         spreadsheetId: spreadsheetId,
@@ -2636,17 +2636,17 @@ Roleplay as this character. Stay in character, respond based on your personality
       });
 
       const rows = response.data.values;
-      
+
       if (!rows || rows.length < 2) {
         throw new Error("No data found in Gear sheet");
       }
 
       // First row is headers
       const headers = rows[0].map((h: string) => String(h).toLowerCase().trim());
-      
+
       console.log("Found headers:", headers);
       console.log("Number of columns:", headers.length);
-      
+
       // According to user, columns should be: Prefix, Gear, Suffix, Modifier, Legend (ignore Rules)
       // From the sheet we see: prefix (0), rules (1), gear (2), rules (3), suffix (4), rules (5), modifier (6), rules (7), legend (8)
       // Sample data shows: "Ancient" (0), empty (1), "Battleaxe" (2), ?, ?, ?
@@ -2656,7 +2656,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       const suffixIndex = 4; // Column E - Suffix
       const modifierIndex = 6; // Column G - Modifier
       const legendIndex = headers.findIndex(h => h === 'legend'); // Find Legend column dynamically
-      
+
       console.log("Using fixed column indices - Prefix:", prefixIndex, "Gear:", gearIndex, "Suffix:", suffixIndex, "Modifier:", modifierIndex, "Legend:", legendIndex);
       console.log("Sample data from row 2:", rows[1]?.[prefixIndex], rows[1]?.[gearIndex], rows[1]?.[suffixIndex], rows[1]?.[modifierIndex], rows[1]?.[legendIndex]);
 
@@ -2669,7 +2669,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       for (let i = 1; i < rows.length; i++) {
         const row = rows[i];
-        
+
         if (row[prefixIndex] && row[prefixIndex].trim() !== '') {
           prefixes.push(row[prefixIndex].trim());
         }
@@ -2702,7 +2702,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Roll 1-100 to determine affix count
       const roll = Math.floor(Math.random() * 100) + 1;
       let affixCount: 1 | 2 | 3 | 4 | 5;
-      
+
       if (roll <= oneAffixPercent) {
         affixCount = 1;
       } else if (roll <= oneAffixPercent + twoAffixPercent) {
@@ -2726,10 +2726,10 @@ Roleplay as this character. Stay in character, respond based on your personality
       } else if (affixCount === 2) {
         // 2 affixes: prefix/suffix + gear
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
-        
+
         // Randomly choose between prefix or suffix
         const usePrefix = Math.random() < 0.5;
-        
+
         if (usePrefix && prefixes.length > 0) {
           const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
           generatedGear = `${randomPrefix} ${randomGear}`;
@@ -2747,7 +2747,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             message: "Cannot generate 3-affix gear: prefix or suffix column is empty"
           });
         }
-        
+
         const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
         const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
@@ -2759,7 +2759,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             message: "Cannot generate 4-affix gear: prefix, suffix, or modifier column is empty"
           });
         }
-        
+
         const randomModifier = modifiers[Math.floor(Math.random() * modifiers.length)];
         const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
@@ -2772,7 +2772,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             message: "Cannot generate Legend gear: Legend column is empty"
           });
         }
-        
+
         const randomLegend = legends[Math.floor(Math.random() * legends.length)];
         generatedGear = randomLegend;
       }
@@ -2801,7 +2801,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/gear/generate-weapon", async (req: Request, res: Response) => {
     try {
       const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 35, legendPercent = 5, radiantPercent = 0 } = req.body;
-      
+
       // Validate percentages
       const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
       if (total !== 100) {
@@ -2813,7 +2813,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Fetch all weapon gear effects from database
       const allWeaponEffects = await storage.getGearEffects('weapon', undefined);
-      
+
       // Group by subsection
       const modifiers = allWeaponEffects.filter(e => e.subsection === 'modifier');
       const prefixes = allWeaponEffects.filter(e => e.subsection === 'prefix');
@@ -2832,7 +2832,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Roll to determine affix count
       const roll = Math.floor(Math.random() * 100) + 1;
       let affixCount: 1 | 2 | 3 | 4 | 5;
-      
+
       if (roll <= oneAffixPercent) {
         affixCount = 1;
       } else if (roll <= oneAffixPercent + twoAffixPercent) {
@@ -2858,10 +2858,10 @@ Roleplay as this character. Stay in character, respond based on your personality
             message: "Cannot generate legendary weapon: no legendary weapons available"
           });
         }
-        
+
         const randomLegendary = legendaries[Math.floor(Math.random() * legendaries.length)];
         generatedWeapon = randomLegendary.name;
-        
+
         // Track legendary affix
         affixes.push({
           subsection: randomLegendary.subsection,
@@ -2876,7 +2876,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             isRadiant = true;
             const randomRadiant = radiants[Math.floor(Math.random() * radiants.length)];
             generatedWeapon = `${randomRadiant.name} ${generatedWeapon}`;
-            
+
             // Track radiant affix (add at beginning)
             affixes.unshift({
               subsection: randomRadiant.subsection,
@@ -2889,7 +2889,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         // 1 Affix: random Item only
         const randomItem = items[Math.floor(Math.random() * items.length)];
         generatedWeapon = randomItem.name;
-        
+
         // Track item affix
         affixes.push({
           subsection: randomItem.subsection,
@@ -2899,7 +2899,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       } else if (affixCount === 2) {
         // 2 Affix: Item + 1 random from (Modifier, Prefix, Suffix)
         const randomItem = items[Math.floor(Math.random() * items.length)];
-        
+
         // Build pool of available affixes with full gear effect data
         const availableAffixes: Array<typeof modifiers[0]> = [
           ...modifiers,
@@ -2909,7 +2909,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
         if (availableAffixes.length === 0) {
           generatedWeapon = randomItem.name;
-          
+
           // Track only item
           affixes.push({
             subsection: randomItem.subsection,
@@ -2918,10 +2918,10 @@ Roleplay as this character. Stay in character, respond based on your personality
           });
         } else {
           const selectedAffix = availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
-          
+
           if (selectedAffix.subsection === 'modifier' || selectedAffix.subsection === 'prefix') {
             generatedWeapon = `${selectedAffix.name} ${randomItem.name}`;
-            
+
             // Track affixes in order: affix then item
             affixes.push({
               subsection: selectedAffix.subsection,
@@ -2935,7 +2935,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             });
           } else {
             generatedWeapon = `${randomItem.name} ${selectedAffix.name}`;
-            
+
             // Track affixes in order: item then suffix
             affixes.push({
               subsection: randomItem.subsection,
@@ -2952,7 +2952,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       } else if (affixCount === 3) {
         // 3 Affix: Item + 2 random from (Modifier, Prefix, Suffix), no duplicates from same category
         const randomItem = items[Math.floor(Math.random() * items.length)];
-        
+
         // Build pool of available affixes
         const availableTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
         if (modifiers.length > 0) availableTypes.push('modifier');
@@ -2962,7 +2962,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         if (availableTypes.length < 2) {
           // Not enough variety, fall back to simpler generation
           generatedWeapon = randomItem.name;
-          
+
           // Track only item
           affixes.push({
             subsection: randomItem.subsection,
@@ -2973,7 +2973,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           // Randomly select 2 different types
           const selectedTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
           const typesCopy = [...availableTypes];
-          
+
           for (let i = 0; i < 2 && typesCopy.length > 0; i++) {
             const randomIndex = Math.floor(Math.random() * typesCopy.length);
             selectedTypes.push(typesCopy[randomIndex]);
@@ -2987,7 +2987,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             suffix?: typeof suffixes[0],
             item: typeof items[0]
           } = { item: randomItem };
-          
+
           selectedTypes.forEach(type => {
             if (type === 'modifier' && modifiers.length > 0) {
               parts.modifier = modifiers[Math.floor(Math.random() * modifiers.length)];
@@ -3004,9 +3004,9 @@ Roleplay as this character. Stay in character, respond based on your personality
           if (parts.prefix) nameParts.push(parts.prefix.name);
           nameParts.push(parts.item.name);
           if (parts.suffix) nameParts.push(parts.suffix.name);
-          
+
           generatedWeapon = nameParts.join(' ');
-          
+
           // Track affixes in the same order
           if (parts.modifier) {
             affixes.push({
@@ -3049,7 +3049,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
 
         generatedWeapon = `${randomModifier.name} ${randomPrefix.name} ${randomItem.name} ${randomSuffix.name}`;
-        
+
         // Track all affixes in order
         affixes.push({
           subsection: randomModifier.subsection,
@@ -3088,23 +3088,23 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const spreadsheetId = "1aFycx_8inIs8gknfA_JnXkCDWFA-xjIlSOXYJ04rhQA";
       const scenarioType = req.query.type as string | undefined; // Explore, Battle, Quest, or undefined for random
-      
+
       // Get authenticated Google Sheets client
       const sheets = await getUncachableGoogleSheetClient();
-      
+
       // First, get the spreadsheet metadata to see all available sheets
       const metadata = await sheets.spreadsheets.get({
         spreadsheetId: spreadsheetId,
       });
-      
+
       const sheetNames = metadata.data.sheets?.map(s => s.properties?.title) || [];
       console.log("Available sheets in spreadsheet:", sheetNames);
-      
+
       // Try to find a sheet that matches RPG-related names
       const rpgSheetName = sheetNames.find(name => 
         name?.toLowerCase().includes('rpg')
       );
-      
+
       if (!rpgSheetName) {
         return res.status(404).json({ 
           message: "No RPG sheet found in spreadsheet",
@@ -3112,9 +3112,9 @@ Roleplay as this character. Stay in character, respond based on your personality
           error: "Please create a sheet with 'RPG' in the name"
         });
       }
-      
+
       console.log("Using RPG sheet:", rpgSheetName);
-      
+
       // Fetch the RPG sheet data with proper quoting
       const response = await sheets.spreadsheets.values.get({
         spreadsheetId: spreadsheetId,
@@ -3122,37 +3122,37 @@ Roleplay as this character. Stay in character, respond based on your personality
       });
 
       const rows = response.data.values;
-      
+
       if (!rows || rows.length < 2) {
         throw new Error("No data found in RPG Sheet");
       }
 
       // First row is headers
       const headers = rows[0].map((h: string) => String(h).toLowerCase().trim());
-      
+
       console.log("RPG Sheet headers:", headers);
-      
+
       // Find the Scenarios column (note: plural)
       const scenarioIndex = headers.findIndex(h => h === 'scenarios' || h === 'scenario');
-      
+
       if (scenarioIndex === -1) {
         throw new Error(`Scenarios column not found in RPG Sheet. Available headers: ${headers.join(', ')}`);
       }
 
       // Group rows by scenario
       const scenarios: { [key: string]: { buttonA?: string, buttonB?: string, buttonC?: string } } = {};
-      
+
       for (let i = 1; i < rows.length; i++) {
         const row = rows[i];
         const scenario = row[scenarioIndex]?.trim();
-        
+
         if (!scenario) continue;
-        
+
         // Initialize scenario if not exists
         if (!scenarios[scenario]) {
           scenarios[scenario] = {};
         }
-        
+
         // Check for Button A, B, C columns (they should be after Scenario column)
         // Assuming columns are: Scenario, Button A, Button B, Button C
         if (row[scenarioIndex + 1]) {
@@ -3176,13 +3176,13 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       let selectedScenario;
-      
+
       // If a specific scenario type is requested, try to find it
       if (scenarioType) {
         selectedScenario = completeScenarios.find(s => 
           s.name.toLowerCase() === scenarioType.toLowerCase()
         );
-        
+
         if (!selectedScenario) {
           console.log(`Scenario type '${scenarioType}' not found. Available scenarios:`, completeScenarios.map(s => s.name));
           return res.status(404).json({ 
@@ -3190,7 +3190,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             availableScenarios: completeScenarios.map(s => s.name)
           });
         }
-        
+
         console.log(`Selected scenario by type '${scenarioType}':`, selectedScenario);
       } else {
         // Pick a random scenario
@@ -3212,18 +3212,18 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.get("/api/rpg/abilities", requireAuth, async (req: Request, res: Response) => {
     try {
       const idsParam = req.query.ids as string | undefined;
-      
+
       if (!idsParam) {
         return res.status(400).json({ message: "Ability IDs are required" });
       }
-      
+
       // Parse comma-separated IDs
       const ids = idsParam.split(',').map(id => parseInt(id.trim(), 10)).filter(id => !isNaN(id));
-      
+
       if (ids.length === 0) {
         return res.status(400).json({ message: "Valid ability IDs are required" });
       }
-      
+
       const abilitiesWithEffects = await storage.getAbilitiesWithEffects(ids);
       res.json(abilitiesWithEffects);
     } catch (error) {
@@ -3250,7 +3250,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Save battle state to database
       const { rpgBattleState, insertRpgBattleStateSchema } = await import("@shared/schema");
-      
+
       const battleData = insertRpgBattleStateSchema.parse({
         userId: user.id,
         battleId: battleState.battleId,
@@ -3406,7 +3406,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         ...battleState.actionLog,
         ...roundResult.events.map(e => e.message),
       ];
-      
+
       const updatedDebugLog = [
         ...battleState.debugLog,
         ...roundResult.debugMessages,
@@ -3456,7 +3456,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Player Progress routes
-  
+
   // Get player progress for a character
   app.get("/api/player-progress/:characterId", requireAuth, async (req: Request, res: Response) => {
     try {
@@ -3554,22 +3554,22 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Check for level-up
       const { levels } = await import("@shared/schema");
       const allLevels = await db.query.levels.findMany();
-      
+
       const currentLevel = character.level;
       const currentXp = progress.currentXp || 0;
-      
+
       // Find the next level
       const nextLevelData = allLevels.find(l => l.level === currentLevel + 1);
-      
+
       let leveledUp = false;
       let oldLevel = currentLevel;
       let newLevel = currentLevel;
-      
+
       if (nextLevelData && currentXp >= nextLevelData.xpNeeded) {
         // Level up!
         newLevel = currentLevel + 1;
         leveledUp = true;
-        
+
         // Update character level
         await db
           .update(characters)
@@ -3594,22 +3594,22 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Map Settings routes
-  
+
   // Get current map settings
   app.get("/api/map-settings", async (_req: Request, res: Response) => {
     try {
       let settings = await storage.getMapSettings();
-      
+
       // If no map exists, initialize with default Thornveil map
       if (!settings) {
         const fs = await import('fs/promises');
         const path = await import('path');
-        
+
         try {
           const mapPath = path.join(process.cwd(), 'attached_assets', 'FF_Map6sm_1760662868755.png');
           const imageBuffer = await fs.readFile(mapPath);
           const base64Image = `data:image/png;base64,${imageBuffer.toString('base64')}`;
-          
+
           settings = await storage.updateMapSettings({ mapImage: base64Image });
           console.log('Initialized default map in database');
         } catch (fileError) {
@@ -3618,7 +3618,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           return res.json(null);
         }
       }
-      
+
       res.json(settings);
     } catch (error) {
       console.error("Error fetching map settings:", error);
@@ -3643,7 +3643,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // RPG Page Settings routes
-  
+
   // Get current RPG page settings
   app.get("/api/rpg-page-settings", async (_req: Request, res: Response) => {
     try {
@@ -3702,7 +3702,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Get all levels to validate sequence
       const allLevels = await storage.getLevels();
-      
+
       // Find previous and next levels
       const previousLevel = allLevels.find(l => l.level === currentLevel.level - 1);
       const nextLevel = allLevels.find(l => l.level === currentLevel.level + 1);
@@ -3818,7 +3818,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const section = req.query.section as string | undefined;
       const counts = await storage.getGearEffectCounts();
-      
+
       // Helper function to calculate combinations for a single section
       const calculateSectionCombinations = (sectionCounts: Record<string, number>) => {
         const modifiers = sectionCounts.modifier || 0;
@@ -3827,7 +3827,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         const suffixes = sectionCounts.suffix || 0;
         const legendaries = sectionCounts.legendary || 0;
         const radiants = sectionCounts.radiant || 0;
-        
+
         return {
           affix1: items,
           affix2: items * (modifiers + prefixes + suffixes),
@@ -3842,13 +3842,13 @@ Roleplay as this character. Stay in character, respond based on your personality
           total: 0 // Will be calculated
         };
       };
-      
+
       if (section) {
         // Calculate for specific section
         const sectionCounts = counts[section] || {};
         const combos = calculateSectionCombinations(sectionCounts);
         combos.total = combos.affix1 + combos.affix2 + combos.affix3 + combos.affix4 + combos.legendary + combos.radiantLegendary;
-        
+
         res.json({
           section,
           combinations: combos,
@@ -3866,16 +3866,16 @@ Roleplay as this character. Stay in character, respond based on your personality
           radiantLegendary: 0,
           total: 0
         };
-        
+
         for (const [sectionName, sectionCounts] of Object.entries(counts)) {
           const combos = calculateSectionCombinations(sectionCounts);
           combos.total = combos.affix1 + combos.affix2 + combos.affix3 + combos.affix4 + combos.legendary + combos.radiantLegendary;
-          
+
           results[sectionName] = {
             combinations: combos,
             counts: sectionCounts
           };
-          
+
           // Add to totals
           totalCombinations.affix1 += combos.affix1;
           totalCombinations.affix2 += combos.affix2;
@@ -3885,7 +3885,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           totalCombinations.radiantLegendary += combos.radiantLegendary;
           totalCombinations.total += combos.total;
         }
-        
+
         res.json({
           sections: results,
           total: totalCombinations
@@ -3904,20 +3904,20 @@ Roleplay as this character. Stay in character, respond based on your personality
       const addTargetToEffect = (effect: any): { effect: any, updated: boolean } => {
         const newEffect = { ...effect };
         let updated = false;
-        
+
         // Add target to current level if missing
         if (!newEffect.target) {
           newEffect.target = 'self';
           updated = true;
         }
-        
+
         // If this is a trigger effect with a triggered effect, recurse
         if (newEffect.type === 'trigger' && newEffect.triggeredEffect) {
           const result = addTargetToEffect(newEffect.triggeredEffect);
           newEffect.triggeredEffect = result.effect;
           updated = updated || result.updated;
         }
-        
+
         return { effect: newEffect, updated };
       };
 
@@ -4051,13 +4051,13 @@ Roleplay as this character. Stay in character, respond based on your personality
       if (branches.length === 0) {
         return res.status(404).json({ message: "No active explore branches found" });
       }
-      
+
       // Select a random branch
       const randomBranch = branches[Math.floor(Math.random() * branches.length)];
-      
+
       // Get all options for this branch
       const options = await storage.getExploreOptions(randomBranch.id);
-      
+
       // Get all sub-options for each option
       const optionsWithSubOptions = await Promise.all(
         options.map(async (option) => {
@@ -4068,7 +4068,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           };
         })
       );
-      
+
       res.json({
         branch: randomBranch,
         options: optionsWithSubOptions,
@@ -4083,25 +4083,25 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.get("/api/explore-branches/active/random/:category", async (req: Request, res: Response) => {
     try {
       const category = req.params.category as 'city' | 'wilderness' | 'dungeon';
-      
+
       // Validate category
       if (!['city', 'wilderness', 'dungeon'].includes(category)) {
         return res.status(400).json({ message: "Invalid category. Must be city, wilderness, or dungeon" });
       }
-      
+
       const branches = await storage.getActiveExploreBranches();
       const filteredBranches = branches.filter(b => b.category === category);
-      
+
       if (filteredBranches.length === 0) {
         return res.status(404).json({ message: `No active ${category} branches found` });
       }
-      
+
       // Select a random branch from the filtered list
       const randomBranch = filteredBranches[Math.floor(Math.random() * filteredBranches.length)];
-      
+
       // Get all options for this branch
       const options = await storage.getExploreOptions(randomBranch.id);
-      
+
       // Get all sub-options for each option
       const optionsWithSubOptions = await Promise.all(
         options.map(async (option) => {
@@ -4112,7 +4112,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           };
         })
       );
-      
+
       res.json({
         branch: randomBranch,
         options: optionsWithSubOptions,
@@ -4293,11 +4293,11 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Fetch images if image IDs are set
       let defaultImage = null;
       let attackImage = null;
-      
+
       if (config.defaultImageId) {
         defaultImage = await storage.getImage(config.defaultImageId);
       }
-      
+
       if (config.attackImageId) {
         attackImage = await storage.getImage(config.attackImageId);
       }
@@ -4309,7 +4309,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Calculate game phase based on time intervals
       const now = Math.floor(Date.now() / 1000);
       const timeSinceLastUpdate = now - stronghold.lastUpdated;
-      
+
       // Determine if we're in attack phase
       const minutesSinceUpdate = Math.floor(timeSinceLastUpdate / 60);
       const isAttackPhase = minutesSinceUpdate > 0 && minutesSinceUpdate % config.attackIntervalMinutes === 0;
@@ -4366,7 +4366,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         powerMilitary,
         powerMonetary
       });
-      
+
       // Add event feed entry
       const config = await storage.getStrongholdConfig();
       if (config?.eventFeedMessages) {
@@ -4377,7 +4377,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             .replace('{military}', powerMilitary.toString())
             .replace('{monetary}', powerMonetary.toString());
           await storage.addStrongholdEvent(user.id, 'power', message);
-          
+
           // Prune old events
           if (config.maxEventFeedMessages) {
             await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
@@ -4470,7 +4470,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       updates[resourceField] = newResources.toFixed(2);
 
       const updatedStronghold = await storage.updateStronghold(user.id, updates);
-      
+
       // Add event feed entry
       if (config?.eventFeedMessages) {
         const messages = config.eventFeedMessages as Record<string, string>;
@@ -4478,14 +4478,14 @@ Roleplay as this character. Stay in character, respond based on your personality
           const message = messages.purchase_success
             .replace('{itemName}', itemName);
           await storage.addStrongholdEvent(user.id, 'purchase', message);
-          
+
           // Prune old events
           if (config.maxEventFeedMessages) {
             await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
           }
         }
       }
-      
+
       res.json(updatedStronghold);
     } catch (error) {
       console.error("Error purchasing item:", error);
@@ -4559,14 +4559,14 @@ Roleplay as this character. Stay in character, respond based on your personality
           level: item.level + 1
         }
       };
-      
+
       const newLevel = item.level + 1;
 
       const updatedStronghold = await storage.updateStronghold(user.id, {
         items: updatedItems,
         currencyElement: stronghold.currencyElement - upgradeCost
       });
-      
+
       // Add event feed entry
       if (config?.eventFeedMessages) {
         const messages = config.eventFeedMessages as Record<string, string>;
@@ -4575,7 +4575,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             .replace('{itemName}', itemName)
             .replace('{level}', newLevel.toString());
           await storage.addStrongholdEvent(user.id, 'upgrade', message);
-          
+
           // Prune old events
           if (config.maxEventFeedMessages) {
             await storage.pruneStrongholdEvents(user.id, config.maxEventFeedMessages);
@@ -4594,12 +4594,12 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/stronghold/reset", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
-      
+
       const newStronghold = await storage.resetStronghold(user.id);
-      
+
       // Add event feed entry
       await storage.addStrongholdEvent(user.id, 'reset', 'Stronghold has been reset to default state');
-      
+
       // Prune old events
       const config = await storage.getStrongholdConfig();
       if (config?.maxEventFeedMessages) {
@@ -4617,7 +4617,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/stronghold/trigger-attack", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
-      
+
       const stronghold = await storage.getStronghold(user.id);
       if (!stronghold) {
         return res.status(404).json({ message: "Stronghold not found" });
@@ -4631,18 +4631,18 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Execute the attack
       const { executeAttack, checkLevelUp } = await import('./gameLoop');
       const attackResult = await executeAttack(stronghold, config);
-      
+
       // Calculate new XP and check for level up
       const newXp = stronghold.xp + attackResult.xpAwarded;
       const newLevel = checkLevelUp(newXp, stronghold.level, config);
-      
+
       // Update stronghold: add XP, update level if needed, and reset lastUpdated to now
       const now = Math.floor(Date.now() / 1000);
       const updates: Partial<typeof stronghold> = {
         xp: newXp,
         lastUpdated: now
       };
-      
+
       if (newLevel > stronghold.level) {
         updates.level = newLevel;
       }
@@ -4659,7 +4659,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.get("/api/stronghold-config", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
       const config = await storage.getStrongholdConfig();
-      
+
       if (!config) {
         // Return default config if none exists
         return res.json({
@@ -4705,19 +4705,19 @@ Roleplay as this character. Stay in character, respond based on your personality
           eventFeedMessages: {}
         });
       }
-      
+
       // Fetch image data if image IDs are set
       let defaultImage = null;
       let attackImage = null;
-      
+
       if (config.defaultImageId) {
         defaultImage = await storage.getImage(config.defaultImageId);
       }
-      
+
       if (config.attackImageId) {
         attackImage = await storage.getImage(config.attackImageId);
       }
-      
+
       // Return config with image data included
       res.json({
         ...config,
@@ -4734,19 +4734,19 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/stronghold-config", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const updates = req.body;
-      
+
       // Validate that numeric fields are numbers if provided
       const numericFields = [
         'xpPerMinute', 'attackIntervalMinutes', 'elementPerLevelIntervalMinutes',
         'attackerBasePower', 'attackerBaseHp', 'victoryXpAward'
       ];
-      
+
       for (const field of numericFields) {
         if (updates[field] !== undefined && typeof updates[field] !== 'number') {
           return res.status(400).json({ message: `${field} must be a number` });
         }
       }
-      
+
       const config = await storage.updateStrongholdConfig(updates);
       res.json(config);
     } catch (error) {
@@ -4802,7 +4802,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       const validatedData = updateCraftingMaterialSchema.parse(req.body);
       const updatedMaterial = await storage.updateCraftingMaterial(id, validatedData);
-      
+
       if (!updatedMaterial) {
         return res.status(404).json({ message: "Crafting material not found" });
       }
@@ -4881,7 +4881,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       const validatedData = updateTreasureSchema.parse(req.body);
       const updatedTreasure = await storage.updateTreasure(id, validatedData);
-      
+
       if (!updatedTreasure) {
         return res.status(404).json({ message: "Treasure not found" });
       }
@@ -4980,7 +4980,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       const validatedData = updateRecipeSchema.parse(req.body);
       const updatedRecipe = await storage.updateRecipe(id, validatedData);
-      
+
       if (!updatedRecipe) {
         return res.status(404).json({ message: "Recipe not found" });
       }
@@ -5017,7 +5017,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // ============ Daily Rewards Routes ============
-  
+
   // GET /api/daily-rewards/config - Get daily rewards configuration (Admin only)
   app.get("/api/daily-rewards/config", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
@@ -5051,7 +5051,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       const user = req.user as AuthUser;
       const settings = await storage.getDailyRewardsSettings();
       const currentReward = await storage.getCurrentReward();
-      
+
       // Build config object for backwards compatibility with frontend
       const config = currentReward ? {
         isActive: settings.isActive,
@@ -5066,7 +5066,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         maxAmount: 0,
         cooldownHours: Math.floor(settings.cooldownMinutes / 60),
       };
-      
+
       if (!settings.isActive || !currentReward) {
         return res.json({ 
           available: false, 
@@ -5076,7 +5076,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       const userClaim = await storage.getUserDailyClaim(user.id);
-      
+
       if (!userClaim) {
         // User has never claimed, reward is available
         return res.json({ 
@@ -5111,24 +5111,24 @@ Roleplay as this character. Stay in character, respond based on your personality
       const user = req.user as AuthUser;
       const settings = await storage.getDailyRewardsSettings();
       const currentReward = await storage.getCurrentReward();
-      
+
       if (!settings.isActive) {
         return res.status(400).json({ message: "Daily rewards are currently disabled" });
       }
-      
+
       if (!currentReward) {
         return res.status(400).json({ message: "No rewards configured in the pool" });
       }
 
       // Check if user can claim
       const userClaim = await storage.getUserDailyClaim(user.id);
-      
+
       if (userClaim) {
         const lastClaimTime = new Date(userClaim.lastClaimAt).getTime();
         const cooldownMs = settings.cooldownMinutes * 60 * 1000;
         const nextClaimTime = lastClaimTime + cooldownMs;
         const now = Date.now();
-        
+
         if (now < nextClaimTime) {
           return res.status(400).json({ 
             message: "Reward not yet available",
@@ -5139,7 +5139,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Generate random reward amount
       const amount = Math.floor(Math.random() * (currentReward.maxAmount - currentReward.minAmount + 1)) + currentReward.minAmount;
-      
+
       let rewardDetails: any = {
         type: currentReward.rewardType,
         amount
@@ -5157,14 +5157,14 @@ Roleplay as this character. Stay in character, respond based on your personality
       } else if (currentReward.rewardType === 'gear') {
         // Award random crafting materials instead of gear
         const allMaterials = await storage.getAllCraftingMaterials();
-        
+
         if (allMaterials.length > 0) {
           // Pick a random crafting material
           const randomMaterial = allMaterials[Math.floor(Math.random() * allMaterials.length)];
-          
+
           // Add to inventory
           await storage.addInventoryItem(user.id, 'craftingMaterial', randomMaterial.id, amount);
-          
+
           rewardDetails.materialId = randomMaterial.id;
           rewardDetails.materialName = randomMaterial.name;
         } else {
@@ -5179,7 +5179,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Record the claim
       await storage.createOrUpdateUserDailyClaim(user.id, rewardDetails);
-      
+
       // Rotate to next reward in the pool for the next claim
       await storage.rotateToNextReward();
 
@@ -5194,7 +5194,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // ============ Daily Rewards Settings & Pool Management (Admin) ============
-  
+
   // GET /api/daily-rewards/settings - Get reward settings (Admin only)
   app.get("/api/daily-rewards/settings", requireRole('admin'), async (_req: Request, res: Response) => {
     try {
@@ -5259,7 +5259,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       const validatedData = insertDailyRewardsPoolSchema.partial().parse(req.body);
       const updated = await storage.updateDailyRewardsPoolReward(id, validatedData);
-      
+
       if (!updated) {
         return res.status(404).json({ message: "Reward not found" });
       }
@@ -5305,7 +5305,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       await storage.reorderDailyRewardsPool(orderedIds);
       res.json({ message: "Rewards reordered successfully" });
     } catch (error) {
-      console.error("Error reordering rewards:", error);
+      console.      console.error("Error reordering rewards:", error);
       res.status(500).json({ message: "Failed to reorder rewards" });
     }
   });
@@ -5327,7 +5327,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const user = req.user as AuthUser;
       const validatedData = insertInventorySchema.parse(req.body);
-      
+
       const inventoryItem = await storage.addInventoryItem(
         user.id,
         validatedData.itemType,
@@ -5352,17 +5352,17 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const user = req.user as AuthUser;
       const inventory = await storage.getInventoryByUserId(user.id);
-      
+
       // Filter for crafting materials only
       const tomeInventory = inventory.filter(item => item.itemType === 'craftingMaterial');
-      
+
       // Get all tomes to check which inventory items are actually tomes
       const allTomes = await storage.getTomes();
       const tomeIds = new Set(allTomes.map(tome => tome.id));
-      
+
       // Filter to only include items that are actual tomes
       const tomes = tomeInventory.filter(item => tomeIds.has(item.itemId));
-      
+
       res.json(tomes);
     } catch (error) {
       console.error("Error fetching tomes inventory:", error);
@@ -5374,7 +5374,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.get("/api/admin/all-gear", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const section = req.query.section as string | undefined;
-      
+
       // Validate section parameter if provided
       if (section && !['weapon', 'armor', 'item', 'all'].includes(section)) {
         return res.status(400).json({ message: "Invalid section parameter. Must be 'weapon', 'armor', 'item', or 'all'" });
@@ -5643,23 +5643,23 @@ Return ONLY valid JSON, no markdown formatting.`;
   try {
     const existingImages = await storage.getImages();
     const tavernHeaderExists = existingImages.some(img => img.name === "Tavern Games Header");
-    
+
     if (!tavernHeaderExists) {
       const fs = await import('fs/promises');
       const path = await import('path');
-      
+
       try {
         const imagePath = path.join(process.cwd(), 'attached_assets', 'image_1760718915527.png');
         const imageBuffer = await fs.readFile(imagePath);
         const base64Image = `data:image/png;base64,${imageBuffer.toString('base64')}`;
-        
+
         await storage.createImage({
           name: "Tavern Games Header",
           description: "Header image for the Tavern Games page featuring a fantasy tavern scene",
           imageData: base64Image,
           category: "Header"
         });
-        
+
         console.log('Initialized Tavern Games Header image in database');
       } catch (fileError) {
         console.error('Failed to load tavern header image file:', fileError);
