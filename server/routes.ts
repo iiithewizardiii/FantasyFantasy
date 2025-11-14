@@ -5384,7 +5384,8 @@ Roleplay as this character. Stay in character, respond based on your personality
       res.json(tomes);
     } catch (error) {
       console.error("Error fetching tomes inventory:", error);
-      res.status(500).json({ message: "Failed to fetch tomes inventory    }
+      res.status(500).json({ message: "Failed to fetch tomes inventory" });
+    }
   });
 
   // GET /api/admin/all-gear - Admin analytics for all unique gear ever added

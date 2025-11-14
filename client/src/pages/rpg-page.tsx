@@ -132,7 +132,7 @@ export default function RpgPage() {
   const {
     data: equippedGear = [],
   } = useQuery<Array<CharacterEquippedGear & { inventoryItem: InventoryItem }>>({
-    queryKey: ['/api/characters', selectedCharacterId, 'gear'],
+    queryKey: [`/api/characters/${selectedCharacterId}/gear`],
     enabled: !!selectedCharacterId,
   });
 
