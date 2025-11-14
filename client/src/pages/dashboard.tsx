@@ -488,54 +488,6 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 xl:grid-cols-[280px_1fr_320px] gap-6">
         {/* Left Sidebar - Navigation */}
         <aside className="flex flex-col gap-3">
-          <Button 
-            variant="outline" 
-            className="w-full justify-start h-auto py-8"
-            data-testid="nav-stronghold"
-            asChild
-          >
-            <Link href="/stronghold">
-              <Castle className="mr-3 h-5 w-5" />
-              <span className="text-lg">Stronghold</span>
-            </Link>
-          </Button>
-          
-          <Button 
-            variant="outline" 
-            className="w-full justify-start h-auto py-8"
-            data-testid="nav-rpg"
-            asChild
-          >
-            <Link href="/rpg-page">
-              <Swords className="mr-3 h-5 w-5" />
-              <span className="text-lg">RPG</span>
-            </Link>
-          </Button>
-
-          <Button 
-            variant="outline" 
-            className="w-full justify-start h-auto py-8"
-            data-testid="nav-tavern"
-            asChild
-          >
-            <Link href="/tavern-games">
-              <Beer className="mr-3 h-5 w-5" />
-              <span className="text-lg">Tavern Games</span>
-            </Link>
-          </Button>
-
-          <Button 
-            variant="outline" 
-            className="w-full justify-start h-auto py-8"
-            data-testid="nav-pool"
-            asChild
-          >
-            <Link href="/pool">
-              <Waves className="mr-3 h-5 w-5" />
-              <span className="text-lg">The Pool</span>
-            </Link>
-          </Button>
-
           {/* Daily Claim Card */}
           {rewardStatus?.config.isActive && (
             <Dialog open={isClaimDialogOpen} onOpenChange={setIsClaimDialogOpen}>
@@ -624,6 +576,54 @@ export default function DashboardPage() {
               </DialogContent>
             </Dialog>
           )}
+
+          <Button 
+            variant="outline" 
+            className="w-full justify-start h-auto py-8"
+            data-testid="nav-stronghold"
+            asChild
+          >
+            <Link href="/stronghold">
+              <Castle className="mr-3 h-5 w-5" />
+              <span className="text-lg">Stronghold</span>
+            </Link>
+          </Button>
+          
+          <Button 
+            variant="outline" 
+            className="w-full justify-start h-auto py-8"
+            data-testid="nav-rpg"
+            asChild
+          >
+            <Link href="/rpg-page">
+              <Swords className="mr-3 h-5 w-5" />
+              <span className="text-lg">RPG</span>
+            </Link>
+          </Button>
+
+          <Button 
+            variant="outline" 
+            className="w-full justify-start h-auto py-8"
+            data-testid="nav-tavern"
+            asChild
+          >
+            <Link href="/tavern-games">
+              <Beer className="mr-3 h-5 w-5" />
+              <span className="text-lg">Tavern Games</span>
+            </Link>
+          </Button>
+
+          <Button 
+            variant="outline" 
+            className="w-full justify-start h-auto py-8"
+            data-testid="nav-pool"
+            asChild
+          >
+            <Link href="/pool">
+              <Waves className="mr-3 h-5 w-5" />
+              <span className="text-lg">The Pool</span>
+            </Link>
+          </Button>
 
           {/* Collection & Forge directly below buttons */}
           <div className="space-y-3">
