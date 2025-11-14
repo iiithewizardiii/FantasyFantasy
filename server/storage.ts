@@ -308,6 +308,7 @@ export interface IStorage {
   getInventoryItem(userId: number, itemType: string, itemId: number): Promise<InventoryItem | undefined>;
   addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem>;
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
+  deleteInventoryItemById(userId: number, inventoryId: number): Promise<boolean>;
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   
@@ -2460,6 +2461,30 @@ export class DatabaseStorage implements IStorage {
       .returning();
     
     return !!updated;
+  }
+  
+  async deleteInventoryItemById(userId: number, inventoryId: number): Promise<boolean> {
+    return await db.transaction(async (tx) => {
+      const [item] = await tx
+        .select()
+        .from(inventory)
+        .where(and(eq(inventory.id, inventoryId), eq(inventory.userId, userId)))
+        .for('update');
+      
+      if (!item) {
+        return false;
+      }
+      
+      await tx
+        .delete(characterEquippedGear)
+        .where(eq(characterEquippedGear.inventoryId, inventoryId));
+      
+      const result = await tx
+        .delete(inventory)
+        .where(eq(inventory.id, inventoryId));
+      
+      return result.rowCount !== null && result.rowCount > 0;
+    });
   }
   
   async hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean> {

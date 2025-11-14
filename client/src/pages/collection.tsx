@@ -1,12 +1,26 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Package, Gem, Scroll, Sparkles, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Package, Gem, Scroll, Sparkles, Zap, Trash2 } from "lucide-react";
 import type { InventoryItem, CraftingMaterial, Treasure, Image } from "@shared/schema";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 // Helper function to format effect descriptions
 function formatEffect(effect: any): string {
@@ -30,10 +44,32 @@ function formatEffect(effect: any): string {
 
 export default function CollectionPage() {
   const { user } = useAuth();
+  const { toast } = useToast();
 
   // Fetch inventory
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
     queryKey: ["/api/inventory"],
+  });
+
+  // Delete mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (inventoryId: number) => {
+      await apiRequest("DELETE", `/api/inventory/${inventoryId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      toast({
+        title: "Gear deleted",
+        description: "The gear has been removed from your collection.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete gear",
+        variant: "destructive",
+      });
+    },
   });
 
   // Fetch crafting materials details
@@ -120,17 +156,53 @@ export default function CollectionPage() {
                 return (
                   <Card key={`${item.id}-${index}`} data-testid={`gear-item-${item.itemId}`}>
                     <CardHeader>
-                      <CardTitle className="flex items-center justify-between">
-                        <span className={getGearColorClass(item.gearPayload)}>{getGearName(item.gearPayload)}</span>
-                        <Badge variant="secondary">×{item.quantity}</Badge>
-                      </CardTitle>
-                      {item.gearPayload && (
-                        <CardDescription>
-                          {item.gearPayload.section && (
-                            <span className="capitalize">{item.gearPayload.section}</span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          <CardTitle className="flex items-center gap-2">
+                            <span className={getGearColorClass(item.gearPayload)}>{getGearName(item.gearPayload)}</span>
+                            <Badge variant="secondary">×{item.quantity}</Badge>
+                          </CardTitle>
+                          {item.gearPayload && (
+                            <CardDescription>
+                              {item.gearPayload.section && (
+                                <span className="capitalize">{item.gearPayload.section}</span>
+                              )}
+                            </CardDescription>
                           )}
-                        </CardDescription>
-                      )}
+                        </div>
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              disabled={deleteMutation.isPending}
+                              data-testid={`delete-gear-${item.id}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>Delete Gear?</AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Are you sure you want to delete <span className="font-semibold">{getGearName(item.gearPayload)}</span>?
+                                This action cannot be undone.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel data-testid="cancel-delete">Cancel</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => deleteMutation.mutate(item.id)}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                data-testid="confirm-delete"
+                              >
+                                Delete
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
                     </CardHeader>
                     {thumbnail && (
                       <CardContent className="pb-3">

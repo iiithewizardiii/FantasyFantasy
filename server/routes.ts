@@ -5366,6 +5366,29 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // DELETE /api/inventory/:id - Delete inventory item by ID (with ownership check)
+  app.delete("/api/inventory/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const inventoryId = parseInt(req.params.id);
+
+      if (isNaN(inventoryId)) {
+        return res.status(400).json({ message: "Invalid inventory ID" });
+      }
+
+      const success = await storage.deleteInventoryItemById(user.id, inventoryId);
+
+      if (!success) {
+        return res.status(404).json({ message: "Inventory item not found or you don't have permission to delete it" });
+      }
+
+      res.json({ message: "Inventory item deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting inventory item:", error);
+      res.status(500).json({ message: "Failed to delete inventory item" });
+    }
+  });
+
   // GET /api/inventory/tomes - Get all tomes in current user's inventory
   app.get("/api/inventory/tomes", requireAuth, async (req: Request, res: Response) => {
     try {
