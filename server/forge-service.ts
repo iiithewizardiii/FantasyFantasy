@@ -115,14 +115,14 @@ export async function forgeItems(
   }
 
   let resultItem;
-  
+
   if (recipe.resultType === 'gear') {
     // Generate gear with affixes
     const gearPayload = await generateGearPayload(recipe);
-    
+
     // All gear uses itemId: 0 and stacks by gearPayload
     const uniqueGearId = 0;
-    
+
     await storage.addInventoryItem(
       user.id,
       'gear',
@@ -130,7 +130,7 @@ export async function forgeItems(
       1,
       gearPayload
     );
-    
+
     resultItem = {
       itemType: 'gear' as const,
       itemId: uniqueGearId,
@@ -142,14 +142,14 @@ export async function forgeItems(
     if (!recipe.resultItemId) {
       throw new Error(`Recipe ${recipe.name} is missing resultItemId for ${recipe.resultType}`);
     }
-    
+
     await storage.addInventoryItem(
       user.id,
       recipe.resultType,
       recipe.resultItemId,
       1
     );
-    
+
     resultItem = {
       itemType: recipe.resultType,
       itemId: recipe.resultItemId,
@@ -200,7 +200,7 @@ function ingredientsMatchRecipe(
   for (const prov of provided) {
     const key = `${prov.itemType}-${prov.itemId}`;
     const req = requiredMap.get(key);
-    
+
     if (!req) {
       // Check if there's a wildcard (itemId: null) for this type
       const wildcardKey = `${prov.itemType}-null`;
@@ -238,12 +238,25 @@ function calculateElementBonus(user: AuthUser): number {
  */
 async function generateGearPayload(recipe: Recipe): Promise<any> {
   const resultGearPayload = recipe.resultGearPayload as any;
-  
+
   if (!resultGearPayload) {
     return null;
   }
 
+  const baseItemData = await storage.getGearById(resultGearPayload.baseItemId);
+  if (!baseItemData) {
+    throw new Error(`Base item with id ${resultGearPayload.baseItemId} not found.`);
+  }
+
   const affixes = [];
+
+  // Add base item as an affix (preserve thumbnailId if present)
+  affixes.push({
+    name: baseItemData.name,
+    effects: baseItemData.effects || [],
+    subsection: 'item',
+    ...(baseItemData.thumbnailId && { thumbnailId: baseItemData.thumbnailId })
+  });
 
   // Add fixed affixes
   if (resultGearPayload.fixedAffixes) {
@@ -266,11 +279,11 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
     const availableAffixes = await storage.getGearEffects(
       resultGearPayload.section
     );
-    
+
     // Randomly select affixes
     const shuffled = availableAffixes.sort(() => 0.5 - Math.random());
     const selected = shuffled.slice(0, randomAffixCount);
-    
+
     for (const gearEffect of selected) {
       affixes.push({
         subsection: gearEffect.subsection,
