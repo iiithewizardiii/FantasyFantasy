@@ -60,7 +60,7 @@ export function AdminAllGear() {
   const deleteMutation = useMutation({
     mutationFn: async (gearKey: string) => {
       const response = await apiRequest("DELETE", `/api/admin/all-gear/${encodeURIComponent(gearKey)}`);
-      return response;
+      return response.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/all-gear"] });
