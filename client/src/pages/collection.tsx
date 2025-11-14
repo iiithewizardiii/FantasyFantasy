@@ -112,24 +112,38 @@ export default function CollectionPage() {
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {gearItems.map((item, index) => (
-                <Card key={`${item.id}-${index}`} data-testid={`gear-item-${item.itemId}`}>
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between">
-                      <span className={getGearColorClass(item.gearPayload)}>{getGearName(item.gearPayload)}</span>
-                      <Badge variant="secondary">×{item.quantity}</Badge>
-                    </CardTitle>
-                    {item.gearPayload && (
-                      <CardDescription>
-                        {item.gearPayload.section && (
-                          <span className="capitalize">{item.gearPayload.section}</span>
-                        )}
-                      </CardDescription>
+              {gearItems.map((item, index) => {
+                // Find the base item's thumbnail from affixes
+                const baseItemAffix = item.gearPayload?.affixes?.find((a: any) => a.subsection === 'item');
+                const thumbnail = baseItemAffix?.thumbnailId ? imageMap.get(baseItemAffix.thumbnailId) : null;
+                
+                return (
+                  <Card key={`${item.id}-${index}`} data-testid={`gear-item-${item.itemId}`}>
+                    <CardHeader>
+                      <CardTitle className="flex items-center justify-between">
+                        <span className={getGearColorClass(item.gearPayload)}>{getGearName(item.gearPayload)}</span>
+                        <Badge variant="secondary">×{item.quantity}</Badge>
+                      </CardTitle>
+                      {item.gearPayload && (
+                        <CardDescription>
+                          {item.gearPayload.section && (
+                            <span className="capitalize">{item.gearPayload.section}</span>
+                          )}
+                        </CardDescription>
+                      )}
+                    </CardHeader>
+                    {thumbnail && (
+                      <CardContent className="pb-3">
+                        <img
+                          src={thumbnail.imageData}
+                          alt={getGearName(item.gearPayload)}
+                          className="w-full h-32 object-cover rounded-md"
+                        />
+                      </CardContent>
                     )}
-                  </CardHeader>
-                  {item.gearPayload && item.gearPayload.affixes && item.gearPayload.affixes.length > 0 && (
-                    <CardContent>
-                      <div className="space-y-3">
+                    {item.gearPayload && item.gearPayload.affixes && item.gearPayload.affixes.length > 0 && (
+                      <CardContent>
+                        <div className="space-y-3">
                         <div>
                           <p className="text-sm font-semibold mb-2">Affixes:</p>
                           <div className="space-y-1">
@@ -188,8 +202,9 @@ export default function CollectionPage() {
                       </div>
                     </CardContent>
                   )}
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </div>
           )}
         </TabsContent>
