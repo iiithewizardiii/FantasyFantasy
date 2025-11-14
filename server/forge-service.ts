@@ -263,12 +263,13 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
     for (const fixedAffix of resultGearPayload.fixedAffixes) {
       const gearEffect = await storage.getGearEffect(fixedAffix.gearEffectId);
       if (gearEffect) {
-        affixes.push({
+        const affixData = {
           subsection: fixedAffix.subsection,
           name: gearEffect.name,
           effects: gearEffect.effects,
-          thumbnailId: gearEffect.thumbnailId || null
-        });
+          thumbnailId: gearEffect.thumbnailId,
+        };
+        affixes.push(affixData);
       }
     }
   }
@@ -285,12 +286,13 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
     const selected = shuffled.slice(0, randomAffixCount);
 
     for (const gearEffect of selected) {
-      affixes.push({
-        subsection: gearEffect.subsection,
+      const affixData = {
         name: gearEffect.name,
+        subsection: gearEffect.subsection,
         effects: gearEffect.effects,
-        thumbnailId: gearEffect.thumbnailId || null
-      });
+        thumbnailId: gearEffect.thumbnailId,
+      };
+      affixes.push(affixData);
     }
   }
 
