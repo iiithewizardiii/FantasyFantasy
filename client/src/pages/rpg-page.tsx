@@ -1169,18 +1169,23 @@ export default function RpgPage() {
                         </HoverCardTrigger>
                         <HoverCardContent className="w-64">
                           {gameMode === 'battle' ? (
-                            <p>Cannot change gear during battle</p>
+                            <p className="text-sm">Cannot change gear during battle</p>
                           ) : gearBySlot.weapon ? (
                             <div className="space-y-2">
                               <p className="font-semibold">{getGearName(gearBySlot.weapon.inventoryItem.gearPayload)}</p>
                               {gearBySlot.weapon.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
                                 <div className="text-sm space-y-1">
-                                  <p className="text-muted-foreground">Effects:</p>
+                                  <p className="text-muted-foreground font-semibold">Effects:</p>
                                   {gearBySlot.weapon.inventoryItem.gearPayload.affixes.map((affix: any, idx: number) => 
                                     affix.effects?.map((effect: any, eIdx: number) => (
                                       <div key={`${idx}-${eIdx}`} className="text-xs">
-                                        • {effect.type === 'stat' ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat}` :
-                                           effect.type === 'damage' ? `${effect.minDamage}-${effect.maxDamage} damage` : ''}
+                                        • {effect.type === 'stat' 
+                                          ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat.charAt(0).toUpperCase() + effect.stat.slice(1)}${effect.target === 'enemy' ? ' (to enemy)' : ''}`
+                                          : effect.type === 'damage' 
+                                          ? `${effect.minDamage}-${effect.maxDamage} Damage${effect.rounds > 1 ? ` for ${effect.rounds} rounds` : ''}${effect.target === 'enemy' ? ' (to enemy)' : ''}`
+                                          : effect.type === 'trigger'
+                                          ? `Trigger: ${effect.triggeredEffect.type === 'stat' ? `${effect.triggeredEffect.value > 0 ? '+' : ''}${effect.triggeredEffect.value} ${effect.triggeredEffect.stat.charAt(0).toUpperCase() + effect.triggeredEffect.stat.slice(1)}` : ''}`
+                                          : ''}
                                       </div>
                                     ))
                                   )}
@@ -1188,7 +1193,7 @@ export default function RpgPage() {
                               )}
                             </div>
                           ) : (
-                            <p>No weapon equipped</p>
+                            <p className="text-sm">No weapon equipped</p>
                           )}
                         </HoverCardContent>
                       </HoverCard>
@@ -1216,18 +1221,23 @@ export default function RpgPage() {
                         </HoverCardTrigger>
                         <HoverCardContent className="w-64">
                           {gameMode === 'battle' ? (
-                            <p>Cannot change gear during battle</p>
+                            <p className="text-sm">Cannot change gear during battle</p>
                           ) : gearBySlot.armor ? (
                             <div className="space-y-2">
                               <p className="font-semibold">{getGearName(gearBySlot.armor.inventoryItem.gearPayload)}</p>
                               {gearBySlot.armor.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
                                 <div className="text-sm space-y-1">
-                                  <p className="text-muted-foreground">Effects:</p>
+                                  <p className="text-muted-foreground font-semibold">Effects:</p>
                                   {gearBySlot.armor.inventoryItem.gearPayload.affixes.map((affix: any, idx: number) => 
                                     affix.effects?.map((effect: any, eIdx: number) => (
                                       <div key={`${idx}-${eIdx}`} className="text-xs">
-                                        • {effect.type === 'stat' ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat}` :
-                                           effect.type === 'damage' ? `${effect.minDamage}-${effect.maxDamage} damage` : ''}
+                                        • {effect.type === 'stat' 
+                                          ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat.charAt(0).toUpperCase() + effect.stat.slice(1)}${effect.target === 'enemy' ? ' (to enemy)' : ''}`
+                                          : effect.type === 'damage' 
+                                          ? `${effect.minDamage}-${effect.maxDamage} Damage${effect.rounds > 1 ? ` for ${effect.rounds} rounds` : ''}${effect.target === 'enemy' ? ' (to enemy)' : ''}`
+                                          : effect.type === 'trigger'
+                                          ? `Trigger: ${effect.triggeredEffect.type === 'stat' ? `${effect.triggeredEffect.value > 0 ? '+' : ''}${effect.triggeredEffect.value} ${effect.triggeredEffect.stat.charAt(0).toUpperCase() + effect.triggeredEffect.stat.slice(1)}` : ''}`
+                                          : ''}
                                       </div>
                                     ))
                                   )}
@@ -1235,7 +1245,7 @@ export default function RpgPage() {
                               )}
                             </div>
                           ) : (
-                            <p>No armor equipped</p>
+                            <p className="text-sm">No armor equipped</p>
                           )}
                         </HoverCardContent>
                       </HoverCard>
@@ -1263,18 +1273,23 @@ export default function RpgPage() {
                         </HoverCardTrigger>
                         <HoverCardContent className="w-64">
                           {gameMode === 'battle' ? (
-                            <p>Cannot change gear during battle</p>
+                            <p className="text-sm">Cannot change gear during battle</p>
                           ) : gearBySlot.item ? (
                             <div className="space-y-2">
                               <p className="font-semibold">{getGearName(gearBySlot.item.inventoryItem.gearPayload)}</p>
                               {gearBySlot.item.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
                                 <div className="text-sm space-y-1">
-                                  <p className="text-muted-foreground">Effects:</p>
+                                  <p className="text-muted-foreground font-semibold">Effects:</p>
                                   {gearBySlot.item.inventoryItem.gearPayload.affixes.map((affix: any, idx: number) => 
                                     affix.effects?.map((effect: any, eIdx: number) => (
                                       <div key={`${idx}-${eIdx}`} className="text-xs">
-                                        • {effect.type === 'stat' ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat}` :
-                                           effect.type === 'damage' ? `${effect.minDamage}-${effect.maxDamage} damage` : ''}
+                                        • {effect.type === 'stat' 
+                                          ? `${effect.value > 0 ? '+' : ''}${effect.value} ${effect.stat.charAt(0).toUpperCase() + effect.stat.slice(1)}${effect.target === 'enemy' ? ' (to enemy)' : ''}`
+                                          : effect.type === 'damage' 
+                                          ? `${effect.minDamage}-${effect.maxDamage} Damage${effect.rounds > 1 ? ` for ${effect.rounds} rounds` : ''}${effect.target === 'enemy' ? ' (to enemy)' : ''}`
+                                          : effect.type === 'trigger'
+                                          ? `Trigger: ${effect.triggeredEffect.type === 'stat' ? `${effect.triggeredEffect.value > 0 ? '+' : ''}${effect.triggeredEffect.value} ${effect.triggeredEffect.stat.charAt(0).toUpperCase() + effect.triggeredEffect.stat.slice(1)}` : ''}`
+                                          : ''}
                                       </div>
                                     ))
                                   )}
@@ -1282,7 +1297,7 @@ export default function RpgPage() {
                               )}
                             </div>
                           ) : (
-                            <p>No item equipped</p>
+                            <p className="text-sm">No item equipped</p>
                           )}
                         </HoverCardContent>
                       </HoverCard>
