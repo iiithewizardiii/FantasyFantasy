@@ -58,6 +58,12 @@ export default function CollectionPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      queryClient.invalidateQueries({ 
+        predicate: (query) => {
+          const key = query.queryKey[0];
+          return typeof key === 'string' && key.includes('/api/characters/') && key.includes('/gear');
+        }
+      });
       toast({
         title: "Gear deleted",
         description: "The gear has been removed from your collection.",
@@ -191,11 +197,11 @@ export default function CollectionPage() {
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
-                              <AlertDialogCancel data-testid="cancel-delete">Cancel</AlertDialogCancel>
+                              <AlertDialogCancel data-testid={`cancel-delete-${item.id}`}>Cancel</AlertDialogCancel>
                               <AlertDialogAction
                                 onClick={() => deleteMutation.mutate(item.id)}
                                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                data-testid="confirm-delete"
+                                data-testid={`confirm-delete-${item.id}`}
                               >
                                 Delete
                               </AlertDialogAction>
