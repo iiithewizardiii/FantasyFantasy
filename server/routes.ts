@@ -5476,6 +5476,32 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // DELETE /api/admin/all-gear/:gearKey - Delete a unique gear entry and all its instances
+  app.delete("/api/admin/all-gear/:gearKey", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const gearKey = req.params.gearKey;
+
+      if (!gearKey || typeof gearKey !== 'string' || gearKey.trim() === '') {
+        return res.status(400).json({ message: "Invalid gearKey parameter" });
+      }
+
+      const result = await storage.deleteGearByGearKey(gearKey);
+
+      if (!result.analyticsDeleted) {
+        return res.status(404).json({ message: "Gear analytics entry not found" });
+      }
+
+      res.json({
+        message: "Gear deleted successfully",
+        analyticsDeleted: result.analyticsDeleted,
+        inventoryDeletedCount: result.inventoryDeletedCount
+      });
+    } catch (error) {
+      console.error("Error deleting gear:", error);
+      res.status(500).json({ message: "Failed to delete gear" });
+    }
+  });
+
   // GET /api/tomes - Get all tomes (crafting materials with recipeId)
   app.get("/api/tomes", requireAuth, async (_req: Request, res: Response) => {
     try {

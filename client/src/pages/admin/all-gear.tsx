@@ -1,14 +1,26 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Package, RefreshCw } from "lucide-react";
-import { queryClient } from "@/lib/queryClient";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Package, RefreshCw, Trash2 } from "lucide-react";
+import { queryClient, apiRequest } from "@/lib/queryClient";
 import { getGearColorClass } from "@shared/gearUtils";
 import { formatDistanceToNow } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
 
 interface AllGearItem {
   gearKey: string;
@@ -23,6 +35,7 @@ interface AllGearItem {
 
 export function AdminAllGear() {
   const [selectedSection, setSelectedSection] = useState<'all' | 'weapon' | 'armor' | 'item'>('all');
+  const { toast } = useToast();
 
   const { data: allGear = [], isLoading, isFetching } = useQuery<AllGearItem[]>({
     queryKey: ["/api/admin/all-gear", selectedSection],
@@ -42,6 +55,27 @@ export function AdminAllGear() {
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
     staleTime: 0,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (gearKey: string) => {
+      const response = await apiRequest("DELETE", `/api/admin/all-gear/${encodeURIComponent(gearKey)}`);
+      return response;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/all-gear"] });
+      toast({
+        title: "Gear deleted",
+        description: `Removed ${data.inventoryDeletedCount} instance(s) from all players.`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete gear",
+        variant: "destructive",
+      });
+    },
   });
 
   const handleRefresh = () => {
@@ -150,6 +184,7 @@ export function AdminAllGear() {
                         <TableHead className="text-right">Current Count</TableHead>
                         <TableHead className="text-right">Total Added</TableHead>
                         <TableHead className="text-right">Last Added</TableHead>
+                        <TableHead className="text-center">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -187,6 +222,45 @@ export function AdminAllGear() {
                             data-testid={`text-last-added-${gear.gearKey}`}
                           >
                             {formatRelativeTime(gear.lastAddedAt)}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                  disabled={deleteMutation.isPending}
+                                  data-testid={`delete-gear-${gear.gearKey}`}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Delete Unique Gear Entry?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to delete <span className="font-semibold">{gear.gearName}</span>?
+                                    <br /><br />
+                                    <span className="text-destructive font-medium">
+                                      This will permanently delete {gear.currentCount} instance(s) from ALL player inventories.
+                                    </span>
+                                    <br />
+                                    This action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel data-testid={`cancel-delete-${gear.gearKey}`}>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => deleteMutation.mutate(gear.gearKey)}
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    data-testid={`confirm-delete-${gear.gearKey}`}
+                                  >
+                                    Delete All Instances
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
                           </TableCell>
                         </TableRow>
                       ))}
