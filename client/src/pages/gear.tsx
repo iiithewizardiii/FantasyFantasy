@@ -105,17 +105,29 @@ export default function Gear() {
 
   // Add to inventory mutation
   const addToInventoryMutation = useMutation({
-    mutationFn: async () =>
-      apiRequest("POST", "/api/inventory", {
+    mutationFn: async () => {
+      // Find the base item (subsection: 'item') in the affixes
+      const baseItemAffix = weaponAffixes.find((a: any) => a.subsection === 'item');
+      
+      // Restructure affixes to match forge output: base item + other affixes
+      const restructuredAffixes = weaponAffixes.map((affix: any) => ({
+        name: affix.name,
+        effects: affix.effects,
+        subsection: affix.subsection,
+        ...(affix.thumbnailId && { thumbnailId: affix.thumbnailId })
+      }));
+
+      return apiRequest("POST", "/api/inventory", {
         itemType: "gear",
-        itemId: 0, // Backend will generate from gear_id_seq
+        itemId: 0,
         quantity: 1,
         gearPayload: {
           section: 'weapon',
           baseItemId: 0,
-          affixes: weaponAffixes
+          affixes: restructuredAffixes
         }
-      }),
+      });
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       toast({ title: "Success", description: "Weapon added to inventory successfully" });
