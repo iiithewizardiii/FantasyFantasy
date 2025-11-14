@@ -146,17 +146,27 @@ export default function RpgPage() {
   // Create image lookup map
   const imageMap = new Map(images.map(img => [img.id, img]));
 
-  // Helper to get gear thumbnail (first affix with thumbnail)
+  // Helper to get gear thumbnail (from gear effects)
   const getGearThumbnail = (slot: 'weapon' | 'armor' | 'item') => {
     const gear = gearBySlot[slot];
-    if (!gear?.inventoryItem?.gearPayload?.affixes) return null;
+    console.log(`[getGearThumbnail] ${slot}:`, gear);
+    if (!gear?.inventoryItem?.gearPayload?.affixes) {
+      console.log(`[getGearThumbnail] ${slot}: No affixes found`);
+      return null;
+    }
     
+    console.log(`[getGearThumbnail] ${slot} affixes:`, gear.inventoryItem.gearPayload.affixes);
+    
+    // Check each affix for a thumbnailId at the affix level (for CMS gear)
     for (const affix of gear.inventoryItem.gearPayload.affixes) {
-      if (affix.thumbnailId) {
-        const image = imageMap.get(affix.thumbnailId);
+      console.log(`[getGearThumbnail] ${slot} checking affix:`, affix);
+      if ((affix as any).thumbnailId) {
+        const image = imageMap.get((affix as any).thumbnailId);
+        console.log(`[getGearThumbnail] ${slot} found thumbnailId ${(affix as any).thumbnailId}, image:`, image);
         if (image) return image.imageData;
       }
     }
+    console.log(`[getGearThumbnail] ${slot}: No thumbnail found in any affix`);
     return null;
   };
 
@@ -1170,7 +1180,7 @@ export default function RpgPage() {
                         <HoverCardContent className="w-64">
                           {gameMode === 'battle' ? (
                             <p className="text-sm">Cannot change gear during battle</p>
-                          ) : gearBySlot.weapon ? (
+                          ) : gearBySlot.weapon && gearBySlot.weapon.inventoryItem ? (
                             <div className="space-y-2">
                               <p className="font-semibold">{getGearName(gearBySlot.weapon.inventoryItem.gearPayload)}</p>
                               {gearBySlot.weapon.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
@@ -1222,7 +1232,7 @@ export default function RpgPage() {
                         <HoverCardContent className="w-64">
                           {gameMode === 'battle' ? (
                             <p className="text-sm">Cannot change gear during battle</p>
-                          ) : gearBySlot.armor ? (
+                          ) : gearBySlot.armor && gearBySlot.armor.inventoryItem ? (
                             <div className="space-y-2">
                               <p className="font-semibold">{getGearName(gearBySlot.armor.inventoryItem.gearPayload)}</p>
                               {gearBySlot.armor.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
@@ -1274,7 +1284,7 @@ export default function RpgPage() {
                         <HoverCardContent className="w-64">
                           {gameMode === 'battle' ? (
                             <p className="text-sm">Cannot change gear during battle</p>
-                          ) : gearBySlot.item ? (
+                          ) : gearBySlot.item && gearBySlot.item.inventoryItem ? (
                             <div className="space-y-2">
                               <p className="font-semibold">{getGearName(gearBySlot.item.inventoryItem.gearPayload)}</p>
                               {gearBySlot.item.inventoryItem.gearPayload?.affixes?.some((a: any) => a.effects?.length > 0) && (
