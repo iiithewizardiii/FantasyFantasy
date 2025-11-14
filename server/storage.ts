@@ -309,6 +309,7 @@ export interface IStorage {
   addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem>;
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   deleteInventoryItemById(userId: number, inventoryId: number): Promise<boolean>;
+  deleteGearByGearKey(gearKey: string): Promise<{ analyticsDeleted: boolean; inventoryDeletedCount: number }>;
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   
@@ -2484,6 +2485,27 @@ export class DatabaseStorage implements IStorage {
         .where(eq(inventory.id, inventoryId));
       
       return result.rowCount !== null && result.rowCount > 0;
+    });
+  }
+  
+  async deleteGearByGearKey(gearKey: string): Promise<{ analyticsDeleted: boolean; inventoryDeletedCount: number }> {
+    return await db.transaction(async (tx) => {
+      const analyticsResult = await tx
+        .delete(gearAnalytics)
+        .where(eq(gearAnalytics.gearKey, gearKey));
+      
+      const analyticsDeleted = analyticsResult.rowCount !== null && analyticsResult.rowCount > 0;
+      
+      const inventoryResult = await tx
+        .delete(inventory)
+        .where(eq(inventory.gearKey, gearKey));
+      
+      const inventoryDeletedCount = inventoryResult.rowCount || 0;
+      
+      return {
+        analyticsDeleted,
+        inventoryDeletedCount
+      };
     });
   }
   
