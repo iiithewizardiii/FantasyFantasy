@@ -147,6 +147,9 @@ function Router() {
           <Route path="/rpg-page">
             {() => <ProtectedRoute component={RpgPage} />}
           </Route>
+          <Route path="/rpg">
+            {() => <ProtectedRoute component={RpgPage} />}
+          </Route>
           <Route path="/ai-rpg" component={AiRpgPage} />
           <Route path="/tavern-games/embers" component={EmbersPage} />
           <Route path="/tavern-games/chase" component={ChasePage} />

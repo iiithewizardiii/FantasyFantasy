@@ -2851,7 +2851,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       let generatedWeapon: string;
       let isRadiant = false;
-      const affixes: Array<{ subsection: string; name: string; effects: any }> = [];
+      const affixes: Array<{ subsection: string; name: string; effects: any; thumbnailId?: number }> = [];
 
       if (affixCount === 5) {
         // Legend: choose from legendary subsection
@@ -2868,7 +2868,8 @@ Roleplay as this character. Stay in character, respond based on your personality
         affixes.push({
           subsection: randomLegendary.subsection,
           name: randomLegendary.name,
-          effects: randomLegendary.effects // Assuming effects includes thumbnailId if needed
+          effects: randomLegendary.effects,
+          ...(randomLegendary.thumbnailId && { thumbnailId: randomLegendary.thumbnailId })
         });
 
         // Check for Radiant upgrade
@@ -2883,7 +2884,8 @@ Roleplay as this character. Stay in character, respond based on your personality
             affixes.unshift({
               subsection: randomRadiant.subsection,
               name: randomRadiant.name,
-              effects: randomRadiant.effects // Assuming effects includes thumbnailId if needed
+              effects: randomRadiant.effects,
+              ...(randomRadiant.thumbnailId && { thumbnailId: randomRadiant.thumbnailId })
             });
           }
         }
@@ -2896,7 +2898,8 @@ Roleplay as this character. Stay in character, respond based on your personality
         affixes.push({
           subsection: randomItem.subsection,
           name: randomItem.name,
-          effects: randomItem.effects // Assuming effects includes thumbnailId if needed
+          effects: randomItem.effects,
+          ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
         });
       } else if (affixCount === 2) {
         // 2 Affix: Item + 1 random from (Modifier, Prefix, Suffix)
@@ -2916,7 +2919,8 @@ Roleplay as this character. Stay in character, respond based on your personality
           affixes.push({
             subsection: randomItem.subsection,
             name: randomItem.name,
-            effects: randomItem.effects // Assuming effects includes thumbnailId if needed
+            effects: randomItem.effects,
+            ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
           });
         } else {
           const selectedAffix = availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
@@ -2928,12 +2932,14 @@ Roleplay as this character. Stay in character, respond based on your personality
             affixes.push({
               subsection: selectedAffix.subsection,
               name: selectedAffix.name,
-              effects: selectedAffix.effects // Assuming effects includes thumbnailId if needed
+              effects: selectedAffix.effects,
+              ...(selectedAffix.thumbnailId && { thumbnailId: selectedAffix.thumbnailId })
             });
             affixes.push({
               subsection: randomItem.subsection,
               name: randomItem.name,
-              effects: randomItem.effects // Assuming effects includes thumbnailId if needed
+              effects: randomItem.effects,
+              ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
             });
           } else {
             generatedWeapon = `${randomItem.name} ${selectedAffix.name}`;
@@ -2942,12 +2948,14 @@ Roleplay as this character. Stay in character, respond based on your personality
             affixes.push({
               subsection: randomItem.subsection,
               name: randomItem.name,
-              effects: randomItem.effects // Assuming effects includes thumbnailId if needed
+              effects: randomItem.effects,
+              ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
             });
             affixes.push({
               subsection: selectedAffix.subsection,
               name: selectedAffix.name,
-              effects: selectedAffix.effects // Assuming effects includes thumbnailId if needed
+              effects: selectedAffix.effects,
+              ...(selectedAffix.thumbnailId && { thumbnailId: selectedAffix.thumbnailId })
             });
           }
         }
@@ -2969,7 +2977,8 @@ Roleplay as this character. Stay in character, respond based on your personality
           affixes.push({
             subsection: randomItem.subsection,
             name: randomItem.name,
-            effects: randomItem.effects // Assuming effects includes thumbnailId if needed
+            effects: randomItem.effects,
+            ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
           });
         } else {
           // Randomly select 2 different types
@@ -3014,26 +3023,30 @@ Roleplay as this character. Stay in character, respond based on your personality
             affixes.push({
               subsection: parts.modifier.subsection,
               name: parts.modifier.name,
-              effects: parts.modifier.effects // Assuming effects includes thumbnailId if needed
+              effects: parts.modifier.effects,
+              ...(parts.modifier.thumbnailId && { thumbnailId: parts.modifier.thumbnailId })
             });
           }
           if (parts.prefix) {
             affixes.push({
               subsection: parts.prefix.subsection,
               name: parts.prefix.name,
-              effects: parts.prefix.effects // Assuming effects includes thumbnailId if needed
+              effects: parts.prefix.effects,
+              ...(parts.prefix.thumbnailId && { thumbnailId: parts.prefix.thumbnailId })
             });
           }
           affixes.push({
             subsection: parts.item.subsection,
             name: parts.item.name,
-            effects: parts.item.effects // Assuming effects includes thumbnailId if needed
+            effects: parts.item.effects,
+            ...(parts.item.thumbnailId && { thumbnailId: parts.item.thumbnailId })
           });
           if (parts.suffix) {
             affixes.push({
               subsection: parts.suffix.subsection,
               name: parts.suffix.name,
-              effects: parts.suffix.effects // Assuming effects includes thumbnailId if needed
+              effects: parts.suffix.effects,
+              ...(parts.suffix.thumbnailId && { thumbnailId: parts.suffix.thumbnailId })
             });
           }
         }
@@ -3056,42 +3069,30 @@ Roleplay as this character. Stay in character, respond based on your personality
         affixes.push({
           subsection: randomModifier.subsection,
           name: randomModifier.name,
-          effects: randomModifier.effects // Assuming effects includes thumbnailId if needed
+          effects: randomModifier.effects,
+          ...(randomModifier.thumbnailId && { thumbnailId: randomModifier.thumbnailId })
         });
         affixes.push({
           subsection: randomPrefix.subsection,
           name: randomPrefix.name,
-          effects: randomPrefix.effects // Assuming effects includes thumbnailId if needed
+          effects: randomPrefix.effects,
+          ...(randomPrefix.thumbnailId && { thumbnailId: randomPrefix.thumbnailId })
         });
         affixes.push({
           subsection: randomItem.subsection,
           name: randomItem.name,
-          effects: randomItem.effects // Assuming effects includes thumbnailId if needed
+          effects: randomItem.effects,
+          ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
         });
         affixes.push({
           subsection: randomSuffix.subsection,
           name: randomSuffix.name,
-          effects: randomSuffix.effects // Assuming effects includes thumbnailId if needed
+          effects: randomSuffix.effects,
+          ...(randomSuffix.thumbnailId && { thumbnailId: randomSuffix.thumbnailId })
         });
       }
 
-      // The critical part: ensure thumbnailId is present if possible.
-      // This part is based on the assumption that the 'effects' array within each gear effect object
-      // might contain a 'thumbnailId'. If not, this part needs further implementation based on schema.
-      // For now, we will ensure the structure is present. If thumbnailId is missing from the source,
-      // this will simply not include it.
-      const finalAffixes = affixes.map(affix => {
-        // Check if any effect within this affix has a thumbnailId
-        const effectWithThumbnail = affix.effects.find((eff: any) => eff.thumbnailId);
-        const thumbnailId = effectWithThumbnail ? effectWithThumbnail.thumbnailId : null;
-        return {
-          ...affix,
-          thumbnailId: thumbnailId // Add thumbnailId to the affix object
-        };
-      });
-
-
-      res.json({ weapon: generatedWeapon, affixCount, isRadiant, affixes: finalAffixes });
+      res.json({ weapon: generatedWeapon, affixCount, isRadiant, affixes });
     } catch (error) {
       console.error("Error generating weapon:", error);
       res.status(500).json({
