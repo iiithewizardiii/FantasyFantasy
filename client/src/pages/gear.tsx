@@ -109,6 +109,8 @@ export default function Gear() {
       // Find the base item (subsection: 'item') in the affixes
       const baseItemAffix = weaponAffixes.find((a: any) => a.subsection === 'item');
       
+      console.log('[ADD TO INVENTORY] weaponAffixes:', JSON.stringify(weaponAffixes, null, 2));
+      
       // Restructure affixes to match forge output: base item + other affixes
       const restructuredAffixes = weaponAffixes.map((affix: any) => ({
         name: affix.name,
@@ -117,7 +119,9 @@ export default function Gear() {
         ...(affix.thumbnailId && { thumbnailId: affix.thumbnailId })
       }));
 
-      return apiRequest("POST", "/api/inventory", {
+      console.log('[ADD TO INVENTORY] restructuredAffixes:', JSON.stringify(restructuredAffixes, null, 2));
+
+      const payload = {
         itemType: "gear",
         itemId: 0,
         quantity: 1,
@@ -126,7 +130,11 @@ export default function Gear() {
           baseItemId: 0,
           affixes: restructuredAffixes
         }
-      });
+      };
+
+      console.log('[ADD TO INVENTORY] Full payload:', JSON.stringify(payload, null, 2));
+
+      return apiRequest("POST", "/api/inventory", payload);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
