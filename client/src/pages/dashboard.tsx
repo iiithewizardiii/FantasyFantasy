@@ -26,6 +26,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { WorldMapViewer } from "@/components/WorldMapViewer";
 import { Feed } from "@/components/Feed";
+import { TeamRosterManager } from "@/components/TeamRosterManager";
 import { 
   Castle, 
   Swords, 
@@ -752,16 +753,15 @@ export default function DashboardPage() {
             </TabsContent>
 
             <TabsContent value="fantasy" className="mt-6">
-              <Card className="h-[500px]">
-                <CardContent className="flex items-center justify-center h-full">
-                  <div className="text-center space-y-2">
-                    <p className="text-2xl font-bold text-muted-foreground">
-                      Fantasy Fantasy: Coming Soon
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      (where fantasy... meets fantasy)
-                    </p>
-                  </div>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Team Roster</CardTitle>
+                  <CardDescription>
+                    Build your fantasy team by assigning your characters to positions
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <TeamRosterManager />
                 </CardContent>
               </Card>
             </TabsContent>

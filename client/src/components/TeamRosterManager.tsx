@@ -1,0 +1,220 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import type { Position, Character, TeamRoster } from "@shared/schema";
+import { Shield, Swords, Target, Crosshair, Heart, UserPlus, Users } from "lucide-react";
+
+// Define the position order and slots
+const POSITION_ORDER = [
+  { slug: "leader", slots: 1, icon: Shield },
+  { slug: "tank", slots: 1, icon: Shield },
+  { slug: "striker", slots: 1, icon: Swords },
+  { slug: "slinger", slots: 1, icon: Crosshair },
+  { slug: "support", slots: 1, icon: Heart },
+  { slug: "optional", slots: 1, icon: UserPlus },
+  { slug: "bench", slots: 2, icon: Users },
+];
+
+interface RosterWithCharacter extends TeamRoster {
+  character?: Character;
+}
+
+export function TeamRosterManager() {
+  const { toast } = useToast();
+
+  // Fetch active positions
+  const { data: positions = [], isLoading: positionsLoading } = useQuery<Position[]>({
+    queryKey: ["/api/positions"],
+  });
+
+  // Fetch user's current roster
+  const { data: roster = [], isLoading: rosterLoading } = useQuery<RosterWithCharacter[]>({
+    queryKey: ["/api/team-roster"],
+  });
+
+  // Update roster mutation
+  const updateRosterMutation = useMutation({
+    mutationFn: async ({
+      positionSlug,
+      slotIndex,
+      characterId,
+    }: {
+      positionSlug: string;
+      slotIndex: number;
+      characterId: number | null;
+    }) => {
+      return await apiRequest("PUT", "/api/team-roster", {
+        positionSlug,
+        slotIndex,
+        characterId,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/team-roster"] });
+      toast({
+        title: "Success",
+        description: "Team roster updated",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update roster",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Get active positions and order them
+  const activePositions = positions.filter((p) => p.active);
+
+  // Build ordered position list with slots
+  const orderedPositions = POSITION_ORDER.map((orderItem) => {
+    const position = activePositions.find((p) => p.slug === orderItem.slug);
+    return position ? { ...orderItem, position } : null;
+  }).filter((item): item is NonNullable<typeof item> => item !== null);
+
+  // Get character assigned to a specific position slot
+  const getAssignedCharacter = (positionSlug: string, slotIndex: number) => {
+    const rosterEntry = roster.find(
+      (r) => r.positionSlug === positionSlug && r.slotIndex === slotIndex
+    );
+    return rosterEntry?.character;
+  };
+
+  if (positionsLoading || rosterLoading) {
+    return (
+      <div className="space-y-4">
+        {[...Array(8)].map((_, i) => (
+          <div key={i} className="flex items-center gap-4">
+            <Skeleton className="h-10 w-32" />
+            <Skeleton className="h-10 flex-1" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (orderedPositions.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-muted-foreground">
+          No positions available. Contact an admin to set up team positions.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {orderedPositions.map(({ slug, slots, position, icon: Icon }) => {
+        // Render multiple slots if needed (e.g., 2 bench positions)
+        return Array.from({ length: slots }).map((_, slotIndex) => {
+          const assignedCharacter = getAssignedCharacter(slug, slotIndex);
+          const displayName = slots > 1 ? `${position.name} ${slotIndex + 1}` : position.name;
+
+          return (
+            <div key={`${slug}-${slotIndex}`} className="flex items-center gap-4">
+              <div className="flex items-center gap-2 w-40">
+                <Icon className="h-5 w-5 text-muted-foreground" />
+                <span className="font-medium">{displayName}</span>
+              </div>
+              <div className="flex-1">
+                <PositionCharacterSelect
+                  positionSlug={slug}
+                  slotIndex={slotIndex}
+                  currentCharacterId={assignedCharacter?.id}
+                  onValueChange={(characterId) => {
+                    updateRosterMutation.mutate({
+                      positionSlug: slug,
+                      slotIndex,
+                      characterId: characterId === null ? null : Number(characterId),
+                    });
+                  }}
+                  disabled={updateRosterMutation.isPending}
+                />
+              </div>
+              {assignedCharacter && (
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline">Lvl {assignedCharacter.level}</Badge>
+                  <Badge variant="secondary">{assignedCharacter.class}</Badge>
+                </div>
+              )}
+            </div>
+          );
+        });
+      })}
+    </div>
+  );
+}
+
+interface PositionCharacterSelectProps {
+  positionSlug: string;
+  slotIndex: number;
+  currentCharacterId?: number;
+  onValueChange: (value: number | null) => void;
+  disabled?: boolean;
+}
+
+function PositionCharacterSelect({
+  positionSlug,
+  currentCharacterId,
+  onValueChange,
+  disabled,
+}: PositionCharacterSelectProps) {
+  // Fetch eligible characters for this position
+  const { data: eligibleCharacters = [], isLoading } = useQuery<Character[]>({
+    queryKey: ["/api/team-roster/eligible-characters", positionSlug],
+  });
+
+  if (isLoading) {
+    return <Skeleton className="h-10 w-full" />;
+  }
+
+  return (
+    <Select
+      value={currentCharacterId?.toString() || "empty"}
+      onValueChange={(value) => {
+        if (value === "empty") {
+          onValueChange(null);
+        } else {
+          onValueChange(parseInt(value));
+        }
+      }}
+      disabled={disabled}
+    >
+      <SelectTrigger data-testid={`select-character-${positionSlug}`}>
+        <SelectValue placeholder="Select a character..." />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="empty" data-testid="option-empty">
+          (No character)
+        </SelectItem>
+        {eligibleCharacters.length === 0 ? (
+          <div className="px-2 py-1.5 text-sm text-muted-foreground">
+            No eligible characters
+          </div>
+        ) : (
+          eligibleCharacters.map((character) => (
+            <SelectItem
+              key={character.id}
+              value={character.id.toString()}
+              data-testid={`option-character-${character.id}`}
+            >
+              {character.name} (Lvl {character.level} {character.class})
+            </SelectItem>
+          ))
+        )}
+      </SelectContent>
+    </Select>
+  );
+}

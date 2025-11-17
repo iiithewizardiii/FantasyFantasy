@@ -1777,14 +1777,14 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(400).json({ message: "positionSlug and slotIndex are required" });
       }
 
-      // Validate that the character belongs to the user (if characterId is provided)
+      // Validate that the character belongs to the user or is an admin character (if characterId is provided)
       if (characterId !== null) {
         const character = await storage.getCharacter(characterId);
         if (!character) {
           return res.status(404).json({ message: "Character not found" });
         }
-        if (character.createdBy !== userId) {
-          return res.status(403).json({ message: "You can only assign your own characters" });
+        if (character.createdBy !== userId && character.characterType !== 'admin') {
+          return res.status(403).json({ message: "You can only assign your own characters or admin characters" });
         }
 
         // Validate that the character's class is allowed for this position
@@ -1831,23 +1831,44 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(404).json({ message: "Position not found or inactive" });
       }
 
-      // Get all user's characters
+      // Get all characters (user's own + admin characters)
       const allCharacters = await storage.getCharacters();
-      const userCharacters = allCharacters.filter(c => c.createdBy === userId);
+      
+      console.log(`[Team Roster DEBUG] First character fields:`, Object.keys(allCharacters[0] || {}));
+      console.log(`[Team Roster DEBUG] First character createdBy:`, allCharacters[0]?.createdBy);
+      console.log(`[Team Roster DEBUG] First character characterType:`, allCharacters[0]?.characterType);
+      
+      const availableCharacters = allCharacters.filter(c => 
+        c.createdBy === userId || c.characterType === 'admin'
+      );
+
+      console.log(`[Team Roster] Position: ${positionSlug}, UserId: ${userId}`);
+      console.log(`[Team Roster] Total characters: ${allCharacters.length}`);
+      console.log(`[Team Roster] Available characters (user + admin): ${availableCharacters.length}`);
+      console.log(`[Team Roster] Character types:`, availableCharacters.map(c => ({ 
+        id: c.id, 
+        name: c.name, 
+        type: c.characterType, 
+        createdBy: c.createdBy 
+      })));
 
       // Filter by allowed classes if position has restrictions
       const allowedClasses = position.allowedClasses as string[];
+      console.log(`[Team Roster] Allowed classes for ${positionSlug}:`, allowedClasses);
+      
       if (allowedClasses.length > 0) {
         const classes = await storage.getClasses();
-        const eligibleCharacters = userCharacters.filter(character => {
+        const eligibleCharacters = availableCharacters.filter(character => {
           const characterClass = classes.find(c => c.name === character.class);
           return characterClass && allowedClasses.includes(characterClass.slug);
         });
+        console.log(`[Team Roster] Eligible after class filter: ${eligibleCharacters.length}`);
         return res.json(eligibleCharacters);
       }
 
-      // No restrictions - all user's characters are eligible
-      res.json(userCharacters);
+      // No restrictions - all available characters are eligible
+      console.log(`[Team Roster] No class restrictions, returning ${availableCharacters.length} characters`);
+      res.json(availableCharacters);
     } catch (error) {
       console.error("Error fetching eligible characters:", error);
       res.status(500).json({ message: "Failed to fetch eligible characters" });
