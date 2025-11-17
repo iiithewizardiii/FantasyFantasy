@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import type { Position, Character, TeamRoster } from "@shared/schema";
 import { Shield, Swords, Target, Crosshair, Heart, UserPlus, Users } from "lucide-react";
 
@@ -116,9 +117,9 @@ export function TeamRosterManager() {
 
   return (
     <div className="space-y-4">
-      {orderedPositions.map(({ slug, slots, position, icon: Icon }) => {
+      {orderedPositions.map(({ slug, slots, position, icon: Icon }, positionIndex) => {
         // Render multiple slots if needed (e.g., 2 bench positions)
-        return Array.from({ length: slots }).map((_, slotIndex) => {
+        const positionSlots = Array.from({ length: slots }).map((_, slotIndex) => {
           const assignedCharacter = getAssignedCharacter(slug, slotIndex);
           const displayName = slots > 1 ? `${position.name} ${slotIndex + 1}` : position.name;
 
@@ -152,6 +153,18 @@ export function TeamRosterManager() {
             </div>
           );
         });
+
+        // Add separator after Optional position (before Bench)
+        if (slug === "optional") {
+          return (
+            <div key={`${slug}-group`}>
+              {positionSlots}
+              <Separator className="my-6" />
+            </div>
+          );
+        }
+
+        return <div key={`${slug}-group`}>{positionSlots}</div>;
       })}
     </div>
   );

@@ -1834,13 +1834,20 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Get all characters (user's own + admin characters)
       const allCharacters = await storage.getCharacters();
       
-      console.log(`[Team Roster DEBUG] First character fields:`, Object.keys(allCharacters[0] || {}));
-      console.log(`[Team Roster DEBUG] First character createdBy:`, allCharacters[0]?.createdBy);
-      console.log(`[Team Roster DEBUG] First character characterType:`, allCharacters[0]?.characterType);
+      console.log(`[Team Roster DEBUG] First character:`, allCharacters[0]);
+      console.log(`[Team Roster DEBUG] UserId:`, userId);
       
-      const availableCharacters = allCharacters.filter(c => 
-        c.createdBy === userId || c.characterType === 'admin'
-      );
+      // Filter to include:
+      // 1. Characters created by this user (createdBy === userId)
+      // 2. Admin characters (characterType === 'admin')
+      // 3. Characters with null createdBy (legacy admin characters)
+      const availableCharacters = allCharacters.filter(c => {
+        const isUserOwned = c.createdBy === userId;
+        const isAdminCharacter = c.characterType === 'admin';
+        const isLegacyAdmin = c.createdBy === null || c.createdBy === undefined;
+        
+        return isUserOwned || isAdminCharacter || isLegacyAdmin;
+      });
 
       console.log(`[Team Roster] Position: ${positionSlug}, UserId: ${userId}`);
       console.log(`[Team Roster] Total characters: ${allCharacters.length}`);
