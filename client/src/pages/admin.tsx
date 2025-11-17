@@ -64,6 +64,7 @@ import { AdminRecipes } from "@/pages/admin/recipes";
 import { AdminCraftingMaterials } from "@/pages/admin/crafting-materials";
 import { AdminTreasure } from "@/pages/admin/treasure";
 import { AdminRewards } from "@/pages/admin/rewards";
+import AdminClasses from "@/pages/admin/classes";
 import ImagesPage from "@/pages/images";
 
 const adminSections = [
@@ -155,6 +156,14 @@ function AdminSidebar() {
                   <Link href="/admin/rewards" data-testid="nav-rewards">
                     <Gift className="h-4 w-4" />
                     <span>Rewards</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/classes'}>
+                  <Link href="/admin/classes" data-testid="nav-classes">
+                    <Shield className="h-4 w-4" />
+                    <span>Classes</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -414,6 +423,7 @@ export default function AdminPage() {
             <Route path="/admin/crafting-materials" component={AdminCraftingMaterials} />
             <Route path="/admin/treasure" component={AdminTreasure} />
             <Route path="/admin/rewards" component={AdminRewards} />
+            <Route path="/admin/classes" component={AdminClasses} />
             <Route path="/admin/images" component={ImagesPage} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />

@@ -21,6 +21,8 @@ import {
   abilityEffectSchema,
   insertTraitSchema,
   traitSchema,
+  classSchema,
+  insertClassSchema,
   insertRewardSchema,
   insertLootTableSchema,
   insertLootTableRewardSchema,
@@ -1496,6 +1498,125 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error searching traits:", error);
       res.status(500).json({ message: "Failed to search traits" });
+    }
+  });
+
+  // Class routes
+  
+  // Get all classes
+  app.get("/api/classes", async (_req: Request, res: Response) => {
+    try {
+      const classes = await storage.getClasses();
+      res.json(classes);
+    } catch (error) {
+      console.error("Error fetching classes:", error);
+      res.status(500).json({ message: "Failed to fetch classes" });
+    }
+  });
+
+  // Get class by ID
+  app.get("/api/classes/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid class ID" });
+      }
+
+      const classData = await storage.getClass(id);
+      if (!classData) {
+        return res.status(404).json({ message: "Class not found" });
+      }
+
+      res.json(classData);
+    } catch (error) {
+      console.error("Error fetching class:", error);
+      res.status(500).json({ message: "Failed to fetch class" });
+    }
+  });
+
+  // Create new class
+  app.post("/api/classes", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const classData = insertClassSchema.parse(req.body);
+      // Auto-generate slug if not provided or empty
+      if (!classData.slug || classData.slug.trim() === '') {
+        classData.slug = classData.name
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+      const newClass = await storage.createClass(classData);
+      res.status(201).json(newClass);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating class:", error);
+      res.status(500).json({ message: "Failed to create class" });
+    }
+  });
+
+  // Update class
+  app.patch("/api/classes/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid class ID" });
+      }
+
+      // Preprocess: Remove empty slug from updates before validation
+      const requestBody = { ...req.body };
+      if (requestBody.slug !== undefined && requestBody.slug.trim() === '') {
+        delete requestBody.slug; // Remove empty slug so validation doesn't see it
+      }
+
+      const updates = classSchema.partial().parse(requestBody);
+      
+      // Auto-regenerate slug if name is updated but slug was not provided
+      if (updates.name && !updates.slug) {
+        updates.slug = updates.name
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+      
+      const classData = await storage.updateClass(id, updates);
+
+      if (!classData) {
+        return res.status(404).json({ message: "Class not found" });
+      }
+
+      res.json(classData);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating class:", error);
+      res.status(500).json({ message: "Failed to update class" });
+    }
+  });
+
+  // Delete class
+  app.delete("/api/classes/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid class ID" });
+      }
+
+      const success = await storage.deleteClass(id);
+      if (!success) {
+        return res.status(404).json({ message: "Class not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting class:", error);
+      res.status(500).json({ message: "Failed to delete class" });
     }
   });
 

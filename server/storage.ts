@@ -8,6 +8,7 @@ import {
   traits, type Trait, type InsertTrait,
   characterTraits, type CharacterTrait, type InsertCharacterTrait,
   npcTraits, type NpcTrait, type InsertNpcTrait,
+  classes, type Class, type InsertClass,
   rewards, type Reward, type InsertReward,
   lootTables, type LootTable, type InsertLootTable,
   lootTableRewards, type LootTableReward, type InsertLootTableReward,
@@ -118,6 +119,13 @@ export interface IStorage {
   getNpcTraits(npcId: number): Promise<Trait[]>;
   addTraitToNpc(npcId: number, traitId: number): Promise<NpcTrait>;
   removeTraitFromNpc(npcId: number, traitId: number): Promise<boolean>;
+  
+  // Class methods
+  getClasses(): Promise<Class[]>;
+  getClass(id: number): Promise<Class | undefined>;
+  createClass(classData: InsertClass): Promise<Class>;
+  updateClass(id: number, classData: Partial<InsertClass>): Promise<Class | undefined>;
+  deleteClass(id: number): Promise<boolean>;
   
   // Reward methods
   getRewards(): Promise<Reward[]>;
@@ -1123,6 +1131,45 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .returning({ id: npcTraits.id });
+    
+    return result.length > 0;
+  }
+  
+  // Class methods
+  async getClasses(): Promise<Class[]> {
+    return await db.select().from(classes).orderBy(asc(classes.name));
+  }
+
+  async getClass(id: number): Promise<Class | undefined> {
+    const [classData] = await db
+      .select()
+      .from(classes)
+      .where(eq(classes.id, id));
+    return classData;
+  }
+
+  async createClass(classData: InsertClass): Promise<Class> {
+    const [newClass] = await db
+      .insert(classes)
+      .values(classData)
+      .returning();
+    return newClass;
+  }
+
+  async updateClass(id: number, classData: Partial<InsertClass>): Promise<Class | undefined> {
+    const [updated] = await db
+      .update(classes)
+      .set(classData)
+      .where(eq(classes.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteClass(id: number): Promise<boolean> {
+    const result = await db
+      .delete(classes)
+      .where(eq(classes.id, id))
+      .returning({ id: classes.id });
     
     return result.length > 0;
   }

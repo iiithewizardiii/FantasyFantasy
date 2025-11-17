@@ -333,6 +333,33 @@ export const characterTraitSchema = z.object({
   traitId: z.number(),
 });
 
+// Classes table for game classes
+export const classes = pgTable("classes", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 50 }).notNull().unique(),
+  slug: varchar("slug", { length: 50 }).notNull().unique(),
+  description: varchar("description", { length: 200 }),
+});
+
+// Create schemas for insert operations
+export const insertClassSchema = createInsertSchema(classes).omit({
+  id: true,
+}).extend({
+  slug: z.string().min(1).max(50).optional(), // Make slug optional for creation (server can generate it)
+});
+
+// Create Zod schema for validation
+export const classSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().min(1).max(50),
+  slug: z.string().min(1).max(50),
+  description: z.string().max(200).optional(),
+});
+
+export type Class = typeof classes.$inferSelect;
+export type InsertClass = z.infer<typeof insertClassSchema>;
+export type ClassFormValues = z.infer<typeof classSchema>;
+
 export const npcTraitSchema = z.object({
   id: z.number().optional(),
   npcId: z.number(),

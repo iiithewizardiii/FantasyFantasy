@@ -41,8 +41,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, PlusCircle, Trash2, Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { CLASSES } from "@/lib/constants";
-import { abilitySchema, type AbilityFormValues } from "@shared/schema";
+import { abilitySchema, type AbilityFormValues, type Class } from "@shared/schema";
 
 export default function AbilityEditorPage() {
   const params = useParams<{ id: string }>();
@@ -61,6 +60,11 @@ export default function AbilityEditorPage() {
   
   // Track the index of the effect being edited (-1 means adding a new effect)
   const [editingEffectIndex, setEditingEffectIndex] = useState(-1);
+
+  // Fetch classes from database
+  const { data: classes = [] } = useQuery<Class[]>({
+    queryKey: ["/api/classes"],
+  });
 
   // Set up the form
   const form = useForm<AbilityFormValues>({
@@ -555,12 +559,12 @@ export default function AbilityEditorPage() {
                     <FormItem>
                       <FormLabel>Classes</FormLabel>
                       <div>
-                        {CLASSES.map((classItem) => (
+                        {classes.map((classItem) => (
                           <Button
-                            key={classItem.value}
+                            key={classItem.id}
                             type="button"
                             variant={
-                              field.value.includes(classItem.value)
+                              field.value.includes(classItem.slug)
                                 ? "default"
                                 : "outline"
                             }
@@ -568,16 +572,17 @@ export default function AbilityEditorPage() {
                             className="m-1"
                             onClick={() => {
                               const currentClasses = [...field.value];
-                              if (currentClasses.includes(classItem.value)) {
+                              if (currentClasses.includes(classItem.slug)) {
                                 field.onChange(
-                                  currentClasses.filter((c) => c !== classItem.value)
+                                  currentClasses.filter((c) => c !== classItem.slug)
                                 );
                               } else {
-                                field.onChange([...currentClasses, classItem.value]);
+                                field.onChange([...currentClasses, classItem.slug]);
                               }
                             }}
+                            data-testid={`button-class-${classItem.slug}`}
                           >
-                            {classItem.label}
+                            {classItem.name}
                           </Button>
                         ))}
                       </div>
