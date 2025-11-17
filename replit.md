@@ -46,13 +46,14 @@ Testing Credentials (CRITICAL):
     - **Locations**: Stored with x/y coordinates, name, description, and thumbnail.
     - **Chronicles Page**: Public timeline view for world history.
     - **Audit Logs**: Automatic tracking of CRUD operations with user attribution.
-- **Class Management System**: Database-backed system with slug-based referential integrity.
-    - **Database Design**: `classes` table with ID, name, unique auto-generated slug, description.
-    - **Admin CMS**: CRUD interface for classes with live validation and auto-slug generation.
-    - **Backend API**: Handles class creation, updates, and deletion with slug management.
-    - **Ability Integration**: Abilities reference classes via slugs for referential integrity.
-    - **Slug Generation**: Consistent logic for slug generation across frontend and backend.
-    - **Initial Data**: Seeded with 15 core classes.
+- **Class Management System**: Database-backed character class management with slug-based referential integrity. Includes:
+    - **Database Design**: Classes table with id, name, slug (unique, auto-generated), description, created_at. Slug field uses kebab-case format (e.g., "warrior", "frost-mage") as stable identifier for cross-table references.
+    - **Admin CMS - Classes**: Full CRUD interface at /admin/classes with live validation. Client-side auto-generates slug from name input (debounced). Form submissions include slug for data integrity.
+    - **Backend API**: POST /api/classes uses insertClassSchema with optional slug (auto-generates if missing/empty), PATCH /api/classes/:id preprocesses empty slugs before validation and auto-regenerates when name changes without explicit slug, DELETE /api/classes/:id with cascade consideration.
+    - **Ability Integration**: Abilities store allowedClasses as array of class slugs (not names) for referential integrity. Ability editor dynamically loads classes from database and uses slug-based selection.
+    - **Character Integration**: Character creation/editing forms (IdentityTab) dynamically fetch classes from database. Class dropdown displays all available classes with loading skeleton. Characters store class name in character.class field.
+    - **Slug Generation**: Consistent slug generation logic (lowercase, alphanumeric with hyphens, trim edges) implemented in both frontend (TypeScript) and backend (server-side fallback). Prevents empty slugs through preprocessing.
+    - **Initial Data**: Seeded with 15 core classes: Wizard, Cleric, Knight, Barbarian, Engineer, Ranger, Gunslinger, Rogue, Shadow, Bard, Druid, Paladin, Sorcerer, Fighter, Monk.
 - **Database Schema**: PostgreSQL with Drizzle ORM. Includes tables for characters, abilities, traits, classes, NPCs, loot, images, authentication (with XP, level, factionId), player progression, tavern game history, stronghold state, RPG battle state, factions, levels, LoreEngine entities (eventCategories, events, mapPins, locations, auditLogs), and crafting system entities (recipes, crafting_materials, treasure, inventory). Utilizes PostgreSQL sequence for gear_id_seq.
 - **API Patterns**: Standard REST CRUD operations with Zod validation, role-based middleware, and consistent error handling.
 
