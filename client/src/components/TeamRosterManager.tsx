@@ -186,7 +186,7 @@ function PositionCharacterSelect({
 }: PositionCharacterSelectProps) {
   // Fetch eligible characters for this position
   const { data: eligibleCharacters = [], isLoading } = useQuery<Character[]>({
-    queryKey: ["/api/team-roster/eligible-characters", positionSlug],
+    queryKey: [`/api/team-roster/eligible-characters/${positionSlug}`],
   });
 
   if (isLoading) {
