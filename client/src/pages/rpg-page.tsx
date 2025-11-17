@@ -145,6 +145,10 @@ export default function RpgPage() {
 
   // Create image lookup map
   const imageMap = new Map(images.map(img => [img.id, img]));
+  console.log('[imageMap] Total images loaded:', images.length);
+  console.log('[imageMap] Keys in map:', Array.from(imageMap.keys()));
+  console.log('[imageMap] Has key 54?:', imageMap.has(54));
+  console.log('[imageMap] Sample keys types:', Array.from(imageMap.keys()).slice(0, 5).map(k => `${k} (${typeof k})`));
 
   // Helper to get gear thumbnail (from base item affix)
   const getGearThumbnail = (slot: 'weapon' | 'armor' | 'item') => {
@@ -172,9 +176,11 @@ export default function RpgPage() {
     console.log(`[getGearThumbnail] ${slot} base item affix:`, baseItemAffix);
     
     if (baseItemAffix && (baseItemAffix as any).thumbnailId) {
-      console.log(`[getGearThumbnail] ${slot} thumbnailId:`, (baseItemAffix as any).thumbnailId);
-      const image = imageMap.get((baseItemAffix as any).thumbnailId);
+      const thumbnailId = (baseItemAffix as any).thumbnailId;
+      console.log(`[getGearThumbnail] ${slot} thumbnailId:`, thumbnailId, `(${typeof thumbnailId})`);
+      const image = imageMap.get(thumbnailId);
       console.log(`[getGearThumbnail] ${slot} found image in map:`, !!image);
+      console.log(`[getGearThumbnail] ${slot} imageMap has this key?:`, imageMap.has(thumbnailId));
       if (image) return image.imageData;
     } else {
       console.log(`[getGearThumbnail] ${slot}: No base item affix or no thumbnailId`, {
