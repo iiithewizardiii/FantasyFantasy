@@ -20,7 +20,12 @@ Testing Credentials (CRITICAL):
 - **Authentication**: Role-based access control (Admin, Default) with password hashing (bcrypt) and secure session management.
 - **Character Management**: Full CRUD for characters, abilities, and traits with AI roleplaying assistance (OpenAI Assistant API), including ownership-based access control.
 - **Admin CMS**: Manages game assets (Abilities, Traits, Classes, NPCs, Loot Tables), RPG Images, Explore Branches, Levels, NPC XP Rewards, Quests, Gear Effects (Weapon, Armor, Item categories with various affixes and a Combinations Calculator), Crafting system (Recipes, Crafting Materials, Treasure), and All Gear Analytics with bulk deletion.
-- **Gear Generator**: Dynamically creates random fantasy gear.
+- **Gear Generator**: Dynamically creates random fantasy gear (weapons, armor, and items) from Admin CMS Gear Effects database. Each generator features:
+    - **Affix Percentages**: Configurable percentages for 1-4 affixes, Legend (5 affixes), and Radiant (applied only to Legends). Must total 100% (excluding Radiant %).
+    - **Color Coding**: Generated gear names display in colors based on affix count (1-affix: Gray, 2-affix: Green, 3-affix: Blue, 4-affix: Purple, Legend: Yellow, Radiant: Red).
+    - **Admin Inventory Add**: Admin users can add generated gear directly to their inventory via "Add to My Inventory" button.
+    - **Backend Endpoints**: POST /api/gear/generate-weapon, POST /api/gear/generate-armor, POST /api/gear/generate-item with affix percentage inputs.
+    - **Gear Page UI**: Three separate generator cards at /gear with identical form layouts and styling for weapons, armor, and items.
 - **Tavern Games**: Casino-style mini-games ("Embers", "Chase") with a persistent gold economy and an interactive "Chat with the Barkeep" (OpenAI Assistant API).
 - **AI RPG Game System**: Features turn-based combat (FantasyBattleCore), XP/leveling, item progression, node-based world exploration, quests, inventory, achievements, and dialogue. Includes a state-based action system for exploration, scenarios, and combat, with detailed combat mechanics and an admin debug log.
 - **The Stronghold**: A persistent idle game with resource management (Magic, Military, Monetary), building/upgrading, a server-side game loop, and power distribution.
@@ -73,7 +78,7 @@ Testing Credentials (CRITICAL):
 - **Gear Thumbnail System**: RPG page displays equipped gear with thumbnail images from the Admin CMS.
     - **Migration Completed (Nov 2025)**: Backfilled thumbnailId in existing inventory gear affixes by matching affix names to gear_effects table (updated 12 items, skipped 4). Migration script: server/migrate-gear-thumbnails.ts.
     - **Display Logic**: RPG page getGearThumbnail function looks up thumbnailId from base item affix (subsection='item') and fetches image from imageMap. Falls back to default lucide-react icons when thumbnail not available.
-    - **New Gear Generation**: All gear generation endpoints (POST /api/gear/generate-weapon, ForgeService) automatically include thumbnailId in affixes using spread operator pattern.
+    - **New Gear Generation**: All gear generation endpoints (POST /api/gear/generate-weapon, POST /api/gear/generate-armor, POST /api/gear/generate-item, ForgeService) automatically include thumbnailId in affixes using spread operator pattern.
 - **Database Schema**: PostgreSQL with Drizzle ORM. Includes tables for characters, abilities, traits, classes, NPCs, loot, images, authentication (with XP, level, factionId), player progression, tavern game history, stronghold state, RPG battle state, factions, levels, team_roster, LoreEngine entities (eventCategories, events, mapPins, locations, auditLogs), and crafting system entities (recipes, crafting_materials, treasure, inventory). Utilizes PostgreSQL sequence for gear_id_seq.
 - **API Patterns**: Standard REST CRUD operations with Zod validation, role-based middleware, and consistent error handling.
 
