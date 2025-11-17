@@ -573,16 +573,7 @@ export default function AbilityEditorPage() {
                                   currentClasses.filter((c) => c !== classItem.value)
                                 );
                               } else {
-                                if (currentClasses.length < 5) {
-                                  field.onChange([...currentClasses, classItem.value]);
-                                } else {
-                                  toast({
-                                    title: "Maximum classes reached",
-                                    description:
-                                      "You cannot select more than 5 classes.",
-                                    variant: "destructive",
-                                  });
-                                }
+                                field.onChange([...currentClasses, classItem.value]);
                               }
                             }}
                           >
@@ -591,7 +582,7 @@ export default function AbilityEditorPage() {
                         ))}
                       </div>
                       <FormDescription>
-                        Select up to 5 classes that can use this ability
+                        Select classes that can use this ability
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

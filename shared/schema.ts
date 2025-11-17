@@ -243,7 +243,7 @@ export const abilitySchema = z.object({
   name: z.string().max(30),
   description: z.string().max(100),
   type: z.enum(['melee', 'ranged']),
-  allowedClasses: z.array(z.string()).max(5),
+  allowedClasses: z.array(z.string()),
   thumbnail: z.string().optional(),
   effects: z.array(z.object({
     id: z.number().optional(),
