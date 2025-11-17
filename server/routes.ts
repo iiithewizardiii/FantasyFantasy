@@ -3492,6 +3492,612 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Armor generation route using CMS gear effects
+  app.post("/api/gear/generate-armor", async (req: Request, res: Response) => {
+    try {
+      const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 35, legendPercent = 5, radiantPercent = 0 } = req.body;
+
+      // Validate percentages
+      const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
+      if (total !== 100) {
+        return res.status(400).json({
+          message: "Affix percentages must total 100",
+          error: `Current total is ${total}`
+        });
+      }
+
+      // Fetch all armor gear effects from database
+      const allArmorEffects = await storage.getGearEffects('armor', undefined);
+
+      // Group by subsection
+      const modifiers = allArmorEffects.filter(e => e.subsection === 'modifier');
+      const prefixes = allArmorEffects.filter(e => e.subsection === 'prefix');
+      const items = allArmorEffects.filter(e => e.subsection === 'item');
+      const suffixes = allArmorEffects.filter(e => e.subsection === 'suffix');
+      const legendaries = allArmorEffects.filter(e => e.subsection === 'legendary');
+      const radiants = allArmorEffects.filter(e => e.subsection === 'radiant');
+
+      // Validate required subsections have data
+      if (items.length === 0) {
+        return res.status(400).json({
+          message: "Cannot generate armor: no items found in armor section"
+        });
+      }
+
+      // Roll to determine affix count
+      const roll = Math.floor(Math.random() * 100) + 1;
+      let affixCount: 1 | 2 | 3 | 4 | 5;
+
+      if (roll <= oneAffixPercent) {
+        affixCount = 1;
+      } else if (roll <= oneAffixPercent + twoAffixPercent) {
+        affixCount = 2;
+      } else if (roll <= oneAffixPercent + twoAffixPercent + threeAffixPercent) {
+        affixCount = 3;
+      } else if (roll <= oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent) {
+        affixCount = 4;
+      } else {
+        affixCount = 5; // Legend
+      }
+
+      console.log(`Armor roll: ${roll}, affix count: ${affixCount}`);
+
+      let generatedArmor: string;
+      let isRadiant = false;
+      const affixes: Array<{ subsection: string; name: string; effects: any; thumbnailId?: number }> = [];
+
+      if (affixCount === 5) {
+        // Legend: choose from legendary subsection
+        if (legendaries.length === 0) {
+          return res.status(400).json({
+            message: "Cannot generate legendary armor: no legendary armors available"
+          });
+        }
+
+        const randomLegendary = legendaries[Math.floor(Math.random() * legendaries.length)];
+        generatedArmor = randomLegendary.name;
+
+        // Track legendary affix
+        affixes.push({
+          subsection: randomLegendary.subsection,
+          name: randomLegendary.name,
+          effects: randomLegendary.effects,
+          ...(randomLegendary.thumbnailId && { thumbnailId: randomLegendary.thumbnailId })
+        });
+
+        // Check for Radiant upgrade
+        if (radiantPercent > 0 && radiants.length > 0) {
+          const radiantRoll = Math.random() * 100;
+          if (radiantRoll < radiantPercent) {
+            isRadiant = true;
+            const randomRadiant = radiants[Math.floor(Math.random() * radiants.length)];
+            generatedArmor = `${randomRadiant.name} ${generatedArmor}`;
+
+            // Track radiant affix (add at beginning)
+            affixes.unshift({
+              subsection: randomRadiant.subsection,
+              name: randomRadiant.name,
+              effects: randomRadiant.effects,
+              ...(randomRadiant.thumbnailId && { thumbnailId: randomRadiant.thumbnailId })
+            });
+          }
+        }
+      } else if (affixCount === 1) {
+        // 1 Affix: random Item only
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        generatedArmor = randomItem.name;
+
+        // Track item affix
+        affixes.push({
+          subsection: randomItem.subsection,
+          name: randomItem.name,
+          effects: randomItem.effects,
+          ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+        });
+      } else if (affixCount === 2) {
+        // 2 Affix: Item + 1 random from (Modifier, Prefix, Suffix)
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+
+        // Build pool of available affixes with full gear effect data
+        const availableAffixes: Array<typeof modifiers[0]> = [
+          ...modifiers,
+          ...prefixes,
+          ...suffixes
+        ];
+
+        if (availableAffixes.length === 0) {
+          generatedArmor = randomItem.name;
+
+          // Track only item
+          affixes.push({
+            subsection: randomItem.subsection,
+            name: randomItem.name,
+            effects: randomItem.effects,
+            ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+          });
+        } else {
+          const selectedAffix = availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
+
+          if (selectedAffix.subsection === 'modifier' || selectedAffix.subsection === 'prefix') {
+            generatedArmor = `${selectedAffix.name} ${randomItem.name}`;
+
+            // Track affixes in order: affix then item
+            affixes.push({
+              subsection: selectedAffix.subsection,
+              name: selectedAffix.name,
+              effects: selectedAffix.effects,
+              ...(selectedAffix.thumbnailId && { thumbnailId: selectedAffix.thumbnailId })
+            });
+            affixes.push({
+              subsection: randomItem.subsection,
+              name: randomItem.name,
+              effects: randomItem.effects,
+              ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+            });
+          } else {
+            generatedArmor = `${randomItem.name} ${selectedAffix.name}`;
+
+            // Track affixes in order: item then suffix
+            affixes.push({
+              subsection: randomItem.subsection,
+              name: randomItem.name,
+              effects: randomItem.effects,
+              ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+            });
+            affixes.push({
+              subsection: selectedAffix.subsection,
+              name: selectedAffix.name,
+              effects: selectedAffix.effects,
+              ...(selectedAffix.thumbnailId && { thumbnailId: selectedAffix.thumbnailId })
+            });
+          }
+        }
+      } else if (affixCount === 3) {
+        // 3 Affix: Item + 2 random from (Modifier, Prefix, Suffix), no duplicates from same category
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+
+        // Build pool of available affix types
+        const availableTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
+        if (modifiers.length > 0) availableTypes.push('modifier');
+        if (prefixes.length > 0) availableTypes.push('prefix');
+        if (suffixes.length > 0) availableTypes.push('suffix');
+
+        if (availableTypes.length < 2) {
+          // Not enough variety, fall back to simpler generation
+          generatedArmor = randomItem.name;
+
+          // Track only item
+          affixes.push({
+            subsection: randomItem.subsection,
+            name: randomItem.name,
+            effects: randomItem.effects,
+            ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+          });
+        } else {
+          // Randomly select 2 different types
+          const selectedTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
+          const typesCopy = [...availableTypes];
+
+          for (let i = 0; i < 2 && typesCopy.length > 0; i++) {
+            const randomIndex = Math.floor(Math.random() * typesCopy.length);
+            selectedTypes.push(typesCopy[randomIndex]);
+            typesCopy.splice(randomIndex, 1);
+          }
+
+          // Get random items for each selected type and track the full objects
+          const parts: {
+            modifier?: typeof modifiers[0],
+            prefix?: typeof prefixes[0],
+            suffix?: typeof suffixes[0],
+            item: typeof items[0]
+          } = { item: randomItem };
+
+          selectedTypes.forEach(type => {
+            if (type === 'modifier' && modifiers.length > 0) {
+              parts.modifier = modifiers[Math.floor(Math.random() * modifiers.length)];
+            } else if (type === 'prefix' && prefixes.length > 0) {
+              parts.prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+            } else if (type === 'suffix' && suffixes.length > 0) {
+              parts.suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+            }
+          });
+
+          // Build armor name: modifier (if present) + prefix (if present) + item + suffix (if present)
+          const nameParts: string[] = [];
+          if (parts.modifier) nameParts.push(parts.modifier.name);
+          if (parts.prefix) nameParts.push(parts.prefix.name);
+          nameParts.push(parts.item.name);
+          if (parts.suffix) nameParts.push(parts.suffix.name);
+
+          generatedArmor = nameParts.join(' ');
+
+          // Track affixes in the same order
+          if (parts.modifier) {
+            affixes.push({
+              subsection: parts.modifier.subsection,
+              name: parts.modifier.name,
+              effects: parts.modifier.effects,
+              ...(parts.modifier.thumbnailId && { thumbnailId: parts.modifier.thumbnailId })
+            });
+          }
+          if (parts.prefix) {
+            affixes.push({
+              subsection: parts.prefix.subsection,
+              name: parts.prefix.name,
+              effects: parts.prefix.effects,
+              ...(parts.prefix.thumbnailId && { thumbnailId: parts.prefix.thumbnailId })
+            });
+          }
+          affixes.push({
+            subsection: parts.item.subsection,
+            name: parts.item.name,
+            effects: parts.item.effects,
+            ...(parts.item.thumbnailId && { thumbnailId: parts.item.thumbnailId })
+          });
+          if (parts.suffix) {
+            affixes.push({
+              subsection: parts.suffix.subsection,
+              name: parts.suffix.name,
+              effects: parts.suffix.effects,
+              ...(parts.suffix.thumbnailId && { thumbnailId: parts.suffix.thumbnailId })
+            });
+          }
+        }
+      } else {
+        // 4 Affix: Item + 1 from each (Modifier, Prefix, Suffix)
+        if (modifiers.length === 0 || prefixes.length === 0 || suffixes.length === 0) {
+          return res.status(400).json({
+            message: "Cannot generate 4-affix armor: missing modifier, prefix, or suffix data"
+          });
+        }
+
+        const randomModifier = modifiers[Math.floor(Math.random() * modifiers.length)];
+        const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+
+        generatedArmor = `${randomModifier.name} ${randomPrefix.name} ${randomItem.name} ${randomSuffix.name}`;
+
+        // Track all affixes in order
+        affixes.push({
+          subsection: randomModifier.subsection,
+          name: randomModifier.name,
+          effects: randomModifier.effects,
+          ...(randomModifier.thumbnailId && { thumbnailId: randomModifier.thumbnailId })
+        });
+        affixes.push({
+          subsection: randomPrefix.subsection,
+          name: randomPrefix.name,
+          effects: randomPrefix.effects,
+          ...(randomPrefix.thumbnailId && { thumbnailId: randomPrefix.thumbnailId })
+        });
+        affixes.push({
+          subsection: randomItem.subsection,
+          name: randomItem.name,
+          effects: randomItem.effects,
+          ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+        });
+        affixes.push({
+          subsection: randomSuffix.subsection,
+          name: randomSuffix.name,
+          effects: randomSuffix.effects,
+          ...(randomSuffix.thumbnailId && { thumbnailId: randomSuffix.thumbnailId })
+        });
+      }
+
+      res.json({ armor: generatedArmor, affixCount, isRadiant, affixes });
+    } catch (error) {
+      console.error("Error generating armor:", error);
+      res.status(500).json({
+        message: "Failed to generate armor",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // Item generation route using CMS gear effects
+  app.post("/api/gear/generate-item", async (req: Request, res: Response) => {
+    try {
+      const { oneAffixPercent = 10, twoAffixPercent = 20, threeAffixPercent = 30, fourAffixPercent = 35, legendPercent = 5, radiantPercent = 0 } = req.body;
+
+      // Validate percentages
+      const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
+      if (total !== 100) {
+        return res.status(400).json({
+          message: "Affix percentages must total 100",
+          error: `Current total is ${total}`
+        });
+      }
+
+      // Fetch all item gear effects from database
+      const allItemEffects = await storage.getGearEffects('item', undefined);
+
+      // Group by subsection
+      const modifiers = allItemEffects.filter(e => e.subsection === 'modifier');
+      const prefixes = allItemEffects.filter(e => e.subsection === 'prefix');
+      const items = allItemEffects.filter(e => e.subsection === 'item');
+      const suffixes = allItemEffects.filter(e => e.subsection === 'suffix');
+      const legendaries = allItemEffects.filter(e => e.subsection === 'legendary');
+      const radiants = allItemEffects.filter(e => e.subsection === 'radiant');
+
+      // Validate required subsections have data
+      if (items.length === 0) {
+        return res.status(400).json({
+          message: "Cannot generate item: no items found in item section"
+        });
+      }
+
+      // Roll to determine affix count
+      const roll = Math.floor(Math.random() * 100) + 1;
+      let affixCount: 1 | 2 | 3 | 4 | 5;
+
+      if (roll <= oneAffixPercent) {
+        affixCount = 1;
+      } else if (roll <= oneAffixPercent + twoAffixPercent) {
+        affixCount = 2;
+      } else if (roll <= oneAffixPercent + twoAffixPercent + threeAffixPercent) {
+        affixCount = 3;
+      } else if (roll <= oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent) {
+        affixCount = 4;
+      } else {
+        affixCount = 5; // Legend
+      }
+
+      console.log(`Item roll: ${roll}, affix count: ${affixCount}`);
+
+      let generatedItem: string;
+      let isRadiant = false;
+      const affixes: Array<{ subsection: string; name: string; effects: any; thumbnailId?: number }> = [];
+
+      if (affixCount === 5) {
+        // Legend: choose from legendary subsection
+        if (legendaries.length === 0) {
+          return res.status(400).json({
+            message: "Cannot generate legendary item: no legendary items available"
+          });
+        }
+
+        const randomLegendary = legendaries[Math.floor(Math.random() * legendaries.length)];
+        generatedItem = randomLegendary.name;
+
+        // Track legendary affix
+        affixes.push({
+          subsection: randomLegendary.subsection,
+          name: randomLegendary.name,
+          effects: randomLegendary.effects,
+          ...(randomLegendary.thumbnailId && { thumbnailId: randomLegendary.thumbnailId })
+        });
+
+        // Check for Radiant upgrade
+        if (radiantPercent > 0 && radiants.length > 0) {
+          const radiantRoll = Math.random() * 100;
+          if (radiantRoll < radiantPercent) {
+            isRadiant = true;
+            const randomRadiant = radiants[Math.floor(Math.random() * radiants.length)];
+            generatedItem = `${randomRadiant.name} ${generatedItem}`;
+
+            // Track radiant affix (add at beginning)
+            affixes.unshift({
+              subsection: randomRadiant.subsection,
+              name: randomRadiant.name,
+              effects: randomRadiant.effects,
+              ...(randomRadiant.thumbnailId && { thumbnailId: randomRadiant.thumbnailId })
+            });
+          }
+        }
+      } else if (affixCount === 1) {
+        // 1 Affix: random Item only
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        generatedItem = randomItem.name;
+
+        // Track item affix
+        affixes.push({
+          subsection: randomItem.subsection,
+          name: randomItem.name,
+          effects: randomItem.effects,
+          ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+        });
+      } else if (affixCount === 2) {
+        // 2 Affix: Item + 1 random from (Modifier, Prefix, Suffix)
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+
+        // Build pool of available affixes with full gear effect data
+        const availableAffixes: Array<typeof modifiers[0]> = [
+          ...modifiers,
+          ...prefixes,
+          ...suffixes
+        ];
+
+        if (availableAffixes.length === 0) {
+          generatedItem = randomItem.name;
+
+          // Track only item
+          affixes.push({
+            subsection: randomItem.subsection,
+            name: randomItem.name,
+            effects: randomItem.effects,
+            ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+          });
+        } else {
+          const selectedAffix = availableAffixes[Math.floor(Math.random() * availableAffixes.length)];
+
+          if (selectedAffix.subsection === 'modifier' || selectedAffix.subsection === 'prefix') {
+            generatedItem = `${selectedAffix.name} ${randomItem.name}`;
+
+            // Track affixes in order: affix then item
+            affixes.push({
+              subsection: selectedAffix.subsection,
+              name: selectedAffix.name,
+              effects: selectedAffix.effects,
+              ...(selectedAffix.thumbnailId && { thumbnailId: selectedAffix.thumbnailId })
+            });
+            affixes.push({
+              subsection: randomItem.subsection,
+              name: randomItem.name,
+              effects: randomItem.effects,
+              ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+            });
+          } else {
+            generatedItem = `${randomItem.name} ${selectedAffix.name}`;
+
+            // Track affixes in order: item then suffix
+            affixes.push({
+              subsection: randomItem.subsection,
+              name: randomItem.name,
+              effects: randomItem.effects,
+              ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+            });
+            affixes.push({
+              subsection: selectedAffix.subsection,
+              name: selectedAffix.name,
+              effects: selectedAffix.effects,
+              ...(selectedAffix.thumbnailId && { thumbnailId: selectedAffix.thumbnailId })
+            });
+          }
+        }
+      } else if (affixCount === 3) {
+        // 3 Affix: Item + 2 random from (Modifier, Prefix, Suffix), no duplicates from same category
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+
+        // Build pool of available affix types
+        const availableTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
+        if (modifiers.length > 0) availableTypes.push('modifier');
+        if (prefixes.length > 0) availableTypes.push('prefix');
+        if (suffixes.length > 0) availableTypes.push('suffix');
+
+        if (availableTypes.length < 2) {
+          // Not enough variety, fall back to simpler generation
+          generatedItem = randomItem.name;
+
+          // Track only item
+          affixes.push({
+            subsection: randomItem.subsection,
+            name: randomItem.name,
+            effects: randomItem.effects,
+            ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+          });
+        } else {
+          // Randomly select 2 different types
+          const selectedTypes: Array<'modifier' | 'prefix' | 'suffix'> = [];
+          const typesCopy = [...availableTypes];
+
+          for (let i = 0; i < 2 && typesCopy.length > 0; i++) {
+            const randomIndex = Math.floor(Math.random() * typesCopy.length);
+            selectedTypes.push(typesCopy[randomIndex]);
+            typesCopy.splice(randomIndex, 1);
+          }
+
+          // Get random items for each selected type and track the full objects
+          const parts: {
+            modifier?: typeof modifiers[0],
+            prefix?: typeof prefixes[0],
+            suffix?: typeof suffixes[0],
+            item: typeof items[0]
+          } = { item: randomItem };
+
+          selectedTypes.forEach(type => {
+            if (type === 'modifier' && modifiers.length > 0) {
+              parts.modifier = modifiers[Math.floor(Math.random() * modifiers.length)];
+            } else if (type === 'prefix' && prefixes.length > 0) {
+              parts.prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+            } else if (type === 'suffix' && suffixes.length > 0) {
+              parts.suffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+            }
+          });
+
+          // Build item name: modifier (if present) + prefix (if present) + item + suffix (if present)
+          const nameParts: string[] = [];
+          if (parts.modifier) nameParts.push(parts.modifier.name);
+          if (parts.prefix) nameParts.push(parts.prefix.name);
+          nameParts.push(parts.item.name);
+          if (parts.suffix) nameParts.push(parts.suffix.name);
+
+          generatedItem = nameParts.join(' ');
+
+          // Track affixes in the same order
+          if (parts.modifier) {
+            affixes.push({
+              subsection: parts.modifier.subsection,
+              name: parts.modifier.name,
+              effects: parts.modifier.effects,
+              ...(parts.modifier.thumbnailId && { thumbnailId: parts.modifier.thumbnailId })
+            });
+          }
+          if (parts.prefix) {
+            affixes.push({
+              subsection: parts.prefix.subsection,
+              name: parts.prefix.name,
+              effects: parts.prefix.effects,
+              ...(parts.prefix.thumbnailId && { thumbnailId: parts.prefix.thumbnailId })
+            });
+          }
+          affixes.push({
+            subsection: parts.item.subsection,
+            name: parts.item.name,
+            effects: parts.item.effects,
+            ...(parts.item.thumbnailId && { thumbnailId: parts.item.thumbnailId })
+          });
+          if (parts.suffix) {
+            affixes.push({
+              subsection: parts.suffix.subsection,
+              name: parts.suffix.name,
+              effects: parts.suffix.effects,
+              ...(parts.suffix.thumbnailId && { thumbnailId: parts.suffix.thumbnailId })
+            });
+          }
+        }
+      } else {
+        // 4 Affix: Item + 1 from each (Modifier, Prefix, Suffix)
+        if (modifiers.length === 0 || prefixes.length === 0 || suffixes.length === 0) {
+          return res.status(400).json({
+            message: "Cannot generate 4-affix item: missing modifier, prefix, or suffix data"
+          });
+        }
+
+        const randomModifier = modifiers[Math.floor(Math.random() * modifiers.length)];
+        const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const randomItem = items[Math.floor(Math.random() * items.length)];
+        const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+
+        generatedItem = `${randomModifier.name} ${randomPrefix.name} ${randomItem.name} ${randomSuffix.name}`;
+
+        // Track all affixes in order
+        affixes.push({
+          subsection: randomModifier.subsection,
+          name: randomModifier.name,
+          effects: randomModifier.effects,
+          ...(randomModifier.thumbnailId && { thumbnailId: randomModifier.thumbnailId })
+        });
+        affixes.push({
+          subsection: randomPrefix.subsection,
+          name: randomPrefix.name,
+          effects: randomPrefix.effects,
+          ...(randomPrefix.thumbnailId && { thumbnailId: randomPrefix.thumbnailId })
+        });
+        affixes.push({
+          subsection: randomItem.subsection,
+          name: randomItem.name,
+          effects: randomItem.effects,
+          ...(randomItem.thumbnailId && { thumbnailId: randomItem.thumbnailId })
+        });
+        affixes.push({
+          subsection: randomSuffix.subsection,
+          name: randomSuffix.name,
+          effects: randomSuffix.effects,
+          ...(randomSuffix.thumbnailId && { thumbnailId: randomSuffix.thumbnailId })
+        });
+      }
+
+      res.json({ item: generatedItem, affixCount, isRadiant, affixes });
+    } catch (error) {
+      console.error("Error generating item:", error);
+      res.status(500).json({
+        message: "Failed to generate item",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // RPG Scenario route - Get scenario from Google Sheet by type or random
   app.get("/api/rpg/scenario", async (req: Request, res: Response) => {
     try {
