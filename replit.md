@@ -54,6 +54,13 @@ Testing Credentials (CRITICAL):
     - **Character Integration**: Character creation/editing forms (IdentityTab) dynamically fetch classes from database. Class dropdown displays all available classes with loading skeleton. Characters store class name in character.class field.
     - **Slug Generation**: Consistent slug generation logic (lowercase, alphanumeric with hyphens, trim edges) implemented in both frontend (TypeScript) and backend (server-side fallback). Prevents empty slugs through preprocessing.
     - **Initial Data**: Seeded with 15 core classes: Wizard, Cleric, Knight, Barbarian, Engineer, Ranger, Gunslinger, Rogue, Shadow, Bard, Druid, Paladin, Sorcerer, Fighter, Monk.
+- **Team Positions System**: Database-backed team roster position management with slug-based referential integrity and class restrictions. Includes:
+    - **Database Design**: Positions table with id, name, slug (unique, auto-generated), description, active (boolean), allowedClasses (JSON array of class slugs). Slug field uses kebab-case format as stable identifier.
+    - **Admin CMS - Positions**: Full CRUD interface at /admin/positions with active/inactive toggle, class restriction multi-select. Client-side auto-generates slug from name input (debounced).
+    - **Backend API**: POST /api/positions, PATCH /api/positions/:id, DELETE /api/positions/:id with slug auto-generation and validation using insertPositionSchema.
+    - **Class Restrictions**: Positions can restrict which classes are allowed via allowedClasses array (empty array = all classes allowed). Uses class slugs for referential integrity.
+    - **Active/Inactive**: Positions can be toggled active/inactive to enable/disable without deletion.
+    - **Initial Data**: Seeded with 7 roster positions: Leader, Tank, Striker, Slinger, Support, Optional, Bench (all active, all classes allowed).
 - **Database Schema**: PostgreSQL with Drizzle ORM. Includes tables for characters, abilities, traits, classes, NPCs, loot, images, authentication (with XP, level, factionId), player progression, tavern game history, stronghold state, RPG battle state, factions, levels, LoreEngine entities (eventCategories, events, mapPins, locations, auditLogs), and crafting system entities (recipes, crafting_materials, treasure, inventory). Utilizes PostgreSQL sequence for gear_id_seq.
 - **API Patterns**: Standard REST CRUD operations with Zod validation, role-based middleware, and consistent error handling.
 
