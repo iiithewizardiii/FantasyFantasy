@@ -149,18 +149,38 @@ export default function RpgPage() {
   // Helper to get gear thumbnail (from base item affix)
   const getGearThumbnail = (slot: 'weapon' | 'armor' | 'item') => {
     const gear = gearBySlot[slot];
+    console.log(`[getGearThumbnail] Slot: ${slot}`, {
+      hasGear: !!gear,
+      hasInventoryItem: !!gear?.inventoryItem,
+      hasGearPayload: !!gear?.inventoryItem?.gearPayload,
+      hasAffixes: !!gear?.inventoryItem?.gearPayload?.affixes,
+      affixCount: gear?.inventoryItem?.gearPayload?.affixes?.length
+    });
+    
     if (!gear?.inventoryItem?.gearPayload?.affixes) {
+      console.log(`[getGearThumbnail] ${slot}: No gear or affixes found`);
       return null;
     }
+    
+    console.log(`[getGearThumbnail] ${slot} affixes:`, gear.inventoryItem.gearPayload.affixes);
     
     // Find the base item affix (subsection: 'item')
     const baseItemAffix = gear.inventoryItem.gearPayload.affixes.find(
       (affix: any) => affix.subsection === 'item'
     );
     
+    console.log(`[getGearThumbnail] ${slot} base item affix:`, baseItemAffix);
+    
     if (baseItemAffix && (baseItemAffix as any).thumbnailId) {
+      console.log(`[getGearThumbnail] ${slot} thumbnailId:`, (baseItemAffix as any).thumbnailId);
       const image = imageMap.get((baseItemAffix as any).thumbnailId);
+      console.log(`[getGearThumbnail] ${slot} found image in map:`, !!image);
       if (image) return image.imageData;
+    } else {
+      console.log(`[getGearThumbnail] ${slot}: No base item affix or no thumbnailId`, {
+        hasBaseItemAffix: !!baseItemAffix,
+        thumbnailId: baseItemAffix ? (baseItemAffix as any).thumbnailId : null
+      });
     }
     
     return null;
