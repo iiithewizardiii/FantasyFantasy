@@ -1,5 +1,5 @@
 import { UseFormReturn } from "react-hook-form";
-import { CharacterFormValues, type Faction } from "@shared/schema";
+import { CharacterFormValues, type Faction, type Class } from "@shared/schema";
 import { 
   FormField, 
   FormItem, 
@@ -9,11 +9,12 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CLASSES, RACES } from "@/lib/constants";
+import { RACES } from "@/lib/constants";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ImageSelector } from "@/components/ImageSelector";
 import { useAuth } from "@/lib/auth";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface IdentityTabProps {
   form: UseFormReturn<CharacterFormValues>;
@@ -27,6 +28,10 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
 
   const { data: factions = [] } = useQuery<Faction[]>({
     queryKey: ["/api/factions"],
+  });
+
+  const { data: classes = [], isLoading: classesLoading } = useQuery<Class[]>({
+    queryKey: ["/api/classes"],
   });
 
   const handlePortraitChange = (imageData: string) => {
@@ -155,20 +160,24 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
         render={({ field }) => (
           <FormItem>
             <FormLabel className="text-secondary font-ui text-sm">Class</FormLabel>
-            <Select onValueChange={field.onChange} defaultValue={field.value}>
-              <FormControl>
-                <SelectTrigger className="w-full px-3 py-2 rounded fantasy-input font-ui">
-                  <SelectValue placeholder="Select a class" />
-                </SelectTrigger>
-              </FormControl>
-              <SelectContent>
-                {CLASSES.map((characterClass) => (
-                  <SelectItem key={characterClass.value} value={characterClass.value}>
-                    {characterClass.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {classesLoading ? (
+              <Skeleton className="w-full h-10" />
+            ) : (
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger className="w-full px-3 py-2 rounded fantasy-input font-ui" data-testid="select-class">
+                    <SelectValue placeholder="Select a class" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {classes.map((characterClass) => (
+                    <SelectItem key={characterClass.id} value={characterClass.name} data-testid={`select-item-class-${characterClass.slug}`}>
+                      {characterClass.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <FormMessage />
           </FormItem>
         )}
