@@ -60,7 +60,17 @@ export function TeamRosterManager() {
       });
     },
     onSuccess: () => {
+      // Invalidate roster to refresh displayed assignments
       queryClient.invalidateQueries({ queryKey: ["/api/team-roster"] });
+      
+      // Invalidate all eligible-characters queries so dropdowns refresh
+      // This ensures assigned characters disappear and unassigned ones reappear
+      queryClient.invalidateQueries({ 
+        predicate: (query) => 
+          typeof query.queryKey[0] === 'string' && 
+          query.queryKey[0].startsWith('/api/team-roster/eligible-characters')
+      });
+      
       toast({
         title: "Success",
         description: "Team roster updated",
@@ -180,13 +190,15 @@ interface PositionCharacterSelectProps {
 
 function PositionCharacterSelect({
   positionSlug,
+  slotIndex,
   currentCharacterId,
   onValueChange,
   disabled,
 }: PositionCharacterSelectProps) {
   // Fetch eligible characters for this position
+  // Include slotIndex so backend knows which slot is being edited
   const { data: eligibleCharacters = [], isLoading } = useQuery<Character[]>({
-    queryKey: [`/api/team-roster/eligible-characters/${positionSlug}`],
+    queryKey: [`/api/team-roster/eligible-characters/${positionSlug}?slotIndex=${slotIndex}`],
   });
 
   if (isLoading) {

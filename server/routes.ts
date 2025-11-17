@@ -1823,6 +1823,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const userId = req.user!.id;
       const { positionSlug } = req.params;
+      const slotIndex = req.query.slotIndex ? parseInt(req.query.slotIndex as string) : 0;
 
       // Get the position to check class restrictions
       const positions = await storage.getPositions();
@@ -1846,20 +1847,42 @@ Roleplay as this character. Stay in character, respond based on your personality
         return isUserOwned || isAdminCharacter || isLegacyAdmin;
       });
 
+      // Get user's current roster to filter out already-assigned characters
+      const currentRoster = await storage.getTeamRoster(userId);
+      
+      // Find the character currently assigned to THIS slot (if any)
+      const currentSlotAssignment = currentRoster.find(
+        slot => slot.positionSlug === positionSlug && slot.slotIndex === slotIndex
+      );
+      const currentSlotCharacterId = currentSlotAssignment?.characterId;
+      
+      // Get all assigned character IDs EXCEPT the one in the current slot
+      const assignedCharacterIds = currentRoster
+        .filter(slot => 
+          slot.characterId !== null && 
+          slot.characterId !== currentSlotCharacterId
+        )
+        .map(slot => slot.characterId);
+
+      // Filter out characters that are already assigned to OTHER roster slots
+      const unassignedCharacters = availableCharacters.filter(c => 
+        !assignedCharacterIds.includes(c.id)
+      );
+
       // Filter by allowed classes if position has restrictions
       const allowedClasses = position.allowedClasses as string[];
       
       if (allowedClasses.length > 0) {
         const classes = await storage.getClasses();
-        const eligibleCharacters = availableCharacters.filter(character => {
+        const eligibleCharacters = unassignedCharacters.filter(character => {
           const characterClass = classes.find(c => c.name === character.class);
           return characterClass && allowedClasses.includes(characterClass.slug);
         });
         return res.json(eligibleCharacters);
       }
 
-      // No restrictions - all available characters are eligible
-      res.json(availableCharacters);
+      // No restrictions - all unassigned characters are eligible
+      res.json(unassignedCharacters);
     } catch (error) {
       console.error("Error fetching eligible characters:", error);
       res.status(500).json({ message: "Failed to fetch eligible characters" });
