@@ -755,7 +755,7 @@ export default function DashboardPage() {
             <TabsContent value="fantasy" className="mt-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>Team Roster</CardTitle>
+                  <CardTitle>{user?.username}'s Roster</CardTitle>
                   <CardDescription>
                     Build your fantasy team by assigning your characters to positions
                   </CardDescription>
