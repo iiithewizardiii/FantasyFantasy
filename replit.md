@@ -70,6 +70,10 @@ Testing Credentials (CRITICAL):
     - **Class Restrictions**: Position allowedClasses enforced server-side to filter eligible characters by class slug.
     - **Duplicate Prevention**: Characters assigned to one position do not appear in other position dropdowns. When editing a slot with an assigned character, that character remains visible in its own dropdown while being filtered from all others. Cache invalidation ensures immediate dropdown refresh after roster updates.
     - **TanStack Query Pattern**: IMPORTANT - Use full URL interpolation with slotIndex for queryKey: `queryKey: [\`/api/team-roster/eligible-characters/${positionSlug}?slotIndex=${slotIndex}\`]` to ensure proper slot-aware filtering.
+- **Gear Thumbnail System**: RPG page displays equipped gear with thumbnail images from the Admin CMS.
+    - **Migration Completed (Nov 2025)**: Backfilled thumbnailId in existing inventory gear affixes by matching affix names to gear_effects table (updated 12 items, skipped 4). Migration script: server/migrate-gear-thumbnails.ts.
+    - **Display Logic**: RPG page getGearThumbnail function looks up thumbnailId from base item affix (subsection='item') and fetches image from imageMap. Falls back to default lucide-react icons when thumbnail not available.
+    - **New Gear Generation**: All gear generation endpoints (POST /api/gear/generate-weapon, ForgeService) automatically include thumbnailId in affixes using spread operator pattern.
 - **Database Schema**: PostgreSQL with Drizzle ORM. Includes tables for characters, abilities, traits, classes, NPCs, loot, images, authentication (with XP, level, factionId), player progression, tavern game history, stronghold state, RPG battle state, factions, levels, team_roster, LoreEngine entities (eventCategories, events, mapPins, locations, auditLogs), and crafting system entities (recipes, crafting_materials, treasure, inventory). Utilizes PostgreSQL sequence for gear_id_seq.
 - **API Patterns**: Standard REST CRUD operations with Zod validation, role-based middleware, and consistent error handling.
 
