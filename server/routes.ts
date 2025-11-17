@@ -1741,6 +1741,119 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Team Roster routes
+
+  // Get current user's team roster with character details
+  app.get("/api/team-roster", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const roster = await storage.getTeamRoster(userId);
+      
+      // Fetch character details for each roster entry
+      const rosterWithCharacters = await Promise.all(
+        roster.map(async (entry) => {
+          if (entry.characterId) {
+            const character = await storage.getCharacter(entry.characterId);
+            return { ...entry, character };
+          }
+          return entry;
+        })
+      );
+
+      res.json(rosterWithCharacters);
+    } catch (error) {
+      console.error("Error fetching team roster:", error);
+      res.status(500).json({ message: "Failed to fetch team roster" });
+    }
+  });
+
+  // Update a team roster slot
+  app.put("/api/team-roster", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const { positionSlug, slotIndex, characterId } = req.body;
+
+      if (!positionSlug || slotIndex === undefined) {
+        return res.status(400).json({ message: "positionSlug and slotIndex are required" });
+      }
+
+      // Validate that the character belongs to the user (if characterId is provided)
+      if (characterId !== null) {
+        const character = await storage.getCharacter(characterId);
+        if (!character) {
+          return res.status(404).json({ message: "Character not found" });
+        }
+        if (character.createdBy !== userId) {
+          return res.status(403).json({ message: "You can only assign your own characters" });
+        }
+
+        // Validate that the character's class is allowed for this position
+        const positions = await storage.getPositions();
+        const position = positions.find(p => p.slug === positionSlug && p.active);
+        if (!position) {
+          return res.status(404).json({ message: "Position not found or inactive" });
+        }
+
+        // Check if position has class restrictions
+        const allowedClasses = position.allowedClasses as string[];
+        if (allowedClasses.length > 0) {
+          // Get the character's class slug
+          const classes = await storage.getClasses();
+          const characterClass = classes.find(c => c.name === character.class);
+          const characterClassSlug = characterClass?.slug;
+
+          if (!characterClassSlug || !allowedClasses.includes(characterClassSlug)) {
+            return res.status(400).json({ 
+              message: `This character's class (${character.class}) is not allowed for this position` 
+            });
+          }
+        }
+      }
+
+      const updatedRoster = await storage.setTeamRosterSlot(userId, positionSlug, slotIndex, characterId);
+      res.json(updatedRoster);
+    } catch (error) {
+      console.error("Error updating team roster:", error);
+      res.status(500).json({ message: "Failed to update team roster" });
+    }
+  });
+
+  // Get eligible characters for a position
+  app.get("/api/team-roster/eligible-characters/:positionSlug", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const { positionSlug } = req.params;
+
+      // Get the position to check class restrictions
+      const positions = await storage.getPositions();
+      const position = positions.find(p => p.slug === positionSlug && p.active);
+      if (!position) {
+        return res.status(404).json({ message: "Position not found or inactive" });
+      }
+
+      // Get all user's characters
+      const allCharacters = await storage.getCharacters();
+      const userCharacters = allCharacters.filter(c => c.createdBy === userId);
+
+      // Filter by allowed classes if position has restrictions
+      const allowedClasses = position.allowedClasses as string[];
+      if (allowedClasses.length > 0) {
+        const classes = await storage.getClasses();
+        const eligibleCharacters = userCharacters.filter(character => {
+          const characterClass = classes.find(c => c.name === character.class);
+          return characterClass && allowedClasses.includes(characterClass.slug);
+        });
+        return res.json(eligibleCharacters);
+      }
+
+      // No restrictions - all user's characters are eligible
+      res.json(userCharacters);
+    } catch (error) {
+      console.error("Error fetching eligible characters:", error);
+      res.status(500).json({ message: "Failed to fetch eligible characters" });
+    }
+  });
+
   // Faction routes
 
   // Get all factions
