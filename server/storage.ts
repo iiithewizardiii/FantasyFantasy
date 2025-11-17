@@ -9,6 +9,7 @@ import {
   characterTraits, type CharacterTrait, type InsertCharacterTrait,
   npcTraits, type NpcTrait, type InsertNpcTrait,
   classes, type Class, type InsertClass,
+  positions, type Position, type InsertPosition,
   rewards, type Reward, type InsertReward,
   lootTables, type LootTable, type InsertLootTable,
   lootTableRewards, type LootTableReward, type InsertLootTableReward,
@@ -126,6 +127,13 @@ export interface IStorage {
   createClass(classData: InsertClass): Promise<Class>;
   updateClass(id: number, classData: Partial<InsertClass>): Promise<Class | undefined>;
   deleteClass(id: number): Promise<boolean>;
+  
+  // Position methods
+  getPositions(): Promise<Position[]>;
+  getPosition(id: number): Promise<Position | undefined>;
+  createPosition(positionData: InsertPosition): Promise<Position>;
+  updatePosition(id: number, positionData: Partial<InsertPosition>): Promise<Position | undefined>;
+  deletePosition(id: number): Promise<boolean>;
   
   // Reward methods
   getRewards(): Promise<Reward[]>;
@@ -1170,6 +1178,45 @@ export class DatabaseStorage implements IStorage {
       .delete(classes)
       .where(eq(classes.id, id))
       .returning({ id: classes.id });
+    
+    return result.length > 0;
+  }
+  
+  // Position methods
+  async getPositions(): Promise<Position[]> {
+    return await db.select().from(positions).orderBy(asc(positions.name));
+  }
+
+  async getPosition(id: number): Promise<Position | undefined> {
+    const [positionData] = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.id, id));
+    return positionData;
+  }
+
+  async createPosition(positionData: InsertPosition): Promise<Position> {
+    const [newPosition] = await db
+      .insert(positions)
+      .values(positionData)
+      .returning();
+    return newPosition;
+  }
+
+  async updatePosition(id: number, positionData: Partial<InsertPosition>): Promise<Position | undefined> {
+    const [updated] = await db
+      .update(positions)
+      .set(positionData)
+      .where(eq(positions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deletePosition(id: number): Promise<boolean> {
+    const result = await db
+      .delete(positions)
+      .where(eq(positions.id, id))
+      .returning({ id: positions.id });
     
     return result.length > 0;
   }

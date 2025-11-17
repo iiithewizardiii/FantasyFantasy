@@ -360,6 +360,39 @@ export type Class = typeof classes.$inferSelect;
 export type InsertClass = z.infer<typeof insertClassSchema>;
 export type ClassFormValues = z.infer<typeof classSchema>;
 
+// Positions table for team positions
+export const positions = pgTable("positions", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 50 }).notNull().unique(),
+  slug: varchar("slug", { length: 50 }).notNull().unique(),
+  description: varchar("description", { length: 200 }),
+  active: boolean("active").notNull().default(true),
+  allowedClasses: json("allowed_classes").default([]).notNull(), // Array of class slugs
+});
+
+// Create schemas for insert operations
+export const insertPositionSchema = createInsertSchema(positions).omit({
+  id: true,
+}).extend({
+  slug: z.string().min(1).max(50).optional(), // Make slug optional for creation (server can generate it)
+  active: z.boolean().optional().default(true),
+  allowedClasses: z.array(z.string()).optional().default([]),
+});
+
+// Create Zod schema for validation
+export const positionSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().min(1).max(50),
+  slug: z.string().min(1).max(50),
+  description: z.string().max(200).optional(),
+  active: z.boolean(),
+  allowedClasses: z.array(z.string()),
+});
+
+export type Position = typeof positions.$inferSelect;
+export type InsertPosition = z.infer<typeof insertPositionSchema>;
+export type PositionFormValues = z.infer<typeof positionSchema>;
+
 export const npcTraitSchema = z.object({
   id: z.number().optional(),
   npcId: z.number(),

@@ -23,6 +23,8 @@ import {
   traitSchema,
   classSchema,
   insertClassSchema,
+  positionSchema,
+  insertPositionSchema,
   insertRewardSchema,
   insertLootTableSchema,
   insertLootTableRewardSchema,
@@ -1617,6 +1619,125 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error deleting class:", error);
       res.status(500).json({ message: "Failed to delete class" });
+    }
+  });
+
+  // Position routes
+  
+  // Get all positions
+  app.get("/api/positions", async (_req: Request, res: Response) => {
+    try {
+      const positions = await storage.getPositions();
+      res.json(positions);
+    } catch (error) {
+      console.error("Error fetching positions:", error);
+      res.status(500).json({ message: "Failed to fetch positions" });
+    }
+  });
+
+  // Get position by ID
+  app.get("/api/positions/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid position ID" });
+      }
+
+      const positionData = await storage.getPosition(id);
+      if (!positionData) {
+        return res.status(404).json({ message: "Position not found" });
+      }
+
+      res.json(positionData);
+    } catch (error) {
+      console.error("Error fetching position:", error);
+      res.status(500).json({ message: "Failed to fetch position" });
+    }
+  });
+
+  // Create new position
+  app.post("/api/positions", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const positionData = insertPositionSchema.parse(req.body);
+      // Auto-generate slug if not provided or empty
+      if (!positionData.slug || positionData.slug.trim() === '') {
+        positionData.slug = positionData.name
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+      const newPosition = await storage.createPosition(positionData);
+      res.status(201).json(newPosition);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating position:", error);
+      res.status(500).json({ message: "Failed to create position" });
+    }
+  });
+
+  // Update position
+  app.patch("/api/positions/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid position ID" });
+      }
+
+      // Preprocess: Remove empty slug from updates before validation
+      const requestBody = { ...req.body };
+      if (requestBody.slug !== undefined && requestBody.slug.trim() === '') {
+        delete requestBody.slug;
+      }
+
+      const updates = positionSchema.partial().parse(requestBody);
+      
+      // Auto-regenerate slug if name is updated but slug was not provided
+      if (updates.name && !updates.slug) {
+        updates.slug = updates.name
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+      
+      const positionData = await storage.updatePosition(id, updates);
+
+      if (!positionData) {
+        return res.status(404).json({ message: "Position not found" });
+      }
+
+      res.json(positionData);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating position:", error);
+      res.status(500).json({ message: "Failed to update position" });
+    }
+  });
+
+  // Delete position
+  app.delete("/api/positions/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid position ID" });
+      }
+
+      const success = await storage.deletePosition(id);
+      if (!success) {
+        return res.status(404).json({ message: "Position not found" });
+      }
+
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting position:", error);
+      res.status(500).json({ message: "Failed to delete position" });
     }
   });
 

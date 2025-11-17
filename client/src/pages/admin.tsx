@@ -19,7 +19,8 @@ import {
   Gift,
   ChevronDown,
   ChevronRight,
-  Image
+  Image,
+  Users
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -65,6 +66,7 @@ import { AdminCraftingMaterials } from "@/pages/admin/crafting-materials";
 import { AdminTreasure } from "@/pages/admin/treasure";
 import { AdminRewards } from "@/pages/admin/rewards";
 import AdminClasses from "@/pages/admin/classes";
+import AdminPositions from "@/pages/admin/positions";
 import ImagesPage from "@/pages/images";
 
 const adminSections = [
@@ -164,6 +166,14 @@ function AdminSidebar() {
                   <Link href="/admin/classes" data-testid="nav-classes">
                     <Shield className="h-4 w-4" />
                     <span>Classes</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/positions'}>
+                  <Link href="/admin/positions" data-testid="nav-positions">
+                    <Users className="h-4 w-4" />
+                    <span>Positions</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -424,6 +434,7 @@ export default function AdminPage() {
             <Route path="/admin/treasure" component={AdminTreasure} />
             <Route path="/admin/rewards" component={AdminRewards} />
             <Route path="/admin/classes" component={AdminClasses} />
+            <Route path="/admin/positions" component={AdminPositions} />
             <Route path="/admin/images" component={ImagesPage} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />
