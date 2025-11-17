@@ -1823,30 +1823,16 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const userId = req.user!.id;
       const { positionSlug } = req.params;
-      
-      console.log(`\n============ ELIGIBLE CHARACTERS REQUEST ============`);
-      console.log(`Position: ${positionSlug}, User ID: ${userId}`);
 
       // Get the position to check class restrictions
       const positions = await storage.getPositions();
       const position = positions.find(p => p.slug === positionSlug && p.active);
       if (!position) {
-        console.log(`Position ${positionSlug} not found or inactive`);
         return res.status(404).json({ message: "Position not found or inactive" });
       }
 
       // Get all characters (user's own + admin characters)
       const allCharacters = await storage.getCharacters();
-      console.log(`Total characters in DB: ${allCharacters.length}`);
-      
-      if (allCharacters.length > 0) {
-        console.log(`First character sample:`, {
-          id: allCharacters[0].id,
-          name: allCharacters[0].name,
-          createdBy: allCharacters[0].createdBy,
-          characterType: allCharacters[0].characterType
-        });
-      }
       
       // Filter to include:
       // 1. Characters created by this user (createdBy === userId)
@@ -1857,30 +1843,11 @@ Roleplay as this character. Stay in character, respond based on your personality
         const isAdminCharacter = c.characterType === 'admin';
         const isLegacyAdmin = c.createdBy === null || c.createdBy === undefined;
         
-        const eligible = isUserOwned || isAdminCharacter || isLegacyAdmin;
-        
-        if (!eligible) {
-          console.log(`Filtered out character ${c.id} (${c.name}): createdBy=${c.createdBy}, characterType=${c.characterType}`);
-        }
-        
-        return eligible;
+        return isUserOwned || isAdminCharacter || isLegacyAdmin;
       });
-      
-      console.log(`Available characters after filter: ${availableCharacters.length}`);
-
-      console.log(`[Team Roster] Position: ${positionSlug}, UserId: ${userId}`);
-      console.log(`[Team Roster] Total characters: ${allCharacters.length}`);
-      console.log(`[Team Roster] Available characters (user + admin): ${availableCharacters.length}`);
-      console.log(`[Team Roster] Character types:`, availableCharacters.map(c => ({ 
-        id: c.id, 
-        name: c.name, 
-        type: c.characterType, 
-        createdBy: c.createdBy 
-      })));
 
       // Filter by allowed classes if position has restrictions
       const allowedClasses = position.allowedClasses as string[];
-      console.log(`[Team Roster] Allowed classes for ${positionSlug}:`, allowedClasses);
       
       if (allowedClasses.length > 0) {
         const classes = await storage.getClasses();
@@ -1888,12 +1855,10 @@ Roleplay as this character. Stay in character, respond based on your personality
           const characterClass = classes.find(c => c.name === character.class);
           return characterClass && allowedClasses.includes(characterClass.slug);
         });
-        console.log(`[Team Roster] Eligible after class filter: ${eligibleCharacters.length}`);
         return res.json(eligibleCharacters);
       }
 
       // No restrictions - all available characters are eligible
-      console.log(`[Team Roster] No class restrictions, returning ${availableCharacters.length} characters`);
       res.json(availableCharacters);
     } catch (error) {
       console.error("Error fetching eligible characters:", error);

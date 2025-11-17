@@ -61,12 +61,14 @@ Testing Credentials (CRITICAL):
     - **Class Restrictions**: Positions can restrict which classes are allowed via allowedClasses array (empty array = all classes allowed). Uses class slugs for referential integrity.
     - **Active/Inactive**: Positions can be toggled active/inactive to enable/disable without deletion.
     - **Initial Data**: Seeded with 7 roster positions: Leader, Tank, Striker, Slinger, Support, Optional, Bench (all active, all classes allowed).
-- **Team Roster System (IN PROGRESS - Bug Fix Needed)**: Fantasy tab roster management with 8 positions (Leader, Tank, Striker, Slinger, Support, Optional, Bench x2).
-    - **Database Design**: team_roster table with userId, positionSlug, slotIndex, characterId
-    - **Backend API**: GET /api/team-roster, PUT /api/team-roster, GET /api/team-roster/eligible-characters/:positionSlug
-    - **Storage Methods**: getTeamRoster(), setTeamRosterSlot(), clearTeamRoster()
-    - **Frontend UI**: TeamRosterManager component with dropdowns, character badges, visual separator between active roster and bench
-    - **Known Bug**: eligible-characters endpoint returns empty array despite valid data. Filter logic updated to handle null createdBy, but characters still not appearing in dropdowns. Likely issue: storage.getCharacters() may not be selecting all required fields. Next steps: verify Drizzle select statement includes createdBy and characterType fields.
+- **Team Roster System**: Complete roster management on Dashboard Fantasy tab with 8 position slots (Leader, Tank, Striker, Slinger, Support, Optional, Bench x2).
+    - **Database Design**: team_roster table with userId, positionSlug, slotIndex, characterId. Unique constraint on (userId, positionSlug, slotIndex).
+    - **Backend API**: GET /api/team-roster, PUT /api/team-roster, GET /api/team-roster/eligible-characters/:positionSlug with class-based filtering.
+    - **Storage Methods**: getTeamRoster(), setTeamRosterSlot(), clearTeamRoster() with transaction support.
+    - **Frontend UI**: TeamRosterManager component with position dropdowns, character badges (name, level, class), visual separator between Optional and Bench positions.
+    - **Character Eligibility**: Includes user-owned characters (createdBy matches userId) and admin characters (characterType='admin' or createdBy=null).
+    - **Class Restrictions**: Position allowedClasses enforced server-side to filter eligible characters by class slug.
+    - **TanStack Query Pattern**: IMPORTANT - Use full URL interpolation for queryKey: `queryKey: [\`/api/team-roster/eligible-characters/${positionSlug}\`]` to ensure slug is included in API request.
 - **Database Schema**: PostgreSQL with Drizzle ORM. Includes tables for characters, abilities, traits, classes, NPCs, loot, images, authentication (with XP, level, factionId), player progression, tavern game history, stronghold state, RPG battle state, factions, levels, team_roster, LoreEngine entities (eventCategories, events, mapPins, locations, auditLogs), and crafting system entities (recipes, crafting_materials, treasure, inventory). Utilizes PostgreSQL sequence for gear_id_seq.
 - **API Patterns**: Standard REST CRUD operations with Zod validation, role-based middleware, and consistent error handling.
 
