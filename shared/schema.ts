@@ -393,6 +393,25 @@ export type Position = typeof positions.$inferSelect;
 export type InsertPosition = z.infer<typeof insertPositionSchema>;
 export type PositionFormValues = z.infer<typeof positionSchema>;
 
+// Team Roster table - stores which character is in which position for each user
+export const teamRoster = pgTable("team_roster", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  positionSlug: varchar("position_slug", { length: 50 }).notNull(), // References positions.slug
+  slotIndex: integer("slot_index").notNull().default(0), // 0 for first slot, 1 for second (e.g., bench)
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }),
+}, (table) => ({
+  // Unique constraint: one character per position slot per user
+  uniqueSlot: unique().on(table.userId, table.positionSlug, table.slotIndex),
+}));
+
+export const insertTeamRosterSchema = createInsertSchema(teamRoster).omit({
+  id: true,
+});
+
+export type TeamRoster = typeof teamRoster.$inferSelect;
+export type InsertTeamRoster = z.infer<typeof insertTeamRosterSchema>;
+
 export const npcTraitSchema = z.object({
   id: z.number().optional(),
   npcId: z.number(),

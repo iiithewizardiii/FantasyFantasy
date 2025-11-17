@@ -10,6 +10,7 @@ import {
   npcTraits, type NpcTrait, type InsertNpcTrait,
   classes, type Class, type InsertClass,
   positions, type Position, type InsertPosition,
+  teamRoster, type TeamRoster, type InsertTeamRoster,
   rewards, type Reward, type InsertReward,
   lootTables, type LootTable, type InsertLootTable,
   lootTableRewards, type LootTableReward, type InsertLootTableReward,
@@ -134,6 +135,11 @@ export interface IStorage {
   createPosition(positionData: InsertPosition): Promise<Position>;
   updatePosition(id: number, positionData: Partial<InsertPosition>): Promise<Position | undefined>;
   deletePosition(id: number): Promise<boolean>;
+  
+  // Team Roster methods
+  getTeamRoster(userId: number): Promise<TeamRoster[]>;
+  setTeamRosterSlot(userId: number, positionSlug: string, slotIndex: number, characterId: number | null): Promise<TeamRoster | undefined>;
+  clearTeamRoster(userId: number): Promise<boolean>;
   
   // Reward methods
   getRewards(): Promise<Reward[]>;
@@ -1217,6 +1223,57 @@ export class DatabaseStorage implements IStorage {
       .delete(positions)
       .where(eq(positions.id, id))
       .returning({ id: positions.id });
+    
+    return result.length > 0;
+  }
+  
+  // Team Roster methods
+  async getTeamRoster(userId: number): Promise<TeamRoster[]> {
+    return await db
+      .select()
+      .from(teamRoster)
+      .where(eq(teamRoster.userId, userId))
+      .orderBy(asc(teamRoster.positionSlug), asc(teamRoster.slotIndex));
+  }
+
+  async setTeamRosterSlot(userId: number, positionSlug: string, slotIndex: number, characterId: number | null): Promise<TeamRoster | undefined> {
+    // If characterId is null, delete the roster entry
+    if (characterId === null) {
+      await db
+        .delete(teamRoster)
+        .where(
+          and(
+            eq(teamRoster.userId, userId),
+            eq(teamRoster.positionSlug, positionSlug),
+            eq(teamRoster.slotIndex, slotIndex)
+          )
+        );
+      return undefined;
+    }
+
+    // Otherwise, upsert the roster entry
+    const [roster] = await db
+      .insert(teamRoster)
+      .values({
+        userId,
+        positionSlug,
+        slotIndex,
+        characterId
+      })
+      .onConflictDoUpdate({
+        target: [teamRoster.userId, teamRoster.positionSlug, teamRoster.slotIndex],
+        set: { characterId }
+      })
+      .returning();
+    
+    return roster;
+  }
+
+  async clearTeamRoster(userId: number): Promise<boolean> {
+    const result = await db
+      .delete(teamRoster)
+      .where(eq(teamRoster.userId, userId))
+      .returning({ id: teamRoster.id });
     
     return result.length > 0;
   }
