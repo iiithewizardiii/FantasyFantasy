@@ -34,7 +34,7 @@ Testing Credentials (CRITICAL):
 - **Crafting and Forging System**: Recipe-based crafting with polymorphic inventory management. Includes:
     - **Database Design**: Polymorphic inventory table (Gear, Treasure, Crafting Materials) with a PostgreSQL sequence for unique gear IDs. Tables for recipes, crafting materials, treasure.
     - **Admin CMS**: Manages recipes (up to 5 ingredients, result type, success chance, gear affix payload) and crafting materials (with Tome support) and treasure.
-    - **The Collection Page**: Inventory viewer for Gear (with affix-generated names, stats, effects, delete functionality), Treasure, and Crafting Materials with search/filtering.
+    - **The Collection Page**: Inventory viewer for Gear (with affix-generated names, stats, effects, delete functionality), Treasure, and Crafting Materials. Gear tab includes filter UI with toggle buttons to filter by All, Weapons, Armor, or Items, displaying counts for each category.
     - **The Forge Page**: Crafting interface with ingredient slots, Tome selector, real-time success chance, and crafting feedback.
     - **Forge Service**: Handles recipe matching, success probability, item consumption, and gear generation.
 - **Daily Rewards Pool System**: Configurable rotating reward system allowing users to claim daily rewards (gold, element, gear) from a pool.
