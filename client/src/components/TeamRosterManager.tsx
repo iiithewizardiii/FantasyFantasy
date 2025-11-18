@@ -11,8 +11,9 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Position, Character, TeamRoster } from "@shared/schema";
-import { Shield, Swords, Target, Crosshair, Heart, UserPlus, Users } from "lucide-react";
+import { Shield, Swords, Target, Crosshair, Heart, UserPlus, Users, User } from "lucide-react";
 
 // Define the position order and slots
 const POSITION_ORDER = [
@@ -139,6 +140,14 @@ export function TeamRosterManager() {
                 <Icon className="h-5 w-5 text-muted-foreground" />
                 <span className="font-medium">{displayName}</span>
               </div>
+              {assignedCharacter && (
+                <Avatar className="h-8 w-8" data-testid={`avatar-${slug}-${slotIndex}`}>
+                  <AvatarImage src={assignedCharacter.portrait || undefined} alt={assignedCharacter.name} />
+                  <AvatarFallback>
+                    <User className="h-4 w-4" />
+                  </AvatarFallback>
+                </Avatar>
+              )}
               <div className="flex-1">
                 <PositionCharacterSelect
                   positionSlug={slug}
