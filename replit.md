@@ -70,7 +70,7 @@ Testing Credentials (CRITICAL):
     - **Database Design**: team_roster table with userId, positionSlug, slotIndex, characterId. Unique constraint on (userId, positionSlug, slotIndex).
     - **Backend API**: GET /api/team-roster, PUT /api/team-roster, GET /api/team-roster/eligible-characters/:positionSlug?slotIndex with class-based filtering and duplicate prevention.
     - **Storage Methods**: getTeamRoster(), setTeamRosterSlot(), clearTeamRoster() with transaction support.
-    - **Frontend UI**: TeamRosterManager component with position dropdowns, character badges (name, level, class), visual separator between Optional and Bench positions. Heading displays "{username}'s Roster" dynamically based on logged-in user.
+    - **Frontend UI**: TeamRosterManager component with position dropdowns, character thumbnails (displayed between position name and dropdown when character assigned), character badges (name, level, class), visual separator between Optional and Bench positions. Heading displays "{username}'s Roster" dynamically based on logged-in user. Character avatars are 32x32px with portrait fallback to User icon.
     - **Character Eligibility**: Includes user-owned characters (createdBy matches userId) and admin characters (characterType='admin' or createdBy=null).
     - **Class Restrictions**: Position allowedClasses enforced server-side to filter eligible characters by class slug.
     - **Duplicate Prevention**: Characters assigned to one position do not appear in other position dropdowns. When editing a slot with an assigned character, that character remains visible in its own dropdown while being filtered from all others. Cache invalidation ensures immediate dropdown refresh after roster updates.
