@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -5,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Package, Gem, Scroll, Sparkles, Zap, Trash2 } from "lucide-react";
+import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes } from "lucide-react";
 import type { InventoryItem, CraftingMaterial, Treasure, Image } from "@shared/schema";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -45,6 +47,7 @@ function formatEffect(effect: any): string {
 export default function CollectionPage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const [gearFilter, setGearFilter] = useState<string>("all");
 
   // Fetch inventory
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
@@ -103,6 +106,16 @@ export default function CollectionPage() {
   const treasureInventory = inventory.filter(item => item.itemType === 'treasure');
   const materialInventory = inventory.filter(item => item.itemType === 'craftingMaterial');
 
+  // Filter gear by section (weapon, armor, item)
+  const filteredGearItems = gearFilter === "all" 
+    ? gearItems 
+    : gearItems.filter(item => item.gearPayload?.section === gearFilter);
+
+  // Count gear by section
+  const weaponCount = gearItems.filter(item => item.gearPayload?.section === 'weapon').length;
+  const armorCount = gearItems.filter(item => item.gearPayload?.section === 'armor').length;
+  const itemCount = gearItems.filter(item => item.gearPayload?.section === 'item').length;
+
   // Check if an item is a tome
   const isTome = (materialId: number) => {
     const material = materialMap.get(materialId);
@@ -137,24 +150,64 @@ export default function CollectionPage() {
 
         {/* Gear Tab */}
         <TabsContent value="gear" className="space-y-4" data-testid="content-gear">
+          {/* Filter Section */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                  <span className="font-semibold">Filter by Type:</span>
+                </div>
+                <ToggleGroup 
+                  type="single" 
+                  value={gearFilter} 
+                  onValueChange={(value) => {
+                    if (value) setGearFilter(value);
+                  }}
+                  className="justify-start"
+                >
+                  <ToggleGroupItem value="all" aria-label="Show all gear" data-testid="filter-all">
+                    <Boxes className="h-4 w-4 mr-2" />
+                    All ({gearItems.length})
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="weapon" aria-label="Show weapons" data-testid="filter-weapon">
+                    <Sword className="h-4 w-4 mr-2" />
+                    Weapons ({weaponCount})
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="armor" aria-label="Show armor" data-testid="filter-armor">
+                    <Shield className="h-4 w-4 mr-2" />
+                    Armor ({armorCount})
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="item" aria-label="Show items" data-testid="filter-item">
+                    <Package className="h-4 w-4 mr-2" />
+                    Items ({itemCount})
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            </CardContent>
+          </Card>
+
           {inventoryLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map(i => (
                 <Skeleton key={i} className="h-40" />
               ))}
             </div>
-          ) : gearItems.length === 0 ? (
+          ) : filteredGearItems.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <Sparkles className="h-12 w-12 text-muted-foreground mb-4" />
                 <p className="text-muted-foreground text-center">
-                  You don't have any gear yet. Visit The Forge to craft your first piece!
+                  {gearItems.length === 0 
+                    ? "You don't have any gear yet. Visit The Forge to craft your first piece!"
+                    : `No ${gearFilter === 'all' ? '' : gearFilter} gear found in your collection.`
+                  }
                 </p>
               </CardContent>
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {gearItems.map((item, index) => {
+              {filteredGearItems.map((item, index) => {
                 // Find the base item's thumbnail from affixes
                 const baseItemAffix = item.gearPayload?.affixes?.find((a: any) => a.subsection === 'item');
                 const thumbnail = baseItemAffix?.thumbnailId ? imageMap.get(baseItemAffix.thumbnailId) : null;
