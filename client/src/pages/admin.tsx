@@ -68,6 +68,7 @@ import { AdminRewards } from "@/pages/admin/rewards";
 import AdminClasses from "@/pages/admin/classes";
 import AdminPositions from "@/pages/admin/positions";
 import ImagesPage from "@/pages/images";
+import { AdminBattles } from "@/pages/admin/battles";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -267,6 +268,14 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/battles'}>
+                  <Link href="/admin/battles" data-testid="nav-battles">
+                    <Swords className="h-4 w-4" />
+                    <span>Battles</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -452,6 +461,7 @@ export default function AdminPage() {
             <Route path="/admin/stronghold-config" component={StrongholdConfigPage} />
             <Route path="/admin/world-events" component={WorldEventsPage} />
             <Route path="/admin/world-map" component={WorldMapPage} />
+            <Route path="/admin/battles" component={AdminBattles} />
           </Switch>
         </main>
       </div>
