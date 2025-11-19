@@ -206,10 +206,14 @@ export function BattleTester() {
       const combatant = side === 'left' ? leftCombatant : rightCombatant;
       if (!combatant) return null;
       
+      // Use currentHp and maxHp if available, otherwise fall back to hp field
+      const currentHp = combatant.data.currentHp ?? combatant.data.maxHp ?? combatant.data.hp ?? 100;
+      const maxHp = combatant.data.maxHp ?? combatant.data.hp ?? 100;
+      
       return {
         name: combatant.data.name,
-        currentHp: combatant.data.hp,
-        maxHp: combatant.data.hp,
+        currentHp,
+        maxHp,
         stats: {
           strength: combatant.data.strength,
           intelligence: combatant.data.intelligence,

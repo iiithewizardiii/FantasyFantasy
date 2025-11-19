@@ -6373,10 +6373,16 @@ Roleplay as this character. Stay in character, respond based on your personality
         rightState = previousState.rightState;
       } else {
         // Initialize new battle states
+        // Use currentHp and maxHp if available, otherwise fall back to hp field
+        const leftCurrentHp = leftCombatant.data.currentHp ?? leftCombatant.data.maxHp ?? leftCombatant.data.hp ?? 100;
+        const leftMaxHp = leftCombatant.data.maxHp ?? leftCombatant.data.hp ?? 100;
+        const rightCurrentHp = rightCombatant.data.currentHp ?? rightCombatant.data.maxHp ?? rightCombatant.data.hp ?? 100;
+        const rightMaxHp = rightCombatant.data.maxHp ?? rightCombatant.data.hp ?? 100;
+        
         leftState = {
           name: leftCombatant.data.name,
-          currentHp: leftCombatant.data.hp,
-          maxHp: leftCombatant.data.hp,
+          currentHp: leftCurrentHp,
+          maxHp: leftMaxHp,
           stats: {
             strength: leftCombatant.data.strength,
             intelligence: leftCombatant.data.intelligence,
@@ -6390,8 +6396,8 @@ Roleplay as this character. Stay in character, respond based on your personality
         
         rightState = {
           name: rightCombatant.data.name,
-          currentHp: rightCombatant.data.hp,
-          maxHp: rightCombatant.data.hp,
+          currentHp: rightCurrentHp,
+          maxHp: rightMaxHp,
           stats: {
             strength: rightCombatant.data.strength,
             intelligence: rightCombatant.data.intelligence,
