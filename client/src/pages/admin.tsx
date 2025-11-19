@@ -69,6 +69,7 @@ import AdminClasses from "@/pages/admin/classes";
 import AdminPositions from "@/pages/admin/positions";
 import ImagesPage from "@/pages/images";
 import { AdminBattles } from "@/pages/admin/battles";
+import { BattleTester } from "@/pages/admin/battle-tester";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -276,6 +277,14 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/battle-tester'}>
+                  <Link href="/admin/battle-tester" data-testid="nav-battle-tester">
+                    <Shield className="h-4 w-4" />
+                    <span>Battle Tester</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -462,6 +471,7 @@ export default function AdminPage() {
             <Route path="/admin/world-events" component={WorldEventsPage} />
             <Route path="/admin/world-map" component={WorldMapPage} />
             <Route path="/admin/battles" component={AdminBattles} />
+            <Route path="/admin/battle-tester" component={BattleTester} />
           </Switch>
         </main>
       </div>
