@@ -421,22 +421,37 @@ export class RPGBattleService {
 
       if (effect.effectAction === 'damage') {
         // DAMAGE ABILITY (already confirmed hit above)
-        debugMessages.push(`  Effect Type: Damage (${effect.effectMin}-${effect.effectMax})`);
-        const { damage, baseDamage, modifier } = this.calculateDamage(attacker, effect, ability.type, config, debugMessages);
-        target.currentHp = Math.max(0, target.currentHp - damage);
+        
+        // Only deal HP damage if effectType is 'hp'
+        if (effect.effectType === 'hp') {
+          debugMessages.push(`  Effect Type: HP Damage (${effect.effectMin}-${effect.effectMax})`);
+          const { damage, baseDamage, modifier } = this.calculateDamage(attacker, effect, ability.type, config, debugMessages);
+          target.currentHp = Math.max(0, target.currentHp - damage);
 
-        events.push({
-          type: 'damage',
-          message: `${attacker.name} uses ${ability.name} on ${target.name} for ${damage} damage!`,
-          actorName: attacker.name,
-          targetName: target.name,
-          value: damage,
-        });
+          events.push({
+            type: 'damage',
+            message: `${attacker.name} uses ${ability.name} on ${target.name} for ${damage} damage!`,
+            actorName: attacker.name,
+            targetName: target.name,
+            value: damage,
+          });
+        } else {
+          // Stat debuff effect (no HP damage, just debuff)
+          debugMessages.push(`  Effect Type: Stat Debuff (${effect.effectType})`);
+        }
 
-        // Apply duration effect if > 1
+        // Apply stat debuff if duration > 1 (for both HP damage and stat debuffs)
         if (effect.duration > 1) {
-          // Damage abilities create DEBUFFS (negative values)
-          const debuffValue = -Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
+          // Calculate debuff value
+          let debuffValue: number;
+          if (effect.effectType === 'hp') {
+            // HP effects that persist use the divisor (like burning damage)
+            debuffValue = -Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
+          } else {
+            // Pure stat debuffs use the full value (no divisor)
+            debuffValue = -Math.floor((effect.effectMin + effect.effectMax) / 2);
+          }
+          
           const buff: ActiveEffect = {
             abilityName: ability.name,
             effectType: effect.effectType,
@@ -449,7 +464,7 @@ export class RPGBattleService {
 
           events.push({
             type: 'effect_applied',
-            message: `${target.name} is debuffed by ${ability.name} for ${effect.duration - 1} more rounds`,
+            message: `${target.name} is debuffed by ${ability.name} (${effect.effectType} ${debuffValue}) for ${effect.duration - 1} more rounds`,
             targetName: target.name,
           });
         }
@@ -748,7 +763,7 @@ export class RPGBattleService {
           awareness: leftParticipant.stats.awareness,
           xFactor: leftParticipant.stats.xFactor,
         },
-        activeEffects: leftParticipant.activeEffects,
+        activeEffects: leftParticipant.activeEffects.map(e => ({ ...e })),
       },
       rightState: {
         name: rightParticipant.name,
@@ -762,7 +777,7 @@ export class RPGBattleService {
           awareness: rightParticipant.stats.awareness,
           xFactor: rightParticipant.stats.xFactor,
         },
-        activeEffects: rightParticipant.activeEffects,
+        activeEffects: rightParticipant.activeEffects.map(e => ({ ...e })),
       },
     };
   }

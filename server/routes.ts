@@ -6368,9 +6368,21 @@ Roleplay as this character. Stay in character, respond based on your personality
       let leftState, rightState;
       
       if (previousState) {
-        // Continue from previous state
-        leftState = previousState.leftState;
-        rightState = previousState.rightState;
+        // Continue from previous state - deep clone to avoid reference issues
+        leftState = {
+          name: previousState.leftState.name,
+          currentHp: previousState.leftState.currentHp,
+          maxHp: previousState.leftState.maxHp,
+          stats: { ...previousState.leftState.stats },
+          activeEffects: previousState.leftState.activeEffects.map((e: any) => ({ ...e })),
+        };
+        rightState = {
+          name: previousState.rightState.name,
+          currentHp: previousState.rightState.currentHp,
+          maxHp: previousState.rightState.maxHp,
+          stats: { ...previousState.rightState.stats },
+          activeEffects: previousState.rightState.activeEffects.map((e: any) => ({ ...e })),
+        };
       } else {
         // Initialize new battle states
         // Use currentHp and maxHp if available, otherwise fall back to hp field
