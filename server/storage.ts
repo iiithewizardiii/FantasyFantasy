@@ -44,7 +44,8 @@ import {
   dailyRewardsConfig, type DailyRewardsConfig, type InsertDailyRewardsConfig,
   userDailyClaims, type UserDailyClaim, type InsertUserDailyClaim,
   dailyRewardsSettings, type DailyRewardsSettings, type InsertDailyRewardsSettings,
-  dailyRewardsPool, type DailyRewardsPool, type InsertDailyRewardsPool
+  dailyRewardsPool, type DailyRewardsPool, type InsertDailyRewardsPool,
+  battleConfig, type BattleConfig, type UpdateBattleConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -358,6 +359,10 @@ export interface IStorage {
   reorderDailyRewardsPool(orderedIds: number[]): Promise<void>;
   getCurrentReward(): Promise<DailyRewardsPool | undefined>;
   rotateToNextReward(): Promise<void>;
+  
+  // Battle Config methods
+  getBattleConfig(): Promise<BattleConfig>;
+  updateBattleConfig(data: Partial<UpdateBattleConfig>, userId?: number): Promise<BattleConfig>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3108,6 +3113,36 @@ export class DatabaseStorage implements IStorage {
     console.log(`[rotateToNextReward] Next reward will be: ${pool[nextIndex]?.rewardName} (ID: ${pool[nextIndex]?.id}, Position: ${pool[nextIndex]?.position})`);
     
     await this.updateDailyRewardsSettings({ currentRewardIndex: nextIndex });
+  }
+  
+  // Battle Config methods
+  async getBattleConfig(): Promise<BattleConfig> {
+    const [config] = await db.select().from(battleConfig).limit(1);
+    
+    // If no config exists, return default (should have been seeded)
+    if (!config) {
+      throw new Error("Battle configuration not found. Please seed the database.");
+    }
+    
+    return config;
+  }
+  
+  async updateBattleConfig(data: Partial<UpdateBattleConfig>, userId?: number): Promise<BattleConfig> {
+    const existingConfig = await this.getBattleConfig();
+    
+    const updateData: any = { ...data };
+    if (userId) {
+      updateData.updatedBy = userId;
+      updateData.updatedAt = new Date();
+    }
+    
+    const [updated] = await db
+      .update(battleConfig)
+      .set(updateData)
+      .where(eq(battleConfig.id, existingConfig.id))
+      .returning();
+    
+    return updated;
   }
 }
 
