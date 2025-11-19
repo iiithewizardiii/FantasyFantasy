@@ -39,11 +39,54 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { MapPin as MapPinIcon, Upload, X, Pencil, Trash2 } from "lucide-react";
+import { MapPin as MapPinIcon, Upload, X, Pencil, Trash2, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
-import { insertImageSchema, insertLocationSchema, type InsertImage, type InsertLocation, type Image, type Location, type MapSettings } from "@shared/schema";
+import { Separator } from "@/components/ui/separator";
+import { insertImageSchema, insertLocationSchema, type InsertImage, type InsertLocation, type Image, type Location, type MapSettings, type Event } from "@shared/schema";
 import { ImageSelector } from "@/components/ImageSelector";
+
+// Component to display published events for a location
+function LocationEvents({ locationId }: { locationId: number }) {
+  const { data: events = [], isLoading } = useQuery<Event[]>({
+    queryKey: [`/api/locations/${locationId}/events`],
+  });
+
+  if (isLoading) {
+    return <div className="text-xs text-muted-foreground">Loading events...</div>;
+  }
+
+  if (events.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-2">
+      <Separator />
+      <div>
+        <h4 className="text-sm font-semibold flex items-center gap-1 mb-2">
+          <Calendar className="h-3 w-3" />
+          Published Events ({events.length})
+        </h4>
+        <div className="space-y-1.5">
+          {events.map((event) => (
+            <div 
+              key={event.id} 
+              className="text-xs p-2 rounded-md bg-muted/50 hover:bg-muted transition-colors"
+              data-testid={`event-item-${event.id}`}
+            >
+              <div className="font-semibold text-foreground">{event.title}</div>
+              <div className="text-muted-foreground">
+                Year {event.year}
+                {event.month && event.day && `, ${event.month}/${event.day}`}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function WorldMapPage() {
   const { toast } = useToast();
@@ -386,6 +429,7 @@ export default function WorldMapPage() {
                                 <MapPinIcon className="h-3 w-3 text-green-500" />
                                 <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
                               </div>
+                              <LocationEvents locationId={location.id} />
                             </div>
                           </TooltipContent>
                         </Tooltip>
@@ -414,6 +458,7 @@ export default function WorldMapPage() {
                               <MapPinIcon className="h-3 w-3 text-green-500" />
                               <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
                             </div>
+                            <LocationEvents locationId={location.id} />
                             <div className="flex gap-2 pt-2 border-t">
                               <Button
                                 size="sm"
