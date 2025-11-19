@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Package, RefreshCw, Trash2 } from "lucide-react";
+import { Package, RefreshCw, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { getGearColorClass } from "@shared/gearUtils";
 import { formatDistanceToNow } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
+
+type SortField = 'gearName' | 'affixCount' | 'section' | 'currentCount' | 'totalAdded' | 'lastAddedAt';
+type SortDirection = 'asc' | 'desc' | null;
 
 interface AllGearItem {
   gearKey: string;
@@ -35,6 +38,8 @@ interface AllGearItem {
 
 export function AdminAllGear() {
   const [selectedSection, setSelectedSection] = useState<'all' | 'weapon' | 'armor' | 'item'>('all');
+  const [sortField, setSortField] = useState<SortField | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
   const { toast } = useToast();
 
   const { data: allGear = [], isLoading, isFetching } = useQuery<AllGearItem[]>({
@@ -102,6 +107,69 @@ export function AdminAllGear() {
     } catch {
       return 'Unknown';
     }
+  };
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      // Cycle through: asc -> desc -> null (unsorted)
+      if (sortDirection === 'asc') {
+        setSortDirection('desc');
+      } else if (sortDirection === 'desc') {
+        setSortDirection(null);
+        setSortField(null);
+      }
+    } else {
+      // First click on a new column: sort ascending
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const sortedGear = useMemo(() => {
+    if (!sortDirection || !sortField) return allGear;
+
+    return [...allGear].sort((a, b) => {
+      let aValue: any = a[sortField];
+      let bValue: any = b[sortField];
+
+      // Handle date comparison
+      if (sortField === 'lastAddedAt') {
+        aValue = new Date(aValue).getTime();
+        bValue = new Date(bValue).getTime();
+      }
+
+      // Handle string comparison (case-insensitive)
+      if (typeof aValue === 'string' && typeof bValue === 'string') {
+        aValue = aValue.toLowerCase();
+        bValue = bValue.toLowerCase();
+      }
+
+      if (aValue < bValue) return sortDirection === 'asc' ? -1 : 1;
+      if (aValue > bValue) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }, [allGear, sortField, sortDirection]);
+
+  const SortableHeader = ({ field, children, className = "" }: { field: SortField; children: React.ReactNode; className?: string }) => {
+    const isActive = sortField === field;
+    const icon = isActive && sortDirection === 'asc' ? <ArrowUp className="h-3 w-3" /> :
+                 isActive && sortDirection === 'desc' ? <ArrowDown className="h-3 w-3" /> :
+                 <ArrowUpDown className="h-3 w-3 opacity-50" />;
+
+    return (
+      <TableHead className={className}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => handleSort(field)}
+          className={`-ml-3 h-8 hover:bg-transparent ${isActive ? 'font-bold' : ''}`}
+          data-testid={`sort-header-${field}`}
+        >
+          {children}
+          {icon}
+        </Button>
+      </TableHead>
+    );
   };
 
   if (isLoading) {
@@ -178,17 +246,17 @@ export function AdminAllGear() {
                   <Table data-testid="table-all-gear">
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Gear Name</TableHead>
-                        <TableHead className="text-center">Affixes</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead className="text-right">Current Count</TableHead>
-                        <TableHead className="text-right">Total Added</TableHead>
-                        <TableHead className="text-right">Last Added</TableHead>
+                        <SortableHeader field="gearName">Gear Name</SortableHeader>
+                        <SortableHeader field="affixCount" className="text-center">Affixes</SortableHeader>
+                        <SortableHeader field="section">Type</SortableHeader>
+                        <SortableHeader field="currentCount" className="text-right">Current Count</SortableHeader>
+                        <SortableHeader field="totalAdded" className="text-right">Total Added</SortableHeader>
+                        <SortableHeader field="lastAddedAt" className="text-right">Last Added</SortableHeader>
                         <TableHead className="text-center">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {allGear.map((gear) => (
+                      {sortedGear.map((gear) => (
                         <TableRow key={gear.gearKey} data-testid={`row-gear-${gear.gearKey}`}>
                           <TableCell>
                             <span 
