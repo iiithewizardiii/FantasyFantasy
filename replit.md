@@ -47,8 +47,9 @@ Testing Credentials (CRITICAL):
 - **LoreEngine - World Building System**: Comprehensive timeline and world management.
     - **World Events**: Create and manage historical events with dates, categories, locations, images, effects, and participants, including AI event generation.
     - **Event Categories**: Customizable color-coded categories.
-    - **World Map**: Interactive map system for both admin (click-to-place locations) and players (read-only viewer).
-    - **Locations**: Stored with x/y coordinates, name, description, and thumbnail.
+    - **World Map**: Interactive map system for both admin (click-to-place locations) and players (read-only viewer). Includes location visibility controls.
+    - **Locations**: Stored with x/y coordinates, name, description, thumbnail, and visibility status (visible boolean, default true).
+    - **Location Visibility Controls**: Admin can toggle individual location visibility in the World Map editor. Dashboard World Map filters to show only visible locations (visible !== false). Storage layer explicitly sets updatedAt timestamp to ensure Drizzle ORM persistence and React Query cache invalidation.
     - **Chronicles Page**: Public timeline view for world history.
     - **Audit Logs**: Automatic tracking of CRUD operations with user attribution.
 - **Class Management System**: Database-backed character class management with slug-based referential integrity. Includes:
