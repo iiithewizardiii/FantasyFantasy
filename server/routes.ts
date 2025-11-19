@@ -51,6 +51,7 @@ import {
   insertDailyRewardsConfigSchema,
   insertDailyRewardsSettingsSchema,
   insertDailyRewardsPoolSchema,
+  updateBattleConfigSchema,
   type Stronghold,
   type StrongholdConfig
 } from "@shared/schema";
@@ -6322,6 +6323,35 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error reordering rewards:", error);
       res.status(500).json({ message: "Failed to reorder rewards" });
+    }
+  });
+
+  // Battle Configuration Routes
+  // GET /api/admin/battle-config - Get battle configuration (Admin only)
+  app.get("/api/admin/battle-config", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const config = await storage.getBattleConfig();
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching battle config:", error);
+      res.status(500).json({ message: "Failed to fetch battle configuration" });
+    }
+  });
+
+  // PATCH /api/admin/battle-config - Update battle configuration (Admin only)
+  app.patch("/api/admin/battle-config", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const validatedData = updateBattleConfigSchema.parse(req.body);
+      const updatedConfig = await storage.updateBattleConfig(validatedData, user.id);
+      res.json(updatedConfig);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating battle config:", error);
+      res.status(500).json({ message: "Failed to update battle configuration" });
     }
   });
 
