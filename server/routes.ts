@@ -6411,12 +6411,15 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
       
       // Load abilities for both combatants
-      const leftAbility = leftAbilityId 
-        ? await storage.getAbilityById(leftAbilityId) 
+      const leftAbilityData = leftAbilityId 
+        ? await storage.getAbilityWithEffects(leftAbilityId) 
         : null;
-      const rightAbility = rightAbilityId 
-        ? await storage.getAbilityById(rightAbilityId) 
+      const rightAbilityData = rightAbilityId 
+        ? await storage.getAbilityWithEffects(rightAbilityId) 
         : null;
+      
+      const leftAbility = leftAbilityData?.ability ?? null;
+      const rightAbility = rightAbilityData?.ability ?? null;
       
       // Execute the round
       const round = await battleService.executeBattleRound(
@@ -6429,10 +6432,23 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Add round number to result
       round.round = roundNumber || 1;
       
+      console.log("[Battle Test] Response structure:", {
+        hasLeftState: !!round.leftState,
+        hasRightState: !!round.rightState,
+        hasEvents: !!round.events,
+        roundNumber: round.round,
+        leftStateHp: round.leftState?.currentHp,
+        rightStateHp: round.rightState?.currentHp,
+      });
+      
       res.json(round);
     } catch (error) {
       console.error("Error executing battle test:", error);
-      res.status(500).json({ message: "Failed to execute battle test" });
+      console.error("Error stack:", (error as Error).stack);
+      res.status(500).json({ 
+        message: "Failed to execute battle test",
+        error: (error as Error).message 
+      });
     }
   });
 

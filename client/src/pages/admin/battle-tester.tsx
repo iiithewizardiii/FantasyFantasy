@@ -124,6 +124,16 @@ export function BattleTester() {
       return apiRequest("POST", "/api/admin/battle-test", params);
     },
     onSuccess: (data: BattleRound) => {
+      // Validate response data
+      if (!data || !data.leftState || !data.rightState) {
+        toast({ 
+          title: "Error", 
+          description: "Invalid battle round data received from server", 
+          variant: "destructive" 
+        });
+        return;
+      }
+      
       setBattleRounds(prev => [...prev, data]);
       setCurrentRound(prev => prev + 1);
       setLeftAbilityId(null);
@@ -504,7 +514,15 @@ export function BattleTester() {
   const leftState = getCurrentState('left');
   const rightState = getCurrentState('right');
   
-  if (!leftState || !rightState) return null;
+  if (!leftState || !rightState) {
+    return (
+      <div className="container mx-auto p-6 max-w-6xl">
+        <div className="text-center p-8">
+          <p className="text-muted-foreground">Loading battle state...</p>
+        </div>
+      </div>
+    );
+  }
   
   // Summary view
   if (showSummary) {

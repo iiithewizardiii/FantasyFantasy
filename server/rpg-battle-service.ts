@@ -660,7 +660,7 @@ export class RPGBattleService {
     await RPGBattleService.executeAction(
       firstAttacker,
       firstDefender,
-      firstAbility,
+      firstAbility?.id ?? null,
       config,
       events,
       debugMessages
@@ -683,7 +683,7 @@ export class RPGBattleService {
     await RPGBattleService.executeAction(
       secondAttacker,
       secondDefender,
-      secondAbility,
+      secondAbility?.id ?? null,
       config,
       events,
       debugMessages
