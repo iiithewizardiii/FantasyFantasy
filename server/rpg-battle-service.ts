@@ -435,20 +435,21 @@ export class RPGBattleService {
 
         // Apply duration effect if > 1
         if (effect.duration > 1) {
-          const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
+          // Damage abilities create DEBUFFS (negative values)
+          const debuffValue = -Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
           const buff: ActiveEffect = {
             abilityName: ability.name,
             effectType: effect.effectType,
-            value: buffValue,
+            value: debuffValue,
             remainingDuration: effect.duration - 1,
           };
           target.activeEffects.push(buff);
           
-          debugMessages.push(`  Status Effect Applied: ${effect.effectType} ${buffValue > 0 ? '+' : ''}${buffValue} for ${effect.duration - 1} rounds`);
+          debugMessages.push(`  Debuff Applied: ${effect.effectType} ${debuffValue} for ${effect.duration - 1} rounds`);
 
           events.push({
             type: 'effect_applied',
-            message: `${target.name} is affected by ${ability.name} for ${effect.duration - 1} more rounds`,
+            message: `${target.name} is debuffed by ${ability.name} for ${effect.duration - 1} more rounds`,
             targetName: target.name,
           });
         }
@@ -469,6 +470,7 @@ export class RPGBattleService {
 
         // Apply duration effect if > 1
         if (effect.duration > 1) {
+          // Heal abilities create BUFFS (positive values)
           const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
           const buff: ActiveEffect = {
             abilityName: ability.name,
@@ -478,7 +480,7 @@ export class RPGBattleService {
           };
           target.activeEffects.push(buff);
           
-          debugMessages.push(`  Status Effect Applied: ${effect.effectType} ${buffValue > 0 ? '+' : ''}${buffValue} for ${effect.duration - 1} rounds`);
+          debugMessages.push(`  Buff Applied: ${effect.effectType} +${buffValue} for ${effect.duration - 1} rounds`);
 
           events.push({
             type: 'effect_applied',
