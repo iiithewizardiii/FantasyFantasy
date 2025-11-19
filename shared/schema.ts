@@ -1932,3 +1932,45 @@ export type UpdateDailyRewardsSettings = z.infer<typeof updateDailyRewardsSettin
 export type DailyRewardsPool = typeof dailyRewardsPool.$inferSelect;
 export type InsertDailyRewardsPool = z.infer<typeof insertDailyRewardsPoolSchema>;
 export type UpdateDailyRewardsPool = z.infer<typeof updateDailyRewardsPoolSchema>;
+
+// Battle Configuration System - makes all RPG battle math configurable
+export const battleConfig = pgTable("battle_config", {
+  id: serial("id").primaryKey(),
+  // Initiative System
+  initiativeDiceSize: integer("initiative_dice_size").notNull().default(50),
+  // Attack/Defense System  
+  attackDiceSize: integer("attack_dice_size").notNull().default(100),
+  defenseDiceSize: integer("defense_dice_size").notNull().default(100),
+  accuracyMultiplier: decimal("accuracy_multiplier", { precision: 10, scale: 2 }).notNull().default('2.00'),
+  // Basic Attack (when no abilities)
+  basicAttackDiceSize: integer("basic_attack_dice_size").notNull().default(6),
+  basicAttackStrengthMultiplier: decimal("basic_attack_strength_multiplier", { precision: 10, scale: 2 }).notNull().default('0.10'),
+  // Damage Calculation
+  meleeDamageStrengthMultiplier: decimal("melee_damage_strength_multiplier", { precision: 10, scale: 2 }).notNull().default('0.20'),
+  rangedDamageIntelligenceMultiplier: decimal("ranged_damage_intelligence_multiplier", { precision: 10, scale: 2 }).notNull().default('0.20'),
+  // Healing Calculation
+  healingIntelligenceMultiplier: decimal("healing_intelligence_multiplier", { precision: 10, scale: 2 }).notNull().default('0.20'),
+  // Status Effects
+  durationEffectDivisor: integer("duration_effect_divisor").notNull().default(4),
+  // Metadata
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by").references(() => authUsers.id),
+});
+
+export const insertBattleConfigSchema = createInsertSchema(battleConfig).omit({
+  id: true,
+  updatedAt: true,
+  updatedBy: true,
+}).extend({
+  accuracyMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  basicAttackStrengthMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  meleeDamageStrengthMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  rangedDamageIntelligenceMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  healingIntelligenceMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+});
+
+export const updateBattleConfigSchema = insertBattleConfigSchema.partial();
+
+export type BattleConfig = typeof battleConfig.$inferSelect;
+export type InsertBattleConfig = z.infer<typeof insertBattleConfigSchema>;
+export type UpdateBattleConfig = z.infer<typeof updateBattleConfigSchema>;
