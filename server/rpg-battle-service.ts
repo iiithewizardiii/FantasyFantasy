@@ -456,11 +456,11 @@ export class RPGBattleService {
             abilityName: ability.name,
             effectType: effect.effectType,
             value: debuffValue,
-            remainingDuration: effect.duration - 1,
+            remainingDuration: effect.duration,
           };
           target.activeEffects.push(buff);
           
-          debugMessages.push(`  Debuff Applied: ${effect.effectType} ${debuffValue} for ${effect.duration - 1} rounds`);
+          debugMessages.push(`  Debuff Applied: ${effect.effectType} ${debuffValue} for ${effect.duration} rounds`);
 
           events.push({
             type: 'effect_applied',
@@ -491,11 +491,11 @@ export class RPGBattleService {
             abilityName: ability.name,
             effectType: effect.effectType,
             value: buffValue,
-            remainingDuration: effect.duration - 1,
+            remainingDuration: effect.duration,
           };
           target.activeEffects.push(buff);
           
-          debugMessages.push(`  Buff Applied: ${effect.effectType} +${buffValue} for ${effect.duration - 1} rounds`);
+          debugMessages.push(`  Buff Applied: ${effect.effectType} +${buffValue} for ${effect.duration} rounds`);
 
           events.push({
             type: 'effect_applied',
