@@ -1,25 +1,13 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tantml:parameter>queryClient";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Swords } from "lucide-react";
-
-interface BattleConfig {
-  id: number;
-  initiativeDice: number;
-  attackDefenseDice: number;
-  accuracyMultiplier: number;
-  basicAttackDice: number;
-  basicAttackStrModifier: number;
-  meleeDamageModifier: number;
-  rangedDamageModifier: number;
-  healingModifier: number;
-  statusEffectDivisor: number;
-  updatedAt: string;
-}
+import type { BattleConfig } from "@shared/schema";
 
 export function AdminBattles() {
   const { toast } = useToast();
@@ -62,7 +50,7 @@ export function AdminBattles() {
 
   const hasChanges = Object.keys(editedConfig).length > 0;
 
-  const getValue = (field: keyof BattleConfig): number => {
+  const getValue = (field: keyof BattleConfig): number | string => {
     if (field in editedConfig) {
       return editedConfig[field]!;
     }
@@ -95,19 +83,19 @@ export function AdminBattles() {
           <CardHeader>
             <CardTitle>Initiative</CardTitle>
             <CardDescription>
-              Initiative determines turn order: d{getValue('initiativeDice')} + Speed + Buffs
+              Initiative determines turn order: d{getValue('initiativeDiceSize')} + Speed + Buffs
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 max-w-md">
               <div className="space-y-2">
-                <Label htmlFor="initiativeDice">Initiative Dice</Label>
+                <Label htmlFor="initiativeDiceSize">Initiative Dice</Label>
                 <Input
-                  id="initiativeDice"
+                  id="initiativeDiceSize"
                   type="number"
                   min="1"
-                  value={getValue('initiativeDice')}
-                  onChange={(e) => handleInputChange('initiativeDice', e.target.value)}
+                  value={getValue('initiativeDiceSize')}
+                  onChange={(e) => handleInputChange('initiativeDiceSize', e.target.value)}
                   data-testid="input-initiative-dice"
                 />
                 <p className="text-sm text-muted-foreground">
@@ -123,20 +111,34 @@ export function AdminBattles() {
           <CardHeader>
             <CardTitle>Attack & Defense</CardTitle>
             <CardDescription>
-              Attack: d{getValue('attackDefenseDice')} + ({getValue('accuracyMultiplier')}× Accuracy) + Awareness vs Defense: d{getValue('attackDefenseDice')} + Awareness + xFactor
+              Attack: d{getValue('attackDiceSize')} + ({getValue('accuracyMultiplier')}× Accuracy) + Awareness vs Defense: d{getValue('defenseDiceSize')} + Awareness + xFactor
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 max-w-md">
               <div className="space-y-2">
-                <Label htmlFor="attackDefenseDice">Attack/Defense Dice</Label>
+                <Label htmlFor="attackDiceSize">Attack Dice</Label>
                 <Input
-                  id="attackDefenseDice"
+                  id="attackDiceSize"
                   type="number"
                   min="1"
-                  value={getValue('attackDefenseDice')}
-                  onChange={(e) => handleInputChange('attackDefenseDice', e.target.value)}
-                  data-testid="input-attack-defense-dice"
+                  value={getValue('attackDiceSize')}
+                  onChange={(e) => handleInputChange('attackDiceSize', e.target.value)}
+                  data-testid="input-attack-dice"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Default: 100 (d100 roll)
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="defenseDiceSize">Defense Dice</Label>
+                <Input
+                  id="defenseDiceSize"
+                  type="number"
+                  min="1"
+                  value={getValue('defenseDiceSize')}
+                  onChange={(e) => handleInputChange('defenseDiceSize', e.target.value)}
+                  data-testid="input-defense-dice"
                 />
                 <p className="text-sm text-muted-foreground">
                   Default: 100 (d100 roll)
@@ -166,19 +168,19 @@ export function AdminBattles() {
           <CardHeader>
             <CardTitle>Basic Attack</CardTitle>
             <CardDescription>
-              Basic Attack Damage: d{getValue('basicAttackDice')} + (Strength × {getValue('basicAttackStrModifier')})
+              Basic Attack Damage: d{getValue('basicAttackDiceSize')} + (Strength × {getValue('basicAttackStrengthMultiplier')})
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 max-w-md">
               <div className="space-y-2">
-                <Label htmlFor="basicAttackDice">Basic Attack Dice</Label>
+                <Label htmlFor="basicAttackDiceSize">Basic Attack Dice</Label>
                 <Input
-                  id="basicAttackDice"
+                  id="basicAttackDiceSize"
                   type="number"
                   min="1"
-                  value={getValue('basicAttackDice')}
-                  onChange={(e) => handleInputChange('basicAttackDice', e.target.value)}
+                  value={getValue('basicAttackDiceSize')}
+                  onChange={(e) => handleInputChange('basicAttackDiceSize', e.target.value)}
                   data-testid="input-basic-attack-dice"
                 />
                 <p className="text-sm text-muted-foreground">
@@ -186,14 +188,14 @@ export function AdminBattles() {
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="basicAttackStrModifier">Strength Modifier</Label>
+                <Label htmlFor="basicAttackStrengthMultiplier">Strength Modifier</Label>
                 <Input
-                  id="basicAttackStrModifier"
+                  id="basicAttackStrengthMultiplier"
                   type="number"
                   step="0.01"
                   min="0"
-                  value={getValue('basicAttackStrModifier')}
-                  onChange={(e) => handleInputChange('basicAttackStrModifier', e.target.value)}
+                  value={getValue('basicAttackStrengthMultiplier')}
+                  onChange={(e) => handleInputChange('basicAttackStrengthMultiplier', e.target.value)}
                   data-testid="input-basic-attack-str-modifier"
                 />
                 <p className="text-sm text-muted-foreground">
@@ -209,20 +211,20 @@ export function AdminBattles() {
           <CardHeader>
             <CardTitle>Ability Damage</CardTitle>
             <CardDescription>
-              Melee: Base + (Strength × {getValue('meleeDamageModifier')}) | Ranged: Base + (Intelligence × {getValue('rangedDamageModifier')})
+              Melee: Base + (Strength × {getValue('meleeDamageStrengthMultiplier')}) | Ranged: Base + (Intelligence × {getValue('rangedDamageIntelligenceMultiplier')})
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 max-w-md">
               <div className="space-y-2">
-                <Label htmlFor="meleeDamageModifier">Melee Damage Modifier</Label>
+                <Label htmlFor="meleeDamageStrengthMultiplier">Melee Damage Modifier</Label>
                 <Input
-                  id="meleeDamageModifier"
+                  id="meleeDamageStrengthMultiplier"
                   type="number"
                   step="0.01"
                   min="0"
-                  value={getValue('meleeDamageModifier')}
-                  onChange={(e) => handleInputChange('meleeDamageModifier', e.target.value)}
+                  value={getValue('meleeDamageStrengthMultiplier')}
+                  onChange={(e) => handleInputChange('meleeDamageStrengthMultiplier', e.target.value)}
                   data-testid="input-melee-damage-modifier"
                 />
                 <p className="text-sm text-muted-foreground">
@@ -230,14 +232,14 @@ export function AdminBattles() {
                 </p>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="rangedDamageModifier">Ranged Damage Modifier</Label>
+                <Label htmlFor="rangedDamageIntelligenceMultiplier">Ranged Damage Modifier</Label>
                 <Input
-                  id="rangedDamageModifier"
+                  id="rangedDamageIntelligenceMultiplier"
                   type="number"
                   step="0.01"
                   min="0"
-                  value={getValue('rangedDamageModifier')}
-                  onChange={(e) => handleInputChange('rangedDamageModifier', e.target.value)}
+                  value={getValue('rangedDamageIntelligenceMultiplier')}
+                  onChange={(e) => handleInputChange('rangedDamageIntelligenceMultiplier', e.target.value)}
                   data-testid="input-ranged-damage-modifier"
                 />
                 <p className="text-sm text-muted-foreground">
@@ -253,20 +255,20 @@ export function AdminBattles() {
           <CardHeader>
             <CardTitle>Healing</CardTitle>
             <CardDescription>
-              Healing: Base + (Intelligence × {getValue('healingModifier')})
+              Healing: Base + (Intelligence × {getValue('healingIntelligenceMultiplier')})
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 max-w-md">
               <div className="space-y-2">
-                <Label htmlFor="healingModifier">Healing Modifier</Label>
+                <Label htmlFor="healingIntelligenceMultiplier">Healing Modifier</Label>
                 <Input
-                  id="healingModifier"
+                  id="healingIntelligenceMultiplier"
                   type="number"
                   step="0.01"
                   min="0"
-                  value={getValue('healingModifier')}
-                  onChange={(e) => handleInputChange('healingModifier', e.target.value)}
+                  value={getValue('healingIntelligenceMultiplier')}
+                  onChange={(e) => handleInputChange('healingIntelligenceMultiplier', e.target.value)}
                   data-testid="input-healing-modifier"
                 />
                 <p className="text-sm text-muted-foreground">
@@ -282,19 +284,19 @@ export function AdminBattles() {
           <CardHeader>
             <CardTitle>Status Effects</CardTitle>
             <CardDescription>
-              Status Effect Value: (Effect Min + Effect Max) ÷ {getValue('statusEffectDivisor')} per round
+              Status Effect Value: (Effect Min + Effect Max) ÷ {getValue('durationEffectDivisor')} per round
             </CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid gap-4 max-w-md">
               <div className="space-y-2">
-                <Label htmlFor="statusEffectDivisor">Status Effect Divisor</Label>
+                <Label htmlFor="durationEffectDivisor">Status Effect Divisor</Label>
                 <Input
-                  id="statusEffectDivisor"
+                  id="durationEffectDivisor"
                   type="number"
                   min="1"
-                  value={getValue('statusEffectDivisor')}
-                  onChange={(e) => handleInputChange('statusEffectDivisor', e.target.value)}
+                  value={getValue('durationEffectDivisor')}
+                  onChange={(e) => handleInputChange('durationEffectDivisor', e.target.value)}
                   data-testid="input-status-effect-divisor"
                 />
                 <p className="text-sm text-muted-foreground">

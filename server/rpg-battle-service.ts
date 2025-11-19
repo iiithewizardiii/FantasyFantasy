@@ -301,15 +301,15 @@ export class RPGBattleService {
     const playerSpeedBuff = this.getEffectiveStatBuff(player, 'speed');
     const npcSpeedBuff = this.getEffectiveStatBuff(npc, 'speed');
 
-    const playerRoll = Math.floor(Math.random() * config.initiativeDice) + 1;
-    const npcRoll = Math.floor(Math.random() * config.initiativeDice) + 1;
+    const playerRoll = Math.floor(Math.random() * config.initiativeDiceSize) + 1;
+    const npcRoll = Math.floor(Math.random() * config.initiativeDiceSize) + 1;
     
     const playerInitiative = playerRoll + player.stats.speed + playerSpeedBuff;
     const npcInitiative = npcRoll + npc.stats.speed + npcSpeedBuff;
 
     debugMessages.push(`\nInitiative Roll:`);
-    debugMessages.push(`  ${player.name}: d${config.initiativeDice}(${playerRoll}) + Speed(${player.stats.speed}) + Buffs(${playerSpeedBuff}) = ${playerInitiative}`);
-    debugMessages.push(`  ${npc.name}: d${config.initiativeDice}(${npcRoll}) + Speed(${npc.stats.speed}) + Buffs(${npcSpeedBuff}) = ${npcInitiative}`);
+    debugMessages.push(`  ${player.name}: d${config.initiativeDiceSize}(${playerRoll}) + Speed(${player.stats.speed}) + Buffs(${playerSpeedBuff}) = ${playerInitiative}`);
+    debugMessages.push(`  ${npc.name}: d${config.initiativeDiceSize}(${npcRoll}) + Speed(${npc.stats.speed}) + Buffs(${npcSpeedBuff}) = ${npcInitiative}`);
     debugMessages.push(`  Winner: ${playerInitiative >= npcInitiative ? player.name : npc.name}`);
 
     return { playerFirst: playerInitiative >= npcInitiative, playerInitiative, npcInitiative };
@@ -335,13 +335,13 @@ export class RPGBattleService {
       
       if (hit) {
         // Basic attack: configurable dice damage + strength modifier
-        const baseDamage = Math.floor(Math.random() * config.basicAttackDice) + 1;
+        const baseDamage = Math.floor(Math.random() * config.basicAttackDiceSize) + 1;
         const strengthBuff = this.getEffectiveStatBuff(attacker, 'strength');
-        const strModifier = Math.floor((attacker.stats.strength + strengthBuff) * config.basicAttackStrModifier);
+        const strModifier = Math.floor((attacker.stats.strength + strengthBuff) * Number(config.basicAttackStrengthMultiplier));
         const damage = baseDamage + strModifier;
         defender.currentHp = Math.max(0, defender.currentHp - damage);
         
-        debugMessages.push(`  Damage: d${config.basicAttackDice}(${baseDamage}) + Str×${config.basicAttackStrModifier}(${strModifier}) = ${damage}`);
+        debugMessages.push(`  Damage: d${config.basicAttackDiceSize}(${baseDamage}) + Str×${config.basicAttackStrengthMultiplier}(${strModifier}) = ${damage}`);
         
         events.push({
           type: 'damage',
@@ -417,7 +417,7 @@ export class RPGBattleService {
 
           // Apply duration effect if > 1
           if (effect.duration > 1) {
-            const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.statusEffectDivisor);
+            const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
             const buff: ActiveEffect = {
               abilityName: ability.name,
               effectType: effect.effectType,
@@ -459,7 +459,7 @@ export class RPGBattleService {
 
         // Apply duration effect if > 1
         if (effect.duration > 1) {
-          const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.statusEffectDivisor);
+          const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
           const buff: ActiveEffect = {
             abilityName: ability.name,
             effectType: effect.effectType,
@@ -501,12 +501,12 @@ export class RPGBattleService {
     const accuracyBuff = this.getEffectiveStatBuff(attacker, 'accuracy');
     const awarenessBuff = this.getEffectiveStatBuff(defender, 'awareness');
 
-    const attackDice = Math.floor(Math.random() * config.attackDefenseDice) + 1;
-    const defenseDice = Math.floor(Math.random() * config.attackDefenseDice) + 1;
+    const attackDice = Math.floor(Math.random() * config.attackDiceSize) + 1;
+    const defenseDice = Math.floor(Math.random() * config.defenseDiceSize) + 1;
 
     // Attack roll: Random(1-dice) + (accuracyMultiplier × (accuracy + accuracyBuff)) + awareness
     const attackRoll = attackDice + 
-      (config.accuracyMultiplier * (attacker.stats.accuracy + accuracyBuff)) + 
+      (Number(config.accuracyMultiplier) * (attacker.stats.accuracy + accuracyBuff)) + 
       attacker.stats.awareness;
 
     // Defense roll: Random(1-dice) + (awareness + awarenessBuff) + xFactor
@@ -516,8 +516,8 @@ export class RPGBattleService {
 
     const hit = attackRoll > defenseRoll;
     
-    debugMessages.push(`  Attack Roll: d${config.attackDefenseDice}(${attackDice}) + (${config.accuracyMultiplier}×Acc(${attacker.stats.accuracy}+${accuracyBuff})) + Aware(${attacker.stats.awareness}) = ${attackRoll}`);
-    debugMessages.push(`  Defense Roll: d${config.attackDefenseDice}(${defenseDice}) + Aware(${defender.stats.awareness}+${awarenessBuff}) + xFactor(${defender.stats.xFactor}) = ${defenseRoll}`);
+    debugMessages.push(`  Attack Roll: d${config.attackDiceSize}(${attackDice}) + (${config.accuracyMultiplier}×Acc(${attacker.stats.accuracy}+${accuracyBuff})) + Aware(${attacker.stats.awareness}) = ${attackRoll}`);
+    debugMessages.push(`  Defense Roll: d${config.defenseDiceSize}(${defenseDice}) + Aware(${defender.stats.awareness}+${awarenessBuff}) + xFactor(${defender.stats.xFactor}) = ${defenseRoll}`);
     debugMessages.push(`  Result: ${hit ? 'HIT' : 'MISS'} (${attackRoll} vs ${defenseRoll})`);
 
     return { hit, attackRoll, defenseRoll };
@@ -541,12 +541,12 @@ export class RPGBattleService {
     
     if (abilityType === 'melee') {
       const strengthBuff = this.getEffectiveStatBuff(attacker, 'strength');
-      modifierValue = config.meleeDamageModifier;
+      modifierValue = Number(config.meleeDamageStrengthMultiplier);
       modifier = Math.floor((attacker.stats.strength + strengthBuff) * modifierValue);
       statName = `Str(${attacker.stats.strength}+${strengthBuff})`;
     } else {
       const intelligenceBuff = this.getEffectiveStatBuff(attacker, 'intelligence');
-      modifierValue = config.rangedDamageModifier;
+      modifierValue = Number(config.rangedDamageIntelligenceMultiplier);
       modifier = Math.floor((attacker.stats.intelligence + intelligenceBuff) * modifierValue);
       statName = `Int(${attacker.stats.intelligence}+${intelligenceBuff})`;
     }
@@ -568,10 +568,10 @@ export class RPGBattleService {
   ): { healing: number; baseHeal: number; modifier: number } {
     const baseHeal = Math.floor(Math.random() * (effect.effectMax - effect.effectMin + 1)) + effect.effectMin;
     const intelligenceBuff = this.getEffectiveStatBuff(attacker, 'intelligence');
-    const modifier = Math.round((attacker.stats.intelligence + intelligenceBuff) * config.healingModifier);
+    const modifier = Math.round((attacker.stats.intelligence + intelligenceBuff) * Number(config.healingIntelligenceMultiplier));
     const healing = baseHeal + modifier;
     
-    debugMessages.push(`  Healing: Base(${baseHeal}) + Int(${attacker.stats.intelligence}+${intelligenceBuff})×${config.healingModifier}(${modifier}) = ${healing}`);
+    debugMessages.push(`  Healing: Base(${baseHeal}) + Int(${attacker.stats.intelligence}+${intelligenceBuff})×${config.healingIntelligenceMultiplier}(${modifier}) = ${healing}`);
 
     return { healing, baseHeal, modifier };
   }
