@@ -78,7 +78,7 @@ export function BattleTester() {
   });
   
   const { data: npcs } = useQuery<NPC[]>({
-    queryKey: ['/api/admin/npcs'],
+    queryKey: ['/api/npcs'],
   });
   
   // Fetch abilities for selected combatants
@@ -217,9 +217,9 @@ export function BattleTester() {
       const combatant = side === 'left' ? leftCombatant : rightCombatant;
       if (!combatant) return null;
       
-      // Use currentHp and maxHp if available, otherwise fall back to hp field
-      const currentHp = combatant.data.currentHp ?? combatant.data.maxHp ?? combatant.data.hp ?? 100;
-      const maxHp = combatant.data.maxHp ?? combatant.data.hp ?? 100;
+      // Use currentHp and maxHp if available, otherwise use safe defaults
+      const currentHp = combatant.data.currentHp ?? combatant.data.maxHp ?? 100;
+      const maxHp = combatant.data.maxHp ?? 100;
       
       return {
         name: combatant.data.name,
@@ -434,7 +434,7 @@ export function BattleTester() {
                   <SelectContent>
                     {npcs?.map(npc => (
                       <SelectItem key={npc.id} value={npc.id.toString()}>
-                        {npc.name} (HP: {npc.hp})
+                        {npc.name} (HP: {npc.currentHp}/{npc.maxHp})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -446,7 +446,7 @@ export function BattleTester() {
                   <p className="text-sm text-muted-foreground">
                     HP: {leftCombatant.type === 'character' 
                       ? `${(leftCombatant.data as Character).currentHp}/${(leftCombatant.data as Character).maxHp}`
-                      : (leftCombatant.data as NPC).hp}
+                      : `${(leftCombatant.data as NPC).currentHp}/${(leftCombatant.data as NPC).maxHp}`}
                   </p>
                 </div>
               )}
@@ -484,7 +484,7 @@ export function BattleTester() {
                   <SelectContent>
                     {npcs?.map(npc => (
                       <SelectItem key={npc.id} value={npc.id.toString()}>
-                        {npc.name} (HP: {npc.hp})
+                        {npc.name} (HP: {npc.currentHp}/{npc.maxHp})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -496,7 +496,7 @@ export function BattleTester() {
                   <p className="text-sm text-muted-foreground">
                     HP: {rightCombatant.type === 'character' 
                       ? `${(rightCombatant.data as Character).currentHp}/${(rightCombatant.data as Character).maxHp}`
-                      : (rightCombatant.data as NPC).hp}
+                      : `${(rightCombatant.data as NPC).currentHp}/${(rightCombatant.data as NPC).maxHp}`}
                   </p>
                 </div>
               )}
