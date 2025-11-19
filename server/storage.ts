@@ -2264,6 +2264,14 @@ export class DatabaseStorage implements IStorage {
     const result = await db.delete(events).where(eq(events.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }
+
+  async getPublishedEventsByLocation(locationId: number): Promise<Event[]> {
+    return await db
+      .select()
+      .from(events)
+      .where(and(eq(events.locationId, locationId), eq(events.status, 'published')))
+      .orderBy(desc(events.year), desc(events.month), desc(events.day));
+  }
   
   // LoreEngine - Map Pins methods
   async getMapPins(): Promise<MapPin[]> {

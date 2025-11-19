@@ -258,6 +258,22 @@ export function registerLoreEngineRoutes(app: Express) {
     }
   });
 
+  // Get published events by location
+  app.get("/api/locations/:locationId/events", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const locationId = parseInt(req.params.locationId);
+      if (isNaN(locationId)) {
+        return res.status(400).json({ message: "Invalid location ID" });
+      }
+
+      const events = await storage.getPublishedEventsByLocation(locationId);
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching events for location:", error);
+      res.status(500).json({ message: "Failed to fetch events for location" });
+    }
+  });
+
   app.post("/api/world-events/generate", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const { prompt } = req.body;
