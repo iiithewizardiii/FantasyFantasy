@@ -732,10 +732,10 @@ export function BattleTester() {
                         <div 
                           key={idx}
                           className={`p-2 rounded text-sm mb-1 ${
-                            event.type === 'damage' ? 'bg-red-100 dark:bg-red-950' :
-                            event.type === 'heal' ? 'bg-green-100 dark:bg-green-950' :
-                            event.type === 'miss' ? 'bg-gray-100 dark:bg-gray-900' :
-                            'bg-blue-100 dark:bg-blue-950'
+                            event.type === 'damage' ? 'bg-red-100 dark:bg-red-950 text-red-900 dark:text-red-100' :
+                            event.type === 'heal' ? 'bg-green-100 dark:bg-green-950 text-green-900 dark:text-green-100' :
+                            event.type === 'miss' ? 'bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100' :
+                            'bg-blue-100 dark:bg-blue-950 text-blue-900 dark:text-blue-100'
                           }`}
                         >
                           {event.message}
