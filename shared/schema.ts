@@ -1712,6 +1712,7 @@ export const events = pgTable("events", {
   hour: integer("hour"),
   minute: integer("minute"),
   location: text("location"),
+  locationId: integer("location_id").references(() => locations.id),
   participants: json("participants").$type<string[]>(),
   effects: jsonb("effects").$type<EventEffect[]>(),
   autoShare: boolean("auto_share").default(false).notNull(),
@@ -1772,6 +1773,10 @@ export const eventsRelations = relations(events, ({ one }) => ({
     fields: [events.categoryId],
     references: [eventCategories.id],
   }),
+  location: one(locations, {
+    fields: [events.locationId],
+    references: [locations.id],
+  }),
   createdBy: one(authUsers, {
     fields: [events.createdBy],
     references: [authUsers.id],
@@ -1800,7 +1805,8 @@ export const mapPinsRelations = relations(mapPins, ({ one }) => ({
   }),
 }));
 
-export const locationsRelations = relations(locations, ({ one }) => ({
+export const locationsRelations = relations(locations, ({ one, many }) => ({
+  events: many(events),
   createdBy: one(authUsers, {
     fields: [locations.createdBy],
     references: [authUsers.id],
