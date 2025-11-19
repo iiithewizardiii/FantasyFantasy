@@ -393,52 +393,62 @@ export class RPGBattleService {
       return;
     }
 
-    // Process each effect
+    // Determine if ability requires a hit roll (any damage effect means we need to roll)
+    const hasDamageEffect = effects.some(e => e.effectAction === 'damage');
+    let abilityHit = true; // Heals and buffs always "hit"
+    
+    // Roll to hit ONCE for the entire ability if it has damage
+    if (hasDamageEffect) {
+      const { hit, attackRoll, defenseRoll } = this.rollAttack(attacker, defender, config, debugMessages);
+      abilityHit = hit;
+      
+      if (!hit) {
+        // Entire ability misses - add single miss event
+        events.push({
+          type: 'miss',
+          message: `${attacker.name}'s ${ability.name} missed ${defender.name}!`,
+          actorName: attacker.name,
+          targetName: defender.name,
+        });
+        return;
+      }
+    }
+
+    // Process each effect (all effects apply since ability hit or doesn't need to hit)
     for (const effect of effects) {
       const target = effect.target === 'self' ? attacker : defender;
       debugMessages.push(`  Effect Target: ${target.name} (${effect.target})`);
 
       if (effect.effectAction === 'damage') {
-        // DAMAGE ABILITY
+        // DAMAGE ABILITY (already confirmed hit above)
         debugMessages.push(`  Effect Type: Damage (${effect.effectMin}-${effect.effectMax})`);
-        const { hit, attackRoll, defenseRoll } = this.rollAttack(attacker, defender, config, debugMessages);
+        const { damage, baseDamage, modifier } = this.calculateDamage(attacker, effect, ability.type, config, debugMessages);
+        target.currentHp = Math.max(0, target.currentHp - damage);
 
-        if (hit) {
-          const { damage, baseDamage, modifier } = this.calculateDamage(attacker, effect, ability.type, config, debugMessages);
-          target.currentHp = Math.max(0, target.currentHp - damage);
+        events.push({
+          type: 'damage',
+          message: `${attacker.name} uses ${ability.name} on ${target.name} for ${damage} damage!`,
+          actorName: attacker.name,
+          targetName: target.name,
+          value: damage,
+        });
+
+        // Apply duration effect if > 1
+        if (effect.duration > 1) {
+          const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
+          const buff: ActiveEffect = {
+            abilityName: ability.name,
+            effectType: effect.effectType,
+            value: buffValue,
+            remainingDuration: effect.duration - 1,
+          };
+          target.activeEffects.push(buff);
+          
+          debugMessages.push(`  Status Effect Applied: ${effect.effectType} ${buffValue > 0 ? '+' : ''}${buffValue} for ${effect.duration - 1} rounds`);
 
           events.push({
-            type: 'damage',
-            message: `${attacker.name} uses ${ability.name} on ${target.name} for ${damage} damage!`,
-            actorName: attacker.name,
-            targetName: target.name,
-            value: damage,
-          });
-
-          // Apply duration effect if > 1
-          if (effect.duration > 1) {
-            const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
-            const buff: ActiveEffect = {
-              abilityName: ability.name,
-              effectType: effect.effectType,
-              value: buffValue,
-              remainingDuration: effect.duration - 1,
-            };
-            target.activeEffects.push(buff);
-            
-            debugMessages.push(`  Status Effect Applied: ${effect.effectType} ${buffValue > 0 ? '+' : ''}${buffValue} for ${effect.duration - 1} rounds`);
-
-            events.push({
-              type: 'effect_applied',
-              message: `${target.name} is affected by ${ability.name} for ${effect.duration - 1} more rounds`,
-              targetName: target.name,
-            });
-          }
-        } else {
-          events.push({
-            type: 'miss',
-            message: `${attacker.name}'s ${ability.name} missed ${target.name}!`,
-            actorName: attacker.name,
+            type: 'effect_applied',
+            message: `${target.name} is affected by ${ability.name} for ${effect.duration - 1} more rounds`,
             targetName: target.name,
           });
         }
