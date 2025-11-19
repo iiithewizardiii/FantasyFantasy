@@ -73,6 +73,10 @@ export default function WorldEventsPage() {
     queryKey: ["/api/images"],
   });
 
+  const { data: locations = [] } = useQuery<any[]>({
+    queryKey: ["/api/locations"],
+  });
+
   const categoryForm = useForm<InsertEventCategory>({
     resolver: zodResolver(insertEventCategorySchema),
     defaultValues: {
@@ -94,6 +98,7 @@ export default function WorldEventsPage() {
       categoryId: 1,
       description: "",
       location: "",
+      locationId: null,
       imageUrl: "",
       imageAltText: "",
       participants: [],
@@ -590,13 +595,28 @@ export default function WorldEventsPage() {
                 </FormItem>
                 <FormField
                   control={eventForm.control}
-                  name="location"
+                  name="locationId"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Location (Optional)</FormLabel>
-                      <FormControl>
-                        <Input {...field} value={field.value || ""} placeholder="e.g., Ancient Forest" data-testid="input-event-location" />
-                      </FormControl>
+                      <Select 
+                        onValueChange={(val) => field.onChange(val === "none" ? null : parseInt(val))} 
+                        value={field.value?.toString() || "none"}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-event-location">
+                            <SelectValue placeholder="Select a location" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">None</SelectItem>
+                          {locations.map((location: any) => (
+                            <SelectItem key={location.id} value={location.id.toString()}>
+                              {location.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
