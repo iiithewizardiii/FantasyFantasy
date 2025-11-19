@@ -6355,6 +6355,81 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // POST /api/admin/battle-test - Execute a battle test round (Admin only)
+  app.post("/api/admin/battle-test", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const { leftCombatant, rightCombatant, leftAbilityId, rightAbilityId, previousState, roundNumber } = req.body;
+      
+      // Load battle service
+      const { RPGBattleService } = await import('./rpg-battle-service');
+      const battleService = new RPGBattleService(storage);
+      
+      // Prepare combatant states
+      let leftState, rightState;
+      
+      if (previousState) {
+        // Continue from previous state
+        leftState = previousState.leftState;
+        rightState = previousState.rightState;
+      } else {
+        // Initialize new battle states
+        leftState = {
+          name: leftCombatant.data.name,
+          currentHp: leftCombatant.data.hp,
+          maxHp: leftCombatant.data.hp,
+          stats: {
+            strength: leftCombatant.data.strength,
+            intelligence: leftCombatant.data.intelligence,
+            speed: leftCombatant.data.speed,
+            accuracy: leftCombatant.data.accuracy,
+            awareness: leftCombatant.data.awareness,
+            xFactor: leftCombatant.data.xFactor,
+          },
+          activeEffects: [],
+        };
+        
+        rightState = {
+          name: rightCombatant.data.name,
+          currentHp: rightCombatant.data.hp,
+          maxHp: rightCombatant.data.hp,
+          stats: {
+            strength: rightCombatant.data.strength,
+            intelligence: rightCombatant.data.intelligence,
+            speed: rightCombatant.data.speed,
+            accuracy: rightCombatant.data.accuracy,
+            awareness: rightCombatant.data.awareness,
+            xFactor: rightCombatant.data.xFactor,
+          },
+          activeEffects: [],
+        };
+      }
+      
+      // Load abilities for both combatants
+      const leftAbility = leftAbilityId 
+        ? await storage.getAbilityById(leftAbilityId) 
+        : null;
+      const rightAbility = rightAbilityId 
+        ? await storage.getAbilityById(rightAbilityId) 
+        : null;
+      
+      // Execute the round
+      const round = await battleService.executeBattleRound(
+        leftState,
+        rightState,
+        leftAbility,
+        rightAbility
+      );
+      
+      // Add round number to result
+      round.round = roundNumber || 1;
+      
+      res.json(round);
+    } catch (error) {
+      console.error("Error executing battle test:", error);
+      res.status(500).json({ message: "Failed to execute battle test" });
+    }
+  });
+
   // GET /api/inventory - Get current user's inventory
   app.get("/api/inventory", requireAuth, async (req: Request, res: Response) => {
     try {

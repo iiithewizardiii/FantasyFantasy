@@ -184,6 +184,7 @@ export function BattleTester() {
       leftAbilityId,
       rightAbilityId,
       previousState,
+      roundNumber: battleRounds.length + 1,
     });
   };
   

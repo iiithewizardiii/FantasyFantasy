@@ -589,4 +589,195 @@ export class RPGBattleService {
     const randomIndex = Math.floor(Math.random() * Math.min(3, npc.abilities.length));
     return npc.abilities[randomIndex];
   }
+
+  /**
+   * Execute a single battle round for the Battle Tester
+   * This is a standalone method for testing combat between any two combatants
+   */
+  async executeBattleRound(
+    leftState: any,
+    rightState: any,
+    leftAbility: any,
+    rightAbility: any
+  ): Promise<any> {
+    // Load battle configuration
+    const config = await this.storage.getBattleConfig();
+    
+    const debugMessages: string[] = [];
+    const events: CombatEvent[] = [];
+    
+    // Convert states to BattleParticipant format
+    const leftParticipant: BattleParticipant = {
+      id: 'left',
+      characterId: 0,
+      name: leftState.name,
+      portrait: null,
+      currentHp: leftState.currentHp,
+      maxHp: leftState.maxHp,
+      stats: {
+        ...leftState.stats,
+        charisma: 10,
+        constitution: 10,
+      },
+      abilities: [],
+      activeEffects: leftState.activeEffects || [],
+    };
+    
+    const rightParticipant: BattleParticipant = {
+      id: 'right',
+      characterId: 0,
+      name: rightState.name,
+      portrait: null,
+      currentHp: rightState.currentHp,
+      maxHp: rightState.maxHp,
+      stats: {
+        ...rightState.stats,
+        charisma: 10,
+        constitution: 10,
+      },
+      abilities: [],
+      activeEffects: rightState.activeEffects || [],
+    };
+    
+    // Determine turn order with initiative roll
+    const { playerFirst } = RPGBattleService.rollInitiative(
+      leftParticipant,
+      rightParticipant,
+      config,
+      debugMessages
+    );
+    
+    const firstAttacker = playerFirst ? leftParticipant : rightParticipant;
+    const firstDefender = playerFirst ? rightParticipant : leftParticipant;
+    const firstAbility = playerFirst ? leftAbility : rightAbility;
+    
+    const secondAttacker = playerFirst ? rightParticipant : leftParticipant;
+    const secondDefender = playerFirst ? leftParticipant : rightParticipant;
+    const secondAbility = playerFirst ? rightAbility : leftAbility;
+    
+    // First attacker's turn
+    debugMessages.push(`\n=== ${firstAttacker.name}'s Turn ===`);
+    await RPGBattleService.executeAction(
+      firstAttacker,
+      firstDefender,
+      firstAbility,
+      config,
+      events,
+      debugMessages
+    );
+    
+    // Check if battle is over after first action
+    if (firstDefender.currentHp <= 0 || secondDefender.currentHp <= 0) {
+      return this.createRoundResult(
+        leftParticipant,
+        rightParticipant,
+        leftAbility,
+        rightAbility,
+        events,
+        debugMessages
+      );
+    }
+    
+    // Second attacker's turn
+    debugMessages.push(`\n=== ${secondAttacker.name}'s Turn ===`);
+    await RPGBattleService.executeAction(
+      secondAttacker,
+      secondDefender,
+      secondAbility,
+      config,
+      events,
+      debugMessages
+    );
+    
+    // Process active effects at end of round
+    debugMessages.push(`\n=== End of Round Effects ===`);
+    this.processEndOfRoundEffects(leftParticipant, events, debugMessages);
+    this.processEndOfRoundEffects(rightParticipant, events, debugMessages);
+    
+    return this.createRoundResult(
+      leftParticipant,
+      rightParticipant,
+      leftAbility,
+      rightAbility,
+      events,
+      debugMessages
+    );
+  }
+
+  /**
+   * Create the round result object for Battle Tester
+   */
+  private createRoundResult(
+    leftParticipant: BattleParticipant,
+    rightParticipant: BattleParticipant,
+    leftAbility: any,
+    rightAbility: any,
+    events: CombatEvent[],
+    debugMessages: string[]
+  ): any {
+    // Determine round number from previous rounds (assume it's passed in or start at 1)
+    const round = 1;
+    
+    return {
+      round,
+      leftAction: leftAbility?.name || 'Basic Attack',
+      rightAction: rightAbility?.name || 'Basic Attack',
+      events,
+      debugLog: debugMessages,
+      leftState: {
+        name: leftParticipant.name,
+        currentHp: leftParticipant.currentHp,
+        maxHp: leftParticipant.maxHp,
+        stats: {
+          strength: leftParticipant.stats.strength,
+          intelligence: leftParticipant.stats.intelligence,
+          speed: leftParticipant.stats.speed,
+          accuracy: leftParticipant.stats.accuracy,
+          awareness: leftParticipant.stats.awareness,
+          xFactor: leftParticipant.stats.xFactor,
+        },
+        activeEffects: leftParticipant.activeEffects,
+      },
+      rightState: {
+        name: rightParticipant.name,
+        currentHp: rightParticipant.currentHp,
+        maxHp: rightParticipant.maxHp,
+        stats: {
+          strength: rightParticipant.stats.strength,
+          intelligence: rightParticipant.stats.intelligence,
+          speed: rightParticipant.stats.speed,
+          accuracy: rightParticipant.stats.accuracy,
+          awareness: rightParticipant.stats.awareness,
+          xFactor: rightParticipant.stats.xFactor,
+        },
+        activeEffects: rightParticipant.activeEffects,
+      },
+    };
+  }
+
+  /**
+   * Process end of round effects for a participant
+   */
+  private processEndOfRoundEffects(
+    participant: BattleParticipant,
+    events: CombatEvent[],
+    debugMessages: string[]
+  ): void {
+    // Decrement durations and remove expired effects
+    participant.activeEffects = participant.activeEffects.filter(effect => {
+      effect.remainingDuration--;
+      if (effect.remainingDuration <= 0) {
+        debugMessages.push(`  ${participant.name}'s ${effect.abilityName} effect expired`);
+        events.push({
+          type: 'effect_expired',
+          message: `${participant.name}'s ${effect.abilityName} effect has worn off`,
+          targetName: participant.name,
+        });
+        return false;
+      }
+      return true;
+    });
+  }
+
+  constructor(private storage: any) {}
 }
