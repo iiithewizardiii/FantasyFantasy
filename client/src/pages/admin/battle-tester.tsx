@@ -419,7 +419,7 @@ export function BattleTester() {
                   <SelectContent>
                     {characters?.map(char => (
                       <SelectItem key={char.id} value={char.id.toString()}>
-                        {char.name} (HP: {char.hp})
+                        {char.name} (HP: {char.currentHp}/{char.maxHp})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -443,7 +443,11 @@ export function BattleTester() {
               {leftCombatant && (
                 <div className="p-3 bg-muted rounded">
                   <p className="font-semibold">{leftCombatant.data.name}</p>
-                  <p className="text-sm text-muted-foreground">HP: {leftCombatant.data.hp}</p>
+                  <p className="text-sm text-muted-foreground">
+                    HP: {leftCombatant.type === 'character' 
+                      ? `${(leftCombatant.data as Character).currentHp}/${(leftCombatant.data as Character).maxHp}`
+                      : (leftCombatant.data as NPC).hp}
+                  </p>
                 </div>
               )}
             </CardContent>
@@ -465,7 +469,7 @@ export function BattleTester() {
                   <SelectContent>
                     {characters?.map(char => (
                       <SelectItem key={char.id} value={char.id.toString()}>
-                        {char.name} (HP: {char.hp})
+                        {char.name} (HP: {char.currentHp}/{char.maxHp})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -489,7 +493,11 @@ export function BattleTester() {
               {rightCombatant && (
                 <div className="p-3 bg-muted rounded">
                   <p className="font-semibold">{rightCombatant.data.name}</p>
-                  <p className="text-sm text-muted-foreground">HP: {rightCombatant.data.hp}</p>
+                  <p className="text-sm text-muted-foreground">
+                    HP: {rightCombatant.type === 'character' 
+                      ? `${(rightCombatant.data as Character).currentHp}/${(rightCombatant.data as Character).maxHp}`
+                      : (rightCombatant.data as NPC).hp}
+                  </p>
                 </div>
               )}
             </CardContent>
