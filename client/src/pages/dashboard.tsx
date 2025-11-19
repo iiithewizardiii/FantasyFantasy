@@ -741,7 +741,7 @@ export default function DashboardPage() {
                   ) : currentMap ? (
                     <WorldMapViewer 
                       map={currentMap} 
-                      locations={locations}
+                      locations={locations.filter((loc) => loc.visible !== false)}
                     />
                   ) : (
                     <div className="h-96 flex items-center justify-center border-2 border-dashed rounded-lg">

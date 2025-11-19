@@ -450,8 +450,14 @@ Ensure all fields are present and properly typed.`;
         return res.status(400).json({ message: "Invalid location ID" });
       }
 
-      const updates = req.body;
-      const location = await storage.updateLocation(id, updates);
+      console.log("PATCH /api/locations/:id - Request body:", JSON.stringify(req.body));
+      
+      // Validate updates with partial schema
+      const validatedUpdates = insertLocationSchema.partial().parse(req.body);
+      console.log("PATCH /api/locations/:id - Validated updates:", JSON.stringify(validatedUpdates));
+      
+      const location = await storage.updateLocation(id, validatedUpdates);
+      console.log("PATCH /api/locations/:id - Updated location:", JSON.stringify(location));
 
       if (!location) {
         return res.status(404).json({ message: "Location not found" });

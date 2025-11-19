@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/tooltip";
 import { MapPin as MapPinIcon, Upload, X, Pencil, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { Switch } from "@/components/ui/switch";
 import { insertImageSchema, insertLocationSchema, type InsertImage, type InsertLocation, type Image, type Location, type MapSettings } from "@shared/schema";
 import { ImageSelector } from "@/components/ImageSelector";
 
@@ -99,6 +100,7 @@ export default function WorldMapPage() {
       x: 0,
       y: 0,
       imageUrl: null,
+      visible: true,
     },
   });
 
@@ -248,6 +250,7 @@ export default function WorldMapPage() {
         x: location.x,
         y: location.y,
         imageUrl: location.imageUrl || null,
+        visible: location.visible ?? true,
       });
     } else {
       setEditingLocation(null);
@@ -257,6 +260,7 @@ export default function WorldMapPage() {
         x: 0,
         y: 0,
         imageUrl: null,
+        visible: true,
       });
     }
     setLocationDialogOpen(true);
@@ -679,6 +683,27 @@ export default function WorldMapPage() {
                       />
                     </FormControl>
                     <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={locationForm.control}
+                name="visible"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between rounded-lg border p-4">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-base">Visible on Map</FormLabel>
+                      <div className="text-sm text-muted-foreground">
+                        Show this location on the World Map for all players
+                      </div>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        data-testid="switch-location-visible"
+                      />
+                    </FormControl>
                   </FormItem>
                 )}
               />

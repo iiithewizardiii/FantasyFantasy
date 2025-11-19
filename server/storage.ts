@@ -2312,7 +2312,10 @@ export class DatabaseStorage implements IStorage {
   async updateLocation(id: number, data: Partial<InsertLocation>): Promise<Location | undefined> {
     const [updated] = await db
       .update(locations)
-      .set(data)
+      .set({
+        ...data,
+        updatedAt: new Date(),
+      })
       .where(eq(locations.id, id))
       .returning();
     return updated;
