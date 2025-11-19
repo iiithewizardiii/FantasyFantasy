@@ -6432,15 +6432,6 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Add round number to result
       round.round = roundNumber || 1;
       
-      console.log("[Battle Test] Response structure:", {
-        hasLeftState: !!round.leftState,
-        hasRightState: !!round.rightState,
-        hasEvents: !!round.events,
-        roundNumber: round.round,
-        leftStateHp: round.leftState?.currentHp,
-        rightStateHp: round.rightState?.currentHp,
-      });
-      
       res.json(round);
     } catch (error) {
       console.error("Error executing battle test:", error);

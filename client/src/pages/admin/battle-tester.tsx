@@ -121,7 +121,8 @@ export function BattleTester() {
         rightState: CombatantState;
       };
     }) => {
-      return apiRequest("POST", "/api/admin/battle-test", params);
+      const response = await apiRequest("POST", "/api/admin/battle-test", params);
+      return response.json();
     },
     onSuccess: (data: BattleRound) => {
       // Validate response data
