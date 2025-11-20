@@ -9,11 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Shield, Swords, Heart, Zap, Eye, Target, TrendingUp, Trophy, RotateCcw, Play } from "lucide-react";
-import type { Character, NPC, Ability } from "@shared/schema";
+import type { Character, Npc, Ability } from "@shared/schema";
 
 type Combatant = {
   type: 'character' | 'npc';
-  data: Character | NPC;
+  data: Character | Npc;
   abilities: Ability[];
 };
 
@@ -71,13 +71,14 @@ export function BattleTester() {
   const [battleOver, setBattleOver] = useState(false);
   const [winner, setWinner] = useState<string | null>(null);
   const [showSummary, setShowSummary] = useState(false);
+  const [isAutoBattle, setIsAutoBattle] = useState(false);
   
   // Fetch characters and NPCs
   const { data: characters } = useQuery<Character[]>({
     queryKey: ['/api/characters'],
   });
   
-  const { data: npcs } = useQuery<NPC[]>({
+  const { data: npcs } = useQuery<Npc[]>({
     queryKey: ['/api/npcs'],
   });
   
@@ -144,10 +145,12 @@ export function BattleTester() {
       if (data.leftState.currentHp <= 0 || data.rightState.currentHp <= 0) {
         setBattleOver(true);
         setWinner(data.leftState.currentHp > 0 ? data.leftState.name : data.rightState.name);
+        setIsAutoBattle(false);
       }
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
+      setIsAutoBattle(false); // Stop auto-battle on error
     },
   });
   
@@ -195,7 +198,6 @@ export function BattleTester() {
       leftAbilityId,
       rightAbilityId,
       previousState,
-      roundNumber: battleRounds.length + 1,
     });
   };
   
@@ -210,7 +212,58 @@ export function BattleTester() {
     setBattleOver(false);
     setWinner(null);
     setShowSummary(false);
+    setIsAutoBattle(false);
   };
+
+  const handleStartAutoBattle = () => {
+    if (!leftCombatant || !rightCombatant) {
+      toast({ title: "Error", description: "Please select both combatants", variant: "destructive" });
+      return;
+    }
+    setBattleStarted(true);
+    setIsAutoBattle(true);
+  };
+
+  const executeAutoBattleRound = () => {
+    if (!leftCombatant || !rightCombatant || !isAutoBattle || battleOver) return;
+
+    // Randomly select abilities for both combatants
+    const leftAbilities = leftCombatant.abilities;
+    const rightAbilities = rightCombatant.abilities;
+
+    const randomLeftAbility = leftAbilities.length > 0
+      ? leftAbilities[Math.floor(Math.random() * leftAbilities.length)].id
+      : null;
+    const randomRightAbility = rightAbilities.length > 0
+      ? rightAbilities[Math.floor(Math.random() * rightAbilities.length)].id
+      : null;
+
+    const previousState = battleRounds.length > 0
+      ? {
+          leftState: battleRounds[battleRounds.length - 1].leftState,
+          rightState: battleRounds[battleRounds.length - 1].rightState,
+        }
+      : undefined;
+
+    executeRoundMutation.mutate({
+      leftCombatant,
+      rightCombatant,
+      leftAbilityId: randomLeftAbility,
+      rightAbilityId: randomRightAbility,
+      previousState,
+    });
+  };
+
+  // Auto-execute rounds when in auto-battle mode
+  useEffect(() => {
+    if (isAutoBattle && battleStarted && !battleOver && !executeRoundMutation.isPending) {
+      // Add a small delay to make the rounds visible
+      const timer = setTimeout(() => {
+        executeAutoBattleRound();
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [isAutoBattle, battleStarted, battleOver, battleRounds, executeRoundMutation.isPending]);
   
   const getCurrentState = (side: 'left' | 'right'): CombatantState | null => {
     if (battleRounds.length === 0) {
@@ -446,7 +499,7 @@ export function BattleTester() {
                   <p className="text-sm text-muted-foreground">
                     HP: {leftCombatant.type === 'character' 
                       ? `${(leftCombatant.data as Character).currentHp}/${(leftCombatant.data as Character).maxHp}`
-                      : `${(leftCombatant.data as NPC).currentHp}/${(leftCombatant.data as NPC).maxHp}`}
+                      : `${(leftCombatant.data as Npc).currentHp}/${(leftCombatant.data as Npc).maxHp}`}
                   </p>
                 </div>
               )}
@@ -496,7 +549,7 @@ export function BattleTester() {
                   <p className="text-sm text-muted-foreground">
                     HP: {rightCombatant.type === 'character' 
                       ? `${(rightCombatant.data as Character).currentHp}/${(rightCombatant.data as Character).maxHp}`
-                      : `${(rightCombatant.data as NPC).currentHp}/${(rightCombatant.data as NPC).maxHp}`}
+                      : `${(rightCombatant.data as Npc).currentHp}/${(rightCombatant.data as Npc).maxHp}`}
                   </p>
                 </div>
               )}
@@ -504,7 +557,7 @@ export function BattleTester() {
           </Card>
         </div>
         
-        <div className="flex justify-center">
+        <div className="flex justify-center gap-4">
           <Button 
             size="lg"
             onClick={handleStartBattle}
@@ -513,6 +566,16 @@ export function BattleTester() {
           >
             <Play className="h-5 w-5 mr-2" />
             Start Battle
+          </Button>
+          <Button 
+            size="lg"
+            onClick={handleStartAutoBattle}
+            disabled={!leftCombatant || !rightCombatant}
+            variant="secondary"
+            data-testid="button-auto-battle"
+          >
+            <Play className="h-5 w-5 mr-2" />
+            Auto-Battle
           </Button>
         </div>
       </div>
