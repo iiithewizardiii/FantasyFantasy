@@ -625,7 +625,8 @@ export class RPGBattleService {
     leftState: any,
     rightState: any,
     leftAbility: any,
-    rightAbility: any
+    rightAbility: any,
+    roundNumber: number = 1
   ): Promise<any> {
     // Load battle configuration
     const config = await this.storage.getBattleConfig();
@@ -701,7 +702,8 @@ export class RPGBattleService {
         leftAbility,
         rightAbility,
         events,
-        debugMessages
+        debugMessages,
+        roundNumber
       );
     }
     
@@ -727,7 +729,8 @@ export class RPGBattleService {
       leftAbility,
       rightAbility,
       events,
-      debugMessages
+      debugMessages,
+      roundNumber
     );
   }
 
@@ -740,10 +743,9 @@ export class RPGBattleService {
     leftAbility: any,
     rightAbility: any,
     events: CombatEvent[],
-    debugMessages: string[]
+    debugMessages: string[],
+    round: number = 1
   ): any {
-    // Determine round number from previous rounds (assume it's passed in or start at 1)
-    const round = 1;
     
     return {
       round,

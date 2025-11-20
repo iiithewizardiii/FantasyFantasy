@@ -6438,11 +6438,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         leftState,
         rightState,
         leftAbility,
-        rightAbility
+        rightAbility,
+        roundNumber || 1
       );
-      
-      // Add round number to result
-      round.round = roundNumber || 1;
       
       res.json(round);
     } catch (error) {

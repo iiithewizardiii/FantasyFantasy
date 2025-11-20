@@ -117,6 +117,7 @@ export function BattleTester() {
       rightCombatant: Combatant;
       leftAbilityId: number | null;
       rightAbilityId: number | null;
+      roundNumber: number;
       previousState?: {
         leftState: CombatantState;
         rightState: CombatantState;
@@ -197,6 +198,7 @@ export function BattleTester() {
       rightCombatant,
       leftAbilityId,
       rightAbilityId,
+      roundNumber: currentRound + 1,
       previousState,
     });
   };
@@ -250,6 +252,7 @@ export function BattleTester() {
       rightCombatant,
       leftAbilityId: randomLeftAbility,
       rightAbilityId: randomRightAbility,
+      roundNumber: currentRound + 1,
       previousState,
     });
   };
