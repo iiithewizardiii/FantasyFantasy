@@ -750,14 +750,24 @@ export function BattleTester() {
   
   return (
     <div className="container mx-auto p-6 max-w-7xl">
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
-          <Shield className="h-8 w-8" />
-          Battle Tester - Round {currentRound + 1}
-        </h1>
-        <p className="text-muted-foreground">
-          Select abilities and execute battle rounds
-        </p>
+      <div className="mb-6 flex items-start justify-between">
+        <div>
+          <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
+            <Shield className="h-8 w-8" />
+            Battle Tester - Round {currentRound + 1}
+          </h1>
+          <p className="text-muted-foreground">
+            Select abilities and execute battle rounds
+          </p>
+        </div>
+        <Button 
+          onClick={handleNewBattle} 
+          variant="outline"
+          data-testid="button-reset-battle"
+        >
+          <RotateCcw className="h-4 w-4 mr-2" />
+          Reset
+        </Button>
       </div>
       
       {/* Battle Over Banner */}
