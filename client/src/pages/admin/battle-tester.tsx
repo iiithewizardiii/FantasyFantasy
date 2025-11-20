@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Shield, Swords, Heart, Zap, Eye, Target, TrendingUp, Trophy, RotateCcw, Play } from "lucide-react";
 import type { Character, Npc, Ability } from "@shared/schema";
 
@@ -72,6 +74,7 @@ export function BattleTester() {
   const [winner, setWinner] = useState<string | null>(null);
   const [showSummary, setShowSummary] = useState(false);
   const [isAutoBattle, setIsAutoBattle] = useState(false);
+  const [showOwnAbilities, setShowOwnAbilities] = useState(false);
   
   // Fetch characters and NPCs
   const { data: characters } = useQuery<Character[]>({
@@ -85,15 +88,27 @@ export function BattleTester() {
   // Fetch abilities for selected combatants
   const { data: leftAbilities } = useQuery<Ability[]>({
     queryKey: leftCombatant?.type === 'character' 
-      ? ['/api/abilities', leftCombatant.data.id]
+      ? ['/api/abilities/class', (leftCombatant.data as Character).class]
       : ['/api/admin/npc-abilities', leftCombatant?.data.id],
+    queryFn: leftCombatant?.type === 'character'
+      ? async () => {
+          const response = await fetch(`/api/abilities/class/${(leftCombatant.data as Character).class}`);
+          return response.json();
+        }
+      : undefined,
     enabled: !!leftCombatant,
   });
   
   const { data: rightAbilities } = useQuery<Ability[]>({
     queryKey: rightCombatant?.type === 'character' 
-      ? ['/api/abilities', rightCombatant.data.id]
+      ? ['/api/abilities/class', (rightCombatant.data as Character).class]
       : ['/api/admin/npc-abilities', rightCombatant?.data.id],
+    queryFn: rightCombatant?.type === 'character'
+      ? async () => {
+          const response = await fetch(`/api/abilities/class/${(rightCombatant.data as Character).class}`);
+          return response.json();
+        }
+      : undefined,
     enabled: !!rightCombatant,
   });
   
@@ -229,9 +244,9 @@ export function BattleTester() {
   const executeAutoBattleRound = () => {
     if (!leftCombatant || !rightCombatant || !isAutoBattle || battleOver) return;
 
-    // Randomly select abilities for both combatants
-    const leftAbilities = leftCombatant.abilities;
-    const rightAbilities = rightCombatant.abilities;
+    // Randomly select abilities for both combatants (filtered based on toggle)
+    const leftAbilities = getFilteredAbilities(leftCombatant);
+    const rightAbilities = getFilteredAbilities(rightCombatant);
 
     const randomLeftAbility = leftAbilities.length > 0
       ? leftAbilities[Math.floor(Math.random() * leftAbilities.length)].id
@@ -267,6 +282,29 @@ export function BattleTester() {
       return () => clearTimeout(timer);
     }
   }, [isAutoBattle, battleStarted, battleOver, battleRounds, executeRoundMutation.isPending]);
+
+  // Filter abilities based on toggle state
+  const getFilteredAbilities = (combatant: Combatant | null): Ability[] => {
+    if (!combatant) return [];
+    
+    // If showing own abilities only, filter to those assigned to the character
+    if (showOwnAbilities && combatant.type === 'character') {
+      const characterData = combatant.data as Character;
+      const ownedAbilityIds = Array.isArray(characterData.abilities) 
+        ? characterData.abilities.map(id => String(id))
+        : [];
+      
+      const filtered = combatant.abilities.filter(ability => 
+        ownedAbilityIds.includes(String(ability.id))
+      );
+      
+      // Fallback to all abilities if filtering yields zero options
+      return filtered.length > 0 ? filtered : combatant.abilities;
+    }
+    
+    // Otherwise, show all abilities
+    return combatant.abilities;
+  };
   
   const getCurrentState = (side: 'left' | 'right'): CombatantState | null => {
     if (battleRounds.length === 0) {
@@ -457,6 +495,36 @@ export function BattleTester() {
             Select two combatants to test the battle system
           </p>
         </div>
+
+        {/* Ability Filter Toggle */}
+        <Card className="mb-6">
+          <CardContent className="pt-6">
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="ability-filter" className="text-base font-semibold">
+                  Ability Filter
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                  Show {showOwnAbilities ? 'only assigned abilities' : 'all abilities'} for selected characters
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className={`text-sm font-medium ${!showOwnAbilities ? 'text-primary' : 'text-muted-foreground'}`}>
+                  All
+                </span>
+                <Switch
+                  id="ability-filter"
+                  checked={showOwnAbilities}
+                  onCheckedChange={setShowOwnAbilities}
+                  data-testid="switch-ability-filter"
+                />
+                <span className={`text-sm font-medium ${showOwnAbilities ? 'text-primary' : 'text-muted-foreground'}`}>
+                  Own
+                </span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
           {/* Left Combatant Selection */}
@@ -732,7 +800,7 @@ export function BattleTester() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-2">
-                {leftCombatant?.abilities.map(ability => (
+                {getFilteredAbilities(leftCombatant).map(ability => (
                   <Button
                     key={ability.id}
                     variant={leftAbilityId === ability.id ? 'default' : 'outline'}
@@ -741,7 +809,7 @@ export function BattleTester() {
                     data-testid={`button-left-ability-${ability.id}`}
                   >
                     <span className="font-semibold">{ability.name}</span>
-                    <span className="text-xs ml-auto text-muted-foreground">{ability.abilityType}</span>
+                    <span className="text-xs ml-auto text-muted-foreground">{ability.type}</span>
                   </Button>
                 ))}
               </div>
@@ -755,7 +823,7 @@ export function BattleTester() {
             </CardHeader>
             <CardContent>
               <div className="grid gap-2">
-                {rightCombatant?.abilities.map(ability => (
+                {getFilteredAbilities(rightCombatant).map(ability => (
                   <Button
                     key={ability.id}
                     variant={rightAbilityId === ability.id ? 'default' : 'outline'}
@@ -764,7 +832,7 @@ export function BattleTester() {
                     data-testid={`button-right-ability-${ability.id}`}
                   >
                     <span className="font-semibold">{ability.name}</span>
-                    <span className="text-xs ml-auto text-muted-foreground">{ability.abilityType}</span>
+                    <span className="text-xs ml-auto text-muted-foreground">{ability.type}</span>
                   </Button>
                 ))}
               </div>
