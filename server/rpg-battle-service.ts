@@ -470,38 +470,74 @@ export class RPGBattleService {
         }
       } else if (effect.effectAction === 'heal') {
         // HEALING ABILITY (always hits)
-        debugMessages.push(`  Effect Type: Healing (${effect.effectMin}-${effect.effectMax})`);
-        const { healing, baseHeal, modifier } = this.calculateHealing(attacker, effect, config, debugMessages);
-        const actualHealing = Math.min(healing, target.maxHp - target.currentHp);
-        target.currentHp = Math.min(target.maxHp, target.currentHp + healing);
+        debugMessages.push(`  Effect Type: Healing ${effect.effectType} (${effect.effectMin}-${effect.effectMax})`);
+        
+        // Distinguish between HP healing and stat buffing
+        if (effect.effectType === 'hp') {
+          // HP HEALING - actually heals HP
+          const { healing, baseHeal, modifier } = this.calculateHealing(attacker, effect, config, debugMessages);
+          const actualHealing = Math.min(healing, target.maxHp - target.currentHp);
+          target.currentHp = Math.min(target.maxHp, target.currentHp + healing);
 
-        events.push({
-          type: 'heal',
-          message: `${attacker.name} uses ${ability.name} to heal ${target.name} for ${actualHealing} HP!`,
-          actorName: attacker.name,
-          targetName: target.name,
-          value: actualHealing,
-        });
+          events.push({
+            type: 'heal',
+            message: `${attacker.name} uses ${ability.name} to heal ${target.name} for ${actualHealing} HP!`,
+            actorName: attacker.name,
+            targetName: target.name,
+            value: actualHealing,
+          });
 
-        // Apply duration effect if > 1
-        if (effect.duration > 1) {
-          // Heal abilities create BUFFS (positive values)
-          const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
-          const buff: ActiveEffect = {
-            abilityName: ability.name,
-            effectType: effect.effectType,
-            value: buffValue,
-            remainingDuration: effect.duration,
-          };
-          target.activeEffects.push(buff);
+          // Apply HP regen effect if duration > 1
+          if (effect.duration > 1) {
+            const buffValue = Math.floor((effect.effectMin + effect.effectMax) / config.durationEffectDivisor);
+            const buff: ActiveEffect = {
+              abilityName: ability.name,
+              effectType: 'hp',
+              value: buffValue,
+              remainingDuration: effect.duration,
+            };
+            target.activeEffects.push(buff);
+            
+            debugMessages.push(`  HP Regen Applied: +${buffValue} HP/round for ${effect.duration} rounds`);
+
+            events.push({
+              type: 'effect_applied',
+              message: `${target.name} receives HP regeneration from ${ability.name} for ${effect.duration - 1} more rounds`,
+              targetName: target.name,
+            });
+          }
+        } else {
+          // STAT BUFF - only buffs the specified stat, does NOT heal HP
+          const buffValue = Math.floor((effect.effectMin + effect.effectMax) / 2);
           
-          debugMessages.push(`  Buff Applied: ${effect.effectType} +${buffValue} for ${effect.duration} rounds`);
+          debugMessages.push(`  Stat Buff: ${effect.effectType} +${buffValue}`);
 
           events.push({
             type: 'effect_applied',
-            message: `${target.name} receives ${ability.name} buff for ${effect.duration - 1} more rounds`,
+            message: `${attacker.name} uses ${ability.name} to boost ${target.name}'s ${effect.effectType} by ${buffValue}!`,
+            actorName: attacker.name,
             targetName: target.name,
+            value: buffValue,
           });
+
+          // Apply the stat buff
+          if (effect.duration > 1) {
+            const buff: ActiveEffect = {
+              abilityName: ability.name,
+              effectType: effect.effectType,
+              value: buffValue,
+              remainingDuration: effect.duration,
+            };
+            target.activeEffects.push(buff);
+            
+            debugMessages.push(`  Buff Applied: ${effect.effectType} +${buffValue} for ${effect.duration} rounds`);
+
+            events.push({
+              type: 'effect_applied',
+              message: `${target.name} receives ${effect.effectType} buff from ${ability.name} for ${effect.duration - 1} more rounds`,
+              targetName: target.name,
+            });
+          }
         }
       }
     }
