@@ -252,6 +252,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GET /api/user - Get current user data with fresh gold and element values
+  app.get("/api/user", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      
+      // Fetch fresh user data from database to ensure gold and element are current
+      const freshUser = await storage.getAuthUser(user.id);
+      
+      if (!freshUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      const { passwordHash, ...userWithoutPassword } = freshUser;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error fetching user data:", error);
+      res.status(500).json({ message: "Failed to fetch user data" });
+    }
+  });
+
   // Get count of active users (within last 30 minutes)
   app.get("/api/auth/active-keepers", async (_req: Request, res: Response) => {
     try {

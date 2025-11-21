@@ -120,6 +120,13 @@ export default function RpgPage() {
     queryKey: ["/api/images"],
   });
 
+  // Fetch current user data for gold and element display
+  const {
+    data: currentUser,
+  } = useQuery<{ id: number; username: string; email: string; role: string; gold: number; element: number; xp: number; level: number }>({
+    queryKey: ["/api/user"],
+  });
+
   // Fetch all characters
   const {
     data: characters = [],
@@ -1090,11 +1097,11 @@ export default function RpgPage() {
                 </div>
                 {/* Bottom-left: Gold */}
                 <div className="absolute bottom-1 left-1 bg-yellow-600 px-1.5 py-0.5 rounded text-xs" data-testid="gold-overlay-center">
-                  <span className="text-white font-semibold">Gold: 100</span>
+                  <span className="text-white font-semibold">Gold: {currentUser?.gold ?? 100}</span>
                 </div>
                 {/* Bottom-right: Element */}
                 <div className="absolute bottom-1 right-1 bg-green-600 px-1.5 py-0.5 rounded text-xs" data-testid="ele-overlay-center">
-                  <span className="text-white font-semibold">Ele: 100</span>
+                  <span className="text-white font-semibold">Ele: {currentUser?.element ?? 100}</span>
                 </div>
               </div>
             </Card>
