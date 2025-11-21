@@ -65,7 +65,7 @@ export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
                 id="strength"
                 value={[Number(formValues.strength)]}
                 min={1}
-                max={20}
+                max={100}
                 step={1}
                 onValueChange={(value) => 
                   updateFormValues({ strength: value[0] })
@@ -79,7 +79,7 @@ export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
                 id="intelligence"
                 value={[Number(formValues.intelligence)]}
                 min={1}
-                max={20}
+                max={100}
                 step={1}
                 onValueChange={(value) => 
                   updateFormValues({ intelligence: value[0] })
@@ -95,7 +95,7 @@ export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
                 id="awareness"
                 value={[Number(formValues.awareness)]}
                 min={1}
-                max={20}
+                max={100}
                 step={1}
                 onValueChange={(value) => 
                   updateFormValues({ awareness: value[0] })
@@ -109,7 +109,7 @@ export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
                 id="speed"
                 value={[Number(formValues.speed)]}
                 min={1}
-                max={20}
+                max={100}
                 step={1}
                 onValueChange={(value) => 
                   updateFormValues({ speed: value[0] })
@@ -123,7 +123,7 @@ export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
                 id="charisma"
                 value={[Number(formValues.charisma)]}
                 min={1}
-                max={20}
+                max={100}
                 step={1}
                 onValueChange={(value) => 
                   updateFormValues({ charisma: value[0] })
@@ -137,7 +137,7 @@ export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
                 id="accuracy"
                 value={[Number(formValues.accuracy)]}
                 min={1}
-                max={20}
+                max={100}
                 step={1}
                 onValueChange={(value) => 
                   updateFormValues({ accuracy: value[0] })
@@ -151,7 +151,7 @@ export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
                 id="xFactor"
                 value={[Number(formValues.xFactor)]}
                 min={1}
-                max={20}
+                max={100}
                 step={1}
                 onValueChange={(value) => 
                   updateFormValues({ xFactor: value[0] })
@@ -165,7 +165,7 @@ export function StatsTab({ formValues, updateFormValues }: StatsTabProps) {
                 id="constitution"
                 value={[Number(formValues.constitution)]}
                 min={1}
-                max={20}
+                max={100}
                 step={1}
                 onValueChange={(value) => 
                   updateFormValues({ constitution: value[0] })
