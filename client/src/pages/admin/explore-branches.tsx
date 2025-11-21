@@ -46,6 +46,14 @@ export function AdminExploreBranches() {
   const [eventEffect, setEventEffect] = useState("");
   const [selectedImageId, setSelectedImageId] = useState<number | null>(null);
   const [actionText, setActionText] = useState("");
+  
+  // Item discovery state (when discoveryType is 'item')
+  const [itemType, setItemType] = useState<string>("currency");
+  const [currencyType, setCurrencyType] = useState<string>("gold");
+  const [currencyAmount, setCurrencyAmount] = useState<number>(100);
+  const [gearSource, setGearSource] = useState<string>("specific");
+  const [specificGearId, setSpecificGearId] = useState<number | null>(null);
+  const [gearDropId, setGearDropId] = useState<number | null>(null);
 
   const { data: branches = [], isLoading: branchesLoading } = useQuery<ExploreBranch[]>({
     queryKey: ['/api/explore-branches'],
@@ -79,6 +87,19 @@ export function AdminExploreBranches() {
 
   const { data: npcs = [] } = useQuery<Npc[]>({
     queryKey: ['/api/npcs'],
+  });
+
+  const { data: gearDrops = [] } = useQuery<any[]>({
+    queryKey: ['/api/gear-drops'],
+  });
+
+  const { data: allGearInventory = [] } = useQuery<any[]>({
+    queryKey: ['/api/inventory/all-gear'],
+    queryFn: async () => {
+      const response = await fetch('/api/inventory/all-gear');
+      if (!response.ok) throw new Error('Failed to fetch gear inventory');
+      return response.json();
+    },
   });
 
   // Auto-populate image when specific NPC is selected
