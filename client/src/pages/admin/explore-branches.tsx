@@ -295,11 +295,52 @@ export function AdminExploreBranches() {
     e.preventDefault();
     if (!selectedOption) return;
 
+    // Normalize gearSource from UI value to backend value
+    const normalizedGearSource = gearSource === "gearDrop" ? "drop" : gearSource;
+
     let outcomeData: any = {};
     if (outcomeType === "encounter") {
       outcomeData = { battleType: encounterType, npcId: encounterType === "specific" ? selectedNpcId : null };
     } else if (outcomeType === "discovery") {
       outcomeData = { discoveryType, description: discoveryDesc };
+      
+      // Add item payload if discovery type is "item"
+      if (discoveryType === "item") {
+        if (itemType === "currency") {
+          outcomeData.itemPayload = {
+            itemType: "currency",
+            currencyType,
+            currencyAmount
+          };
+        } else if (itemType === "gear") {
+          if (normalizedGearSource === "specific") {
+            if (!specificGearId) {
+              toast({ title: "Error", description: "Please select a specific gear item", variant: "destructive" });
+              return;
+            }
+            outcomeData.itemPayload = {
+              itemType: "gear",
+              gearSource: "specific",
+              specificGearId
+            };
+          } else if (normalizedGearSource === "drop") {
+            if (!gearDropId) {
+              toast({ title: "Error", description: "Please select a gear drop", variant: "destructive" });
+              return;
+            }
+            outcomeData.itemPayload = {
+              itemType: "gear",
+              gearSource: "drop",
+              gearDropId
+            };
+          }
+        } else if (itemType === "treasure") {
+          outcomeData.itemPayload = {
+            itemType: "treasure",
+            treasureId: null // Placeholder for future treasure implementation
+          };
+        }
+      }
     } else if (outcomeType === "event") {
       outcomeData = { eventType, effect: eventEffect };
     }
@@ -353,6 +394,27 @@ export function AdminExploreBranches() {
     } else if (subOption.outcomeType === "discovery") {
       setDiscoveryType(outcomeData?.discoveryType || "item");
       setDiscoveryDesc(outcomeData?.description || "");
+      
+      // Parse item payload if exists
+      const itemPayload = outcomeData?.itemPayload;
+      if (itemPayload) {
+        setItemType(itemPayload.itemType || "currency");
+        
+        if (itemPayload.itemType === "currency") {
+          setCurrencyType(itemPayload.currencyType || "gold");
+          setCurrencyAmount(itemPayload.currencyAmount || 100);
+        } else if (itemPayload.itemType === "gear") {
+          // Convert backend "drop" value to UI "gearDrop" sentinel
+          const uiGearSource = itemPayload.gearSource === "drop" ? "gearDrop" : itemPayload.gearSource;
+          setGearSource(uiGearSource || "specific");
+          
+          if (itemPayload.gearSource === "specific") {
+            setSpecificGearId(itemPayload.specificGearId || null);
+          } else if (itemPayload.gearSource === "drop") {
+            setGearDropId(itemPayload.gearDropId || null);
+          }
+        }
+      }
     } else if (subOption.outcomeType === "event") {
       setEventType(outcomeData?.eventType || "natural");
       setEventEffect(outcomeData?.effect || "");
@@ -826,6 +888,118 @@ export function AdminExploreBranches() {
                           placeholder="Describe what was discovered..."
                           data-testid="textarea-discovery-description"
                         />
+
+                        {discoveryType === "item" && (
+                          <div className="space-y-3 mt-3 p-2 border-t">
+                            <Label className="text-sm font-semibold">Item Configuration</Label>
+                            
+                            <div>
+                              <Label htmlFor="itemType">Item Type</Label>
+                              <Select value={itemType} onValueChange={setItemType}>
+                                <SelectTrigger data-testid="select-item-type">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="currency">Currency</SelectItem>
+                                  <SelectItem value="gear">Gear</SelectItem>
+                                  <SelectItem value="treasure">Treasure</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+
+                            {itemType === "currency" && (
+                              <div className="space-y-2 pl-2 border-l-2">
+                                <div>
+                                  <Label htmlFor="currencyType">Currency Type</Label>
+                                  <Select value={currencyType} onValueChange={setCurrencyType}>
+                                    <SelectTrigger data-testid="select-currency-type">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="gold">Gold</SelectItem>
+                                      <SelectItem value="element">Element</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div>
+                                  <Label htmlFor="currencyAmount">Amount</Label>
+                                  <Input
+                                    type="number"
+                                    value={currencyAmount}
+                                    onChange={(e) => setCurrencyAmount(parseInt(e.target.value) || 0)}
+                                    min="1"
+                                    data-testid="input-currency-amount"
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {itemType === "gear" && (
+                              <div className="space-y-2 pl-2 border-l-2">
+                                <div>
+                                  <Label htmlFor="gearSource">Gear Source</Label>
+                                  <Select value={gearSource} onValueChange={setGearSource}>
+                                    <SelectTrigger data-testid="select-gear-source">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="specific">Specific Gear</SelectItem>
+                                      <SelectItem value="gearDrop">Gear Drop Generator</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+
+                                {gearSource === "specific" && (
+                                  <div>
+                                    <Label htmlFor="specificGear">Select Gear</Label>
+                                    <Select 
+                                      value={specificGearId?.toString() || ""} 
+                                      onValueChange={(v) => setSpecificGearId(v ? parseInt(v) : null)}
+                                    >
+                                      <SelectTrigger data-testid="select-specific-gear">
+                                        <SelectValue placeholder="Choose gear item" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {allGearInventory.map((gear) => (
+                                          <SelectItem key={gear.id} value={gear.id.toString()}>
+                                            {gear.gearPayload?.affixes?.[0]?.name || 'Unknown Gear'} (ID: {gear.id})
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+                                )}
+
+                                {gearSource === "gearDrop" && (
+                                  <div>
+                                    <Label htmlFor="gearDrop">Select Gear Drop</Label>
+                                    <Select 
+                                      value={gearDropId?.toString() || ""} 
+                                      onValueChange={(v) => setGearDropId(v ? parseInt(v) : null)}
+                                    >
+                                      <SelectTrigger data-testid="select-gear-drop">
+                                        <SelectValue placeholder="Choose gear drop" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {gearDrops.map((drop) => (
+                                          <SelectItem key={drop.id} value={drop.id.toString()}>
+                                            {drop.name}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {itemType === "treasure" && (
+                              <div className="pl-2 border-l-2">
+                                <p className="text-sm text-muted-foreground">Treasure rewards coming soon</p>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
 

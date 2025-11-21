@@ -332,6 +332,26 @@ export default function RpgPage() {
     },
   });
 
+  // Execute discovery item reward mutation
+  const executeDiscoveryRewardMutation = useMutation({
+    mutationFn: async (itemPayload: any) => {
+      const response = await apiRequest("POST", "/api/discovery/execute-reward", itemPayload);
+      return await response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success && data.rewardDescription) {
+        setActionFeed(prev => [...prev, data.rewardDescription]);
+        // Invalidate queries to update gold, element, and inventory
+        queryClient.invalidateQueries({ queryKey: ['/api/user'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/inventory'] });
+      }
+    },
+    onError: (error) => {
+      console.error("Failed to execute discovery reward:", error);
+      setActionFeed(prev => [...prev, "Failed to claim reward."]);
+    },
+  });
+
   // Start battle mutation
   const startBattleMutation = useMutation({
     mutationFn: async ({ characterId, npcId }: { characterId: number; npcId?: number }) => {
@@ -633,8 +653,19 @@ export default function RpgPage() {
         const npcId = outcomeData.battleType === 'specific' ? outcomeData.npcId : undefined;
         startBattleMutation.mutate({ characterId: selectedCharacterId, npcId });
       }
-    } else if (subOption.outcomeType === 'discovery' || subOption.outcomeType === 'event') {
-      // Return to initial mode after discovery/event
+    } else if (subOption.outcomeType === 'discovery') {
+      // Check if discovery has item payload
+      if (outcomeData.discoveryType === 'item' && outcomeData.itemPayload) {
+        // Execute discovery item reward
+        executeDiscoveryRewardMutation.mutate(outcomeData.itemPayload);
+      }
+      
+      // Return to initial mode after discovery
+      setTimeout(() => {
+        handleRefreshScenario();
+      }, 2000);
+    } else if (subOption.outcomeType === 'event') {
+      // Return to initial mode after event
       setTimeout(() => {
         handleRefreshScenario();
       }, 2000);
