@@ -12,6 +12,9 @@ export const characterTypeEnum = pgEnum('character_type', ['admin', 'player']);
 // Gear Drop Type Enum - determines what type of gear a drop awards
 export const gearDropTypeEnum = pgEnum('gear_drop_type', ['weapon', 'armor', 'item', 'random']);
 
+// Gear Drop Mode Enum - determines if drop generates random gear or uses a specific existing item
+export const gearDropModeEnum = pgEnum('gear_drop_mode', ['random', 'specific']);
+
 // Auth Users table - includes gold for tavern games and player progression
 export const authUsers = pgTable("auth_users", {
   id: serial("id").primaryKey(),
@@ -1680,6 +1683,8 @@ export const gearDrops = pgTable("gear_drops", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 100 }).notNull(),
   dropType: gearDropTypeEnum("drop_type").notNull(),
+  dropMode: gearDropModeEnum("drop_mode").notNull().default('random'),
+  specificInventoryId: integer("specific_inventory_id").references(() => inventory.id),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
