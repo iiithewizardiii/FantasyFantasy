@@ -321,7 +321,8 @@ export function AdminExploreBranches() {
             outcomeData.itemPayload = {
               itemType: "gear",
               gearSource: "specific",
-              specificGearId
+              specificGearId,
+              gearDropId: null
             };
           } else if (normalizedGearSource === "drop") {
             if (!gearDropId) {
@@ -331,6 +332,7 @@ export function AdminExploreBranches() {
             outcomeData.itemPayload = {
               itemType: "gear",
               gearSource: "drop",
+              specificGearId: null,
               gearDropId
             };
           }
