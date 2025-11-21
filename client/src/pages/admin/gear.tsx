@@ -6,9 +6,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Plus, Trash2, Edit, ChevronDown, ChevronRight, Calculator, Package } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { getGearName } from "@shared/gearUtils";
 
 type EffectType = 'stat' | 'trigger' | 'damage';
 type StatType = 'hp' | 'strength' | 'intelligence' | 'awareness' | 'accuracy' | 'speed' | 'charisma' | 'xFactor' | 'constitution';
@@ -45,9 +47,21 @@ interface GearDrop {
   id: number;
   name: string;
   dropType: 'weapon' | 'armor' | 'item' | 'random';
+  dropMode: 'random' | 'specific';
+  specificInventoryId: number | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+interface InventoryItem {
+  id: number;
+  userId: number;
+  itemType: string;
+  itemId: number;
+  quantity: number;
+  gearPayload?: any;
+  createdAt: string;
 }
 
 const SECTIONS = ['weapon', 'armor', 'item'] as const;
@@ -72,6 +86,8 @@ export function AdminGear() {
   const [editingDrop, setEditingDrop] = useState<GearDrop | null>(null);
   const [dropName, setDropName] = useState('');
   const [dropType, setDropType] = useState<'weapon' | 'armor' | 'item' | 'random'>('random');
+  const [dropMode, setDropMode] = useState<'random' | 'specific'>('random');
+  const [specificInventoryId, setSpecificInventoryId] = useState<number | null>(null);
   const [dropActive, setDropActive] = useState(true);
   
   // Form state
@@ -93,6 +109,18 @@ export function AdminGear() {
   // Fetch all gear drops
   const { data: gearDrops = [] } = useQuery<GearDrop[]>({
     queryKey: ['/api/gear-drops'],
+  });
+
+  // Fetch gear inventory by section (for specific drop selection)
+  const { data: availableGear = [], isLoading: gearInventoryLoading } = useQuery<InventoryItem[]>({
+    queryKey: ['/api/inventory/gear', dropType],
+    enabled: dropsDialogOpen && dropMode === 'specific' && dropType !== 'random',
+    queryFn: async () => {
+      if (dropType === 'random') return [];
+      const response = await fetch(`/api/inventory/gear/${dropType}`);
+      if (!response.ok) throw new Error('Failed to fetch gear inventory');
+      return response.json();
+    },
   });
 
   // Create image lookup map
@@ -157,7 +185,7 @@ export function AdminGear() {
 
   // Gear Drops mutations
   const createDropMutation = useMutation({
-    mutationFn: async (data: { name: string; dropType: string; active: boolean }) =>
+    mutationFn: async (data: { name: string; dropType: string; dropMode: string; specificInventoryId: number | null; active: boolean }) =>
       apiRequest('POST', '/api/gear-drops', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-drops'] });
@@ -170,8 +198,14 @@ export function AdminGear() {
   });
 
   const updateDropMutation = useMutation({
-    mutationFn: async (data: { id: number; name: string; dropType: string; active: boolean }) =>
-      apiRequest('PATCH', `/api/gear-drops/${data.id}`, { name: data.name, dropType: data.dropType, active: data.active }),
+    mutationFn: async (data: { id: number; name: string; dropType: string; dropMode: string; specificInventoryId: number | null; active: boolean }) =>
+      apiRequest('PATCH', `/api/gear-drops/${data.id}`, { 
+        name: data.name, 
+        dropType: data.dropType, 
+        dropMode: data.dropMode,
+        specificInventoryId: data.specificInventoryId,
+        active: data.active 
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-drops'] });
       toast({ title: "Success", description: "Gear drop updated successfully" });
@@ -255,6 +289,8 @@ export function AdminGear() {
     setEditingDrop(null);
     setDropName('');
     setDropType('random');
+    setDropMode('random');
+    setSpecificInventoryId(null);
     setDropActive(true);
     setDropsDialogOpen(true);
   };
@@ -263,6 +299,8 @@ export function AdminGear() {
     setEditingDrop(drop);
     setDropName(drop.name);
     setDropType(drop.dropType);
+    setDropMode(drop.dropMode || 'random');
+    setSpecificInventoryId(drop.specificInventoryId);
     setDropActive(drop.active);
     setDropsDialogOpen(true);
   };
@@ -272,6 +310,8 @@ export function AdminGear() {
     setEditingDrop(null);
     setDropName('');
     setDropType('random');
+    setDropMode('random');
+    setSpecificInventoryId(null);
     setDropActive(true);
   };
 
@@ -281,9 +321,15 @@ export function AdminGear() {
       return;
     }
 
+    // Validate that if dropMode is 'specific' and dropType is not 'random', a specific item is selected
+    if (dropMode === 'specific' && dropType !== 'random' && !specificInventoryId) {
+      toast({ title: "Error", description: "Please select a specific gear item", variant: "destructive" });
+      return;
+    }
+
     const payload = editingDrop
-      ? { id: editingDrop.id, name: dropName, dropType, active: dropActive }
-      : { name: dropName, dropType, active: dropActive };
+      ? { id: editingDrop.id, name: dropName, dropType, dropMode, specificInventoryId, active: dropActive }
+      : { name: dropName, dropType, dropMode, specificInventoryId, active: dropActive };
 
     if (editingDrop) {
       updateDropMutation.mutate(payload as any);
@@ -1119,7 +1165,14 @@ export function AdminGear() {
 
             <div>
               <Label htmlFor="drop-type">Drop Type</Label>
-              <Select value={dropType} onValueChange={(value: any) => setDropType(value)}>
+              <Select value={dropType} onValueChange={(value: any) => {
+                setDropType(value);
+                // Reset dropMode to random when changing drop type
+                if (value === 'random') {
+                  setDropMode('random');
+                  setSpecificInventoryId(null);
+                }
+              }}>
                 <SelectTrigger id="drop-type" data-testid="select-drop-type">
                   <SelectValue />
                 </SelectTrigger>
@@ -1135,6 +1188,65 @@ export function AdminGear() {
                 Random will randomly choose between Weapon, Armor, or Item
               </p>
             </div>
+
+            {/* Drop Mode Selection (only show if dropType is not 'random') */}
+            {dropType !== 'random' && (
+              <div>
+                <Label>Drop Mode</Label>
+                <RadioGroup value={dropMode} onValueChange={(value: 'random' | 'specific') => {
+                  setDropMode(value);
+                  if (value === 'random') {
+                    setSpecificInventoryId(null);
+                  }
+                }} data-testid="radio-drop-mode">
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="random" id="mode-random" data-testid="radio-mode-random" />
+                    <Label htmlFor="mode-random" className="font-normal cursor-pointer">
+                      Random - Generate random gear from this category
+                    </Label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <RadioGroupItem value="specific" id="mode-specific" data-testid="radio-mode-specific" />
+                    <Label htmlFor="mode-specific" className="font-normal cursor-pointer">
+                      Specific - Choose an existing gear item
+                    </Label>
+                  </div>
+                </RadioGroup>
+              </div>
+            )}
+
+            {/* Specific Gear Selection (only show if dropMode is 'specific') */}
+            {dropMode === 'specific' && dropType !== 'random' && (
+              <div>
+                <Label htmlFor="specific-gear">Select Gear</Label>
+                <Select 
+                  value={specificInventoryId?.toString() || ''} 
+                  onValueChange={(value) => setSpecificInventoryId(value ? parseInt(value) : null)}
+                >
+                  <SelectTrigger id="specific-gear" data-testid="select-specific-gear">
+                    <SelectValue placeholder="Choose a gear item..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {gearInventoryLoading ? (
+                      <div className="p-2 text-sm text-muted-foreground">Loading gear...</div>
+                    ) : availableGear.length === 0 ? (
+                      <div className="p-2 text-sm text-muted-foreground">
+                        No {dropType} gear available. Create some gear first.
+                      </div>
+                    ) : (
+                      availableGear.map(item => (
+                        <SelectItem key={item.id} value={item.id.toString()}>
+                          {getGearName(item.gearPayload)} (ID: {item.id})
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  This exact gear will be copied to the user's inventory
+                </p>
+              </div>
+            )}
 
             <div className="flex items-center gap-2">
               <input
