@@ -41,6 +41,8 @@ import {
   mapSettingsSchema,
   insertGearEffectSchema,
   updateGearEffectSchema,
+  insertGearDropSchema,
+  updateGearDropSchema,
   insertCraftingMaterialSchema,
   updateCraftingMaterialSchema,
   insertTreasureSchema,
@@ -4976,6 +4978,195 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error migrating gear effects:", error);
       res.status(500).json({ message: "Failed to migrate gear effects" });
+    }
+  });
+
+  // ========== GEAR DROPS ROUTES ==========
+
+  // Get all gear drops
+  app.get("/api/gear-drops", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const drops = await storage.getGearDrops();
+      res.json(drops);
+    } catch (error) {
+      console.error("Error fetching gear drops:", error);
+      res.status(500).json({ message: "Failed to fetch gear drops" });
+    }
+  });
+
+  // Get a single gear drop
+  app.get("/api/gear-drops/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const drop = await storage.getGearDrop(id);
+      if (!drop) {
+        return res.status(404).json({ message: "Gear drop not found" });
+      }
+      res.json(drop);
+    } catch (error) {
+      console.error("Error fetching gear drop:", error);
+      res.status(500).json({ message: "Failed to fetch gear drop" });
+    }
+  });
+
+  // Create a new gear drop
+  app.post("/api/gear-drops", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertGearDropSchema.parse(req.body);
+      const drop = await storage.createGearDrop(validatedData);
+      res.json(drop);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating gear drop:", error);
+      res.status(500).json({ message: "Failed to create gear drop" });
+    }
+  });
+
+  // Update a gear drop
+  app.patch("/api/gear-drops/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = updateGearDropSchema.parse(req.body);
+      const drop = await storage.updateGearDrop(id, validatedData);
+      if (!drop) {
+        return res.status(404).json({ message: "Gear drop not found" });
+      }
+      res.json(drop);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating gear drop:", error);
+      res.status(500).json({ message: "Failed to update gear drop" });
+    }
+  });
+
+  // Delete a gear drop
+  app.delete("/api/gear-drops/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteGearDrop(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Gear drop not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting gear drop:", error);
+      res.status(500).json({ message: "Failed to delete gear drop" });
+    }
+  });
+
+  // Execute a gear drop (Test Drop) - generates gear and adds to user inventory
+  app.post("/api/gear-drops/:id/execute", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const userId = req.user!.id;
+
+      // Get the drop configuration
+      const drop = await storage.getGearDrop(id);
+      if (!drop) {
+        return res.status(404).json({ message: "Gear drop not found" });
+      }
+
+      // Determine the gear type to generate
+      let gearType: 'weapon' | 'armor' | 'item';
+      if (drop.dropType === 'random') {
+        const types: ('weapon' | 'armor' | 'item')[] = ['weapon', 'armor', 'item'];
+        gearType = types[Math.floor(Math.random() * types.length)];
+      } else {
+        gearType = drop.dropType as 'weapon' | 'armor' | 'item';
+      }
+
+      // Fetch gear effects for the chosen type
+      const allEffects = await storage.getGearEffects(gearType, undefined);
+      
+      // Organize effects by subsection
+      const modifiers = allEffects.filter(e => e.subsection === 'modifier');
+      const prefixes = allEffects.filter(e => e.subsection === 'prefix');
+      const gears = allEffects.filter(e => e.subsection === 'item');
+      const suffixes = allEffects.filter(e => e.subsection === 'suffix');
+      const legends = allEffects.filter(e => e.subsection === 'legendary');
+      const radiants = allEffects.filter(e => e.subsection === 'radiant');
+
+      // Use default affix percentages
+      const affixPercentages = [10, 20, 30, 35, 5]; // 1, 2, 3, 4, Legend
+      const rand = Math.random() * 100;
+      let affixCount = 1;
+      let cumulativePercent = 0;
+      
+      for (let i = 0; i < affixPercentages.length; i++) {
+        cumulativePercent += affixPercentages[i];
+        if (rand <= cumulativePercent) {
+          affixCount = i + 1;
+          break;
+        }
+      }
+
+      // Generate gear name based on affix count
+      let generatedGear = '';
+      let thumbnailId: number | null = null;
+
+      if (affixCount === 1) {
+        const randomGear = gears[Math.floor(Math.random() * gears.length)];
+        generatedGear = randomGear.name;
+        thumbnailId = randomGear.thumbnailId;
+      } else if (affixCount === 2) {
+        const randomGear = gears[Math.floor(Math.random() * gears.length)];
+        const usePrefix = Math.random() < 0.5;
+        
+        if (usePrefix && prefixes.length > 0) {
+          const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+          generatedGear = `${randomPrefix.name} ${randomGear.name}`;
+        } else if (suffixes.length > 0) {
+          const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+          generatedGear = `${randomGear.name} ${randomSuffix.name}`;
+        } else {
+          generatedGear = randomGear.name;
+        }
+        thumbnailId = randomGear.thumbnailId;
+      } else if (affixCount === 3) {
+        const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const randomGear = gears[Math.floor(Math.random() * gears.length)];
+        const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+        generatedGear = `${randomPrefix.name} ${randomGear.name} ${randomSuffix.name}`;
+        thumbnailId = randomGear.thumbnailId;
+      } else if (affixCount === 4) {
+        const randomModifier = modifiers[Math.floor(Math.random() * modifiers.length)];
+        const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+        const randomGear = gears[Math.floor(Math.random() * gears.length)];
+        const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
+        generatedGear = `+${randomModifier.name} ${randomPrefix.name} ${randomGear.name} ${randomSuffix.name}`;
+        thumbnailId = randomGear.thumbnailId;
+      } else {
+        const randomLegend = legends[Math.floor(Math.random() * legends.length)];
+        generatedGear = randomLegend.name;
+        thumbnailId = randomLegend.thumbnailId;
+      }
+
+      // Create gear payload
+      const gearPayload = {
+        name: generatedGear,
+        section: gearType,
+        affixCount,
+        thumbnailId
+      };
+
+      // Add to user inventory (itemId 1 is placeholder for gear)
+      await storage.addInventoryItem(userId, 'gear', 1, 1, gearPayload);
+
+      res.json({
+        success: true,
+        gearType,
+        gear: gearPayload,
+        message: `${generatedGear} has been added to your inventory!`
+      });
+    } catch (error) {
+      console.error("Error executing gear drop:", error);
+      res.status(500).json({ message: "Failed to execute gear drop" });
     }
   });
 
