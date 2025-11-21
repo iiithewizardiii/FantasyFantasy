@@ -1202,18 +1202,7 @@ export const discoveryItemGearSchema = z.object({
   gearSource: z.enum(['specific', 'drop']),
   specificGearId: z.number().int().positive().nullable(),
   gearDropId: z.number().int().positive().nullable(),
-}).refine(
-  (data) => {
-    if (data.gearSource === 'specific') {
-      return data.specificGearId !== null && data.gearDropId === null;
-    } else {
-      return data.gearDropId !== null && data.specificGearId === null;
-    }
-  },
-  {
-    message: 'Must provide either specificGearId (for specific gear) or gearDropId (for gear drop)',
-  }
-);
+});
 
 export const discoveryItemTreasureSchema = z.object({
   itemType: z.literal('treasure'),

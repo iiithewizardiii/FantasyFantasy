@@ -6845,6 +6845,58 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // GET /api/inventory/all-gear - Get all gear items from all users (admin only, for discovery outcomes)
+  app.get("/api/inventory/all-gear", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const allInventory = await db
+        .select()
+        .from(inventory)
+        .where(eq(inventory.itemType, 'gear'))
+        .orderBy(desc(inventory.createdAt));
+
+      res.json(allInventory);
+    } catch (error) {
+      console.error("Error fetching all gear inventory:", error);
+      res.status(500).json({ message: "Failed to fetch all gear inventory" });
+    }
+  });
+
+  // POST /api/discovery/execute-reward - Execute discovery item reward
+  app.post("/api/discovery/execute-reward", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { discoveryItemCurrencySchema, discoveryItemGearSchema, discoveryItemTreasureSchema, discoveryItemPayloadSchema } = await import('@shared/schema');
+      
+      const validatedPayload = discoveryItemPayloadSchema.parse(req.body);
+      
+      const { DiscoveryRewardService } = await import('./discovery-reward-service');
+      const rewardService = new DiscoveryRewardService(storage);
+      
+      const result = await rewardService.executeItemReward(user.id, validatedPayload);
+      
+      if (result.success) {
+        res.json({ 
+          success: true, 
+          message: result.message,
+          rewardDescription: result.rewardDescription 
+        });
+      } else {
+        res.status(400).json({ 
+          success: false, 
+          message: result.message,
+          rewardDescription: result.rewardDescription 
+        });
+      }
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error executing discovery reward:", error);
+      res.status(500).json({ message: "Failed to execute discovery reward" });
+    }
+  });
+
   // GET /api/admin/all-gear - Admin analytics for all unique gear ever added
   app.get("/api/admin/all-gear", requireRole("admin"), async (req: Request, res: Response) => {
     try {

@@ -62,6 +62,8 @@ export interface IStorage {
   createAuthUser(user: Omit<AuthUser, 'id'>): Promise<AuthUser>;
   updateAuthUser(id: number, updates: Partial<AuthUser>): Promise<AuthUser | undefined>;
   deleteAuthUser(id: number): Promise<boolean>;
+  updateUserGold(userId: number, amount: number): Promise<AuthUser | undefined>;
+  updateUserElement(userId: number, amount: number): Promise<AuthUser | undefined>;
   awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }>;
   
   // User methods (tavern games users)
@@ -276,9 +278,11 @@ export interface IStorage {
   // Gear Drops methods
   getGearDrops(): Promise<GearDrop[]>;
   getGearDrop(id: number): Promise<GearDrop | undefined>;
+  getGearDropById(id: number): Promise<GearDrop | undefined>;
   createGearDrop(data: InsertGearDrop): Promise<GearDrop>;
   updateGearDrop(id: number, data: UpdateGearDrop): Promise<GearDrop | undefined>;
   deleteGearDrop(id: number): Promise<boolean>;
+  executeGearDrop(dropId: number, userId: number): Promise<InventoryItem>;
   
   // LoreEngine - Event Categories methods
   getEventCategories(): Promise<any[]>;
@@ -339,6 +343,7 @@ export interface IStorage {
   getInventoryItem(userId: number, itemType: string, itemId: number): Promise<InventoryItem | undefined>;
   getInventoryItemById(inventoryId: number): Promise<InventoryItem | undefined>;
   addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem>;
+  createInventoryItem(data: { userId: number; itemType: string; gearPayload: any }): Promise<InventoryItem>;
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   deleteInventoryItemById(userId: number, inventoryId: number): Promise<boolean>;
   deleteGearByGearKey(gearKey: string): Promise<{ analyticsDeleted: boolean; inventoryDeletedCount: number }>;
@@ -413,6 +418,22 @@ export class DatabaseStorage implements IStorage {
       .where(eq(authUsers.id, id))
       .returning();
     return result.length > 0;
+  }
+
+  async updateUserGold(userId: number, amount: number): Promise<AuthUser | undefined> {
+    const user = await this.getAuthUser(userId);
+    if (!user) return undefined;
+    
+    const newGold = (user.gold || 0) + amount;
+    return await this.updateAuthUser(userId, { gold: newGold });
+  }
+
+  async updateUserElement(userId: number, amount: number): Promise<AuthUser | undefined> {
+    const user = await this.getAuthUser(userId);
+    if (!user) return undefined;
+    
+    const newElement = (user.element || 0) + amount;
+    return await this.updateAuthUser(userId, { element: newElement });
   }
 
   async awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }> {
@@ -2250,6 +2271,60 @@ export class DatabaseStorage implements IStorage {
     return result.rowCount !== null && result.rowCount > 0;
   }
 
+  async getGearDropById(id: number): Promise<GearDrop | undefined> {
+    return await this.getGearDrop(id);
+  }
+
+  async executeGearDrop(dropId: number, userId: number): Promise<InventoryItem> {
+    const drop = await this.getGearDrop(dropId);
+    if (!drop) {
+      throw new Error(`Gear drop ${dropId} not found`);
+    }
+
+    if (drop.dropMode === 'specific' && drop.specificInventoryId) {
+      const sourceGear = await this.getInventoryItemById(drop.specificInventoryId);
+      if (!sourceGear) {
+        throw new Error(`Source gear ${drop.specificInventoryId} not found`);
+      }
+
+      return await this.createInventoryItem({
+        userId,
+        itemType: sourceGear.itemType,
+        gearPayload: sourceGear.gearPayload,
+      });
+    } else {
+      const gearGenerators = await import('./gear-generation');
+      let generatedGear;
+
+      if (drop.dropType === 'random') {
+        const types = ['weapon', 'armor', 'item'];
+        const randomType = types[Math.floor(Math.random() * types.length)];
+        
+        if (randomType === 'weapon') {
+          generatedGear = await gearGenerators.generateWeapon(this);
+        } else if (randomType === 'armor') {
+          generatedGear = await gearGenerators.generateArmor(this);
+        } else {
+          generatedGear = await gearGenerators.generateItem(this);
+        }
+      } else if (drop.dropType === 'weapon') {
+        generatedGear = await gearGenerators.generateWeapon(this);
+      } else if (drop.dropType === 'armor') {
+        generatedGear = await gearGenerators.generateArmor(this);
+      } else if (drop.dropType === 'item') {
+        generatedGear = await gearGenerators.generateItem(this);
+      } else {
+        throw new Error(`Unknown drop type: ${drop.dropType}`);
+      }
+
+      return await this.createInventoryItem({
+        userId,
+        itemType: 'gear',
+        gearPayload: generatedGear,
+      });
+    }
+  }
+
   // LoreEngine - Event Categories methods
   async getEventCategories(): Promise<EventCategory[]> {
     return await db.select().from(eventCategories).orderBy(asc(eventCategories.name));
@@ -2652,6 +2727,56 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return newItem;
+  }
+
+  async createInventoryItem(data: { userId: number; itemType: string; gearPayload: any }): Promise<InventoryItem> {
+    const { userId, itemType, gearPayload } = data;
+    const gearKey = getGearKey(gearPayload);
+    const gearName = getGearName(gearPayload);
+    const section = getGearSection(gearPayload);
+
+    return await db.transaction(async (tx) => {
+      const [item] = await tx
+        .insert(inventory)
+        .values({
+          userId,
+          itemType: itemType as any,
+          itemId: 0,
+          quantity: 1,
+          gearPayload,
+          gearKey
+        })
+        .returning();
+
+      const existingAnalytics = await tx
+        .select()
+        .from(gearAnalytics)
+        .where(eq(gearAnalytics.gearKey, gearKey))
+        .limit(1);
+
+      if (existingAnalytics.length > 0) {
+        await tx
+          .update(gearAnalytics)
+          .set({
+            totalAdded: existingAnalytics[0].totalAdded + 1,
+            lastAddedAt: new Date()
+          })
+          .where(eq(gearAnalytics.gearKey, gearKey));
+      } else {
+        await tx
+          .insert(gearAnalytics)
+          .values({
+            gearKey,
+            section,
+            gearName,
+            gearPayload,
+            totalAdded: 1,
+            lastAddedAt: new Date()
+          });
+      }
+
+      return item;
+    });
   }
   
   async removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean> {
