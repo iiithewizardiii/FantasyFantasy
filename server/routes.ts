@@ -5072,6 +5072,26 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(404).json({ message: "Gear drop not found" });
       }
 
+      // Check if this is a specific item drop
+      if (drop.dropMode === 'specific' && drop.specificInventoryId) {
+        // Get the specific inventory item
+        const specificItem = await storage.getInventoryItemById(drop.specificInventoryId);
+        if (!specificItem || specificItem.itemType !== 'gear') {
+          return res.status(400).json({ message: "Invalid specific gear item reference" });
+        }
+
+        // Copy the gear to the user's inventory
+        await storage.addInventoryItem(userId, 'gear', 0, 1, specificItem.gearPayload);
+
+        return res.json({
+          success: true,
+          gearType: specificItem.gearPayload?.section || 'unknown',
+          gear: specificItem.gearPayload,
+          message: `Gear has been added to your inventory!`
+        });
+      }
+
+      // Otherwise, generate random gear
       // Determine the gear type to generate
       let gearType: 'weapon' | 'armor' | 'item';
       if (drop.dropType === 'random') {
@@ -6724,6 +6744,33 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error fetching inventory:", error);
       res.status(500).json({ message: "Failed to fetch inventory" });
+    }
+  });
+
+  // GET /api/inventory/gear/:section - Get all gear inventory of specific section (admin only, for gear drop configuration)
+  app.get("/api/inventory/gear/:section", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const section = req.params.section as 'weapon' | 'armor' | 'item';
+      
+      if (!['weapon', 'armor', 'item'].includes(section)) {
+        return res.status(400).json({ message: "Invalid gear section. Must be weapon, armor, or item." });
+      }
+
+      // Get all gear from all users of this section type
+      const allInventory = await db
+        .select()
+        .from(inventory)
+        .where(eq(inventory.itemType, 'gear'));
+
+      // Filter by section in the gearPayload
+      const filteredGear = allInventory.filter(item => 
+        item.gearPayload && item.gearPayload.section === section
+      );
+
+      res.json(filteredGear);
+    } catch (error) {
+      console.error("Error fetching gear inventory by section:", error);
+      res.status(500).json({ message: "Failed to fetch gear inventory" });
     }
   });
 

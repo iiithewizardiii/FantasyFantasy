@@ -337,6 +337,7 @@ export interface IStorage {
   // Inventory methods
   getInventoryByUserId(userId: number): Promise<InventoryItem[]>;
   getInventoryItem(userId: number, itemType: string, itemId: number): Promise<InventoryItem | undefined>;
+  getInventoryItemById(inventoryId: number): Promise<InventoryItem | undefined>;
   addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem>;
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   deleteInventoryItemById(userId: number, inventoryId: number): Promise<boolean>;
@@ -2512,6 +2513,14 @@ export class DatabaseStorage implements IStorage {
           eq(inventory.itemId, itemId)
         )
       );
+    return item;
+  }
+  
+  async getInventoryItemById(inventoryId: number): Promise<InventoryItem | undefined> {
+    const [item] = await db
+      .select()
+      .from(inventory)
+      .where(eq(inventory.id, inventoryId));
     return item;
   }
   
