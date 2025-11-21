@@ -7074,6 +7074,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Define file mappings for each section
       const sectionFiles: Record<string, string[]> = {
         characters: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/character-editor.tsx'],
+        stats: ['shared/schema.ts', 'server/rpg-battle-service.ts', 'client/src/pages/character-editor.tsx', 'server/storage.ts'],
         abilities: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/abilities.tsx'],
         traits: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/traits.tsx'],
         npcs: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/npcs.tsx'],
@@ -7082,7 +7083,8 @@ Roleplay as this character. Stay in character, respond based on your personality
         breeding: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/breeding.tsx'],
         embers: ['server/embers-routes.ts', 'client/src/pages/embers.tsx'],
         chase: ['server/chase-routes.ts', 'client/src/pages/chase.tsx'],
-        stronghold: ['server/gameLoop.ts', 'server/storage.ts', 'client/src/pages/stronghold.tsx', 'shared/schema.ts']
+        stronghold: ['server/gameLoop.ts', 'server/storage.ts', 'client/src/pages/stronghold.tsx', 'shared/schema.ts'],
+        rpg: ['server/rpg-battle-service.ts', 'server/ai-rpg-routes.ts', 'shared/schema.ts', 'client/src/pages/rpg-page.tsx']
       };
 
       // Generate documentation for each section
@@ -7166,6 +7168,7 @@ Return ONLY valid JSON, no markdown formatting.`;
       // Build response with icon and color mappings
       const iconColorMap: Record<string, { icon: string; color: string; title: string }> = {
         characters: { icon: 'Users', color: 'bg-blue-100 text-blue-800', title: 'Character Management System' },
+        stats: { icon: 'Activity', color: 'bg-cyan-100 text-cyan-800', title: 'Stats System' },
         abilities: { icon: 'Zap', color: 'bg-purple-100 text-purple-800', title: 'Abilities System' },
         traits: { icon: 'Crown', color: 'bg-green-100 text-green-800', title: 'Traits System' },
         npcs: { icon: 'Users', color: 'bg-orange-100 text-orange-800', title: 'NPC Management' },
@@ -7174,7 +7177,8 @@ Return ONLY valid JSON, no markdown formatting.`;
         breeding: { icon: 'Calculator', color: 'bg-pink-100 text-pink-800', title: 'Breeding System' },
         embers: { icon: 'Flame', color: 'bg-amber-100 text-amber-800', title: 'Embers (Tavern Game)' },
         chase: { icon: 'Sparkles', color: 'bg-violet-100 text-violet-800', title: 'Chase (Tavern Game)' },
-        stronghold: { icon: 'Castle', color: 'bg-slate-100 text-slate-800', title: 'The Stronghold' }
+        stronghold: { icon: 'Castle', color: 'bg-slate-100 text-slate-800', title: 'The Stronghold' },
+        rpg: { icon: 'Sword', color: 'bg-red-100 text-red-800', title: 'RPG Battle System' }
       };
 
       const sections = results
