@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Edit, ChevronDown, ChevronRight, Calculator } from "lucide-react";
+import { Plus, Trash2, Edit, ChevronDown, ChevronRight, Calculator, Package } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -41,9 +41,19 @@ interface Image {
   category: string;
 }
 
+interface GearDrop {
+  id: number;
+  name: string;
+  dropType: 'weapon' | 'armor' | 'item' | 'random';
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 const SECTIONS = ['weapon', 'armor', 'item'] as const;
 const SUBSECTIONS = ['modifier', 'prefix', 'item', 'suffix', 'legendary', 'radiant'] as const;
 const STATS: StatType[] = ['hp', 'strength', 'intelligence', 'awareness', 'accuracy', 'speed', 'charisma', 'xFactor', 'constitution'];
+const DROP_TYPES = ['weapon', 'armor', 'item', 'random'] as const;
 
 export function AdminGear() {
   const { toast } = useToast();
@@ -56,6 +66,13 @@ export function AdminGear() {
   // Combinations dialog state
   const [combinationsDialogOpen, setCombinationsDialogOpen] = useState(false);
   const [combinationsSection, setCombinationsSection] = useState<string | null>(null);
+  
+  // Gear Drops dialog state
+  const [dropsDialogOpen, setDropsDialogOpen] = useState(false);
+  const [editingDrop, setEditingDrop] = useState<GearDrop | null>(null);
+  const [dropName, setDropName] = useState('');
+  const [dropType, setDropType] = useState<'weapon' | 'armor' | 'item' | 'random'>('random');
+  const [dropActive, setDropActive] = useState(true);
   
   // Form state
   const [name, setName] = useState('');
@@ -71,6 +88,11 @@ export function AdminGear() {
   // Fetch all images for thumbnail selection
   const { data: images = [] } = useQuery<Image[]>({
     queryKey: ['/api/images'],
+  });
+
+  // Fetch all gear drops
+  const { data: gearDrops = [] } = useQuery<GearDrop[]>({
+    queryKey: ['/api/gear-drops'],
   });
 
   // Create image lookup map
@@ -133,6 +155,58 @@ export function AdminGear() {
     },
   });
 
+  // Gear Drops mutations
+  const createDropMutation = useMutation({
+    mutationFn: async (data: { name: string; dropType: string; active: boolean }) =>
+      apiRequest('POST', '/api/gear-drops', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gear-drops'] });
+      toast({ title: "Success", description: "Gear drop created successfully" });
+      resetAndCloseDropsDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create gear drop", variant: "destructive" });
+    },
+  });
+
+  const updateDropMutation = useMutation({
+    mutationFn: async (data: { id: number; name: string; dropType: string; active: boolean }) =>
+      apiRequest('PATCH', `/api/gear-drops/${data.id}`, { name: data.name, dropType: data.dropType, active: data.active }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gear-drops'] });
+      toast({ title: "Success", description: "Gear drop updated successfully" });
+      resetAndCloseDropsDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update gear drop", variant: "destructive" });
+    },
+  });
+
+  const deleteDropMutation = useMutation({
+    mutationFn: async (id: number) => apiRequest('DELETE', `/api/gear-drops/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/gear-drops'] });
+      toast({ title: "Success", description: "Gear drop deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete gear drop", variant: "destructive" });
+    },
+  });
+
+  const executeDropMutation = useMutation({
+    mutationFn: async (id: number) => apiRequest('POST', `/api/gear-drops/${id}/execute`, {}),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/inventory'] });
+      toast({ 
+        title: "Gear Dropped!", 
+        description: data.message || "Gear added to inventory" 
+      });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to execute gear drop", variant: "destructive" });
+    },
+  });
+
   const openCreateDialog = (section: string, subsection: string) => {
     setCurrentSection(section);
     setCurrentSubsection(subsection);
@@ -174,6 +248,52 @@ export function AdminGear() {
   const closeCombinationsDialog = () => {
     setCombinationsDialogOpen(false);
     setCombinationsSection(null);
+  };
+
+  // Gear Drops dialog functions
+  const openCreateDropDialog = () => {
+    setEditingDrop(null);
+    setDropName('');
+    setDropType('random');
+    setDropActive(true);
+    setDropsDialogOpen(true);
+  };
+
+  const openEditDropDialog = (drop: GearDrop) => {
+    setEditingDrop(drop);
+    setDropName(drop.name);
+    setDropType(drop.dropType);
+    setDropActive(drop.active);
+    setDropsDialogOpen(true);
+  };
+
+  const resetAndCloseDropsDialog = () => {
+    setDropsDialogOpen(false);
+    setEditingDrop(null);
+    setDropName('');
+    setDropType('random');
+    setDropActive(true);
+  };
+
+  const handleSaveDrop = () => {
+    if (!dropName.trim()) {
+      toast({ title: "Error", description: "Drop name is required", variant: "destructive" });
+      return;
+    }
+
+    const payload = editingDrop
+      ? { id: editingDrop.id, name: dropName, dropType, active: dropActive }
+      : { name: dropName, dropType, active: dropActive };
+
+    if (editingDrop) {
+      updateDropMutation.mutate(payload as any);
+    } else {
+      createDropMutation.mutate(payload);
+    }
+  };
+
+  const handleTestDrop = (dropId: number) => {
+    executeDropMutation.mutate(dropId);
   };
 
   const handleSave = () => {
@@ -599,6 +719,81 @@ export function AdminGear() {
         </p>
       </div>
 
+      {/* Gear Drops Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Package className="h-5 w-5 text-primary" />
+              <CardTitle>Gear Drops</CardTitle>
+            </div>
+            <Button onClick={openCreateDropDialog} data-testid="button-create-gear-drop">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Gear Drop
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {gearDrops.length === 0 ? (
+            <p className="text-muted-foreground text-center py-8">
+              No gear drops configured. Create one to get started!
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {gearDrops.map(drop => (
+                <div 
+                  key={drop.id} 
+                  className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50"
+                  data-testid={`gear-drop-${drop.id}`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div>
+                      <p className="font-medium" data-testid={`text-drop-name-${drop.id}`}>{drop.name}</p>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <span className="capitalize" data-testid={`text-drop-type-${drop.id}`}>{drop.dropType}</span>
+                        <span>•</span>
+                        <span className={drop.active ? "text-green-600" : "text-red-600"}>
+                          {drop.active ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleTestDrop(drop.id)}
+                      disabled={executeDropMutation.isPending}
+                      data-testid={`button-test-drop-${drop.id}`}
+                    >
+                      <Package className="h-4 w-4 mr-2" />
+                      Test Drop
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEditDropDialog(drop)}
+                      data-testid={`button-edit-drop-${drop.id}`}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => deleteDropMutation.mutate(drop.id)}
+                      disabled={deleteDropMutation.isPending}
+                      data-testid={`button-delete-drop-${drop.id}`}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Combination Calculator Buttons */}
       <div className="flex flex-wrap gap-3">
         <Button
@@ -896,6 +1091,74 @@ export function AdminGear() {
           <DialogFooter>
             <Button onClick={closeCombinationsDialog} data-testid="button-close-combinations">
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Gear Drops Dialog */}
+      <Dialog open={dropsDialogOpen} onOpenChange={setDropsDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editingDrop ? 'Edit Gear Drop' : 'Create Gear Drop'}
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="drop-name">Drop Name</Label>
+              <Input
+                id="drop-name"
+                value={dropName}
+                onChange={(e) => setDropName(e.target.value)}
+                placeholder="e.g., Common Loot, Boss Drop"
+                data-testid="input-drop-name"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="drop-type">Drop Type</Label>
+              <Select value={dropType} onValueChange={(value: any) => setDropType(value)}>
+                <SelectTrigger id="drop-type" data-testid="select-drop-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DROP_TYPES.map(type => (
+                    <SelectItem key={type} value={type} className="capitalize">
+                      {type}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                Random will randomly choose between Weapon, Armor, or Item
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="drop-active"
+                checked={dropActive}
+                onChange={(e) => setDropActive(e.target.checked)}
+                data-testid="checkbox-drop-active"
+                className="h-4 w-4"
+              />
+              <Label htmlFor="drop-active">Active</Label>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={resetAndCloseDropsDialog} data-testid="button-cancel-drop">
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveDrop} 
+              disabled={createDropMutation.isPending || updateDropMutation.isPending}
+              data-testid="button-save-drop"
+            >
+              {createDropMutation.isPending || updateDropMutation.isPending ? 'Saving...' : 'Save'}
             </Button>
           </DialogFooter>
         </DialogContent>
