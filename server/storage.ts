@@ -45,7 +45,8 @@ import {
   userDailyClaims, type UserDailyClaim, type InsertUserDailyClaim,
   dailyRewardsSettings, type DailyRewardsSettings, type InsertDailyRewardsSettings,
   dailyRewardsPool, type DailyRewardsPool, type InsertDailyRewardsPool,
-  battleConfig, type BattleConfig, type UpdateBattleConfig
+  battleConfig, type BattleConfig, type UpdateBattleConfig,
+  gearDrops, type GearDrop, type InsertGearDrop, type UpdateGearDrop
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -271,6 +272,13 @@ export interface IStorage {
   updateGearEffect(id: number, data: UpdateGearEffect): Promise<GearEffect | undefined>;
   deleteGearEffect(id: number): Promise<void>;
   getGearEffectCounts(): Promise<Record<string, Record<string, number>>>;
+  
+  // Gear Drops methods
+  getGearDrops(): Promise<GearDrop[]>;
+  getGearDrop(id: number): Promise<GearDrop | undefined>;
+  createGearDrop(data: InsertGearDrop): Promise<GearDrop>;
+  updateGearDrop(id: number, data: UpdateGearDrop): Promise<GearDrop | undefined>;
+  deleteGearDrop(id: number): Promise<boolean>;
   
   // LoreEngine - Event Categories methods
   getEventCategories(): Promise<any[]>;
@@ -2210,6 +2218,35 @@ export class DatabaseStorage implements IStorage {
     }
     
     return counts;
+  }
+
+  // Gear Drops methods
+  async getGearDrops(): Promise<GearDrop[]> {
+    return await db.select().from(gearDrops).orderBy(desc(gearDrops.createdAt));
+  }
+  
+  async getGearDrop(id: number): Promise<GearDrop | undefined> {
+    const [drop] = await db.select().from(gearDrops).where(eq(gearDrops.id, id));
+    return drop;
+  }
+  
+  async createGearDrop(data: InsertGearDrop): Promise<GearDrop> {
+    const [drop] = await db.insert(gearDrops).values(data).returning();
+    return drop;
+  }
+  
+  async updateGearDrop(id: number, data: UpdateGearDrop): Promise<GearDrop | undefined> {
+    const [updated] = await db
+      .update(gearDrops)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(gearDrops.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async deleteGearDrop(id: number): Promise<boolean> {
+    const result = await db.delete(gearDrops).where(eq(gearDrops.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
   }
 
   // LoreEngine - Event Categories methods

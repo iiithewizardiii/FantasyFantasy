@@ -9,6 +9,9 @@ export const authRoleEnum = pgEnum('auth_role', ['admin', 'default']);
 // Character Type Enum - distinguishes between admin-created and player-created characters
 export const characterTypeEnum = pgEnum('character_type', ['admin', 'player']);
 
+// Gear Drop Type Enum - determines what type of gear a drop awards
+export const gearDropTypeEnum = pgEnum('gear_drop_type', ['weapon', 'armor', 'item', 'random']);
+
 // Auth Users table - includes gold for tavern games and player progression
 export const authUsers = pgTable("auth_users", {
   id: serial("id").primaryKey(),
@@ -1671,6 +1674,28 @@ export const updateGearAnalyticsSchema = insertGearAnalyticsSchema.partial();
 export type GearAnalytics = typeof gearAnalytics.$inferSelect;
 export type InsertGearAnalytics = z.infer<typeof insertGearAnalyticsSchema>;
 export type UpdateGearAnalytics = z.infer<typeof updateGearAnalyticsSchema>;
+
+// Gear Drops table - defines preset gear drop configurations
+export const gearDrops = pgTable("gear_drops", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  dropType: gearDropTypeEnum("drop_type").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertGearDropSchema = createInsertSchema(gearDrops).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateGearDropSchema = insertGearDropSchema.partial();
+
+export type GearDrop = typeof gearDrops.$inferSelect;
+export type InsertGearDrop = z.infer<typeof insertGearDropSchema>;
+export type UpdateGearDrop = z.infer<typeof updateGearDropSchema>;
 
 // ========================================
 // LORE ENGINE - World Events & Map System
