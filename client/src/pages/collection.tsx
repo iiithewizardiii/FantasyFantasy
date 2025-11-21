@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes } from "lucide-react";
+import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown } from "lucide-react";
 import type { InventoryItem, CraftingMaterial, Treasure, Image } from "@shared/schema";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -48,6 +48,7 @@ export default function CollectionPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [gearFilter, setGearFilter] = useState<string>("all");
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
 
   // Fetch inventory
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
@@ -101,6 +102,15 @@ export default function CollectionPage() {
   const treasureMap = new Map(treasureItems.map(t => [t.id, t]));
   const imageMap = new Map(images.map(i => [i.id, i]));
 
+  // Helper function to sort items by date
+  const sortByDate = (items: InventoryItem[]) => {
+    return [...items].sort((a, b) => {
+      const dateA = new Date(a.createdAt).getTime();
+      const dateB = new Date(b.createdAt).getTime();
+      return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
+    });
+  };
+
   // Filter inventory by type
   const gearItems = inventory.filter(item => item.itemType === 'gear');
   const treasureInventory = inventory.filter(item => item.itemType === 'treasure');
@@ -110,6 +120,11 @@ export default function CollectionPage() {
   const filteredGearItems = gearFilter === "all" 
     ? gearItems 
     : gearItems.filter(item => item.gearPayload?.section === gearFilter);
+
+  // Apply sorting to all inventory types
+  const sortedGearItems = sortByDate(filteredGearItems);
+  const sortedTreasureItems = sortByDate(treasureInventory);
+  const sortedMaterialItems = sortByDate(materialInventory);
 
   // Count gear by section
   const weaponCount = gearItems.filter(item => item.gearPayload?.section === 'weapon').length;
@@ -150,39 +165,58 @@ export default function CollectionPage() {
 
         {/* Gear Tab */}
         <TabsContent value="gear" className="space-y-4" data-testid="content-gear">
-          {/* Filter Section */}
+          {/* Filter and Sort Section */}
           <Card>
             <CardContent className="pt-6">
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
                   <Sparkles className="h-5 w-5 text-primary" />
                   <span className="font-semibold">Filter by Type:</span>
                 </div>
-                <ToggleGroup 
-                  type="single" 
-                  value={gearFilter} 
-                  onValueChange={(value) => {
-                    if (value) setGearFilter(value);
-                  }}
-                  className="justify-start"
-                >
-                  <ToggleGroupItem value="all" aria-label="Show all gear" data-testid="filter-all">
-                    <Boxes className="h-4 w-4 mr-2" />
-                    All ({gearItems.length})
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="weapon" aria-label="Show weapons" data-testid="filter-weapon">
-                    <Sword className="h-4 w-4 mr-2" />
-                    Weapons ({weaponCount})
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="armor" aria-label="Show armor" data-testid="filter-armor">
-                    <Shield className="h-4 w-4 mr-2" />
-                    Armor ({armorCount})
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="item" aria-label="Show items" data-testid="filter-item">
-                    <Package className="h-4 w-4 mr-2" />
-                    Items ({itemCount})
-                  </ToggleGroupItem>
-                </ToggleGroup>
+                <div className="flex flex-wrap items-center gap-4 w-full lg:w-auto">
+                  <ToggleGroup 
+                    type="single" 
+                    value={gearFilter} 
+                    onValueChange={(value) => {
+                      if (value) setGearFilter(value);
+                    }}
+                    className="justify-start"
+                  >
+                    <ToggleGroupItem value="all" aria-label="Show all gear" data-testid="filter-all">
+                      <Boxes className="h-4 w-4 mr-2" />
+                      All ({gearItems.length})
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="weapon" aria-label="Show weapons" data-testid="filter-weapon">
+                      <Sword className="h-4 w-4 mr-2" />
+                      Weapons ({weaponCount})
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="armor" aria-label="Show armor" data-testid="filter-armor">
+                      <Shield className="h-4 w-4 mr-2" />
+                      Armor ({armorCount})
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="item" aria-label="Show items" data-testid="filter-item">
+                      <Package className="h-4 w-4 mr-2" />
+                      Items ({itemCount})
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                  <div className="flex items-center gap-2 border-l pl-4">
+                    <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                    <ToggleGroup 
+                      type="single" 
+                      value={sortOrder} 
+                      onValueChange={(value: 'newest' | 'oldest') => {
+                        if (value) setSortOrder(value);
+                      }}
+                    >
+                      <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest">
+                        Newest First
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest">
+                        Oldest First
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -193,7 +227,7 @@ export default function CollectionPage() {
                 <Skeleton key={i} className="h-40" />
               ))}
             </div>
-          ) : filteredGearItems.length === 0 ? (
+          ) : sortedGearItems.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <Sparkles className="h-12 w-12 text-muted-foreground mb-4" />
@@ -207,7 +241,7 @@ export default function CollectionPage() {
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredGearItems.map((item, index) => {
+              {sortedGearItems.map((item, index) => {
                 // Find the base item's thumbnail from affixes
                 const baseItemAffix = item.gearPayload?.affixes?.find((a: any) => a.subsection === 'item');
                 const thumbnail = baseItemAffix?.thumbnailId ? imageMap.get(baseItemAffix.thumbnailId) : null;
@@ -342,13 +376,36 @@ export default function CollectionPage() {
 
         {/* Treasure Tab */}
         <TabsContent value="treasure" className="space-y-4" data-testid="content-treasure">
+          {/* Sort Section */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2">
+                <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                <ToggleGroup 
+                  type="single" 
+                  value={sortOrder} 
+                  onValueChange={(value: 'newest' | 'oldest') => {
+                    if (value) setSortOrder(value);
+                  }}
+                >
+                  <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-treasure">
+                    Newest First
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-treasure">
+                    Oldest First
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            </CardContent>
+          </Card>
+
           {inventoryLoading || treasureLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map(i => (
                 <Skeleton key={i} className="h-40" />
               ))}
             </div>
-          ) : treasureInventory.length === 0 ? (
+          ) : sortedTreasureItems.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <Gem className="h-12 w-12 text-muted-foreground mb-4" />
@@ -359,7 +416,7 @@ export default function CollectionPage() {
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {treasureInventory.map((item, index) => {
+              {sortedTreasureItems.map((item, index) => {
                 const treasureDetails = treasureMap.get(item.itemId);
                 const thumbnail = treasureDetails?.thumbnailId
                   ? imageMap.get(treasureDetails.thumbnailId)
@@ -398,13 +455,36 @@ export default function CollectionPage() {
 
         {/* Crafting Materials Tab */}
         <TabsContent value="materials" className="space-y-4" data-testid="content-materials">
+          {/* Sort Section */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2">
+                <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                <ToggleGroup 
+                  type="single" 
+                  value={sortOrder} 
+                  onValueChange={(value: 'newest' | 'oldest') => {
+                    if (value) setSortOrder(value);
+                  }}
+                >
+                  <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-materials">
+                    Newest First
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-materials">
+                    Oldest First
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            </CardContent>
+          </Card>
+
           {inventoryLoading || materialsLoading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map(i => (
                 <Skeleton key={i} className="h-40" />
               ))}
             </div>
-          ) : materialInventory.length === 0 ? (
+          ) : sortedMaterialItems.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <Scroll className="h-12 w-12 text-muted-foreground mb-4" />
@@ -415,7 +495,7 @@ export default function CollectionPage() {
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {materialInventory.map((item, index) => {
+              {sortedMaterialItems.map((item, index) => {
                 const materialDetails = materialMap.get(item.itemId);
                 const thumbnail = materialDetails?.thumbnailId
                   ? imageMap.get(materialDetails.thumbnailId)
