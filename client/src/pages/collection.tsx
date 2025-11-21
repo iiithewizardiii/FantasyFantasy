@@ -242,10 +242,6 @@ export default function CollectionPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {sortedGearItems.map((item, index) => {
-                // Find the base item's thumbnail from affixes
-                const baseItemAffix = item.gearPayload?.affixes?.find((a: any) => a.subsection === 'item');
-                const thumbnail = baseItemAffix?.thumbnailId ? imageMap.get(baseItemAffix.thumbnailId) : null;
-                
                 return (
                   <Card key={`${item.id}-${index}`} data-testid={`gear-item-${item.itemId}`}>
                     <CardHeader>
@@ -297,15 +293,6 @@ export default function CollectionPage() {
                         </AlertDialog>
                       </div>
                     </CardHeader>
-                    {thumbnail && (
-                      <CardContent className="pb-3">
-                        <img
-                          src={thumbnail.imageData}
-                          alt={getGearName(item.gearPayload)}
-                          className="w-full h-32 object-cover rounded-md"
-                        />
-                      </CardContent>
-                    )}
                     {item.gearPayload && item.gearPayload.affixes && item.gearPayload.affixes.length > 0 && (
                       <CardContent>
                         <div className="space-y-3">
