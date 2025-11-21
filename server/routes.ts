@@ -7074,17 +7074,17 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Define file mappings for each section
       const sectionFiles: Record<string, string[]> = {
         characters: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/character-editor.tsx'],
-        stats: ['shared/schema.ts', 'server/rpg-battle-service.ts', 'client/src/pages/character-editor.tsx', 'server/storage.ts'],
+        stats: ['shared/schema.ts', 'server/rpg-battle-service.ts', 'server/combat-service.ts', 'client/src/pages/character-editor.tsx', 'client/src/components/npc/StatsTab.tsx'],
         abilities: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/abilities.tsx'],
         traits: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/traits.tsx'],
-        npcs: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/npcs.tsx'],
+        npcs: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/npcs.tsx', 'client/src/components/npc/StatsTab.tsx'],
         rewards: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/rewards.tsx'],
         'loot-tables': ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/loot-tables.tsx'],
         breeding: ['shared/schema.ts', 'server/storage.ts', 'client/src/pages/breeding.tsx'],
         embers: ['server/embers-routes.ts', 'client/src/pages/embers.tsx'],
         chase: ['server/chase-routes.ts', 'client/src/pages/chase.tsx'],
         stronghold: ['server/gameLoop.ts', 'server/storage.ts', 'client/src/pages/stronghold.tsx', 'shared/schema.ts'],
-        rpg: ['server/rpg-battle-service.ts', 'server/ai-rpg-routes.ts', 'shared/schema.ts', 'client/src/pages/rpg-page.tsx']
+        rpg: ['server/rpg-battle-service.ts', 'server/combat-service.ts', 'server/ai-rpg-routes.ts', 'shared/schema.ts', 'client/src/pages/rpg-page.tsx']
       };
 
       // Generate documentation for each section
