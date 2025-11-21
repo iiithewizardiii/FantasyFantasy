@@ -5106,63 +5106,125 @@ Roleplay as this character. Stay in character, respond based on your personality
         }
       }
 
-      // Generate gear name based on affix count
-      let generatedGear = '';
-      let thumbnailId: number | null = null;
+      // Generate gear with proper affixes array
+      const affixes = [];
 
       if (affixCount === 1) {
+        // Just the base item
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
-        generatedGear = randomGear.name;
-        thumbnailId = randomGear.thumbnailId;
+        affixes.push({
+          name: randomGear.name,
+          effects: randomGear.effects || [],
+          subsection: 'item',
+          ...(randomGear.thumbnailId && { thumbnailId: randomGear.thumbnailId })
+        });
       } else if (affixCount === 2) {
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
         const usePrefix = Math.random() < 0.5;
         
         if (usePrefix && prefixes.length > 0) {
           const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-          generatedGear = `${randomPrefix.name} ${randomGear.name}`;
+          affixes.push({
+            name: randomPrefix.name,
+            effects: randomPrefix.effects || [],
+            subsection: 'prefix',
+            ...(randomPrefix.thumbnailId && { thumbnailId: randomPrefix.thumbnailId })
+          });
         } else if (suffixes.length > 0) {
           const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
-          generatedGear = `${randomGear.name} ${randomSuffix.name}`;
-        } else {
-          generatedGear = randomGear.name;
+          affixes.push({
+            name: randomSuffix.name,
+            effects: randomSuffix.effects || [],
+            subsection: 'suffix',
+            ...(randomSuffix.thumbnailId && { thumbnailId: randomSuffix.thumbnailId })
+          });
         }
-        thumbnailId = randomGear.thumbnailId;
+        
+        affixes.push({
+          name: randomGear.name,
+          effects: randomGear.effects || [],
+          subsection: 'item',
+          ...(randomGear.thumbnailId && { thumbnailId: randomGear.thumbnailId })
+        });
       } else if (affixCount === 3) {
         const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
         const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
-        generatedGear = `${randomPrefix.name} ${randomGear.name} ${randomSuffix.name}`;
-        thumbnailId = randomGear.thumbnailId;
+        
+        affixes.push({
+          name: randomPrefix.name,
+          effects: randomPrefix.effects || [],
+          subsection: 'prefix',
+          ...(randomPrefix.thumbnailId && { thumbnailId: randomPrefix.thumbnailId })
+        });
+        affixes.push({
+          name: randomGear.name,
+          effects: randomGear.effects || [],
+          subsection: 'item',
+          ...(randomGear.thumbnailId && { thumbnailId: randomGear.thumbnailId })
+        });
+        affixes.push({
+          name: randomSuffix.name,
+          effects: randomSuffix.effects || [],
+          subsection: 'suffix',
+          ...(randomSuffix.thumbnailId && { thumbnailId: randomSuffix.thumbnailId })
+        });
       } else if (affixCount === 4) {
         const randomModifier = modifiers[Math.floor(Math.random() * modifiers.length)];
         const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
         const randomGear = gears[Math.floor(Math.random() * gears.length)];
         const randomSuffix = suffixes[Math.floor(Math.random() * suffixes.length)];
-        generatedGear = `+${randomModifier.name} ${randomPrefix.name} ${randomGear.name} ${randomSuffix.name}`;
-        thumbnailId = randomGear.thumbnailId;
+        
+        affixes.push({
+          name: randomModifier.name,
+          effects: randomModifier.effects || [],
+          subsection: 'modifier',
+          ...(randomModifier.thumbnailId && { thumbnailId: randomModifier.thumbnailId })
+        });
+        affixes.push({
+          name: randomPrefix.name,
+          effects: randomPrefix.effects || [],
+          subsection: 'prefix',
+          ...(randomPrefix.thumbnailId && { thumbnailId: randomPrefix.thumbnailId })
+        });
+        affixes.push({
+          name: randomGear.name,
+          effects: randomGear.effects || [],
+          subsection: 'item',
+          ...(randomGear.thumbnailId && { thumbnailId: randomGear.thumbnailId })
+        });
+        affixes.push({
+          name: randomSuffix.name,
+          effects: randomSuffix.effects || [],
+          subsection: 'suffix',
+          ...(randomSuffix.thumbnailId && { thumbnailId: randomSuffix.thumbnailId })
+        });
       } else {
+        // Legendary
         const randomLegend = legends[Math.floor(Math.random() * legends.length)];
-        generatedGear = randomLegend.name;
-        thumbnailId = randomLegend.thumbnailId;
+        affixes.push({
+          name: randomLegend.name,
+          effects: randomLegend.effects || [],
+          subsection: 'legendary',
+          ...(randomLegend.thumbnailId && { thumbnailId: randomLegend.thumbnailId })
+        });
       }
 
-      // Create gear payload
+      // Create gear payload with proper structure
       const gearPayload = {
-        name: generatedGear,
         section: gearType,
-        affixCount,
-        thumbnailId
+        baseItemId: 0,
+        affixes
       };
 
-      // Add to user inventory (itemId 1 is placeholder for gear)
-      await storage.addInventoryItem(userId, 'gear', 1, 1, gearPayload);
+      // Add to user inventory
+      await storage.addInventoryItem(userId, 'gear', 0, 1, gearPayload);
 
       res.json({
         success: true,
         gearType,
         gear: gearPayload,
-        message: `${generatedGear} has been added to your inventory!`
+        message: `Gear has been added to your inventory!`
       });
     } catch (error) {
       console.error("Error executing gear drop:", error);
