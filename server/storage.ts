@@ -2293,7 +2293,7 @@ export class DatabaseStorage implements IStorage {
         gearPayload: sourceGear.gearPayload,
       });
     } else {
-      const gearGenerators = await import('./gear-generation');
+      const gearGenerators = await import('./gear-generation.js');
       let generatedGear;
 
       if (drop.dropType === 'random') {
