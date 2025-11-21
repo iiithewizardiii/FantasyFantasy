@@ -1190,6 +1190,63 @@ export type ExploreSubOption = typeof exploreSubOptions.$inferSelect;
 export type InsertExploreSubOption = z.infer<typeof insertExploreSubOptionSchema>;
 export type UpdateExploreSubOption = z.infer<typeof updateExploreSubOptionSchema>;
 
+// Discovery Outcome Item Schemas - typed payloads for discovery outcomes
+export const discoveryItemCurrencySchema = z.object({
+  itemType: z.literal('currency'),
+  currencyType: z.enum(['gold', 'element']),
+  currencyAmount: z.number().int().positive(),
+});
+
+export const discoveryItemGearSchema = z.object({
+  itemType: z.literal('gear'),
+  gearSource: z.enum(['specific', 'drop']),
+  specificGearId: z.number().int().positive().nullable(),
+  gearDropId: z.number().int().positive().nullable(),
+}).refine(
+  (data) => {
+    if (data.gearSource === 'specific') {
+      return data.specificGearId !== null && data.gearDropId === null;
+    } else {
+      return data.gearDropId !== null && data.specificGearId === null;
+    }
+  },
+  {
+    message: 'Must provide either specificGearId (for specific gear) or gearDropId (for gear drop)',
+  }
+);
+
+export const discoveryItemTreasureSchema = z.object({
+  itemType: z.literal('treasure'),
+});
+
+export const discoveryItemPayloadSchema = z.discriminatedUnion('itemType', [
+  discoveryItemCurrencySchema,
+  discoveryItemGearSchema,
+  discoveryItemTreasureSchema,
+]);
+
+export const discoveryOutcomeDataSchema = z.object({
+  discoveryType: z.enum(['item', 'area', 'secret']),
+  description: z.string(),
+  itemPayload: discoveryItemPayloadSchema.optional(),
+}).refine(
+  (data) => {
+    if (data.discoveryType === 'item') {
+      return data.itemPayload !== undefined;
+    }
+    return true;
+  },
+  {
+    message: 'itemPayload is required when discoveryType is "item"',
+  }
+);
+
+export type DiscoveryItemCurrency = z.infer<typeof discoveryItemCurrencySchema>;
+export type DiscoveryItemGear = z.infer<typeof discoveryItemGearSchema>;
+export type DiscoveryItemTreasure = z.infer<typeof discoveryItemTreasureSchema>;
+export type DiscoveryItemPayload = z.infer<typeof discoveryItemPayloadSchema>;
+export type DiscoveryOutcomeData = z.infer<typeof discoveryOutcomeDataSchema>;
+
 // Tavern Game History table - tracks all game bets and outcomes
 export const tavernGameHistory = pgTable("tavern_game_history", {
   id: serial("id").primaryKey(),
