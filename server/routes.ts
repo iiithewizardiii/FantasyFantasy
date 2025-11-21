@@ -4362,6 +4362,14 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(500).json({ message: "Character or NPC not found" });
       }
 
+      // Load battle config
+      const { battleConfig } = await import("@shared/schema");
+      const [config] = await db.select().from(battleConfig).limit(1);
+      
+      if (!config) {
+        return res.status(500).json({ message: "Battle configuration not found" });
+      }
+
       const battleState = {
         battleId: battle.battleId,
         player: {
@@ -4412,6 +4420,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         isComplete: battle.isComplete,
         actionLog: battle.actionLog as string[] || [],
         debugLog: battle.debugLog as string[] || [],
+        config, // Include battle configuration
       };
 
       // Execute the round
