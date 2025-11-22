@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -121,6 +121,7 @@ export function AdminTreasure() {
       form.setValue("thumbnailId", newImage.id);
       setUploadedImagePreview(null);
       setUploadedImageName("");
+      setSelectedCategory("Item"); // Auto-switch to Item category to show the new image
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to upload image", variant: "destructive" });
@@ -335,6 +336,11 @@ export function AdminTreasure() {
             <DialogTitle>
               {editingTreasure ? "Edit Treasure" : "Create Treasure"}
             </DialogTitle>
+            <DialogDescription>
+              {editingTreasure 
+                ? "Update treasure details and thumbnail image" 
+                : "Add a new treasure item with an optional thumbnail"}
+            </DialogDescription>
           </DialogHeader>
 
           <Form {...form}>
@@ -542,6 +548,9 @@ export function AdminTreasure() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add to My Inventory</DialogTitle>
+            <DialogDescription>
+              Add this treasure item to your personal inventory
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
