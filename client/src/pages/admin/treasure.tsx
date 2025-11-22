@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Plus, Trash2, Edit, Loader2, PackagePlus, Upload, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Treasure, Image } from "@shared/schema";
+import type { Treasure, TreasureSet, Image } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -22,9 +22,18 @@ const treasureFormSchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
   thumbnailId: z.number().nullable().optional(),
   description: z.string().optional(),
+  setId: z.number().nullable().optional(),
 });
 
 type TreasureFormValues = z.infer<typeof treasureFormSchema>;
+
+const treasureSetFormSchema = z.object({
+  name: z.string().min(1, "Name is required").max(100),
+  thumbnailId: z.number().nullable().optional(),
+  description: z.string().optional(),
+});
+
+type TreasureSetFormValues = z.infer<typeof treasureSetFormSchema>;
 
 export function AdminTreasure() {
   const { toast } = useToast();
@@ -38,9 +47,28 @@ export function AdminTreasure() {
   const [uploadedImageName, setUploadedImageName] = useState<string>("");
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [treasureToDelete, setTreasureToDelete] = useState<Treasure | null>(null);
+  
+  // Treasure Set state
+  const [treasureSetDialogOpen, setTreasureSetDialogOpen] = useState(false);
+  const [editingSet, setEditingSet] = useState<TreasureSet | null>(null);
+  const [treasureSetToDelete, setTreasureSetToDelete] = useState<TreasureSet | null>(null);
+  const [deleteSetConfirmOpen, setDeleteSetConfirmOpen] = useState(false);
+  const [treasureSetCategoryFilter, setTreasureSetCategoryFilter] = useState<string>("Item");
+  const [treasureSetImagePreview, setTreasureSetImagePreview] = useState<string | null>(null);
+  const [treasureSetImageName, setTreasureSetImageName] = useState<string>("");
 
   const form = useForm<TreasureFormValues>({
     resolver: zodResolver(treasureFormSchema),
+    defaultValues: {
+      name: "",
+      thumbnailId: null,
+      description: "",
+      setId: null,
+    },
+  });
+
+  const setForm = useForm<TreasureSetFormValues>({
+    resolver: zodResolver(treasureSetFormSchema),
     defaultValues: {
       name: "",
       thumbnailId: null,
