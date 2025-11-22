@@ -412,27 +412,27 @@ export default function CollectionPage() {
                 return (
                   <Card key={`${item.id}-${index}`} data-testid={`treasure-item-${item.itemId}`}>
                     <CardHeader>
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <CardTitle>{treasureDetails?.name || `Treasure #${item.itemId}`}</CardTitle>
+                      <div className="flex items-start gap-3">
+                        {thumbnail && (
+                          <img
+                            src={thumbnail.imageData}
+                            alt={treasureDetails?.name || 'Treasure'}
+                            className="w-8 h-8 object-cover rounded border flex-shrink-0"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <CardTitle className="text-lg">{treasureDetails?.name || `Treasure #${item.itemId}`}</CardTitle>
+                            <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
+                          </div>
                           {treasureDetails?.description && (
                             <CardDescription className="mt-2">
                               {treasureDetails.description}
                             </CardDescription>
                           )}
                         </div>
-                        <Badge variant="secondary" className="ml-2">×{item.quantity}</Badge>
                       </div>
                     </CardHeader>
-                    {thumbnail && (
-                      <CardContent>
-                        <img
-                          src={thumbnail.imageData}
-                          alt={treasureDetails?.name || 'Treasure'}
-                          className="w-full h-32 object-cover rounded-md"
-                        />
-                      </CardContent>
-                    )}
                   </Card>
                 );
               })}
@@ -496,35 +496,35 @@ export default function CollectionPage() {
                     data-testid={`material-item-${item.itemId}`}
                   >
                     <CardHeader>
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <CardTitle className="flex items-center gap-2">
-                            {materialDetails?.name || `Material #${item.itemId}`}
-                            {isItemTome && (
-                              <Badge variant="default" className="bg-purple-600">
-                                <Scroll className="h-3 w-3 mr-1" />
-                                Tome
-                              </Badge>
-                            )}
-                          </CardTitle>
+                      <div className="flex items-start gap-3">
+                        {thumbnail && (
+                          <img
+                            src={thumbnail.imageData}
+                            alt={materialDetails?.name || 'Material'}
+                            className="w-8 h-8 object-cover rounded border flex-shrink-0"
+                          />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-start justify-between gap-2">
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                              {materialDetails?.name || `Material #${item.itemId}`}
+                              {isItemTome && (
+                                <Badge variant="default" className="bg-purple-600">
+                                  <Scroll className="h-3 w-3 mr-1" />
+                                  Tome
+                                </Badge>
+                              )}
+                            </CardTitle>
+                            <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
+                          </div>
                           {materialDetails?.description && (
                             <CardDescription className="mt-2">
                               {materialDetails.description}
                             </CardDescription>
                           )}
                         </div>
-                        <Badge variant="secondary" className="ml-2">×{item.quantity}</Badge>
                       </div>
                     </CardHeader>
-                    {thumbnail && (
-                      <CardContent>
-                        <img
-                          src={thumbnail.imageData}
-                          alt={materialDetails?.name || 'Material'}
-                          className="w-full h-32 object-cover rounded-md"
-                        />
-                      </CardContent>
-                    )}
                   </Card>
                 );
               })}
