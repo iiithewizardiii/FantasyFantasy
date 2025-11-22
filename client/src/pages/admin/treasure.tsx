@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, Edit, Loader2, PackagePlus, Upload, Check } from "lucide-react";
+import { Plus, Trash2, Edit, Loader2, PackagePlus, Upload, Check, ArrowUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Treasure, TreasureSet, Image } from "@shared/schema";
@@ -56,6 +56,10 @@ export function AdminTreasure() {
   const [treasureSetCategoryFilter, setTreasureSetCategoryFilter] = useState<string>("Item");
   const [treasureSetImagePreview, setTreasureSetImagePreview] = useState<string | null>(null);
   const [treasureSetImageName, setTreasureSetImageName] = useState<string>("");
+
+  // Sorting state for treasure items
+  const [sortBy, setSortBy] = useState<"name" | "description" | "set">("name");
+  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
   const form = useForm<TreasureFormValues>({
     resolver: zodResolver(treasureFormSchema),
@@ -403,6 +407,44 @@ export function AdminTreasure() {
 
   const filteredSetImages = images.filter((img) => img.category === treasureSetCategoryFilter);
 
+  // Helper to get set name by setId
+  const getSetName = (setId: number | null) => {
+    if (!setId) return "—";
+    const set = treasureSets.find((s) => s.id === setId);
+    return set?.name || "—";
+  };
+
+  // Handle sorting
+  const handleSort = (column: "name" | "description" | "set") => {
+    if (sortBy === column) {
+      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+    } else {
+      setSortBy(column);
+      setSortOrder("asc");
+    }
+  };
+
+  // Sort treasure items
+  const sortedTreasureItems = [...treasureItems].sort((a, b) => {
+    let compareA: string;
+    let compareB: string;
+
+    if (sortBy === "name") {
+      compareA = a.name.toLowerCase();
+      compareB = b.name.toLowerCase();
+    } else if (sortBy === "description") {
+      compareA = (a.description || "").toLowerCase();
+      compareB = (b.description || "").toLowerCase();
+    } else {
+      compareA = getSetName(a.setId).toLowerCase();
+      compareB = getSetName(b.setId).toLowerCase();
+    }
+
+    if (compareA < compareB) return sortOrder === "asc" ? -1 : 1;
+    if (compareA > compareB) return sortOrder === "asc" ? 1 : -1;
+    return 0;
+  });
+
   if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -428,90 +470,8 @@ export function AdminTreasure() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>All Treasure Items</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Thumbnail</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {treasureItems.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-center text-muted-foreground">
-                    No treasure items found. Create one to get started.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                treasureItems.map((treasure) => {
-                  const thumbnailUrl = getThumbnailUrl(treasure.thumbnailId);
-                  return (
-                    <TableRow key={treasure.id} data-testid={`row-treasure-${treasure.id}`}>
-                      <TableCell>
-                        {thumbnailUrl ? (
-                          <img
-                            src={thumbnailUrl}
-                            alt={treasure.name}
-                            className="w-12 h-12 object-cover rounded"
-                          />
-                        ) : (
-                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center text-xs">
-                            No image
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-medium" data-testid={`text-treasure-name-${treasure.id}`}>
-                        {treasure.name}
-                      </TableCell>
-                      <TableCell className="max-w-md truncate" data-testid={`text-treasure-description-${treasure.id}`}>
-                        {treasure.description || "—"}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            variant="default"
-                            size="sm"
-                            onClick={() => openInventoryDialog(treasure)}
-                            data-testid={`button-add-inventory-treasure-${treasure.id}`}
-                          >
-                            <PackagePlus className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openEditDialog(treasure)}
-                            data-testid={`button-edit-treasure-${treasure.id}`}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => openDeleteConfirmation(treasure)}
-                            data-testid={`button-delete-treasure-${treasure.id}`}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
       {/* Treasure Sets Section */}
-      <Card className="mt-8">
+      <Card className="mb-8">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
@@ -582,6 +542,119 @@ export function AdminTreasure() {
                             size="sm"
                             onClick={() => openSetDeleteConfirmation(set)}
                             data-testid={`button-delete-set-${set.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>All Treasure Items</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Thumbnail</TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => handleSort("name")}
+                  data-testid="header-sort-name"
+                >
+                  <div className="flex items-center gap-2">
+                    Name
+                    <ArrowUpDown className="h-4 w-4" />
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => handleSort("description")}
+                  data-testid="header-sort-description"
+                >
+                  <div className="flex items-center gap-2">
+                    Description
+                    <ArrowUpDown className="h-4 w-4" />
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => handleSort("set")}
+                  data-testid="header-sort-set"
+                >
+                  <div className="flex items-center gap-2">
+                    Set
+                    <ArrowUpDown className="h-4 w-4" />
+                  </div>
+                </TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sortedTreasureItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-muted-foreground">
+                    No treasure items found. Create one to get started.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                sortedTreasureItems.map((treasure) => {
+                  const thumbnailUrl = getThumbnailUrl(treasure.thumbnailId);
+                  return (
+                    <TableRow key={treasure.id} data-testid={`row-treasure-${treasure.id}`}>
+                      <TableCell>
+                        {thumbnailUrl ? (
+                          <img
+                            src={thumbnailUrl}
+                            alt={treasure.name}
+                            className="w-12 h-12 object-cover rounded"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center text-xs">
+                            No image
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-medium" data-testid={`text-treasure-name-${treasure.id}`}>
+                        {treasure.name}
+                      </TableCell>
+                      <TableCell className="max-w-md truncate" data-testid={`text-treasure-description-${treasure.id}`}>
+                        {treasure.description || "—"}
+                      </TableCell>
+                      <TableCell data-testid={`text-treasure-set-${treasure.id}`}>
+                        {getSetName(treasure.setId)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => openInventoryDialog(treasure)}
+                            data-testid={`button-add-inventory-treasure-${treasure.id}`}
+                          >
+                            <PackagePlus className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditDialog(treasure)}
+                            data-testid={`button-edit-treasure-${treasure.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => openDeleteConfirmation(treasure)}
+                            data-testid={`button-delete-treasure-${treasure.id}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
