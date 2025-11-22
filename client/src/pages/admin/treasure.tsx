@@ -81,6 +81,11 @@ export function AdminTreasure() {
     queryKey: ["/api/treasure"],
   });
 
+  // Fetch all treasure sets
+  const { data: treasureSets = [] } = useQuery<TreasureSet[]>({
+    queryKey: ["/api/treasure-sets"],
+  });
+
   // Fetch all images for thumbnail selection
   const { data: images = [] } = useQuery<Image[]>({
     queryKey: ["/api/images"],
@@ -153,6 +158,62 @@ export function AdminTreasure() {
       setUploadedImagePreview(null);
       setUploadedImageName("");
       setSelectedCategory("Item"); // Auto-switch to Item category to show the new image
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to upload image", variant: "destructive" });
+    },
+  });
+
+  // Treasure Set Mutations
+  const createSetMutation = useMutation({
+    mutationFn: async (data: TreasureSetFormValues) =>
+      apiRequest("POST", "/api/treasure-sets", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/treasure-sets"] });
+      toast({ title: "Success", description: "Treasure set created successfully" });
+      resetAndCloseSetDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create treasure set", variant: "destructive" });
+    },
+  });
+
+  const updateSetMutation = useMutation({
+    mutationFn: async (data: { id: number } & TreasureSetFormValues) =>
+      apiRequest("PATCH", `/api/treasure-sets/${data.id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/treasure-sets"] });
+      toast({ title: "Success", description: "Treasure set updated successfully" });
+      resetAndCloseSetDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update treasure set", variant: "destructive" });
+    },
+  });
+
+  const deleteSetMutation = useMutation({
+    mutationFn: async (id: number) => apiRequest("DELETE", `/api/treasure-sets/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/treasure-sets"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/treasure"] }); // Refresh treasure items too
+      toast({ title: "Success", description: "Treasure set deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete treasure set", variant: "destructive" });
+    },
+  });
+
+  // Treasure Set upload image mutation
+  const uploadSetImageMutation = useMutation({
+    mutationFn: async (data: { name: string; imageData: string; category: string; description?: string }) =>
+      apiRequest("POST", "/api/images", data),
+    onSuccess: (newImage: Image) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      toast({ title: "Success", description: "Image uploaded successfully" });
+      setForm.setValue("thumbnailId", newImage.id);
+      setTreasureSetImagePreview(null);
+      setTreasureSetImageName("");
+      setTreasureSetCategoryFilter("Item");
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to upload image", variant: "destructive" });
@@ -261,6 +322,87 @@ export function AdminTreasure() {
     return image?.imageData || null;
   };
 
+  // Treasure Set Handlers
+  const openCreateSetDialog = () => {
+    setEditingSet(null);
+    setForm.reset({
+      name: "",
+      thumbnailId: null,
+      description: "",
+    });
+    setTreasureSetDialogOpen(true);
+  };
+
+  const openEditSetDialog = (treasureSet: TreasureSet) => {
+    setEditingSet(treasureSet);
+    setForm.reset({
+      name: treasureSet.name,
+      thumbnailId: treasureSet.thumbnailId,
+      description: treasureSet.description || "",
+    });
+    setTreasureSetDialogOpen(true);
+  };
+
+  const resetAndCloseSetDialog = () => {
+    setTreasureSetDialogOpen(false);
+    setEditingSet(null);
+    setForm.reset();
+  };
+
+  const handleSetSave = (data: TreasureSetFormValues) => {
+    if (editingSet) {
+      updateSetMutation.mutate({ id: editingSet.id, ...data });
+    } else {
+      createSetMutation.mutate(data);
+    }
+  };
+
+  const openSetDeleteConfirmation = (treasureSet: TreasureSet) => {
+    setTreasureSetToDelete(treasureSet);
+    setDeleteSetConfirmOpen(true);
+  };
+
+  const handleConfirmSetDelete = () => {
+    if (treasureSetToDelete) {
+      deleteSetMutation.mutate(treasureSetToDelete.id);
+      setDeleteSetConfirmOpen(false);
+      setTreasureSetToDelete(null);
+    }
+  };
+
+  const handleSetImageFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64String = reader.result as string;
+      setTreasureSetImagePreview(base64String);
+      setTreasureSetImageName(file.name.replace(/\.[^/.]+$/, ""));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUploadSetImage = () => {
+    if (!treasureSetImagePreview || !treasureSetImageName.trim()) {
+      toast({ 
+        title: "Error", 
+        description: "Please select an image and provide a name", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
+    uploadSetImageMutation.mutate({
+      name: treasureSetImageName,
+      imageData: treasureSetImagePreview,
+      category: "Item",
+      description: "Treasure set thumbnail",
+    });
+  };
+
+  const filteredSetImages = images.filter((img) => img.category === treasureSetCategoryFilter);
+
   if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -354,6 +496,92 @@ export function AdminTreasure() {
                             size="sm"
                             onClick={() => openDeleteConfirmation(treasure)}
                             data-testid={`button-delete-treasure-${treasure.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {/* Treasure Sets Section */}
+      <Card className="mt-8">
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Treasure Sets</CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Organize treasure items into thematic sets
+              </p>
+            </div>
+            <Button onClick={openCreateSetDialog} size="sm" data-testid="button-add-treasure-set">
+              <Plus className="h-4 w-4 mr-2" />
+              Add Set
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Thumbnail</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {treasureSets.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center text-muted-foreground">
+                    No treasure sets found. Create one to organize your treasure items.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                treasureSets.map((set) => {
+                  const thumbnailUrl = getThumbnailUrl(set.thumbnailId);
+                  return (
+                    <TableRow key={set.id} data-testid={`row-treasure-set-${set.id}`}>
+                      <TableCell>
+                        {thumbnailUrl ? (
+                          <img
+                            src={thumbnailUrl}
+                            alt={set.name}
+                            className="w-12 h-12 object-cover rounded"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center text-xs">
+                            No image
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-medium" data-testid={`text-set-name-${set.id}`}>
+                        {set.name}
+                      </TableCell>
+                      <TableCell className="max-w-md truncate" data-testid={`text-set-description-${set.id}`}>
+                        {set.description || "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => openEditSetDialog(set)}
+                            data-testid={`button-edit-set-${set.id}`}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => openSetDeleteConfirmation(set)}
+                            data-testid={`button-delete-set-${set.id}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -553,6 +781,35 @@ export function AdminTreasure() {
                 )}
               />
 
+              <FormField
+                control={form.control}
+                name="setId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Treasure Set (Optional)</FormLabel>
+                    <Select
+                      value={field.value?.toString() || ""}
+                      onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-treasure-set">
+                          <SelectValue placeholder="Select a set" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="0">None</SelectItem>
+                        {treasureSets.map((set) => (
+                          <SelectItem key={set.id} value={set.id.toString()}>
+                            {set.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <DialogFooter>
                 <Button
                   type="button"
@@ -668,6 +925,200 @@ export function AdminTreasure() {
                 </>
               ) : (
                 "Delete Treasure"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Treasure Set Dialog */}
+      <Dialog open={treasureSetDialogOpen} onOpenChange={setTreasureSetDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {editingSet ? "Edit Treasure Set" : "Create Treasure Set"}
+            </DialogTitle>
+            <DialogDescription>
+              {editingSet 
+                ? "Update treasure set details and thumbnail" 
+                : "Create a new set to organize treasure items"}
+            </DialogDescription>
+          </DialogHeader>
+
+          <Form {...setForm}>
+            <form onSubmit={setForm.handleSubmit(handleSetSave)} className="space-y-4">
+              <FormField
+                control={setForm.control}
+                name="name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Name</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="Enter set name" data-testid="input-set-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={setForm.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={field.value || ""} placeholder="Enter set description" data-testid="input-set-description" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-base font-semibold">Upload New Thumbnail</Label>
+                  <p className="text-sm text-muted-foreground mb-3">Upload a new image</p>
+                  <div className="space-y-3">
+                    <Input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleSetImageFileChange}
+                      data-testid="input-set-image-upload"
+                    />
+                    {treasureSetImagePreview && (
+                      <div className="space-y-2">
+                        <img
+                          src={treasureSetImagePreview}
+                          alt="Upload preview"
+                          className="w-24 h-24 object-cover rounded border"
+                        />
+                        <Input
+                          placeholder="Image name"
+                          value={treasureSetImageName}
+                          onChange={(e) => setTreasureSetImageName(e.target.value)}
+                          data-testid="input-uploaded-set-image-name"
+                        />
+                        <Button
+                          type="button"
+                          onClick={handleUploadSetImage}
+                          disabled={uploadSetImageMutation.isPending}
+                          data-testid="button-upload-set-image"
+                        >
+                          {uploadSetImageMutation.isPending ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              Uploading...
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="h-4 w-4 mr-2" />
+                              Upload Image
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <FormField
+                  control={setForm.control}
+                  name="thumbnailId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Or Select Existing Thumbnail</FormLabel>
+                      <Select
+                        value={field.value?.toString() || ""}
+                        onValueChange={(value) => field.onChange(value ? parseInt(value) : null)}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-set-thumbnail">
+                            <SelectValue placeholder="Select a thumbnail" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="0">None</SelectItem>
+                          {filteredSetImages.map((img) => (
+                            <SelectItem key={img.id} value={img.id.toString()}>
+                              <div className="flex items-center gap-2">
+                                <img
+                                  src={img.imageData}
+                                  alt={img.name}
+                                  className="w-6 h-6 object-cover rounded"
+                                />
+                                <span>{img.name}</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={resetAndCloseSetDialog}
+                  data-testid="button-cancel-set"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createSetMutation.isPending || updateSetMutation.isPending}
+                  data-testid="button-save-set"
+                >
+                  {(createSetMutation.isPending || updateSetMutation.isPending) ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Set"
+                  )}
+                </Button>
+              </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Treasure Set Delete Confirmation */}
+      <AlertDialog open={deleteSetConfirmOpen} onOpenChange={setDeleteSetConfirmOpen}>
+        <AlertDialogContent data-testid="alert-delete-set">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Treasure Set</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{treasureSetToDelete?.name}"?
+              <br /><br />
+              This will not delete the treasure items in this set, but they will no longer be organized under this set.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              disabled={deleteSetMutation.isPending}
+              data-testid="button-cancel-delete-set"
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmSetDelete}
+              disabled={deleteSetMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete-set"
+            >
+              {deleteSetMutation.isPending ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  Deleting...
+                </>
+              ) : (
+                "Delete Set"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
