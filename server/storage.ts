@@ -2539,6 +2539,15 @@ export class DatabaseStorage implements IStorage {
   }
   
   async deleteTreasure(id: number): Promise<boolean> {
+    // First delete all inventory entries for this treasure
+    await db.delete(inventory).where(
+      and(
+        eq(inventory.itemType, 'treasure'),
+        eq(inventory.itemId, id)
+      )
+    );
+    
+    // Then delete the treasure itself
     const result = await db.delete(treasure).where(eq(treasure.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }

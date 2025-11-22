@@ -3,6 +3,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -35,6 +36,8 @@ export function AdminTreasure() {
   const [quantity, setQuantity] = useState<number>(1);
   const [uploadedImagePreview, setUploadedImagePreview] = useState<string | null>(null);
   const [uploadedImageName, setUploadedImageName] = useState<string>("");
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [treasureToDelete, setTreasureToDelete] = useState<Treasure | null>(null);
 
   const form = useForm<TreasureFormValues>({
     resolver: zodResolver(treasureFormSchema),
@@ -162,9 +165,16 @@ export function AdminTreasure() {
     }
   };
 
-  const handleDelete = (id: number) => {
-    if (confirm("Are you sure you want to delete this treasure item?")) {
-      deleteMutation.mutate(id);
+  const openDeleteConfirmation = (treasure: Treasure) => {
+    setTreasureToDelete(treasure);
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleConfirmDelete = () => {
+    if (treasureToDelete) {
+      deleteMutation.mutate(treasureToDelete.id);
+      setDeleteConfirmOpen(false);
+      setTreasureToDelete(null);
     }
   };
 
@@ -314,7 +324,7 @@ export function AdminTreasure() {
                           <Button
                             variant="destructive"
                             size="sm"
-                            onClick={() => handleDelete(treasure.id)}
+                            onClick={() => openDeleteConfirmation(treasure)}
                             data-testid={`button-delete-treasure-${treasure.id}`}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -597,6 +607,33 @@ export function AdminTreasure() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent data-testid="alert-delete-treasure">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Treasure Item</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{treasureToDelete?.name}"?
+              <br /><br />
+              <span className="font-semibold text-destructive">
+                Warning: This will permanently remove this item from all player inventories who currently own it.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete"
+            >
+              Delete Treasure
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
