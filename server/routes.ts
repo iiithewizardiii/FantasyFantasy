@@ -45,6 +45,8 @@ import {
   updateGearDropSchema,
   insertCraftingMaterialSchema,
   updateCraftingMaterialSchema,
+  insertTreasureSetSchema,
+  updateTreasureSetSchema,
   insertTreasureSchema,
   updateTreasureSchema,
   insertRecipeSchema,
@@ -6155,6 +6157,112 @@ Roleplay as this character. Stay in character, respond based on your personality
       res.status(500).json({ message: "Failed to delete crafting material" });
     }
   });
+
+  // ========================================
+  // TREASURE SETS ROUTES
+  // ========================================
+
+  // GET /api/treasure-sets - Get all treasure sets
+  app.get("/api/treasure-sets", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const sets = await storage.getAllTreasureSets();
+      res.json(sets);
+    } catch (error) {
+      console.error("Error fetching treasure sets:", error);
+      res.status(500).json({ message: "Failed to fetch treasure sets" });
+    }
+  });
+
+  // GET /api/treasure-sets/:id - Get treasure set by ID
+  app.get("/api/treasure-sets/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const set = await storage.getTreasureSetById(id);
+      if (!set) {
+        return res.status(404).json({ message: "Treasure set not found" });
+      }
+
+      res.json(set);
+    } catch (error) {
+      console.error("Error fetching treasure set:", error);
+      res.status(500).json({ message: "Failed to fetch treasure set" });
+    }
+  });
+
+  // POST /api/treasure-sets - Create new treasure set (Admin only)
+  app.post("/api/treasure-sets", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertTreasureSetSchema.parse(req.body);
+      const set = await storage.createTreasureSet(validatedData);
+      res.status(201).json(set);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating treasure set:", error);
+      res.status(500).json({ message: "Failed to create treasure set" });
+    }
+  });
+
+  // PATCH /api/treasure-sets/:id - Update treasure set (Admin only)
+  app.patch("/api/treasure-sets/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const existingSet = await storage.getTreasureSetById(id);
+      if (!existingSet) {
+        return res.status(404).json({ message: "Treasure set not found" });
+      }
+
+      const validatedData = updateTreasureSetSchema.parse(req.body);
+      const updatedSet = await storage.updateTreasureSet(id, validatedData);
+
+      if (!updatedSet) {
+        return res.status(404).json({ message: "Treasure set not found" });
+      }
+
+      res.json(updatedSet);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating treasure set:", error);
+      res.status(500).json({ message: "Failed to update treasure set" });
+    }
+  });
+
+  // DELETE /api/treasure-sets/:id - Delete treasure set (Admin only)
+  app.delete("/api/treasure-sets/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid ID" });
+      }
+
+      const deleted = await storage.deleteTreasureSet(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Treasure set not found" });
+      }
+
+      res.json({ message: "Treasure set deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting treasure set:", error);
+      res.status(500).json({ message: "Failed to delete treasure set" });
+    }
+  });
+
+  // ========================================
+  // TREASURE ROUTES
+  // ========================================
 
   // GET /api/treasure - Get all treasure items (Public read for players)
   app.get("/api/treasure", requireAuth, async (_req: Request, res: Response) => {

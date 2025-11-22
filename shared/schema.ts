@@ -1581,12 +1581,31 @@ export type CraftingMaterial = typeof craftingMaterials.$inferSelect;
 export type InsertCraftingMaterial = z.infer<typeof insertCraftingMaterialSchema>;
 export type UpdateCraftingMaterial = z.infer<typeof updateCraftingMaterialSchema>;
 
+// Treasure Sets table - for organizing treasure into collections
+export const treasureSets = pgTable("treasure_sets", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  thumbnailId: integer("thumbnail_id").references(() => images.id),
+  description: text("description"),
+});
+
+export const insertTreasureSetSchema = createInsertSchema(treasureSets).omit({
+  id: true,
+});
+
+export const updateTreasureSetSchema = insertTreasureSetSchema.partial();
+
+export type TreasureSet = typeof treasureSets.$inferSelect;
+export type InsertTreasureSet = z.infer<typeof insertTreasureSetSchema>;
+export type UpdateTreasureSet = z.infer<typeof updateTreasureSetSchema>;
+
 // Treasure table
 export const treasure = pgTable("treasure", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 100 }).notNull(),
   thumbnailId: integer("thumbnail_id").references(() => images.id),
   description: text("description"),
+  setId: integer("set_id").references(() => treasureSets.id),
 });
 
 export const insertTreasureSchema = createInsertSchema(treasure).omit({

@@ -36,6 +36,7 @@ import {
   locations, type Location, type InsertLocation,
   auditLogs, type AuditLog, type InsertAuditLog,
   craftingMaterials, type CraftingMaterial, type InsertCraftingMaterial,
+  treasureSets, type TreasureSet, type InsertTreasureSet,
   treasure, type Treasure, type InsertTreasure,
   recipes, type Recipe, type InsertRecipe,
   inventory, type InventoryItem, type InsertInventoryItem,
@@ -324,6 +325,13 @@ export interface IStorage {
   deleteCraftingMaterial(id: number): Promise<boolean>;
   getTomes(): Promise<CraftingMaterial[]>;
   
+  // Treasure Set methods
+  getAllTreasureSets(): Promise<TreasureSet[]>;
+  getTreasureSetById(id: number): Promise<TreasureSet | undefined>;
+  createTreasureSet(data: InsertTreasureSet): Promise<TreasureSet>;
+  updateTreasureSet(id: number, data: Partial<InsertTreasureSet>): Promise<TreasureSet | undefined>;
+  deleteTreasureSet(id: number): Promise<boolean>;
+
   // Treasure methods
   getAllTreasure(): Promise<Treasure[]>;
   getTreasureById(id: number): Promise<Treasure | undefined>;
@@ -2514,6 +2522,45 @@ export class DatabaseStorage implements IStorage {
       .where(sql`${craftingMaterials.recipeId} IS NOT NULL`);
   }
   
+  // Treasure Set methods
+  async getAllTreasureSets(): Promise<TreasureSet[]> {
+    return await db.select().from(treasureSets);
+  }
+  
+  async getTreasureSetById(id: number): Promise<TreasureSet | undefined> {
+    const result = await db.select().from(treasureSets).where(eq(treasureSets.id, id));
+    return result[0];
+  }
+  
+  async createTreasureSet(data: InsertTreasureSet): Promise<TreasureSet> {
+    const [treasureSet] = await db.insert(treasureSets).values(data).returning();
+    return treasureSet;
+  }
+  
+  async updateTreasureSet(id: number, data: Partial<InsertTreasureSet>): Promise<TreasureSet | undefined> {
+    const updated = await db
+      .update(treasureSets)
+      .set(data)
+      .where(eq(treasureSets.id, id))
+      .returning();
+    return updated[0];
+  }
+  
+  async deleteTreasureSet(id: number): Promise<boolean> {
+    // Use transaction to ensure atomicity
+    return await db.transaction(async (tx) => {
+      // First, remove the setId from all treasure items in this set
+      await tx
+        .update(treasure)
+        .set({ setId: null })
+        .where(eq(treasure.setId, id));
+      
+      // Then delete the set itself
+      const result = await tx.delete(treasureSets).where(eq(treasureSets.id, id));
+      return result.rowCount !== null && result.rowCount > 0;
+    });
+  }
+
   // Treasure methods
   async getAllTreasure(): Promise<Treasure[]> {
     return await db.select().from(treasure);
