@@ -20,9 +20,7 @@ import GearPage from "@/pages/gear";
 import BreedingPage from "@/pages/breeding";
 import NpcsPage from "@/pages/npcs";
 import NpcEditorPage from "@/pages/npc-editor";
-import RewardsPage from "@/pages/rewards";
 import RewardEditorPage from "@/pages/reward-editor";
-import LootTablesPage from "@/pages/loot-tables";
 import LootTableEditorPage from "@/pages/loot-table-editor";
 import RulesPage from "@/pages/rules";
 import SettingsPage from "@/pages/settings";
@@ -130,12 +128,8 @@ function Router() {
           <Route path="/npc-editor/:id">
             {() => <ProtectedRoute component={NpcEditorPage} requireAdmin />}
           </Route>
-          <Route path="/rewards" component={RewardsPage} />
           <Route path="/reward-editor" component={RewardEditorPage} />
           <Route path="/reward-editor/:id" component={RewardEditorPage} />
-          <Route path="/loot-tables">
-            {() => <ProtectedRoute component={LootTablesPage} requireAdmin />}
-          </Route>
           <Route path="/loot-table-editor">
             {() => <ProtectedRoute component={LootTableEditorPage} requireAdmin />}
           </Route>

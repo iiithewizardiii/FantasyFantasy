@@ -71,6 +71,7 @@ import ImagesPage from "@/pages/images";
 import { AdminBattles } from "@/pages/admin/battles";
 import { BattleTester } from "@/pages/admin/battle-tester";
 import LootTablesPage from "@/pages/loot-tables";
+import RewardsPage from "@/pages/rewards";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -185,6 +186,14 @@ function AdminSidebar() {
                           <Link href="/admin/loot-tables" data-testid="nav-loot-tables">
                             <Package className="h-4 w-4" />
                             <span>Loot Tables</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={location === '/admin/rewards-management'}>
+                          <Link href="/admin/rewards-management" data-testid="nav-rewards-management">
+                            <Trophy className="h-4 w-4" />
+                            <span>Rewards Management</span>
                           </Link>
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>
@@ -481,6 +490,7 @@ export default function AdminPage() {
             <Route path="/admin/treasure" component={AdminTreasure} />
             <Route path="/admin/rewards" component={AdminRewards} />
             <Route path="/admin/loot-tables" component={LootTablesPage} />
+            <Route path="/admin/rewards-management" component={RewardsPage} />
             <Route path="/admin/classes" component={AdminClasses} />
             <Route path="/admin/positions" component={AdminPositions} />
             <Route path="/admin/images" component={ImagesPage} />

@@ -108,27 +108,6 @@ export function Layout({ children }: LayoutProps) {
                 </Link>
               </li>
               <li>
-                <DropdownMenu>
-                  <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/rewards') || location.startsWith('/reward-editor') || location.startsWith('/loot-tables') || location.startsWith('/loot-table-editor') ? 'text-primary font-bold' : ''}`}>
-                    Rewards <ChevronDown className="h-4 w-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent>
-                    <DropdownMenuItem asChild>
-                      <Link href="/rewards" className="w-full cursor-pointer">
-                        Rewards
-                      </Link>
-                    </DropdownMenuItem>
-                    {isAdmin && (
-                      <DropdownMenuItem asChild>
-                        <Link href="/loot-tables" className="w-full cursor-pointer">
-                          Loot Tables
-                        </Link>
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </li>
-              <li>
                 <Link href="/rules" className={`text-foreground hover:text-secondary transition ${location.startsWith('/rules') ? 'text-primary font-bold' : ''}`}>
                   Rules
                 </Link>
