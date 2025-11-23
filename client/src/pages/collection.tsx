@@ -49,6 +49,7 @@ export default function CollectionPage() {
   const { toast } = useToast();
   const [gearFilter, setGearFilter] = useState<string>("all");
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low'>('newest');
 
   // Fetch inventory
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
@@ -111,6 +112,21 @@ export default function CollectionPage() {
     });
   };
 
+  // Helper function to sort materials (by date or amount)
+  const sortMaterials = (items: InventoryItem[]) => {
+    return [...items].sort((a, b) => {
+      if (materialSortOrder === 'amount-high') {
+        return b.quantity - a.quantity;
+      } else if (materialSortOrder === 'amount-low') {
+        return a.quantity - b.quantity;
+      } else {
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
+        return materialSortOrder === 'newest' ? dateB - dateA : dateA - dateB;
+      }
+    });
+  };
+
   // Filter inventory by type
   const gearItems = inventory.filter(item => item.itemType === 'gear');
   const treasureInventory = inventory.filter(item => item.itemType === 'treasure');
@@ -124,7 +140,7 @@ export default function CollectionPage() {
   // Apply sorting to all inventory types
   const sortedGearItems = sortByDate(filteredGearItems);
   const sortedTreasureItems = sortByDate(treasureInventory);
-  const sortedMaterialItems = sortByDate(materialInventory);
+  const sortedMaterialItems = sortMaterials(materialInventory);
 
   // Count gear by section
   const weaponCount = gearItems.filter(item => item.gearPayload?.section === 'weapon').length;
@@ -447,11 +463,12 @@ export default function CollectionPage() {
             <CardContent className="pt-6">
               <div className="flex items-center gap-2">
                 <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                <span className="font-semibold mr-2">Sort by:</span>
                 <ToggleGroup 
                   type="single" 
-                  value={sortOrder} 
-                  onValueChange={(value: 'newest' | 'oldest') => {
-                    if (value) setSortOrder(value);
+                  value={materialSortOrder} 
+                  onValueChange={(value: 'newest' | 'oldest' | 'amount-high' | 'amount-low') => {
+                    if (value) setMaterialSortOrder(value);
                   }}
                 >
                   <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-materials">
@@ -459,6 +476,12 @@ export default function CollectionPage() {
                   </ToggleGroupItem>
                   <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-materials">
                     Oldest First
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="amount-high" aria-label="Sort by amount (high to low)" data-testid="sort-amount-high-materials">
+                    Amount (High)
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low-materials">
+                    Amount (Low)
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
