@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, Edit, Loader2, BookOpen, PackagePlus } from "lucide-react";
+import { Plus, Trash2, Edit, Loader2, BookOpen, PackagePlus, Upload, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { CraftingMaterial, Image, Recipe } from "@shared/schema";
@@ -35,6 +35,8 @@ export function AdminCraftingMaterials() {
   const [inventoryDialogOpen, setInventoryDialogOpen] = useState(false);
   const [materialToAdd, setMaterialToAdd] = useState<CraftingMaterial | null>(null);
   const [quantity, setQuantity] = useState<number>(1);
+  const [uploadedImagePreview, setUploadedImagePreview] = useState<string | null>(null);
+  const [uploadedImageName, setUploadedImageName] = useState<string>("");
 
   const form = useForm<CraftingMaterialFormValues>({
     resolver: zodResolver(craftingMaterialFormSchema),
@@ -117,6 +119,25 @@ export function AdminCraftingMaterials() {
     },
   });
 
+  // Upload image mutation
+  const uploadImageMutation = useMutation({
+    mutationFn: async (data: { name: string; imageData: string; category: string; description?: string }): Promise<Image> => {
+      const response = await apiRequest("POST", "/api/images", data);
+      const json = await response.json();
+      return json as Image;
+    },
+    onSuccess: (newImage: Image) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      toast({ title: "Success", description: "Image uploaded successfully" });
+      form.setValue("thumbnailId", newImage.id);
+      setUploadedImagePreview(null);
+      setUploadedImageName("");
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to upload image", variant: "destructive" });
+    },
+  });
+
   const openCreateDialog = () => {
     setEditingMaterial(null);
     form.reset({
@@ -173,6 +194,37 @@ export function AdminCraftingMaterials() {
         quantity: quantity,
       });
     }
+  };
+
+  const handleImageFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64String = reader.result as string;
+      setUploadedImagePreview(base64String);
+      setUploadedImageName(file.name.replace(/\.[^/.]+$/, ""));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleUploadImage = () => {
+    if (!uploadedImagePreview || !uploadedImageName.trim()) {
+      toast({ 
+        title: "Error", 
+        description: "Please select an image and provide a name", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
+    uploadImageMutation.mutate({
+      name: uploadedImageName,
+      imageData: uploadedImagePreview,
+      category: "Item",
+      description: "Crafting material thumbnail",
+    });
   };
 
   const filteredImages = images.filter((img) => img.category === selectedCategory);
@@ -315,15 +367,20 @@ export function AdminCraftingMaterials() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>
               {editingMaterial ? "Edit Crafting Material" : "Create Crafting Material"}
             </DialogTitle>
+            <DialogDescription>
+              {editingMaterial 
+                ? "Update crafting material details and thumbnail image" 
+                : "Add a new crafting material with an optional thumbnail"}
+            </DialogDescription>
           </DialogHeader>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(handleSave)} className="space-y-4">
+            <form onSubmit={form.handleSubmit(handleSave)} className="space-y-4 overflow-y-auto flex-1">
               <FormField
                 control={form.control}
                 name="name"
@@ -338,51 +395,142 @@ export function AdminCraftingMaterials() {
                 )}
               />
 
-              <div className="space-y-2">
-                <Label>Thumbnail Category Filter</Label>
-                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                  <SelectTrigger data-testid="select-image-category">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Item">Item</SelectItem>
-                    <SelectItem value="Character">Character</SelectItem>
-                    <SelectItem value="NPC">NPC</SelectItem>
-                    <SelectItem value="Location">Location</SelectItem>
-                    <SelectItem value="Faction">Faction</SelectItem>
-                    <SelectItem value="Other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-base font-semibold">Upload New Thumbnail</Label>
+                  <p className="text-sm text-muted-foreground mb-3">Upload a new image to use as thumbnail (will be added to Item category)</p>
+                  <div className="space-y-3">
+                    <Input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageFileChange}
+                      data-testid="input-material-image-upload"
+                    />
+                    {uploadedImagePreview && (
+                      <div className="space-y-2">
+                        <img
+                          src={uploadedImagePreview}
+                          alt="Upload preview"
+                          className="w-24 h-24 object-cover rounded border"
+                        />
+                        <Input
+                          placeholder="Image name"
+                          value={uploadedImageName}
+                          onChange={(e) => setUploadedImageName(e.target.value)}
+                          data-testid="input-uploaded-image-name"
+                        />
+                        <Button
+                          type="button"
+                          onClick={handleUploadImage}
+                          disabled={uploadImageMutation.isPending}
+                          size="sm"
+                          data-testid="button-upload-image"
+                        >
+                          {uploadImageMutation.isPending ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              Uploading...
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="h-4 w-4 mr-2" />
+                              Upload & Use
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
 
-              <FormField
-                control={form.control}
-                name="thumbnailId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Thumbnail</FormLabel>
-                    <FormControl>
-                      <Select
-                        value={field.value?.toString() || "none"}
-                        onValueChange={(value) => field.onChange(value === "none" ? null : parseInt(value))}
-                      >
-                        <SelectTrigger data-testid="select-material-thumbnail">
-                          <SelectValue placeholder="Select an image" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">No thumbnail</SelectItem>
-                          {filteredImages.map((image) => (
-                            <SelectItem key={image.id} value={image.id.toString()}>
-                              {image.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+                <div className="relative">
+                  <div className="absolute inset-0 flex items-center">
+                    <span className="w-full border-t" />
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-background px-2 text-muted-foreground">Or choose existing</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Select Existing Thumbnail</Label>
+                    <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                      <SelectTrigger className="w-[140px]" data-testid="select-image-category">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Item">Item</SelectItem>
+                        <SelectItem value="Character">Character</SelectItem>
+                        <SelectItem value="NPC">NPC</SelectItem>
+                        <SelectItem value="Location">Location</SelectItem>
+                        <SelectItem value="Faction">Faction</SelectItem>
+                        <SelectItem value="Other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <FormField
+                    control={form.control}
+                    name="thumbnailId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <div className="grid grid-cols-4 gap-2 max-h-64 overflow-y-auto p-2 border rounded" data-testid="grid-thumbnail-selection">
+                            <button
+                              type="button"
+                              onClick={() => field.onChange(null)}
+                              className={`relative aspect-square rounded border-2 transition-colors ${
+                                field.value === null
+                                  ? "border-primary bg-primary/10"
+                                  : "border-border hover:border-primary/50"
+                              }`}
+                              data-testid="button-no-thumbnail"
+                            >
+                              <div className="absolute inset-0 flex items-center justify-center text-xs font-medium">
+                                None
+                              </div>
+                              {field.value === null && (
+                                <div className="absolute top-1 right-1 bg-primary rounded-full p-0.5">
+                                  <Check className="h-3 w-3 text-primary-foreground" />
+                                </div>
+                              )}
+                            </button>
+                            {filteredImages.map((image) => (
+                              <button
+                                key={image.id}
+                                type="button"
+                                onClick={() => field.onChange(image.id)}
+                                className={`relative aspect-square rounded border-2 transition-colors overflow-hidden ${
+                                  field.value === image.id
+                                    ? "border-primary ring-2 ring-primary/20"
+                                    : "border-border hover:border-primary/50"
+                                }`}
+                                data-testid={`button-thumbnail-${image.id}`}
+                              >
+                                <img
+                                  src={image.imageData}
+                                  alt={image.name}
+                                  className="w-full h-full object-cover"
+                                />
+                                {field.value === image.id && (
+                                  <div className="absolute top-1 right-1 bg-primary rounded-full p-0.5">
+                                    <Check className="h-3 w-3 text-primary-foreground" />
+                                  </div>
+                                )}
+                                <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-[10px] p-1 truncate">
+                                  {image.name}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
 
               <FormField
                 control={form.control}
