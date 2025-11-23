@@ -159,7 +159,7 @@ function AdminSidebar() {
                 <SidebarMenuButton asChild isActive={location === '/admin/rewards'}>
                   <Link href="/admin/rewards" data-testid="nav-rewards">
                     <Gift className="h-4 w-4" />
-                    <span>Rewards</span>
+                    <span>Daily Rewards</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
