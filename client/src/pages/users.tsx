@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Shield, User as UserIcon } from "lucide-react";
+import { Trash2, Shield, User as UserIcon, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
 type AuthUser = {
   id: number;
@@ -39,17 +39,63 @@ type AuthUser = {
   username: string;
   role: "admin" | "default";
   gold: number;
+  level: number;
   characterCount: number;
 };
+
+type SortColumn = 'id' | 'email' | 'username' | 'role' | 'gold' | 'level' | 'characterCount';
+type SortDirection = 'asc' | 'desc';
 
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
   const { toast } = useToast();
   const [userToDelete, setUserToDelete] = useState<AuthUser | null>(null);
+  const [sortColumn, setSortColumn] = useState<SortColumn>('id');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
   const { data: users, isLoading } = useQuery<AuthUser[]>({
     queryKey: ["/api/auth/users"],
   });
+
+  // Sorting logic
+  const sortedUsers = users ? [...users].sort((a, b) => {
+    const aValue = a[sortColumn];
+    const bValue = b[sortColumn];
+    
+    // Handle different data types
+    if (typeof aValue === 'string' && typeof bValue === 'string') {
+      const comparison = aValue.localeCompare(bValue);
+      return sortDirection === 'asc' ? comparison : -comparison;
+    }
+    
+    if (typeof aValue === 'number' && typeof bValue === 'number') {
+      return sortDirection === 'asc' ? aValue - bValue : bValue - aValue;
+    }
+    
+    return 0;
+  }) : [];
+
+  // Handle column header click
+  const handleSort = (column: SortColumn) => {
+    if (sortColumn === column) {
+      // Toggle direction if same column
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      // Set new column and default to ascending
+      setSortColumn(column);
+      setSortDirection('asc');
+    }
+  };
+
+  // Get sort icon for column
+  const getSortIcon = (column: SortColumn) => {
+    if (sortColumn !== column) {
+      return <ArrowUpDown className="ml-2 h-4 w-4 opacity-50" />;
+    }
+    return sortDirection === 'asc' 
+      ? <ArrowUp className="ml-2 h-4 w-4" />
+      : <ArrowDown className="ml-2 h-4 w-4" />;
+  };
 
   const updateRoleMutation = useMutation({
     mutationFn: async ({ userId, role }: { userId: number; role: "admin" | "default" }) => {
@@ -132,17 +178,95 @@ export default function UsersPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-12">ID</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Username</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead className="text-right">Gold</TableHead>
-                <TableHead className="text-right">Characters</TableHead>
+                <TableHead className="w-12">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 p-0 font-medium hover:bg-transparent"
+                    onClick={() => handleSort('id')}
+                    data-testid="sort-id"
+                  >
+                    ID
+                    {getSortIcon('id')}
+                  </Button>
+                </TableHead>
+                <TableHead>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 p-0 font-medium hover:bg-transparent"
+                    onClick={() => handleSort('email')}
+                    data-testid="sort-email"
+                  >
+                    Email
+                    {getSortIcon('email')}
+                  </Button>
+                </TableHead>
+                <TableHead>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 p-0 font-medium hover:bg-transparent"
+                    onClick={() => handleSort('username')}
+                    data-testid="sort-username"
+                  >
+                    Username
+                    {getSortIcon('username')}
+                  </Button>
+                </TableHead>
+                <TableHead>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 p-0 font-medium hover:bg-transparent"
+                    onClick={() => handleSort('role')}
+                    data-testid="sort-role"
+                  >
+                    Role
+                    {getSortIcon('role')}
+                  </Button>
+                </TableHead>
+                <TableHead className="text-right">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 p-0 font-medium hover:bg-transparent"
+                    onClick={() => handleSort('gold')}
+                    data-testid="sort-gold"
+                  >
+                    Gold
+                    {getSortIcon('gold')}
+                  </Button>
+                </TableHead>
+                <TableHead className="text-right">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 p-0 font-medium hover:bg-transparent"
+                    onClick={() => handleSort('level')}
+                    data-testid="sort-level"
+                  >
+                    Level
+                    {getSortIcon('level')}
+                  </Button>
+                </TableHead>
+                <TableHead className="text-right">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 p-0 font-medium hover:bg-transparent"
+                    onClick={() => handleSort('characterCount')}
+                    data-testid="sort-characters"
+                  >
+                    Characters
+                    {getSortIcon('characterCount')}
+                  </Button>
+                </TableHead>
                 <TableHead className="w-24">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users?.map((user) => (
+              {sortedUsers.map((user) => (
                 <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
                   <TableCell className="font-mono text-sm" data-testid={`text-user-id-${user.id}`}>
                     {user.id}
@@ -189,6 +313,9 @@ export default function UsersPage() {
                   <TableCell className="text-right" data-testid={`text-user-gold-${user.id}`}>
                     {user.gold}
                   </TableCell>
+                  <TableCell className="text-right" data-testid={`text-user-level-${user.id}`}>
+                    {user.level}
+                  </TableCell>
                   <TableCell className="text-right" data-testid={`text-user-characters-${user.id}`}>
                     {user.characterCount}
                   </TableCell>
@@ -213,7 +340,7 @@ export default function UsersPage() {
             </TableBody>
           </Table>
 
-          {users?.length === 0 && (
+          {sortedUsers.length === 0 && !isLoading && (
             <div className="text-center py-12 text-muted-foreground">
               No users found
             </div>
