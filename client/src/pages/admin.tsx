@@ -70,6 +70,7 @@ import AdminPositions from "@/pages/admin/positions";
 import ImagesPage from "@/pages/images";
 import { AdminBattles } from "@/pages/admin/battles";
 import { BattleTester } from "@/pages/admin/battle-tester";
+import LootTablesPage from "@/pages/loot-tables";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -84,6 +85,7 @@ const adminSections = [
 function AdminSidebar() {
   const [location] = useLocation();
   const [aiRpgOpen, setAiRpgOpen] = useState(false);
+  const [rewardsOpen, setRewardsOpen] = useState(false);
 
   return (
     <Sidebar>
@@ -155,14 +157,41 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location === '/admin/rewards'}>
-                  <Link href="/admin/rewards" data-testid="nav-rewards">
-                    <Gift className="h-4 w-4" />
-                    <span>Daily Rewards</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              <Collapsible open={rewardsOpen} onOpenChange={setRewardsOpen}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="nav-rewards-toggle">
+                      <Trophy className="h-4 w-4" />
+                      <span>Rewards</span>
+                      {rewardsOpen ? (
+                        <ChevronDown className="ml-auto h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="ml-auto h-4 w-4" />
+                      )}
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={location === '/admin/rewards'}>
+                          <Link href="/admin/rewards" data-testid="nav-daily-rewards">
+                            <Gift className="h-4 w-4" />
+                            <span>Daily Rewards</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={location === '/admin/loot-tables'}>
+                          <Link href="/admin/loot-tables" data-testid="nav-loot-tables">
+                            <Package className="h-4 w-4" />
+                            <span>Loot Tables</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location === '/admin/classes'}>
                   <Link href="/admin/classes" data-testid="nav-classes">
@@ -451,6 +480,7 @@ export default function AdminPage() {
             <Route path="/admin/crafting-materials" component={AdminCraftingMaterials} />
             <Route path="/admin/treasure" component={AdminTreasure} />
             <Route path="/admin/rewards" component={AdminRewards} />
+            <Route path="/admin/loot-tables" component={LootTablesPage} />
             <Route path="/admin/classes" component={AdminClasses} />
             <Route path="/admin/positions" component={AdminPositions} />
             <Route path="/admin/images" component={ImagesPage} />
