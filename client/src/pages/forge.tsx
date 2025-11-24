@@ -154,6 +154,25 @@ export default function ForgePage() {
     return { name, thumbnail };
   };
 
+  // Get ingredient name for recipe display
+  const getIngredientName = (itemType: string, itemId: number | null) => {
+    if (!itemId) {
+      return `any ${itemType}`;
+    }
+
+    if (itemType === 'craftingMaterial') {
+      const material = materialMap.get(itemId);
+      return material?.name || `craftingMaterial #${itemId}`;
+    } else if (itemType === 'treasure') {
+      const treasure = treasureMap.get(itemId);
+      return treasure?.name || `treasure #${itemId}`;
+    } else if (itemType === 'gear') {
+      return `gear #${itemId}`;
+    }
+
+    return `${itemType} #${itemId}`;
+  };
+
   // Select item for slot
   const handleItemSelect = (slotIndex: number, item: InventoryItem, quantity: number) => {
     const itemDetails = getItemDetails(item.itemType, item.itemId);
@@ -267,7 +286,7 @@ export default function ForgePage() {
                 <ul className="list-disc list-inside text-purple-700 dark:text-purple-300">
                   {(selectedRecipe.ingredients as any[]).map((ing, idx) => (
                     <li key={idx}>
-                      {ing.quantity}× {ing.itemType} {ing.itemId ? `#${ing.itemId}` : '(any)'}
+                      {ing.quantity}× {getIngredientName(ing.itemType, ing.itemId)}
                     </li>
                   ))}
                 </ul>
