@@ -417,8 +417,8 @@ export default function ForgePage() {
 
             {forgeResult.resultItem && (
               <div className="p-4 bg-white dark:bg-gray-900 rounded-lg border">
-                <h4 className="font-semibold mb-2">Created Item:</h4>
-                <p className="text-lg font-bold">{forgeResult.resultItem.name}</p>
+                <h4 className="font-semibold mb-2 text-gray-900 dark:text-gray-100">Created Item:</h4>
+                <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{forgeResult.resultItem.name}</p>
                 <Badge variant="outline" className="mt-2">
                   {forgeResult.resultItem.itemType}
                 </Badge>
@@ -427,8 +427,8 @@ export default function ForgePage() {
 
             {user?.role === 'admin' && forgeResult.debugInfo && (
               <div className="p-4 bg-gray-100 dark:bg-gray-800 rounded-lg border text-sm">
-                <h4 className="font-semibold mb-2">Debug Info (Admin Only):</h4>
-                <div className="space-y-1 font-mono">
+                <h4 className="font-semibold mb-2 text-gray-900 dark:text-gray-100">Debug Info (Admin Only):</h4>
+                <div className="space-y-1 font-mono text-gray-900 dark:text-gray-100">
                   <p>Recipe: {forgeResult.debugInfo.recipeMatched || 'None'}</p>
                   <p>Base Chance: {forgeResult.debugInfo.baseChance}%</p>
                   <p>Faction Bonus: +{forgeResult.debugInfo.factionBonus}%</p>
