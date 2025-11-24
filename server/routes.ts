@@ -6496,18 +6496,19 @@ Roleplay as this character. Stay in character, respond based on your personality
       const settings = await storage.getDailyRewardsSettings();
       const currentReward = await storage.getCurrentReward();
 
-      // Build config object for backwards compatibility with frontend
+      // Build config object with current reward information
       const config = currentReward ? {
         isActive: settings.isActive,
-        rewardType: currentReward.rewardType,
-        minAmount: currentReward.minAmount,
-        maxAmount: currentReward.maxAmount,
+        reward: {
+          id: currentReward.id,
+          name: currentReward.name,
+          description: currentReward.description,
+          type: currentReward.type,
+        },
         cooldownHours: Math.floor(settings.cooldownMinutes / 60), // Convert to hours for display
       } : {
         isActive: settings.isActive,
-        rewardType: 'gold' as const,
-        minAmount: 0,
-        maxAmount: 0,
+        reward: null,
         cooldownHours: Math.floor(settings.cooldownMinutes / 60),
       };
 
@@ -6581,47 +6582,26 @@ Roleplay as this character. Stay in character, respond based on your personality
         }
       }
 
-      // Generate random reward amount
-      const amount = Math.floor(Math.random() * (currentReward.maxAmount - currentReward.minAmount + 1)) + currentReward.minAmount;
+      // Use RewardDistributionService to grant the reward
+      const rewardService = new RewardDistributionService(storage);
+      const distributionResult = await rewardService.distributeReward(
+        user.id,
+        currentReward,
+        1 // quantity
+      );
 
-      let rewardDetails: any = {
-        type: currentReward.rewardType,
-        amount
-      };
-
-      // Award the reward based on type
-      if (currentReward.rewardType === 'gold') {
-        await storage.updateAuthUser(user.id, {
-          gold: (user.gold || 0) + amount
-        });
-      } else if (currentReward.rewardType === 'element') {
-        await storage.updateAuthUser(user.id, {
-          element: (user.element || 0) + amount
-        });
-      } else if (currentReward.rewardType === 'gear') {
-        // Award random crafting materials instead of gear
-        const allMaterials = await storage.getAllCraftingMaterials();
-
-        if (allMaterials.length > 0) {
-          // Pick a random crafting material
-          const randomMaterial = allMaterials[Math.floor(Math.random() * allMaterials.length)];
-
-          // Add to inventory
-          await storage.addInventoryItem(user.id, 'craftingMaterial', randomMaterial.id, amount);
-
-          rewardDetails.materialId = randomMaterial.id;
-          rewardDetails.materialName = randomMaterial.name;
-        } else {
-          // Fallback to gold if no materials exist
-          await storage.updateAuthUser(user.id, {
-            gold: (user.gold || 0) + (amount * 100)
-          });
-          rewardDetails.type = 'gold';
-          rewardDetails.amount = amount * 100;
-        }
+      if (!distributionResult.success) {
+        console.error('[Daily Rewards] Failed to distribute reward:', distributionResult.message);
+        return res.status(500).json({ message: distributionResult.message });
       }
 
-      // Record the claim
+      // Record the claim with reward snapshot
+      const rewardDetails = {
+        type: currentReward.type,
+        rewardId: currentReward.id,
+        rewardName: currentReward.name,
+        itemsGranted: distributionResult.itemsGranted
+      };
       await storage.createOrUpdateUserDailyClaim(user.id, rewardDetails);
 
       // Rotate to next reward in the pool for the next claim
@@ -6629,7 +6609,10 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       res.json({
         message: "Reward claimed successfully",
-        reward: rewardDetails
+        reward: {
+          type: currentReward.type,
+          description: distributionResult.rewardDescription
+        }
       });
     } catch (error) {
       console.error("Error claiming daily reward:", error);
