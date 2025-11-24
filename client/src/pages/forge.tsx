@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Flame, Plus, X, Sparkles, BookOpen, Package } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { InventoryItem, CraftingMaterial, Treasure, Recipe, Image } from "@shared/schema";
+import { getGearName } from "@shared/gearUtils";
 
 interface IngredientSlot {
   itemType?: 'gear' | 'treasure' | 'craftingMaterial';
@@ -125,7 +126,7 @@ export default function ForgePage() {
 
 
   // Get item details (name, thumbnail)
-  const getItemDetails = (itemType: string, itemId: number) => {
+  const getItemDetails = (itemType: string, itemId: number, gearPayload?: any) => {
     let name = `Item #${itemId}`;
     let thumbnail = '';
 
@@ -148,7 +149,7 @@ export default function ForgePage() {
         }
       }
     } else if (itemType === 'gear') {
-      name = `Gear #${itemId}`;
+      name = gearPayload ? getGearName(gearPayload) : `Gear #${itemId}`;
     }
 
     return { name, thumbnail };
@@ -175,7 +176,7 @@ export default function ForgePage() {
 
   // Select item for slot
   const handleItemSelect = (slotIndex: number, item: InventoryItem, quantity: number) => {
-    const itemDetails = getItemDetails(item.itemType, item.itemId);
+    const itemDetails = getItemDetails(item.itemType, item.itemId, item.gearPayload);
     const newSlots = [...ingredientSlots];
     newSlots[slotIndex] = {
       itemType: item.itemType,
@@ -492,7 +493,7 @@ function ItemSelector({ inventory, materialMap, treasureMap, imageMap, onSelect,
                 }
               }
             } else if (item.itemType === 'gear') {
-              name = `Gear #${item.itemId}`;
+              name = item.gearPayload ? getGearName(item.gearPayload) : `Gear #${item.itemId}`;
             }
 
             return (
