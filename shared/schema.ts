@@ -435,14 +435,19 @@ export type InsertCharacterTrait = z.infer<typeof insertCharacterTraitSchema>;
 export type NpcTrait = typeof npcTraits.$inferSelect;
 export type InsertNpcTrait = z.infer<typeof insertNpcTraitSchema>;
 
-// Rewards table
+// Reward Type Enum
+export const rewardTypeEnum = pgEnum('reward_type', ['currency', 'gear', 'treasure', 'crafting_material', 'xp']);
+
+// Rewards table - Reconfigured to integrate with existing systems
 export const rewards = pgTable("rewards", {
   id: serial("id").primaryKey(),
-  name: varchar("name", { length: 50 }).notNull(),
-  description: varchar("description", { length: 200 }),
-  type: varchar("type", { length: 20 }).notNull(), // currency, consumable, item, xp
-  value: integer("value"), // for currency/xp amounts
-  thumbnail: text("thumbnail"), // base64 image like abilities
+  name: varchar("name", { length: 100 }).notNull(),
+  description: varchar("description", { length: 500 }),
+  type: rewardTypeEnum("type").notNull(),
+  config: jsonb("config").notNull(), // Type-specific configuration
+  thumbnailId: integer("thumbnail_id").references(() => images.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
 // Loot Tables table
@@ -489,6 +494,8 @@ export const lootTableRewardsRelations = relations(lootTableRewards, ({ one }) =
 // Create schemas for insert operations
 export const insertRewardSchema = createInsertSchema(rewards).omit({
   id: true,
+  createdAt: true,
+  updatedAt: true,
 });
 
 export const insertLootTableSchema = createInsertSchema(lootTables).omit({
@@ -499,14 +506,47 @@ export const insertLootTableRewardSchema = createInsertSchema(lootTableRewards).
   id: true,
 });
 
-// Create Zod schemas for validation
+// Zod schemas for reward configurations by type
+export const currencyConfigSchema = z.object({
+  currencyType: z.enum(['gold', 'element']),
+  amount: z.number().int().min(1),
+});
+
+export const gearConfigSchema = z.object({
+  mode: z.enum(['specific', 'random']),
+  inventoryId: z.number().int().optional(), // For specific gear
+  gearSection: z.enum(['weapon', 'armor', 'item']).optional(), // For random gear
+});
+
+export const treasureConfigSchema = z.object({
+  mode: z.enum(['specific', 'random']),
+  treasureId: z.number().int().optional(), // For specific treasure
+});
+
+export const craftingMaterialConfigSchema = z.object({
+  mode: z.enum(['specific', 'random']),
+  materialId: z.number().int().optional(), // For specific material
+  amount: z.number().int().min(1),
+});
+
+export const xpConfigSchema = z.object({
+  amount: z.number().int().min(1),
+});
+
+// Main reward schema with discriminated union for config
 export const rewardSchema = z.object({
   id: z.number().optional(),
-  name: z.string().max(50),
-  description: z.string().max(200).optional(),
-  type: z.enum(['currency', 'consumable', 'item', 'xp']),
-  value: z.number().optional(),
-  thumbnail: z.string().optional(),
+  name: z.string().min(1).max(100),
+  description: z.string().max(500).optional(),
+  type: z.enum(['currency', 'gear', 'treasure', 'crafting_material', 'xp']),
+  config: z.union([
+    currencyConfigSchema,
+    gearConfigSchema,
+    treasureConfigSchema,
+    craftingMaterialConfigSchema,
+    xpConfigSchema,
+  ]),
+  thumbnailId: z.number().int().optional(),
 });
 
 export const lootTableSchema = z.object({
@@ -528,6 +568,13 @@ export const lootTableRewardSchema = z.object({
 export type Reward = typeof rewards.$inferSelect;
 export type InsertReward = z.infer<typeof insertRewardSchema>;
 export type RewardFormValues = z.infer<typeof rewardSchema>;
+
+// Export config types
+export type CurrencyConfig = z.infer<typeof currencyConfigSchema>;
+export type GearConfig = z.infer<typeof gearConfigSchema>;
+export type TreasureConfig = z.infer<typeof treasureConfigSchema>;
+export type CraftingMaterialConfig = z.infer<typeof craftingMaterialConfigSchema>;
+export type XpConfig = z.infer<typeof xpConfigSchema>;
 
 export type LootTable = typeof lootTables.$inferSelect;
 export type InsertLootTable = z.infer<typeof insertLootTableSchema>;
@@ -1958,11 +2005,11 @@ export type Location = typeof locations.$inferSelect;
 export type InsertLocation = z.infer<typeof insertLocationSchema>;
 
 // Daily Rewards System
-export const rewardTypeEnum = pgEnum('reward_type', ['gold', 'element', 'gear']);
+export const dailyRewardTypeEnum = pgEnum('daily_reward_type', ['gold', 'element', 'gear']);
 
 export const dailyRewardsConfig = pgTable("daily_rewards_config", {
   id: serial("id").primaryKey(),
-  rewardType: rewardTypeEnum("reward_type").notNull().default('gold'),
+  rewardType: dailyRewardTypeEnum("reward_type").notNull().default('gold'),
   minAmount: integer("min_amount").notNull().default(10),
   maxAmount: integer("max_amount").notNull().default(50),
   cooldownHours: integer("cooldown_hours").notNull().default(24),
@@ -1988,7 +2035,7 @@ export const dailyRewardsSettings = pgTable("daily_rewards_settings", {
 
 export const dailyRewardsPool = pgTable("daily_rewards_pool", {
   id: serial("id").primaryKey(),
-  rewardType: rewardTypeEnum("reward_type").notNull().default('gold'),
+  rewardType: dailyRewardTypeEnum("reward_type").notNull().default('gold'),
   minAmount: integer("min_amount").notNull().default(10),
   maxAmount: integer("max_amount").notNull().default(50),
   position: integer("position").notNull().default(0), // For ordering in rotation

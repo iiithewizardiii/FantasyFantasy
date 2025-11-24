@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,22 +6,35 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Search, Plus, Edit, Trash2, Package, Coins, Beaker, Trophy } from "lucide-react";
-import { Reward, rewardSchema, type RewardFormValues } from "@shared/schema";
+import { Search, Plus, Edit, Trash2, Coins, Sword, Gem, Hammer, Zap } from "lucide-react";
+import { 
+  Reward, 
+  rewardSchema, 
+  type RewardFormValues,
+  type CurrencyConfig,
+  type GearConfig,
+  type TreasureConfig,
+  type CraftingMaterialConfig,
+  type XpConfig,
+  type InventoryItem,
+  type Treasure,
+  type CraftingMaterial
+} from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 const REWARD_TYPES = [
-  { value: 'all', label: 'All Types', icon: Package },
+  { value: 'all', label: 'All Types', icon: Gem },
   { value: 'currency', label: 'Currency', icon: Coins },
-  { value: 'consumable', label: 'Consumable', icon: Beaker },
-  { value: 'item', label: 'Item', icon: Package },
-  { value: 'xp', label: 'Experience', icon: Trophy }
+  { value: 'gear', label: 'Gear', icon: Sword },
+  { value: 'treasure', label: 'Treasure', icon: Gem },
+  { value: 'crafting_material', label: 'Crafting Material', icon: Hammer },
+  { value: 'xp', label: 'Experience', icon: Zap }
 ];
 
 export default function RewardsPage() {
@@ -29,23 +42,129 @@ export default function RewardsPage() {
   const [selectedType, setSelectedType] = useState("all");
   const [selectedReward, setSelectedReward] = useState<Reward | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { toast } = useToast();
-  const queryClient = useQueryClient();
+  const previousTypeRef = useRef<string | null>(null);
+  const isLoadingExistingDataRef = useRef(false);
 
-  // Reward editing form
+  // Fetch rewards
+  const { data: rewards = [], isLoading } = useQuery<Reward[]>({
+    queryKey: ["/api/rewards"],
+  });
+
+  // Fetch gear items for dropdown
+  const { data: gearItems = [] } = useQuery<InventoryItem[]>({
+    queryKey: ["/api/inventory/all-gear"],
+  });
+
+  // Fetch treasure items for dropdown
+  const { data: treasureItems = [] } = useQuery<Treasure[]>({
+    queryKey: ["/api/treasure"],
+  });
+
+  // Fetch crafting materials for dropdown
+  const { data: craftingMaterials = [] } = useQuery<CraftingMaterial[]>({
+    queryKey: ["/api/crafting-materials"],
+  });
+
+  // Reward form
   const rewardForm = useForm<RewardFormValues>({
     resolver: zodResolver(rewardSchema),
     defaultValues: {
       name: "",
       description: "",
-      type: "item",
-      thumbnail: "",
+      type: "currency",
+      config: {
+        currencyType: "gold",
+        amount: 1
+      } as CurrencyConfig,
     },
   });
 
-  // Fetch rewards
-  const { data: rewards = [], isLoading } = useQuery<Reward[]>({
-    queryKey: ["/api/rewards"],
+  const watchedType = rewardForm.watch("type");
+
+  // Update config when type changes (only for intentional user changes, not when loading existing data)
+  useEffect(() => {
+    // Skip if we're loading existing data
+    if (isLoadingExistingDataRef.current) {
+      isLoadingExistingDataRef.current = false;
+      previousTypeRef.current = watchedType;
+      return;
+    }
+
+    // Skip if type hasn't actually changed (initial render)
+    if (previousTypeRef.current === watchedType || previousTypeRef.current === null) {
+      previousTypeRef.current = watchedType;
+      return;
+    }
+
+    // User intentionally changed the type, apply defaults
+    const type = rewardForm.getValues("type");
+    let defaultConfig: any;
+    
+    switch (type) {
+      case 'currency':
+        defaultConfig = { currencyType: "gold", amount: 1 };
+        break;
+      case 'gear':
+        defaultConfig = { mode: "random", gearSection: "weapon" };
+        break;
+      case 'treasure':
+        defaultConfig = { mode: "random" };
+        break;
+      case 'crafting_material':
+        defaultConfig = { mode: "random", amount: 1 };
+        break;
+      case 'xp':
+        defaultConfig = { amount: 1 };
+        break;
+    }
+    
+    rewardForm.setValue("config", defaultConfig);
+    previousTypeRef.current = watchedType;
+  }, [watchedType]);
+
+  // Create reward mutation
+  const createRewardMutation = useMutation({
+    mutationFn: (data: RewardFormValues) => apiRequest("POST", "/api/rewards", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rewards"] });
+      setIsCreateDialogOpen(false);
+      rewardForm.reset();
+      toast({
+        title: "Reward created",
+        description: "The reward has been successfully created.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Create failed",
+        description: "Failed to create the reward. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Update reward mutation
+  const updateRewardMutation = useMutation({
+    mutationFn: ({ rewardId, data }: { rewardId: number; data: RewardFormValues }) =>
+      apiRequest("PATCH", `/api/rewards/${rewardId}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/rewards"] });
+      setIsEditDialogOpen(false);
+      setSelectedReward(null);
+      toast({
+        title: "Reward updated",
+        description: "The reward has been successfully updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update failed",
+        description: "Failed to update the reward. Please try again.",
+        variant: "destructive",
+      });
+    },
   });
 
   // Delete reward mutation
@@ -67,29 +186,6 @@ export default function RewardsPage() {
     },
   });
 
-  // Update reward mutation
-  const updateRewardMutation = useMutation({
-    mutationFn: ({ rewardId, data }: { rewardId: number; data: RewardFormValues }) =>
-      apiRequest("PATCH", `/api/rewards/${rewardId}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/rewards"] });
-      setIsEditDialogOpen(false);
-      setSelectedReward(null);
-      
-      toast({
-        title: "Reward updated",
-        description: "The reward has been successfully updated.",
-      });
-    },
-    onError: () => {
-      toast({
-        title: "Update failed",
-        description: "Failed to update the reward. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
   // Filter rewards based on search and type
   const filteredRewards = rewards.filter(reward => {
     const matchesSearch = reward.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -106,51 +202,502 @@ export default function RewardsPage() {
 
   const handleEditReward = (reward: Reward) => {
     setSelectedReward(reward);
+    isLoadingExistingDataRef.current = true; // Flag that we're loading existing data
     rewardForm.reset({
       name: reward.name,
       description: reward.description || "",
-      type: reward.type as "item" | "currency" | "consumable" | "xp",
-      thumbnail: reward.thumbnail || "",
+      type: reward.type,
+      config: reward.config as RewardFormValues['config'],
+      thumbnailId: reward.thumbnailId || undefined,
     });
     setIsEditDialogOpen(true);
   };
 
-  const handleRewardFormSubmit = (data: RewardFormValues) => {
-    if (!selectedReward) return;
-    
-    updateRewardMutation.mutate({
-      rewardId: selectedReward.id,
-      data
+  const handleCreateReward = () => {
+    previousTypeRef.current = null; // Reset previous type for new reward
+    rewardForm.reset({
+      name: "",
+      description: "",
+      type: "currency",
+      config: { currencyType: "gold", amount: 1 } as CurrencyConfig,
     });
+    setIsCreateDialogOpen(true);
+  };
+
+  const handleRewardFormSubmit = (data: RewardFormValues) => {
+    if (selectedReward) {
+      updateRewardMutation.mutate({
+        rewardId: selectedReward.id,
+        data
+      });
+    } else {
+      createRewardMutation.mutate(data);
+    }
   };
 
   const getTypeIcon = (type: string) => {
     const typeConfig = REWARD_TYPES.find(t => t.value === type);
-    const IconComponent = typeConfig?.icon || Package;
+    const IconComponent = typeConfig?.icon || Gem;
     return <IconComponent className="h-4 w-4" />;
   };
 
   const getTypeColor = (type: string) => {
     switch (type) {
-      case 'currency': return 'bg-yellow-100 text-yellow-800';
-      case 'consumable': return 'bg-green-100 text-green-800';
-      case 'item': return 'bg-blue-100 text-blue-800';
-      case 'xp': return 'bg-purple-100 text-purple-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'currency': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100';
+      case 'gear': return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100';
+      case 'treasure': return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-100';
+      case 'crafting_material': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
+      case 'xp': return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100';
+      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
   };
+
+  const getConfigSummary = (reward: Reward) => {
+    const config = reward.config;
+    
+    switch (reward.type) {
+      case 'currency': {
+        const currencyConfig = config as CurrencyConfig;
+        return `${currencyConfig.amount} ${currencyConfig.currencyType === 'gold' ? 'Gold' : 'Element'}`;
+      }
+      case 'gear': {
+        const gearConfig = config as GearConfig;
+        if (gearConfig.mode === 'random') {
+          return `Random ${gearConfig.gearSection || 'Gear'}`;
+        } else {
+          const gearItem = gearItems.find(g => g.id === gearConfig.inventoryId);
+          return gearItem ? `Specific: ${gearItem.itemId}` : 'Specific Gear';
+        }
+      }
+      case 'treasure': {
+        const treasureConfig = config as TreasureConfig;
+        if (treasureConfig.mode === 'random') {
+          return 'Random Treasure';
+        } else {
+          const treasureItem = treasureItems.find(t => t.id === treasureConfig.treasureId);
+          return treasureItem ? `Specific: ${treasureItem.name}` : 'Specific Treasure';
+        }
+      }
+      case 'crafting_material': {
+        const materialConfig = config as CraftingMaterialConfig;
+        if (materialConfig.mode === 'random') {
+          return `${materialConfig.amount}x Random Material`;
+        } else {
+          const material = craftingMaterials.find(m => m.id === materialConfig.materialId);
+          return material ? `${materialConfig.amount}x ${material.name}` : `${materialConfig.amount}x Material`;
+        }
+      }
+      case 'xp': {
+        const xpConfig = config as XpConfig;
+        return `${xpConfig.amount} XP`;
+      }
+      default:
+        return 'Unknown';
+    }
+  };
+
+  const renderConfigFields = () => {
+    const type = rewardForm.watch("type");
+    
+    switch (type) {
+      case 'currency':
+        return (
+          <>
+            <FormField
+              control={rewardForm.control}
+              name="config.currencyType"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Currency Type</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value as string}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-currency-type">
+                        <SelectValue placeholder="Select currency type" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="gold">Gold</SelectItem>
+                      <SelectItem value="element">Element</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={rewardForm.control}
+              name="config.amount"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Amount</FormLabel>
+                  <FormControl>
+                    <Input 
+                      type="number" 
+                      min="1"
+                      {...field}
+                      value={field.value || ""}
+                      onChange={e => field.onChange(parseInt(e.target.value))}
+                      data-testid="input-currency-amount"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </>
+        );
+      
+      case 'gear':
+        const gearMode = rewardForm.watch("config.mode");
+        return (
+          <>
+            <FormField
+              control={rewardForm.control}
+              name="config.mode"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Mode</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value as string}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-gear-mode">
+                        <SelectValue placeholder="Select mode" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="specific">Specific</SelectItem>
+                      <SelectItem value="random">Random</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {gearMode === 'specific' ? (
+              <FormField
+                control={rewardForm.control}
+                name="config.inventoryId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Select Gear</FormLabel>
+                    <Select 
+                      onValueChange={(v) => field.onChange(parseInt(v))} 
+                      value={field.value?.toString() || ""}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-gear-item">
+                          <SelectValue placeholder="Select gear item" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {gearItems.map((item) => (
+                          <SelectItem key={item.id} value={item.id.toString()}>
+                            Gear Item #{item.itemId}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <FormField
+                control={rewardForm.control}
+                name="config.gearSection"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Gear Section</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value as string}>
+                      <FormControl>
+                        <SelectTrigger data-testid="select-gear-section">
+                          <SelectValue placeholder="Select gear section" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="weapon">Weapon</SelectItem>
+                        <SelectItem value="armor">Armor</SelectItem>
+                        <SelectItem value="item">Item</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </>
+        );
+      
+      case 'treasure':
+        const treasureMode = rewardForm.watch("config.mode");
+        return (
+          <>
+            <FormField
+              control={rewardForm.control}
+              name="config.mode"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Mode</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value as string}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-treasure-mode">
+                        <SelectValue placeholder="Select mode" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="specific">Specific</SelectItem>
+                      <SelectItem value="random">Random</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {treasureMode === 'specific' && (
+              <FormField
+                control={rewardForm.control}
+                name="config.treasureId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Select Treasure</FormLabel>
+                    <Select 
+                      onValueChange={(v) => field.onChange(parseInt(v))} 
+                      value={field.value?.toString() || ""}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-treasure-item">
+                          <SelectValue placeholder="Select treasure item" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {treasureItems.map((item) => (
+                          <SelectItem key={item.id} value={item.id.toString()}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </>
+        );
+      
+      case 'crafting_material':
+        const materialMode = rewardForm.watch("config.mode");
+        return (
+          <>
+            <FormField
+              control={rewardForm.control}
+              name="config.mode"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Mode</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value as string}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-material-mode">
+                        <SelectValue placeholder="Select mode" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="specific">Specific</SelectItem>
+                      <SelectItem value="random">Random</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={rewardForm.control}
+              name="config.amount"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Amount</FormLabel>
+                  <FormControl>
+                    <Input 
+                      type="number" 
+                      min="1"
+                      {...field}
+                      value={field.value || ""}
+                      onChange={e => field.onChange(parseInt(e.target.value))}
+                      data-testid="input-material-amount"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {materialMode === 'specific' && (
+              <FormField
+                control={rewardForm.control}
+                name="config.materialId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Select Material</FormLabel>
+                    <Select 
+                      onValueChange={(v) => field.onChange(parseInt(v))} 
+                      value={field.value?.toString() || ""}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-material-item">
+                          <SelectValue placeholder="Select material" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {craftingMaterials.map((item) => (
+                          <SelectItem key={item.id} value={item.id.toString()}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </>
+        );
+      
+      case 'xp':
+        return (
+          <FormField
+            control={rewardForm.control}
+            name="config.amount"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Amount</FormLabel>
+                <FormControl>
+                  <Input 
+                    type="number" 
+                    min="1"
+                    {...field}
+                    value={field.value || ""}
+                    onChange={e => field.onChange(parseInt(e.target.value))}
+                    data-testid="input-xp-amount"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        );
+      
+      default:
+        return null;
+    }
+  };
+
+  const RewardDialog = ({ isOpen, onOpenChange, isEdit }: { isOpen: boolean, onOpenChange: (open: boolean) => void, isEdit: boolean }) => (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{isEdit ? 'Edit Reward' : 'Create Reward'}</DialogTitle>
+        </DialogHeader>
+        <Form {...rewardForm}>
+          <form onSubmit={rewardForm.handleSubmit(handleRewardFormSubmit)} className="space-y-4">
+            <FormField
+              control={rewardForm.control}
+              name="name"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Reward Name</FormLabel>
+                  <FormControl>
+                    <Input {...field} placeholder="Enter reward name" data-testid="input-reward-name" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={rewardForm.control}
+              name="description"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Description</FormLabel>
+                  <FormControl>
+                    <Textarea 
+                      {...field}
+                      value={field.value || ""}
+                      placeholder="Enter reward description" 
+                      rows={3}
+                      data-testid="input-reward-description"
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            <FormField
+              control={rewardForm.control}
+              name="type"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Type</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-reward-type">
+                        <SelectValue placeholder="Select reward type" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="currency">Currency</SelectItem>
+                      <SelectItem value="gear">Gear</SelectItem>
+                      <SelectItem value="treasure">Treasure</SelectItem>
+                      <SelectItem value="crafting_material">Crafting Material</SelectItem>
+                      <SelectItem value="xp">Experience Points</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {renderConfigFields()}
+            
+            <div className="flex justify-end gap-2 pt-4">
+              <Button 
+                type="button" 
+                variant="outline" 
+                onClick={() => onOpenChange(false)}
+                disabled={createRewardMutation.isPending || updateRewardMutation.isPending}
+                data-testid="button-cancel"
+              >
+                Cancel
+              </Button>
+              <Button 
+                type="submit" 
+                disabled={createRewardMutation.isPending || updateRewardMutation.isPending}
+                data-testid="button-submit"
+              >
+                {(createRewardMutation.isPending || updateRewardMutation.isPending) 
+                  ? "Saving..." 
+                  : isEdit ? "Update Reward" : "Create Reward"}
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-medieval text-secondary">Rewards Management</h1>
-        <Link href="/reward-editor">
-          <Button className="bg-primary text-primary-foreground hover:bg-primary/80">
-            <Plus className="h-4 w-4 mr-2" />
-            Create Reward
-          </Button>
-        </Link>
+        <Button 
+          className="bg-primary text-primary-foreground hover:bg-primary/80"
+          onClick={handleCreateReward}
+          data-testid="button-create-reward"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Create Reward
+        </Button>
       </div>
 
       {/* Filters */}
@@ -165,19 +712,20 @@ export default function RewardsPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10"
+                  data-testid="input-search"
                 />
               </div>
             </div>
             <div className="w-full md:w-48">
               <Select value={selectedType} onValueChange={setSelectedType}>
-                <SelectTrigger>
+                <SelectTrigger data-testid="select-filter-type">
                   <SelectValue placeholder="Select type" />
                 </SelectTrigger>
                 <SelectContent>
                   {REWARD_TYPES.map((type) => (
                     <SelectItem key={type.value} value={type.value}>
                       <div className="flex items-center gap-2">
-                        {React.createElement(type.icon, { className: "h-4 w-4" })}
+                        {<type.icon className="h-4 w-4" />}
                         {type.label}
                       </div>
                     </SelectItem>
@@ -214,44 +762,34 @@ export default function RewardsPage() {
         ) : filteredRewards.length === 0 ? (
           <Card>
             <CardContent className="text-center py-12">
-              <Package className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+              <Gem className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
               <h3 className="text-lg font-medium mb-2">No rewards found</h3>
               <p className="text-muted-foreground mb-4">
                 {searchQuery || selectedType !== "all" 
                   ? "Try adjusting your search or filters" 
                   : "Get started by creating your first reward"}
               </p>
-              <Link href="/reward-editor">
-                <Button>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create First Reward
-                </Button>
-              </Link>
+              <Button onClick={handleCreateReward} data-testid="button-create-first">
+                <Plus className="h-4 w-4 mr-2" />
+                Create First Reward
+              </Button>
             </CardContent>
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredRewards.map((reward) => (
-              <Card key={reward.id} className="fantasy-border p-[2px] hover:scale-[1.02] transition-transform">
+              <Card key={reward.id} className="fantasy-border p-[2px] hover:scale-[1.02] transition-transform" data-testid={`card-reward-${reward.id}`}>
                 <div className="bg-background rounded-lg">
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        {reward.thumbnail ? (
-                          <img 
-                            src={reward.thumbnail} 
-                            alt={reward.name}
-                            className="w-10 h-10 rounded-lg object-cover border border-secondary"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center border border-secondary">
-                            {getTypeIcon(reward.type)}
-                          </div>
-                        )}
+                        <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center border border-secondary">
+                          {getTypeIcon(reward.type)}
+                        </div>
                         <div>
                           <CardTitle className="font-medieval text-lg">{reward.name}</CardTitle>
                           <Badge className={`${getTypeColor(reward.type)} text-xs mt-1`}>
-                            {reward.type.charAt(0).toUpperCase() + reward.type.slice(1)}
+                            {reward.type.replace('_', ' ').charAt(0).toUpperCase() + reward.type.replace('_', ' ').slice(1)}
                           </Badge>
                         </div>
                       </div>
@@ -260,6 +798,7 @@ export default function RewardsPage() {
                           variant="ghost" 
                           size="icon"
                           onClick={() => handleEditReward(reward)}
+                          data-testid={`button-edit-${reward.id}`}
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -268,6 +807,7 @@ export default function RewardsPage() {
                           size="icon" 
                           onClick={() => handleDeleteReward(reward)}
                           disabled={deleteRewardMutation.isPending}
+                          data-testid={`button-delete-${reward.id}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -280,12 +820,10 @@ export default function RewardsPage() {
                         {reward.description}
                       </p>
                     )}
-                    {reward.value && (
-                      <div className="text-sm">
-                        <span className="font-medium text-primary">Value: </span>
-                        <span className="text-foreground">{reward.value}</span>
-                      </div>
-                    )}
+                    <div className="text-sm">
+                      <span className="font-medium text-primary">Config: </span>
+                      <span className="text-foreground">{getConfigSummary(reward)}</span>
+                    </div>
                   </CardContent>
                 </div>
               </Card>
@@ -294,104 +832,9 @@ export default function RewardsPage() {
         )}
       </div>
       
-      {/* Edit Reward Dialog */}
-      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Edit Reward</DialogTitle>
-          </DialogHeader>
-          <Form {...rewardForm}>
-            <form onSubmit={rewardForm.handleSubmit(handleRewardFormSubmit)} className="space-y-4">
-              <FormField
-                control={rewardForm.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Reward Name</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="Enter reward name" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <FormField
-                control={rewardForm.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Description</FormLabel>
-                    <FormControl>
-                      <Textarea 
-                        {...field} 
-                        placeholder="Enter reward description" 
-                        rows={3}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <FormField
-                control={rewardForm.control}
-                name="type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select reward type" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="item">Item</SelectItem>
-                        <SelectItem value="currency">Currency</SelectItem>
-                        <SelectItem value="consumable">Consumable</SelectItem>
-                        <SelectItem value="xp">Experience Points</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <FormField
-                control={rewardForm.control}
-                name="thumbnail"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Thumbnail URL (Optional)</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="https://example.com/image.png" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              
-              <div className="flex justify-end gap-2">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  onClick={() => setIsEditDialogOpen(false)}
-                  disabled={updateRewardMutation.isPending}
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  type="submit" 
-                  disabled={updateRewardMutation.isPending}
-                >
-                  {updateRewardMutation.isPending ? "Updating..." : "Update Reward"}
-                </Button>
-              </div>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      {/* Create/Edit Reward Dialogs */}
+      <RewardDialog isOpen={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen} isEdit={false} />
+      <RewardDialog isOpen={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} isEdit={true} />
     </div>
   );
 }
