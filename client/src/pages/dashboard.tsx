@@ -605,7 +605,7 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    Adventure with your roster
+                    Send your roster on adventures
                   </p>
                 </CardContent>
               </Card>
