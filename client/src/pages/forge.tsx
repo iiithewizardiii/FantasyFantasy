@@ -150,6 +150,16 @@ export default function ForgePage() {
       }
     } else if (itemType === 'gear') {
       name = gearPayload ? getGearName(gearPayload) : `Gear #${itemId}`;
+      // Extract thumbnail from base item affix
+      if (gearPayload?.affixes) {
+        const itemAffix = gearPayload.affixes.find((a: any) => 
+          a.subsection === 'item' || a.type === 'item'
+        );
+        if (itemAffix?.thumbnailId) {
+          const img = imageMap.get(itemAffix.thumbnailId);
+          if (img) thumbnail = img.imageData;
+        }
+      }
     }
 
     return { name, thumbnail };
@@ -494,6 +504,16 @@ function ItemSelector({ inventory, materialMap, treasureMap, imageMap, onSelect,
               }
             } else if (item.itemType === 'gear') {
               name = item.gearPayload ? getGearName(item.gearPayload) : `Gear #${item.itemId}`;
+              // Extract thumbnail from base item affix
+              if (item.gearPayload?.affixes) {
+                const itemAffix = item.gearPayload.affixes.find((a: any) => 
+                  a.subsection === 'item' || a.type === 'item'
+                );
+                if (itemAffix?.thumbnailId) {
+                  const img = imageMap.get(itemAffix.thumbnailId);
+                  if (img) thumbnail = img.imageData;
+                }
+              }
             }
 
             return (
