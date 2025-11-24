@@ -166,9 +166,12 @@ export default function DashboardPage() {
     timeUntilNext: number;
     config: {
       isActive: boolean;
-      rewardType: 'gold' | 'element' | 'gear';
-      minAmount: number;
-      maxAmount: number;
+      reward: {
+        id: number;
+        name: string;
+        description: string;
+        type: string;
+      } | null;
       cooldownHours: number;
     };
   }>({
@@ -188,15 +191,7 @@ export default function DashboardPage() {
       await queryClient.refetchQueries({ queryKey: ["/api/inventory"] });
       
       const reward = data.reward;
-      let description = "";
-      
-      if (reward.type === "gold") {
-        description = `You received ${reward.amount} Gold!`;
-      } else if (reward.type === "element") {
-        description = `You received ${reward.amount} Element!`;
-      } else if (reward.type === "gear") {
-        description = `You received ${reward.amount} random gear item${reward.amount !== 1 ? 's' : ''}!`;
-      }
+      const description = reward.description || "You received a reward!";
       
       toast({
         title: "Daily Reward Claimed!",
@@ -540,21 +535,26 @@ export default function DashboardPage() {
                 </DialogHeader>
                 
                 <div className="space-y-4">
-                  <div className="bg-muted/50 rounded-lg p-4 space-y-2">
-                    <h3 className="font-semibold text-sm">Today's Reward:</h3>
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Type:</span>
-                      <span className="font-semibold capitalize">{rewardStatus.config.rewardType}</span>
+                  {rewardStatus.config.reward ? (
+                    <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                      <h3 className="font-semibold text-sm">Today's Reward:</h3>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Name:</span>
+                        <span className="font-semibold">{rewardStatus.config.reward.name}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Type:</span>
+                        <span className="font-semibold capitalize">{rewardStatus.config.reward.type}</span>
+                      </div>
+                      <div className="text-sm text-muted-foreground mt-2">
+                        {rewardStatus.config.reward.description}
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Amount:</span>
-                      <span className="font-semibold">
-                        {rewardStatus.config.minAmount === rewardStatus.config.maxAmount
-                          ? rewardStatus.config.minAmount
-                          : `${rewardStatus.config.minAmount} - ${rewardStatus.config.maxAmount}`}
-                      </span>
+                  ) : (
+                    <div className="bg-muted/50 rounded-lg p-4">
+                      <p className="text-sm text-muted-foreground text-center">No reward configured</p>
                     </div>
-                  </div>
+                  )}
 
                   {rewardStatus.available ? (
                     <Button
