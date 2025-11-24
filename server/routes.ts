@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import passport from "passport";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
+import { RewardDistributionService } from "./reward-distribution-service";
 import { db } from "./db";
 import { characters, strongholds, authUsers, inventory, gearAnalytics } from "@shared/schema";
 import { sql, eq, desc } from "drizzle-orm";
@@ -2770,6 +2771,22 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Find which reward was rolled
       const wonReward = ranges.find(range => roll >= range.start && roll <= range.end);
 
+      let distributionResult = null;
+      
+      // If a reward was won, distribute it to the user
+      if (wonReward) {
+        if (!req.user) {
+          return res.status(401).json({ message: "Must be logged in to receive rewards" });
+        }
+        
+        const rewardService = new RewardDistributionService(storage);
+        distributionResult = await rewardService.distributeReward(
+          req.user.id,
+          wonReward.reward.reward,
+          wonReward.reward.quantity
+        );
+      }
+
       const rollResult = {
         lootTable: {
           id: lootTable.id,
@@ -2785,7 +2802,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             id: r.reward.reward.id,
             name: r.reward.reward.name,
             type: r.reward.reward.type,
-            thumbnail: r.reward.reward.thumbnail
+            thumbnailId: r.reward.reward.thumbnailId
           },
           quantity: r.reward.quantity
         })),
@@ -2794,13 +2811,14 @@ Roleplay as this character. Stay in character, respond based on your personality
             id: wonReward.reward.reward.id,
             name: wonReward.reward.reward.name,
             type: wonReward.reward.reward.type,
-            thumbnail: wonReward.reward.reward.thumbnail
+            thumbnailId: wonReward.reward.reward.thumbnailId
           },
           quantity: wonReward.reward.quantity,
           range: {
             start: Math.round(wonReward.start * 100) / 100,
             end: Math.round(wonReward.end * 100) / 100
-          }
+          },
+          distribution: distributionResult
         } : null
       };
 

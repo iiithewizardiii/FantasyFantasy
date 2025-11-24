@@ -1,0 +1,441 @@
+import { 
+  Reward,
+  CurrencyConfig,
+  GearConfig,
+  TreasureConfig,
+  CraftingMaterialConfig,
+  XpConfig
+} from "@shared/schema";
+import { IStorage } from "./storage";
+import { generateWeapon, generateArmor, generateItem } from "./gear-generation";
+
+export interface RewardDistributionResult {
+  success: boolean;
+  message: string;
+  rewardDescription: string;
+  itemsGranted?: {
+    type: 'currency' | 'gear' | 'treasure' | 'material' | 'xp';
+    details: any;
+  }[];
+}
+
+export class RewardDistributionService {
+  private storage: IStorage;
+
+  constructor(storage: IStorage) {
+    this.storage = storage;
+  }
+
+  /**
+   * Main method to distribute a reward to a user
+   */
+  async distributeReward(
+    userId: number,
+    reward: Reward,
+    quantity: number = 1
+  ): Promise<RewardDistributionResult> {
+    try {
+      console.log(`[RewardDistribution] Processing reward ${reward.id} (${reward.type}) for user ${userId}, quantity: ${quantity}`);
+
+      switch (reward.type) {
+        case 'currency':
+          return await this.distributeCurrency(userId, reward, quantity);
+        case 'gear':
+          return await this.distributeGear(userId, reward, quantity);
+        case 'treasure':
+          return await this.distributeTreasure(userId, reward, quantity);
+        case 'crafting_material':
+          return await this.distributeCraftingMaterial(userId, reward, quantity);
+        case 'xp':
+          return await this.distributeXp(userId, reward, quantity);
+        default:
+          return {
+            success: false,
+            message: `Unknown reward type: ${reward.type}`,
+            rewardDescription: 'Failed to grant reward'
+          };
+      }
+    } catch (error) {
+      console.error('[RewardDistribution] Error distributing reward:', error);
+      return {
+        success: false,
+        message: error instanceof Error ? error.message : 'Failed to distribute reward',
+        rewardDescription: 'An error occurred while granting your reward'
+      };
+    }
+  }
+
+  /**
+   * Distribute currency rewards (gold or element)
+   */
+  private async distributeCurrency(
+    userId: number,
+    reward: Reward,
+    quantity: number
+  ): Promise<RewardDistributionResult> {
+    const config = reward.config as CurrencyConfig;
+    const totalAmount = config.amount * quantity;
+
+    if (config.currencyType === 'gold') {
+      await this.storage.updateUserGold(userId, totalAmount);
+      return {
+        success: true,
+        message: `Awarded ${totalAmount} gold`,
+        rewardDescription: `You received ${totalAmount} Gold!`,
+        itemsGranted: [{
+          type: 'currency',
+          details: { currencyType: 'gold', amount: totalAmount }
+        }]
+      };
+    } else if (config.currencyType === 'element') {
+      await this.storage.updateUserElement(userId, totalAmount);
+      return {
+        success: true,
+        message: `Awarded ${totalAmount} element`,
+        rewardDescription: `You received ${totalAmount} Element!`,
+        itemsGranted: [{
+          type: 'currency',
+          details: { currencyType: 'element', amount: totalAmount }
+        }]
+      };
+    }
+
+    return {
+      success: false,
+      message: 'Invalid currency type',
+      rewardDescription: 'Failed to grant currency'
+    };
+  }
+
+  /**
+   * Distribute gear rewards (random or specific)
+   */
+  private async distributeGear(
+    userId: number,
+    reward: Reward,
+    quantity: number
+  ): Promise<RewardDistributionResult> {
+    const config = reward.config as GearConfig;
+    const grantedItems: any[] = [];
+
+    for (let i = 0; i < quantity; i++) {
+      if (config.mode === 'random') {
+        // Generate random gear in the specified section
+        const section = config.gearSection;
+        if (!section) {
+          return {
+            success: false,
+            message: 'No gear section specified for random gear',
+            rewardDescription: 'Failed to generate gear'
+          };
+        }
+
+        let generatedGear;
+        if (section === 'weapon') {
+          generatedGear = await generateWeapon(this.storage);
+        } else if (section === 'armor') {
+          generatedGear = await generateArmor(this.storage);
+        } else if (section === 'item') {
+          generatedGear = await generateItem(this.storage);
+        } else {
+          return {
+            success: false,
+            message: `Invalid gear section: ${section}`,
+            rewardDescription: 'Failed to generate gear'
+          };
+        }
+        
+        // Add to user's inventory
+        const inventoryItem = await this.storage.addInventoryItem(
+          userId,
+          'gear',
+          0, // itemId is 0 for gear
+          1, // quantity
+          generatedGear
+        );
+
+        grantedItems.push({
+          type: 'gear',
+          details: {
+            name: generatedGear.name,
+            section: section,
+            inventoryId: inventoryItem.id
+          }
+        });
+      } else if (config.mode === 'specific') {
+        // Clone specific gear item
+        const specificGearId = config.inventoryId;
+        if (!specificGearId) {
+          return {
+            success: false,
+            message: 'No specific gear ID provided',
+            rewardDescription: 'Failed to grant gear'
+          };
+        }
+
+        const sourceGear = await this.storage.getInventoryItemById(specificGearId);
+        if (!sourceGear) {
+          return {
+            success: false,
+            message: `Gear item ${specificGearId} not found`,
+            rewardDescription: 'Gear item not found'
+          };
+        }
+
+        const inventoryItem = await this.storage.addInventoryItem(
+          userId,
+          sourceGear.itemType,
+          0, // itemId is 0 for gear
+          1, // quantity
+          sourceGear.gearPayload
+        );
+
+        const gearName = this.getGearName(sourceGear.gearPayload);
+        grantedItems.push({
+          type: 'gear',
+          details: {
+            name: gearName,
+            inventoryId: inventoryItem.id
+          }
+        });
+      }
+    }
+
+    const itemNames = grantedItems.map(item => item.details.name).join(', ');
+    return {
+      success: true,
+      message: `Awarded ${quantity} gear item(s)`,
+      rewardDescription: quantity === 1 
+        ? `You received: ${itemNames}!`
+        : `You received ${quantity} items: ${itemNames}!`,
+      itemsGranted: grantedItems
+    };
+  }
+
+  /**
+   * Distribute treasure rewards (random or specific)
+   */
+  private async distributeTreasure(
+    userId: number,
+    reward: Reward,
+    quantity: number
+  ): Promise<RewardDistributionResult> {
+    const config = reward.config as TreasureConfig;
+    const grantedItems: any[] = [];
+
+    for (let i = 0; i < quantity; i++) {
+      let treasureId: number;
+
+      if (config.mode === 'random') {
+        // Get all treasures and select one randomly
+        const allTreasures = await this.storage.getAllTreasure();
+        if (allTreasures.length === 0) {
+          return {
+            success: false,
+            message: 'No treasures available in database',
+            rewardDescription: 'No treasures found'
+          };
+        }
+
+        const randomTreasure = allTreasures[Math.floor(Math.random() * allTreasures.length)];
+        treasureId = randomTreasure.id;
+      } else if (config.mode === 'specific') {
+        if (!config.treasureId) {
+          return {
+            success: false,
+            message: 'No specific treasure ID provided',
+            rewardDescription: 'Failed to grant treasure'
+          };
+        }
+        treasureId = config.treasureId;
+      } else {
+        return {
+          success: false,
+          message: 'Invalid treasure mode',
+          rewardDescription: 'Failed to grant treasure'
+        };
+      }
+
+      // Get treasure details
+      const treasure = await this.storage.getTreasureById(treasureId);
+      if (!treasure) {
+        return {
+          success: false,
+          message: `Treasure ${treasureId} not found`,
+          rewardDescription: 'Treasure not found'
+        };
+      }
+
+      // Add to user's inventory
+      const inventoryItem = await this.storage.addInventoryItem(
+        userId,
+        'treasure',
+        treasure.id, // itemId
+        1 // quantity
+      );
+
+      grantedItems.push({
+        type: 'treasure',
+        details: {
+          name: treasure.name,
+          treasureId: treasure.id,
+          inventoryId: inventoryItem.id
+        }
+      });
+    }
+
+    const itemNames = grantedItems.map(item => item.details.name).join(', ');
+    return {
+      success: true,
+      message: `Awarded ${quantity} treasure(s)`,
+      rewardDescription: quantity === 1
+        ? `You discovered: ${itemNames}!`
+        : `You discovered ${quantity} treasures: ${itemNames}!`,
+      itemsGranted: grantedItems
+    };
+  }
+
+  /**
+   * Distribute crafting material rewards (random or specific)
+   */
+  private async distributeCraftingMaterial(
+    userId: number,
+    reward: Reward,
+    quantity: number
+  ): Promise<RewardDistributionResult> {
+    const config = reward.config as CraftingMaterialConfig;
+    const grantedItems: any[] = [];
+
+    for (let i = 0; i < quantity; i++) {
+      let materialId: number;
+
+      if (config.mode === 'random') {
+        // Get all crafting materials and select one randomly
+        const allMaterials = await this.storage.getAllCraftingMaterials();
+        if (allMaterials.length === 0) {
+          return {
+            success: false,
+            message: 'No crafting materials available in database',
+            rewardDescription: 'No materials found'
+          };
+        }
+
+        const randomMaterial = allMaterials[Math.floor(Math.random() * allMaterials.length)];
+        materialId = randomMaterial.id;
+      } else if (config.mode === 'specific') {
+        if (!config.materialId) {
+          return {
+            success: false,
+            message: 'No specific material ID provided',
+            rewardDescription: 'Failed to grant material'
+          };
+        }
+        materialId = config.materialId;
+      } else {
+        return {
+          success: false,
+          message: 'Invalid material mode',
+          rewardDescription: 'Failed to grant material'
+        };
+      }
+
+      // Get material details
+      const material = await this.storage.getCraftingMaterialById(materialId);
+      if (!material) {
+        return {
+          success: false,
+          message: `Crafting material ${materialId} not found`,
+          rewardDescription: 'Material not found'
+        };
+      }
+
+      const amountToGrant = config.amount || 1;
+
+      // Add to user's inventory
+      const inventoryItem = await this.storage.addInventoryItem(
+        userId,
+        'craftingMaterial',
+        material.id, // itemId
+        amountToGrant // quantity
+      );
+
+      grantedItems.push({
+        type: 'material',
+        details: {
+          name: material.name,
+          materialId: material.id,
+          amount: amountToGrant,
+          inventoryId: inventoryItem.id
+        }
+      });
+    }
+
+    const totalAmount = grantedItems.reduce((sum, item) => sum + item.details.amount, 0);
+    const materialNames = Array.from(new Set(grantedItems.map(item => item.details.name))).join(', ');
+    
+    return {
+      success: true,
+      message: `Awarded ${totalAmount} crafting material(s)`,
+      rewardDescription: quantity === 1
+        ? `You received ${grantedItems[0].details.amount}x ${materialNames}!`
+        : `You received materials: ${materialNames} (Total: ${totalAmount})!`,
+      itemsGranted: grantedItems
+    };
+  }
+
+  /**
+   * Distribute XP rewards
+   */
+  private async distributeXp(
+    userId: number,
+    reward: Reward,
+    quantity: number
+  ): Promise<RewardDistributionResult> {
+    const config = reward.config as XpConfig;
+    const totalXp = config.amount * quantity;
+
+    // Add XP to user's account
+    const user = await this.storage.getAuthUser(userId);
+    if (!user) {
+      return {
+        success: false,
+        message: 'User not found',
+        rewardDescription: 'Failed to grant XP'
+      };
+    }
+
+    await this.storage.awardUserXp(userId, totalXp);
+
+    return {
+      success: true,
+      message: `Awarded ${totalXp} XP`,
+      rewardDescription: `You gained ${totalXp} XP!`,
+      itemsGranted: [{
+        type: 'xp',
+        details: { amount: totalXp }
+      }]
+    };
+  }
+
+  /**
+   * Helper to extract gear name from gear payload
+   */
+  private getGearName(gearPayload: any): string {
+    if (typeof gearPayload === 'object' && gearPayload !== null) {
+      if ('name' in gearPayload && typeof gearPayload.name === 'string') {
+        return gearPayload.name;
+      }
+      if ('affixes' in gearPayload && Array.isArray(gearPayload.affixes)) {
+        const names = gearPayload.affixes
+          .filter((affix: any) => affix?.subsection === 'item')
+          .map((affix: any) => affix?.name || '')
+          .filter((name: string) => name.length > 0);
+        
+        if (names.length > 0) {
+          return names.join(' ');
+        }
+      }
+    }
+    return 'Unknown Gear';
+  }
+}
