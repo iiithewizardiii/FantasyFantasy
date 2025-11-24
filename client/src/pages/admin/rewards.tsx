@@ -20,13 +20,8 @@ const settingsSchema = z.object({
 });
 
 const rewardSchema = z.object({
-  rewardType: z.enum(['gold', 'element', 'gear']),
-  minAmount: z.number().min(1, "Min amount must be at least 1"),
-  maxAmount: z.number().min(1, "Max amount must be at least 1"),
+  rewardId: z.number().min(1, "Please select a reward"),
   position: z.number().optional(),
-}).refine(data => data.maxAmount >= data.minAmount, {
-  message: "Max amount must be greater than or equal to min amount",
-  path: ["maxAmount"],
 });
 
 type SettingsFormValues = z.infer<typeof settingsSchema>;
@@ -39,12 +34,19 @@ type DailyRewardsSettings = {
   currentRewardIndex: number;
 };
 
+type Reward = {
+  id: number;
+  name: string;
+  description: string;
+  type: 'currency' | 'gear' | 'treasure' | 'crafting_material' | 'xp';
+  config: any;
+};
+
 type DailyRewardsPoolReward = {
   id: number;
-  rewardType: 'gold' | 'element' | 'gear';
-  minAmount: number;
-  maxAmount: number;
+  rewardId: number;
   position: number;
+  reward?: Reward; // Joined from rewards table
 };
 
 export function AdminRewards() {
@@ -60,6 +62,11 @@ export function AdminRewards() {
   // Fetch reward pool
   const { data: pool, isLoading: poolLoading } = useQuery<DailyRewardsPoolReward[]>({
     queryKey: ["/api/daily-rewards/pool"],
+  });
+
+  // Fetch all rewards for selection
+  const { data: allRewards, isLoading: rewardsLoading } = useQuery<Reward[]>({
+    queryKey: ["/api/rewards"],
   });
 
   const settingsForm = useForm<SettingsFormValues>({
@@ -82,9 +89,7 @@ export function AdminRewards() {
   const rewardForm = useForm<RewardFormValues>({
     resolver: zodResolver(rewardSchema),
     defaultValues: {
-      rewardType: "gold",
-      minAmount: 100,
-      maxAmount: 500,
+      rewardId: 0,
     },
   });
 
@@ -206,9 +211,7 @@ export function AdminRewards() {
   const handleEditReward = (reward: DailyRewardsPoolReward) => {
     setEditingReward(reward);
     rewardForm.reset({
-      rewardType: reward.rewardType,
-      minAmount: reward.minAmount,
-      maxAmount: reward.maxAmount,
+      rewardId: reward.rewardId,
     });
     setIsRewardDialogOpen(true);
   };
@@ -216,9 +219,7 @@ export function AdminRewards() {
   const handleAddReward = () => {
     setEditingReward(null);
     rewardForm.reset({
-      rewardType: "gold",
-      minAmount: 100,
-      maxAmount: 500,
+      rewardId: 0,
     });
     setIsRewardDialogOpen(true);
   };
@@ -249,7 +250,7 @@ export function AdminRewards() {
     reorderRewardMutation.mutate(orderedIds);
   };
 
-  const isLoading = settingsLoading || poolLoading;
+  const isLoading = settingsLoading || poolLoading || rewardsLoading;
 
   if (isLoading) {
     return (
@@ -398,11 +399,13 @@ export function AdminRewards() {
                           <Star className="h-5 w-5 text-primary" data-testid="current-reward-indicator" />
                         )}
                         <div>
-                          <div className="font-semibold capitalize">
-                            {reward.rewardType} {isCurrent && '(Current)'}
+                          <div className="font-semibold">
+                            {reward.reward?.name || `Reward #${reward.rewardId}`} {isCurrent && '(Current)'}
                           </div>
                           <div className="text-sm text-muted-foreground">
-                            Amount: {reward.minAmount} - {reward.maxAmount}
+                            {reward.reward?.description || 'No description'}
+                            {' • '}
+                            Type: {reward.reward?.type || 'Unknown'}
                             {' • '}
                             Position: {reward.position + 1}
                           </div>
@@ -470,77 +473,34 @@ export function AdminRewards() {
             <form onSubmit={rewardForm.handleSubmit(onRewardSubmit)} className="space-y-4">
               <FormField
                 control={rewardForm.control}
-                name="rewardType"
+                name="rewardId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Reward Type</FormLabel>
+                    <FormLabel>Select Reward</FormLabel>
                     <Select 
-                      onValueChange={field.onChange} 
-                      value={field.value}
+                      onValueChange={(val) => field.onChange(parseInt(val))} 
+                      value={field.value?.toString() || ""}
                     >
                       <FormControl>
-                        <SelectTrigger data-testid="select-reward-type">
-                          <SelectValue placeholder="Select reward type" />
+                        <SelectTrigger data-testid="select-reward">
+                          <SelectValue placeholder="Choose a reward from Rewards Management" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="gold">Gold</SelectItem>
-                        <SelectItem value="element">Element</SelectItem>
-                        <SelectItem value="gear">Gear</SelectItem>
+                        {allRewards?.map((reward) => (
+                          <SelectItem key={reward.id} value={reward.id.toString()}>
+                            {reward.name} ({reward.type})
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
+                    <FormDescription>
+                      Select a reward from the Rewards Management system. Create new rewards in Rewards Management if needed.
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={rewardForm.control}
-                  name="minAmount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Min Amount</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={1}
-                          data-testid="input-min-amount"
-                          {...field}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value);
-                            field.onChange(isNaN(val) ? field.value : val);
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={rewardForm.control}
-                  name="maxAmount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Max Amount</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          min={1}
-                          data-testid="input-max-amount"
-                          {...field}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value);
-                            field.onChange(isNaN(val) ? field.value : val);
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
 
               <DialogFooter>
                 <Button
