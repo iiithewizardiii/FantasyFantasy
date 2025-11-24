@@ -385,6 +385,15 @@ export interface IStorage {
   // Battle Config methods
   getBattleConfig(): Promise<BattleConfig>;
   updateBattleConfig(data: Partial<UpdateBattleConfig>, userId?: number): Promise<BattleConfig>;
+  
+  // Admin Analytics methods
+  getAdminAnalytics(): Promise<{
+    characters: { admin: number; player: number; total: number };
+    gear: { unique: number };
+    images: { total: number };
+    locations: { visible: number };
+    events: { published: number };
+  }>;
 }
 
 export class DatabaseStorage implements IStorage {
