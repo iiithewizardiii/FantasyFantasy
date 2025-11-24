@@ -374,12 +374,12 @@ export interface IStorage {
   // Daily Rewards Pool System (new)
   getDailyRewardsSettings(): Promise<DailyRewardsSettings>;
   updateDailyRewardsSettings(data: Partial<InsertDailyRewardsSettings>): Promise<DailyRewardsSettings>;
-  getDailyRewardsPool(): Promise<DailyRewardsPool[]>;
+  getDailyRewardsPool(): Promise<Array<DailyRewardsPool & { reward: Reward }>>;
   createDailyRewardsPoolReward(data: InsertDailyRewardsPool): Promise<DailyRewardsPool>;
   updateDailyRewardsPoolReward(id: number, data: Partial<InsertDailyRewardsPool>): Promise<DailyRewardsPool | undefined>;
   deleteDailyRewardsPoolReward(id: number): Promise<boolean>;
   reorderDailyRewardsPool(orderedIds: number[]): Promise<void>;
-  getCurrentReward(): Promise<DailyRewardsPool | undefined>;
+  getCurrentReward(): Promise<Reward | undefined>;
   rotateToNextReward(): Promise<void>;
   
   // Battle Config methods
@@ -3202,8 +3202,19 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
   
-  async getDailyRewardsPool(): Promise<DailyRewardsPool[]> {
-    return await db.select().from(dailyRewardsPool).orderBy(asc(dailyRewardsPool.position));
+  async getDailyRewardsPool(): Promise<Array<DailyRewardsPool & { reward: Reward }>> {
+    const results = await db
+      .select({
+        id: dailyRewardsPool.id,
+        rewardId: dailyRewardsPool.rewardId,
+        position: dailyRewardsPool.position,
+        reward: rewards,
+      })
+      .from(dailyRewardsPool)
+      .innerJoin(rewards, eq(dailyRewardsPool.rewardId, rewards.id))
+      .orderBy(asc(dailyRewardsPool.position));
+    
+    return results;
   }
   
   async createDailyRewardsPoolReward(data: InsertDailyRewardsPool): Promise<DailyRewardsPool> {
@@ -3311,7 +3322,7 @@ export class DatabaseStorage implements IStorage {
     }
   }
   
-  async getCurrentReward(): Promise<DailyRewardsPool | undefined> {
+  async getCurrentReward(): Promise<Reward | undefined> {
     const settings = await this.getDailyRewardsSettings();
     const pool = await this.getDailyRewardsPool();
     
@@ -3324,12 +3335,12 @@ export class DatabaseStorage implements IStorage {
     
     // Use modulo to wrap around if index is out of bounds
     const currentIndex = settings.currentRewardIndex % pool.length;
-    const currentReward = pool[currentIndex];
+    const currentPoolItem = pool[currentIndex];
     
-    console.log(`[getCurrentReward] Calculated index: ${currentIndex}, Reward: ${currentReward?.rewardName} (ID: ${currentReward?.id}, Position: ${currentReward?.position})`);
-    console.log(`[getCurrentReward] Full pool:`, pool.map(r => `${r.rewardName}(pos:${r.position},id:${r.id})`).join(', '));
+    console.log(`[getCurrentReward] Calculated index: ${currentIndex}, Reward: ${currentPoolItem?.reward.name} (ID: ${currentPoolItem?.id}, Position: ${currentPoolItem?.position})`);
+    console.log(`[getCurrentReward] Full pool:`, pool.map(r => `${r.reward.name}(pos:${r.position},id:${r.id})`).join(', '));
     
-    return currentReward;
+    return currentPoolItem?.reward;
   }
   
   async rotateToNextReward(): Promise<void> {
@@ -3349,7 +3360,7 @@ export class DatabaseStorage implements IStorage {
     const nextIndex = (settings.currentRewardIndex + 1) % pool.length;
     
     console.log(`[rotateToNextReward] AFTER rotation - New index: ${nextIndex}`);
-    console.log(`[rotateToNextReward] Next reward will be: ${pool[nextIndex]?.rewardName} (ID: ${pool[nextIndex]?.id}, Position: ${pool[nextIndex]?.position})`);
+    console.log(`[rotateToNextReward] Next reward will be: ${pool[nextIndex]?.reward.name} (ID: ${pool[nextIndex]?.id}, Position: ${pool[nextIndex]?.position})`);
     
     await this.updateDailyRewardsSettings({ currentRewardIndex: nextIndex });
   }
