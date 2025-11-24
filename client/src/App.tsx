@@ -41,6 +41,7 @@ import ChroniclesPage from "@/pages/chronicles";
 import PoolPage from "@/pages/pool";
 import CollectionPage from "@/pages/collection";
 import ForgePage from "@/pages/forge";
+import MissionsPage from "@/pages/missions";
 
 function ProtectedRoute({ component: Component, requireAdmin = false }: { component: any; requireAdmin?: boolean }) {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
@@ -156,6 +157,9 @@ function Router() {
           </Route>
           <Route path="/stronghold-config">
             {() => <ProtectedRoute component={StrongholdConfigPage} requireAdmin />}
+          </Route>
+          <Route path="/missions">
+            {() => <ProtectedRoute component={MissionsPage} />}
           </Route>
           <Route path="/pool">
             {() => <ProtectedRoute component={PoolPage} />}

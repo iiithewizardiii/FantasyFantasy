@@ -38,7 +38,8 @@ import {
   Shield,
   Check,
   Gift,
-  Clock
+  Clock,
+  Target
 } from "lucide-react";
 import { type Image, type Location, type Character, type Faction } from "@shared/schema";
 import { useState, useEffect } from "react";
@@ -590,6 +591,22 @@ export default function DashboardPage() {
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
                     Build & upgrade your castle
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+
+            <Link href="/missions">
+              <Card data-testid="nav-missions" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Target className="h-4 w-4" />
+                    Missions
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    Complete missions for rewards
                   </p>
                 </CardContent>
               </Card>
