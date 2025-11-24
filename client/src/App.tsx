@@ -84,6 +84,9 @@ function Router() {
           <Route path="/">
             {() => <ProtectedRoute component={DashboardPage} />}
           </Route>
+          <Route path="/dashboard">
+            {() => <ProtectedRoute component={DashboardPage} />}
+          </Route>
           <Route path="/admin-dashboard">
             {() => <ProtectedRoute component={AdminDashboardPage} requireAdmin />}
           </Route>
