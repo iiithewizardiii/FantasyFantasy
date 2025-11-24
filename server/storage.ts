@@ -3374,6 +3374,46 @@ export class DatabaseStorage implements IStorage {
     
     return updated;
   }
+
+  // Admin Analytics methods
+  async getAdminAnalytics() {
+    // Get character counts
+    const allCharacters = await db.select().from(characters);
+    const adminCharacters = allCharacters.filter(c => c.characterType === 'admin');
+    const playerCharacters = allCharacters.filter(c => c.characterType === 'player');
+
+    // Get unique gear count from gear analytics
+    const uniqueGear = await db.select().from(gearAnalytics);
+
+    // Get image count
+    const allImages = await db.select().from(images);
+
+    // Get visible location count
+    const visibleLocations = await db.select().from(locations).where(eq(locations.visible, true));
+
+    // Get published event count
+    const publishedEvents = await db.select().from(events).where(eq(events.status, 'published'));
+
+    return {
+      characters: {
+        admin: adminCharacters.length,
+        player: playerCharacters.length,
+        total: allCharacters.length,
+      },
+      gear: {
+        unique: uniqueGear.length,
+      },
+      images: {
+        total: allImages.length,
+      },
+      locations: {
+        visible: visibleLocations.length,
+      },
+      events: {
+        published: publishedEvents.length,
+      },
+    };
+  }
 }
 
 export const storage = new DatabaseStorage();

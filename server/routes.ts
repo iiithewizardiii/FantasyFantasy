@@ -6754,6 +6754,18 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Admin Analytics Routes
+  // GET /api/admin/analytics - Get admin dashboard analytics (Admin only)
+  app.get("/api/admin/analytics", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const analytics = await storage.getAdminAnalytics();
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching admin analytics:", error);
+      res.status(500).json({ message: "Failed to fetch admin analytics" });
+    }
+  });
+
   // Battle Configuration Routes
   // GET /api/admin/battle-config - Get battle configuration (Admin only)
   app.get("/api/admin/battle-config", requireRole('admin'), async (_req: Request, res: Response) => {
