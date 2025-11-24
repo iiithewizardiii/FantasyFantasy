@@ -529,7 +529,7 @@ export default function CollectionPage() {
                         )}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <CardTitle className="flex items-center gap-2 text-lg">
+                            <CardTitle className={`flex items-center gap-2 text-lg ${isItemTome ? 'text-purple-900 dark:text-purple-100' : ''}`}>
                               {materialDetails?.name || `Material #${item.itemId}`}
                               {isItemTome && (
                                 <Badge variant="default" className="bg-purple-600">
@@ -541,7 +541,7 @@ export default function CollectionPage() {
                             <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
                           </div>
                           {materialDetails?.description && (
-                            <CardDescription className="mt-2">
+                            <CardDescription className={`mt-2 ${isItemTome ? 'text-purple-700 dark:text-purple-300' : ''}`}>
                               {materialDetails.description}
                             </CardDescription>
                           )}
