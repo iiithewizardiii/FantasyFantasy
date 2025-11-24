@@ -102,6 +102,14 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin'}>
+                  <Link href="/admin" data-testid="nav-cms-dashboard">
+                    <BarChart3 className="h-4 w-4" />
+                    <span>CMS Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
