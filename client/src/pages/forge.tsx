@@ -509,17 +509,21 @@ function ItemSelector({ inventory, materialMap, treasureMap, imageMap, onSelect,
                 data-testid={`selectable-item-${item.itemId}`}
               >
                 <CardContent className="p-3">
-                  {thumbnail && (
-                    <img
-                      src={thumbnail}
-                      alt={name}
-                      className="w-full h-16 object-cover rounded-md mb-2"
-                    />
-                  )}
-                  <p className="text-sm font-medium truncate">{name}</p>
-                  <div className="flex items-center justify-between mt-2">
-                    <Badge variant="outline" className="text-xs">{item.itemType}</Badge>
-                    <Badge variant="secondary">×{item.quantity}</Badge>
+                  <div className="flex items-start gap-3">
+                    {thumbnail && (
+                      <img
+                        src={thumbnail}
+                        alt={name}
+                        className="w-8 h-8 object-cover rounded border flex-shrink-0"
+                      />
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{name}</p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="outline" className="text-xs">{item.itemType}</Badge>
+                        <Badge variant="secondary" className="text-xs">×{item.quantity}</Badge>
+                      </div>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
