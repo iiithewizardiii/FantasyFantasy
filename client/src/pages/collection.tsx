@@ -19,7 +19,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown } from "lucide-react";
-import type { InventoryItem, CraftingMaterial, Treasure, Image } from "@shared/schema";
+import type { InventoryItem, CraftingMaterial, Treasure, TreasureSet, Image } from "@shared/schema";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -49,6 +49,7 @@ export default function CollectionPage() {
   const { toast } = useToast();
   const [gearFilter, setGearFilter] = useState<string>("all");
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set'>('newest');
   const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low'>('newest');
 
   // Fetch inventory
@@ -93,6 +94,11 @@ export default function CollectionPage() {
     queryKey: ["/api/treasure"],
   });
 
+  // Fetch treasure sets
+  const { data: treasureSets = [] } = useQuery<TreasureSet[]>({
+    queryKey: ["/api/treasure-sets"],
+  });
+
   // Fetch images for thumbnails
   const { data: images = [] } = useQuery<Image[]>({
     queryKey: ["/api/images"],
@@ -101,6 +107,7 @@ export default function CollectionPage() {
   // Create lookup maps
   const materialMap = new Map(craftingMaterials.map(m => [m.id, m]));
   const treasureMap = new Map(treasureItems.map(t => [t.id, t]));
+  const treasureSetMap = new Map(treasureSets.map(s => [s.id, s]));
   const imageMap = new Map(images.map(i => [i.id, i]));
 
   // Helper function to sort items by date
@@ -127,6 +134,31 @@ export default function CollectionPage() {
     });
   };
 
+  // Helper function to sort treasures (by date or set)
+  const sortTreasures = (items: InventoryItem[]) => {
+    if (treasureSortOrder === 'set') {
+      return [...items].sort((a, b) => {
+        const treasureA = treasureMap.get(a.itemId);
+        const treasureB = treasureMap.get(b.itemId);
+        const setA = treasureA?.setId ? treasureSetMap.get(treasureA.setId)?.name || '' : 'zzz_No Set';
+        const setB = treasureB?.setId ? treasureSetMap.get(treasureB.setId)?.name || '' : 'zzz_No Set';
+        
+        // Sort by set name, then by date within set
+        if (setA !== setB) {
+          return setA.localeCompare(setB);
+        }
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
+        return dateB - dateA; // Newest first within set
+      });
+    } else {
+      const dateA = (item: InventoryItem) => new Date(item.createdAt).getTime();
+      return [...items].sort((a, b) => {
+        return treasureSortOrder === 'newest' ? dateA(b) - dateA(a) : dateA(a) - dateA(b);
+      });
+    }
+  };
+
   // Filter inventory by type
   const gearItems = inventory.filter(item => item.itemType === 'gear');
   const treasureInventory = inventory.filter(item => item.itemType === 'treasure');
@@ -139,7 +171,7 @@ export default function CollectionPage() {
 
   // Apply sorting to all inventory types
   const sortedGearItems = sortByDate(filteredGearItems);
-  const sortedTreasureItems = sortByDate(treasureInventory);
+  const sortedTreasureItems = sortTreasures(treasureInventory);
   const sortedMaterialItems = sortMaterials(materialInventory);
 
   // Count gear by section
@@ -384,11 +416,12 @@ export default function CollectionPage() {
             <CardContent className="pt-6">
               <div className="flex items-center gap-2">
                 <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                <span className="font-semibold mr-2">Sort by:</span>
                 <ToggleGroup 
                   type="single" 
-                  value={sortOrder} 
-                  onValueChange={(value: 'newest' | 'oldest') => {
-                    if (value) setSortOrder(value);
+                  value={treasureSortOrder} 
+                  onValueChange={(value: 'newest' | 'oldest' | 'set') => {
+                    if (value) setTreasureSortOrder(value);
                   }}
                 >
                   <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-treasure">
@@ -396,6 +429,9 @@ export default function CollectionPage() {
                   </ToggleGroupItem>
                   <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-treasure">
                     Oldest First
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="set" aria-label="Sort by set" data-testid="sort-set-treasure">
+                    By Set
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
@@ -424,6 +460,9 @@ export default function CollectionPage() {
                 const thumbnail = treasureDetails?.thumbnailId
                   ? imageMap.get(treasureDetails.thumbnailId)
                   : null;
+                const treasureSet = treasureDetails?.setId
+                  ? treasureSetMap.get(treasureDetails.setId)
+                  : null;
 
                 return (
                   <Card key={`${item.id}-${index}`} data-testid={`treasure-item-${item.itemId}`}>
@@ -438,7 +477,15 @@ export default function CollectionPage() {
                         )}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <CardTitle className="text-lg">{treasureDetails?.name || `Treasure #${item.itemId}`}</CardTitle>
+                            <div className="flex flex-col gap-1">
+                              <CardTitle className="text-lg">{treasureDetails?.name || `Treasure #${item.itemId}`}</CardTitle>
+                              {treasureSet && (
+                                <Badge variant="outline" className="w-fit text-xs">
+                                  <Boxes className="h-3 w-3 mr-1" />
+                                  {treasureSet.name}
+                                </Badge>
+                              )}
+                            </div>
                             <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
                           </div>
                           {treasureDetails?.description && (
