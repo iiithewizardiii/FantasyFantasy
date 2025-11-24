@@ -578,56 +578,71 @@ export default function DashboardPage() {
             </Dialog>
           )}
 
-          <Button 
-            variant="outline" 
-            className="w-full justify-start h-auto py-8"
-            data-testid="nav-stronghold"
-            asChild
-          >
-            <Link href="/stronghold">
-              <Castle className="mr-3 h-5 w-5" />
-              <span className="text-lg">Stronghold</span>
-            </Link>
-          </Button>
-          
-          <Button 
-            variant="outline" 
-            className="w-full justify-start h-auto py-8"
-            data-testid="nav-rpg"
-            asChild
-          >
-            <Link href="/rpg-page">
-              <Swords className="mr-3 h-5 w-5" />
-              <span className="text-lg">RPG</span>
-            </Link>
-          </Button>
-
-          <Button 
-            variant="outline" 
-            className="w-full justify-start h-auto py-8"
-            data-testid="nav-tavern"
-            asChild
-          >
-            <Link href="/tavern-games">
-              <Beer className="mr-3 h-5 w-5" />
-              <span className="text-lg">Tavern Games</span>
-            </Link>
-          </Button>
-
-          <Button 
-            variant="outline" 
-            className="w-full justify-start h-auto py-8"
-            data-testid="nav-pool"
-            asChild
-          >
-            <Link href="/pool">
-              <Waves className="mr-3 h-5 w-5" />
-              <span className="text-lg">The Pool</span>
-            </Link>
-          </Button>
-
-          {/* Collection & Forge directly below buttons */}
           <div className="space-y-3">
+            <Link href="/stronghold">
+              <Card data-testid="nav-stronghold" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Castle className="h-4 w-4" />
+                    Stronghold
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    Build & upgrade your castle
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+
+            <Link href="/rpg-page">
+              <Card data-testid="nav-rpg" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Swords className="h-4 w-4" />
+                    RPG
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    Adventure with your roster
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+
+            <Link href="/tavern-games">
+              <Card data-testid="nav-tavern" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Beer className="h-4 w-4" />
+                    Tavern Games
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    Match wits with the barkeep
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+
+            <Link href="/pool">
+              <Card data-testid="nav-pool" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Waves className="h-4 w-4" />
+                    The Pool
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    It's not a fantasy without fishing
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+
             <Link href="/collection">
               <Card data-testid="card-collection-1" className="cursor-pointer hover:bg-accent transition-colors">
                 <CardHeader className="pb-3">
