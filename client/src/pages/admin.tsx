@@ -387,11 +387,35 @@ function AdminSidebar() {
   );
 }
 
+interface AdminAnalytics {
+  characters: {
+    admin: number;
+    player: number;
+    total: number;
+  };
+  gear: {
+    unique: number;
+  };
+  images: {
+    total: number;
+  };
+  locations: {
+    visible: number;
+  };
+  events: {
+    published: number;
+  };
+}
+
 function AdminDashboard() {
   const { toast } = useToast();
 
   const { data: currentUser, isLoading } = useQuery<AuthUser>({
     queryKey: ["/api/auth/session"],
+  });
+
+  const { data: analytics, isLoading: analyticsLoading } = useQuery<AdminAnalytics>({
+    queryKey: ["/api/admin/analytics"],
   });
 
   const addGoldMutation = useMutation({
@@ -416,6 +440,62 @@ function AdminDashboard() {
       });
     },
   });
+
+  const analyticsCards = [
+    {
+      title: "Characters",
+      icon: Users,
+      path: "/characters",
+      stats: analytics ? [
+        { label: "Admin Characters", value: analytics.characters.admin },
+        { label: "Player Characters", value: analytics.characters.player },
+        { label: "Total Characters", value: analytics.characters.total },
+      ] : [],
+    },
+    {
+      title: "Gear",
+      icon: Shield,
+      path: "/admin/gear",
+      stats: analytics ? [
+        { label: "Unique Items", value: analytics.gear.unique },
+      ] : [],
+    },
+    {
+      title: "Images",
+      icon: Image,
+      path: "/admin/images",
+      stats: analytics ? [
+        { label: "Total Images", value: analytics.images.total },
+      ] : [],
+    },
+    {
+      title: "Battles",
+      icon: Swords,
+      path: "/admin/battles",
+      stats: [],
+    },
+    {
+      title: "Tavern Games",
+      icon: BarChart3,
+      path: "/admin/tavern-analytics",
+      stats: [],
+    },
+    {
+      title: "Stronghold",
+      icon: Castle,
+      path: "/admin/stronghold-config",
+      stats: [],
+    },
+    {
+      title: "World",
+      icon: Map,
+      path: "/admin/world-map",
+      stats: analytics ? [
+        { label: "Visible Locations", value: analytics.locations.visible },
+        { label: "Published Events", value: analytics.events.published },
+      ] : [],
+    },
+  ];
 
   return (
     <div className="p-6">
@@ -456,6 +536,43 @@ function AdminDashboard() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Analytics Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {analyticsCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <Link key={card.path} href={card.path}>
+              <Card className="hover:bg-accent transition-colors cursor-pointer" data-testid={`card-${card.title.toLowerCase().replace(/\s+/g, '-')}`}>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Icon className="h-5 w-5 text-primary" />
+                    {card.title}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {analyticsLoading ? (
+                    <p className="text-sm text-muted-foreground">Loading...</p>
+                  ) : card.stats.length > 0 ? (
+                    <div className="space-y-2">
+                      {card.stats.map((stat) => (
+                        <div key={stat.label} className="flex justify-between items-center">
+                          <span className="text-sm text-muted-foreground">{stat.label}:</span>
+                          <span className="text-lg font-semibold" data-testid={`stat-${stat.label.toLowerCase().replace(/\s+/g, '-')}`}>
+                            {stat.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Manage {card.title.toLowerCase()}</p>
+                  )}
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
     </div>
   );
 }
