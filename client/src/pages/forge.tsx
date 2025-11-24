@@ -114,8 +114,12 @@ export default function ForgePage() {
 
   // Handle tome selection
   const handleTomeSelect = (tomeIdStr: string) => {
-    const tomeId = parseInt(tomeIdStr);
-    setSelectedTomeId(tomeId);
+    if (tomeIdStr === "none") {
+      setSelectedTomeId(null);
+    } else {
+      const tomeId = parseInt(tomeIdStr);
+      setSelectedTomeId(tomeId);
+    }
     setForgeResult(null);
   };
 
@@ -228,12 +232,12 @@ export default function ForgePage() {
               You don't have any tomes yet. Explore the world to find recipe tomes!
             </p>
           ) : (
-            <Select value={selectedTomeId?.toString() || ""} onValueChange={handleTomeSelect}>
+            <Select value={selectedTomeId?.toString() || "none"} onValueChange={handleTomeSelect}>
               <SelectTrigger data-testid="tome-selector">
                 <SelectValue placeholder="No tome selected (random forging)" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">No tome (random forging)</SelectItem>
+                <SelectItem value="none">No tome (random forging)</SelectItem>
                 {tomes.map((tome) => {
                   const material = materialMap.get(tome.itemId);
                   return (
