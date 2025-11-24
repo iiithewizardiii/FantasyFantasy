@@ -2035,9 +2035,7 @@ export const dailyRewardsSettings = pgTable("daily_rewards_settings", {
 
 export const dailyRewardsPool = pgTable("daily_rewards_pool", {
   id: serial("id").primaryKey(),
-  rewardType: dailyRewardTypeEnum("reward_type").notNull().default('gold'),
-  minAmount: integer("min_amount").notNull().default(10),
-  maxAmount: integer("max_amount").notNull().default(50),
+  rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'cascade' }).notNull(),
   position: integer("position").notNull().default(0), // For ordering in rotation
 });
 
