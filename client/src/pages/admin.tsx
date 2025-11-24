@@ -456,21 +456,6 @@ function AdminDashboard() {
           </div>
         </CardContent>
       </Card>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {adminSections.map((section) => {
-          const Icon = section.icon;
-          return (
-            <Link key={section.path} href={section.path}>
-              <div className="p-6 border rounded-lg hover:bg-accent transition-colors cursor-pointer">
-                <Icon className="h-8 w-8 text-primary mb-2" />
-                <h3 className="font-semibold">{section.title}</h3>
-                <p className="text-sm text-muted-foreground">Manage {section.title.toLowerCase()}</p>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
     </div>
   );
 }
