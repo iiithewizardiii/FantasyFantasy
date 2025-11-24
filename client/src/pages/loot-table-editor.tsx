@@ -120,7 +120,7 @@ export default function LootTableEditor() {
         title: "Loot table created",
         description: "The loot table has been successfully created.",
       });
-      setLocation("/loot-tables");
+      setLocation("/admin/loot-tables");
     },
     onError: () => {
       toast({
@@ -369,7 +369,7 @@ export default function LootTableEditor() {
         <Button 
           variant="ghost" 
           size="icon"
-          onClick={() => setLocation("/loot-tables")}
+          onClick={() => setLocation("/admin/loot-tables")}
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
@@ -444,7 +444,7 @@ export default function LootTableEditor() {
                   <Button 
                     type="button" 
                     variant="outline"
-                    onClick={() => setLocation("/loot-tables")}
+                    onClick={() => setLocation("/admin/loot-tables")}
                   >
                     Cancel
                   </Button>
