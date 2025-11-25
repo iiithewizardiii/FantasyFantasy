@@ -6950,10 +6950,31 @@ Roleplay as this character. Stay in character, respond based on your personality
         await storage.awardUserXp(user.id, rewards.xp);
       }
       
+      // Add gear items to user's inventory
+      const addedItems: string[] = [];
+      if (rewards.items && Array.isArray(rewards.items)) {
+        for (const item of rewards.items) {
+          if (item.type === 'gear' && item.gearPayload) {
+            try {
+              await storage.createInventoryItem({
+                userId: user.id,
+                itemType: 'gear',
+                gearPayload: item.gearPayload,
+              });
+              addedItems.push(item.name);
+              console.log(`Added gear to inventory: ${item.name} for user ${user.id}`);
+            } catch (invError) {
+              console.error('Error adding gear to inventory:', invError);
+            }
+          }
+        }
+      }
+      
       res.json({ 
         success: true, 
         message: "Mission completed! Rewards claimed.",
-        rewards: rewards 
+        rewards: rewards,
+        addedItems: addedItems,
       });
     } catch (error) {
       console.error("Error claiming mission rewards:", error);
@@ -7092,20 +7113,31 @@ Roleplay as this character. Stay in character, respond based on your personality
                       const { generateWeapon, generateArmor, generateItem } = await import('./gear-generation');
                       const gearConfig = rewardConfig || {};
                       let generatedGear;
+                      let gearSection: 'weapon' | 'armor' | 'item' = 'item';
                       
                       // Determine what type of gear to generate based on config
                       if (gearConfig.gearSection === 'weapon') {
                         generatedGear = await generateWeapon(storage);
+                        gearSection = 'weapon';
                       } else if (gearConfig.gearSection === 'armor') {
                         generatedGear = await generateArmor(storage);
+                        gearSection = 'armor';
                       } else {
                         generatedGear = await generateItem(storage);
+                        gearSection = 'item';
                       }
                       
+                      // Store full gear payload for later inventory addition
                       newRewards.items.push({
                         type: 'gear',
                         name: generatedGear.name,
-                        gearId: generatedGear.id,
+                        gearPayload: {
+                          section: gearSection,
+                          name: generatedGear.name,
+                          affixCount: generatedGear.affixCount,
+                          isRadiant: generatedGear.isRadiant,
+                          affixes: generatedGear.affixes,
+                        },
                       });
                     } catch (gearError) {
                       console.error('Error generating gear for mission:', gearError);
