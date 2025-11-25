@@ -41,7 +41,7 @@ import {
   Clock,
   Target
 } from "lucide-react";
-import { type Image, type Location, type Character, type Faction } from "@shared/schema";
+import { type Image, type Location, type Character, type Faction, type ActiveMission } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -88,6 +88,14 @@ export default function DashboardPage() {
   });
 
   const activeKeepersCount = activeKeepersData?.count;
+
+  // Fetch active missions for current user
+  const { data: activeMissions = [] } = useQuery<ActiveMission[]>({
+    queryKey: ["/api/missions"],
+  });
+
+  // Filter to only active missions
+  const currentActiveMissions = activeMissions.filter(m => m.status === 'active');
 
   // Fetch active keepers details (admin only, only when dialog is open)
   const { data: activeKeepersDetails = [] } = useQuery<Array<{ id: number; username: string; lastActiveAt: string | null }>>({
@@ -605,9 +613,25 @@ export default function DashboardPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm text-muted-foreground">
-                    Complete missions for rewards
-                  </p>
+                  {currentActiveMissions.length > 0 ? (
+                    <div className="text-sm">
+                      <p className="text-primary font-medium flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {currentActiveMissions.length} Active Mission{currentActiveMissions.length > 1 ? 's' : ''}
+                      </p>
+                      <p className="text-muted-foreground text-xs mt-1">
+                        {(() => {
+                          const mission = currentActiveMissions[0];
+                          const char = characters.find(c => c.id === mission.characterId);
+                          return char ? `${char.name} is on a mission` : 'Character on mission';
+                        })()}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Complete missions for rewards
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </Link>
