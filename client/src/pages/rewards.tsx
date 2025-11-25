@@ -590,99 +590,97 @@ export default function RewardsPage() {
     }
   };
 
-  const RewardDialog = ({ isOpen, onOpenChange, isEdit }: { isOpen: boolean, onOpenChange: (open: boolean) => void, isEdit: boolean }) => (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Reward' : 'Create Reward'}</DialogTitle>
-        </DialogHeader>
-        <Form {...rewardForm}>
-          <form onSubmit={rewardForm.handleSubmit(handleRewardFormSubmit)} className="space-y-4">
-            <FormField
-              control={rewardForm.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Reward Name</FormLabel>
+  const renderDialogContent = (isEdit: boolean, onClose: () => void) => (
+    <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>{isEdit ? 'Edit Reward' : 'Create Reward'}</DialogTitle>
+      </DialogHeader>
+      <Form {...rewardForm}>
+        <form onSubmit={rewardForm.handleSubmit(handleRewardFormSubmit)} className="space-y-4">
+          <FormField
+            control={rewardForm.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Reward Name</FormLabel>
+                <FormControl>
+                  <Input {...field} placeholder="Enter reward name" data-testid="input-reward-name" />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          
+          <FormField
+            control={rewardForm.control}
+            name="description"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Description</FormLabel>
+                <FormControl>
+                  <Textarea 
+                    {...field}
+                    value={field.value || ""}
+                    placeholder="Enter reward description" 
+                    rows={3}
+                    data-testid="input-reward-description"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          
+          <FormField
+            control={rewardForm.control}
+            name="type"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Type</FormLabel>
+                <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
-                    <Input {...field} placeholder="Enter reward name" data-testid="input-reward-name" />
+                    <SelectTrigger data-testid="select-reward-type">
+                      <SelectValue placeholder="Select reward type" />
+                    </SelectTrigger>
                   </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={rewardForm.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea 
-                      {...field}
-                      value={field.value || ""}
-                      placeholder="Enter reward description" 
-                      rows={3}
-                      data-testid="input-reward-description"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            
-            <FormField
-              control={rewardForm.control}
-              name="type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Type</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger data-testid="select-reward-type">
-                        <SelectValue placeholder="Select reward type" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="currency">Currency</SelectItem>
-                      <SelectItem value="gear">Gear</SelectItem>
-                      <SelectItem value="treasure">Treasure</SelectItem>
-                      <SelectItem value="crafting_material">Crafting Material</SelectItem>
-                      <SelectItem value="xp">Experience Points</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                  <SelectContent>
+                    <SelectItem value="currency">Currency</SelectItem>
+                    <SelectItem value="gear">Gear</SelectItem>
+                    <SelectItem value="treasure">Treasure</SelectItem>
+                    <SelectItem value="crafting_material">Crafting Material</SelectItem>
+                    <SelectItem value="xp">Experience Points</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-            {renderConfigFields()}
-            
-            <div className="flex justify-end gap-2 pt-4">
-              <Button 
-                type="button" 
-                variant="outline" 
-                onClick={() => onOpenChange(false)}
-                disabled={createRewardMutation.isPending || updateRewardMutation.isPending}
-                data-testid="button-cancel"
-              >
-                Cancel
-              </Button>
-              <Button 
-                type="submit" 
-                disabled={createRewardMutation.isPending || updateRewardMutation.isPending}
-                data-testid="button-submit"
-              >
-                {(createRewardMutation.isPending || updateRewardMutation.isPending) 
-                  ? "Saving..." 
-                  : isEdit ? "Update Reward" : "Create Reward"}
-              </Button>
-            </div>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
+          {renderConfigFields()}
+          
+          <div className="flex justify-end gap-2 pt-4">
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={onClose}
+              disabled={createRewardMutation.isPending || updateRewardMutation.isPending}
+              data-testid="button-cancel"
+            >
+              Cancel
+            </Button>
+            <Button 
+              type="submit" 
+              disabled={createRewardMutation.isPending || updateRewardMutation.isPending}
+              data-testid="button-submit"
+            >
+              {(createRewardMutation.isPending || updateRewardMutation.isPending) 
+                ? "Saving..." 
+                : isEdit ? "Update Reward" : "Create Reward"}
+            </Button>
+          </div>
+        </form>
+      </Form>
+    </DialogContent>
   );
 
   return (
@@ -832,9 +830,15 @@ export default function RewardsPage() {
         )}
       </div>
       
-      {/* Create/Edit Reward Dialogs */}
-      <RewardDialog isOpen={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen} isEdit={false} />
-      <RewardDialog isOpen={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} isEdit={true} />
+      {/* Create Reward Dialog */}
+      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        {renderDialogContent(false, () => setIsCreateDialogOpen(false))}
+      </Dialog>
+
+      {/* Edit Reward Dialog */}
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        {renderDialogContent(true, () => setIsEditDialogOpen(false))}
+      </Dialog>
     </div>
   );
 }
