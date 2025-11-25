@@ -7,8 +7,20 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Target, Clock, Percent, Calculator, Package } from "lucide-react";
+import { Target, Clock, Percent, Calculator, Package, Tag } from "lucide-react";
 import type { MissionConfig, LootTable } from "@shared/schema";
+
+// Stats available for mission checks
+const STAT_FIELDS = [
+  { key: 'checkNameStrength', label: 'Strength Check Name', stat: 'STR' },
+  { key: 'checkNameIntelligence', label: 'Intelligence Check Name', stat: 'INT' },
+  { key: 'checkNameAwareness', label: 'Awareness Check Name', stat: 'AWR' },
+  { key: 'checkNameSpeed', label: 'Speed Check Name', stat: 'SPD' },
+  { key: 'checkNameCharisma', label: 'Charisma Check Name', stat: 'CHA' },
+  { key: 'checkNameAccuracy', label: 'Accuracy Check Name', stat: 'ACC' },
+  { key: 'checkNameXFactor', label: 'X-Factor Check Name', stat: 'X-FAC' },
+  { key: 'checkNameConstitution', label: 'Constitution Check Name', stat: 'CON' },
+] as const;
 
 export function AdminMissionConfig() {
   const { toast } = useToast();
@@ -39,12 +51,22 @@ export function AdminMissionConfig() {
   const handleInputChange = (field: keyof MissionConfig, value: string | number | null) => {
     if (field === 'lootTableId') {
       setEditedConfig(prev => ({ ...prev, [field]: value === 'none' ? null : Number(value) }));
+    } else if (field.startsWith('checkName')) {
+      // Handle text fields for check names
+      setEditedConfig(prev => ({ ...prev, [field]: value }));
     } else {
       const numValue = typeof value === 'string' ? parseFloat(value) : value;
       if (typeof numValue === 'number' && !isNaN(numValue)) {
         setEditedConfig(prev => ({ ...prev, [field]: numValue }));
       }
     }
+  };
+  
+  const getTextValue = (field: keyof MissionConfig): string => {
+    if (field in editedConfig) {
+      return String(editedConfig[field] ?? 'Default');
+    }
+    return String((config as any)?.[field] ?? 'Default');
   };
 
   const handleSave = () => {
@@ -248,6 +270,41 @@ export function AdminMissionConfig() {
                 )}
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Check Names Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Tag className="h-5 w-5" />
+              Check Names
+            </CardTitle>
+            <CardDescription>
+              Name each type of stat check that appears in the Mission Log. Each check uses a single random stat.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+              {STAT_FIELDS.map(({ key, label, stat }) => (
+                <div key={key} className="space-y-2">
+                  <Label htmlFor={key} className="text-sm">
+                    {stat} - {label.replace(' Check Name', '')}
+                  </Label>
+                  <Input
+                    id={key}
+                    type="text"
+                    value={getTextValue(key as keyof MissionConfig)}
+                    onChange={(e) => handleInputChange(key as keyof MissionConfig, e.target.value)}
+                    placeholder="Default"
+                    data-testid={`input-${key}`}
+                  />
+                </div>
+              ))}
+            </div>
+            <p className="text-sm text-muted-foreground mt-4">
+              When a mission check occurs, one stat is randomly selected. The check name for that stat will appear in the Mission Log.
+            </p>
           </CardContent>
         </Card>
 

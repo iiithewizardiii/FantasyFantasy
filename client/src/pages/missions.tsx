@@ -484,6 +484,13 @@ export default function MissionsPage() {
                               </p>
                               {event.details && Object.keys(event.details).length > 0 && (
                                 <div className="mt-2 text-sm space-y-2">
+                                  {/* Check Name and Stat Used */}
+                                  {(event.details as any).mathBreakdown?.checkName && (
+                                    <div className="font-semibold text-primary">
+                                      {(event.details as any).mathBreakdown.checkName} Check ({(event.details as any).mathBreakdown.statAbbrev})
+                                    </div>
+                                  )}
+                                  
                                   {/* Roll and Chance badges */}
                                   <div className="flex flex-wrap gap-2">
                                     {(event.details as any).roll && (
@@ -502,7 +509,7 @@ export default function MissionsPage() {
                                   {(event.details as any).mathBreakdown && (
                                     <div className="p-2 rounded bg-muted/50 text-xs font-mono space-y-1">
                                       <div className="text-muted-foreground">
-                                        Stats: STR {(event.details as any).mathBreakdown.stats?.strength || 0}, AWR {(event.details as any).mathBreakdown.stats?.awareness || 0}
+                                        Stat Used: {(event.details as any).mathBreakdown.statAbbrev} = {(event.details as any).mathBreakdown.statValue}
                                       </div>
                                       <div>
                                         {(event.details as any).mathBreakdown.calculation}

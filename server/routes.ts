@@ -7063,10 +7063,23 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(404).json({ message: "Character not found" });
       }
       
-      // Calculate success chance based on stats
-      const charStrength = character.strength || 0;
-      const charAwareness = character.awareness || 0;
-      const relevantStat = (charStrength + charAwareness) / 2;
+      // Define available stats and their check names from config
+      const statOptions = [
+        { key: 'strength', value: character.strength || 0, name: (config as any).checkNameStrength || 'Default', abbrev: 'STR' },
+        { key: 'intelligence', value: character.intelligence || 0, name: (config as any).checkNameIntelligence || 'Default', abbrev: 'INT' },
+        { key: 'awareness', value: character.awareness || 0, name: (config as any).checkNameAwareness || 'Default', abbrev: 'AWR' },
+        { key: 'speed', value: character.speed || 0, name: (config as any).checkNameSpeed || 'Default', abbrev: 'SPD' },
+        { key: 'charisma', value: character.charisma || 0, name: (config as any).checkNameCharisma || 'Default', abbrev: 'CHA' },
+        { key: 'accuracy', value: character.accuracy || 0, name: (config as any).checkNameAccuracy || 'Default', abbrev: 'ACC' },
+        { key: 'xFactor', value: character.xFactor || 0, name: (config as any).checkNameXFactor || 'Default', abbrev: 'X-FAC' },
+        { key: 'constitution', value: character.constitution || 0, name: (config as any).checkNameConstitution || 'Default', abbrev: 'CON' },
+      ];
+      
+      // Randomly select one stat for this check
+      const selectedStat = statOptions[Math.floor(Math.random() * statOptions.length)];
+      const relevantStat = selectedStat.value;
+      
+      // Calculate success chance based on the selected stat
       const baseChance = parseFloat(config.baseChance as unknown as string) || 50;
       const statMultiplier = parseFloat(config.statMultiplier as unknown as string) || 2;
       const statBonus = relevantStat * statMultiplier;
@@ -7078,10 +7091,13 @@ Roleplay as this character. Stay in character, respond based on your personality
       
       // Math breakdown for Mission Log
       const mathBreakdown = {
-        formula: `${baseChance} + ((STR ${charStrength} + AWR ${charAwareness}) / 2) × ${statMultiplier}`,
-        calculation: `${baseChance} + (${relevantStat.toFixed(1)} × ${statMultiplier}) = ${(baseChance + statBonus).toFixed(1)}%`,
+        checkName: selectedStat.name,
+        statUsed: selectedStat.key,
+        statAbbrev: selectedStat.abbrev,
+        statValue: relevantStat,
+        formula: `${baseChance} + (${selectedStat.abbrev} ${relevantStat} × ${statMultiplier})`,
+        calculation: `${baseChance} + (${relevantStat} × ${statMultiplier}) = ${(baseChance + statBonus).toFixed(1)}%`,
         capped: successChance !== (baseChance + statBonus) ? `Capped to ${successChance.toFixed(1)}%` : null,
-        stats: { strength: charStrength, awareness: charAwareness },
       };
       
       // Update mission
