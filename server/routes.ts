@@ -6950,12 +6950,13 @@ Roleplay as this character. Stay in character, respond based on your personality
         await storage.awardUserXp(user.id, rewards.xp);
       }
       
-      // Add gear items to user's inventory
+      // Add items to user's inventory (gear, materials, treasure)
       const addedItems: string[] = [];
       if (rewards.items && Array.isArray(rewards.items)) {
         for (const item of rewards.items) {
-          if (item.type === 'gear' && item.gearPayload) {
-            try {
+          try {
+            if (item.type === 'gear' && item.gearPayload) {
+              // Add gear item
               await storage.createInventoryItem({
                 userId: user.id,
                 itemType: 'gear',
@@ -6963,9 +6964,30 @@ Roleplay as this character. Stay in character, respond based on your personality
               });
               addedItems.push(item.name);
               console.log(`Added gear to inventory: ${item.name} for user ${user.id}`);
-            } catch (invError) {
-              console.error('Error adding gear to inventory:', invError);
+            } else if (item.type === 'material' && item.materialId) {
+              // Add crafting material
+              const amount = item.amount || 1;
+              await storage.addInventoryItem(
+                user.id,
+                'craftingMaterial',
+                item.materialId,
+                amount
+              );
+              addedItems.push(`${amount}x ${item.name}`);
+              console.log(`Added crafting material to inventory: ${amount}x ${item.name} for user ${user.id}`);
+            } else if (item.type === 'treasure' && item.treasureId) {
+              // Add treasure item
+              await storage.addInventoryItem(
+                user.id,
+                'treasure',
+                item.treasureId,
+                1
+              );
+              addedItems.push(item.name);
+              console.log(`Added treasure to inventory: ${item.name} for user ${user.id}`);
             }
+          } catch (invError) {
+            console.error(`Error adding ${item.type} to inventory:`, invError);
           }
         }
       }
