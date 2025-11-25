@@ -51,14 +51,21 @@ export function AdminMissionConfig() {
   const handleInputChange = (field: keyof MissionConfig, value: string | number | null) => {
     if (field === 'lootTableId') {
       setEditedConfig(prev => ({ ...prev, [field]: value === 'none' ? null : Number(value) }));
+    } else if (field === 'baseChance' || field === 'statMultiplier') {
+      // Decimal fields must be sent as strings to match schema
+      setEditedConfig(prev => ({ ...prev, [field]: String(value) }));
     } else if (field.startsWith('checkName')) {
       // Handle text fields for check names
       setEditedConfig(prev => ({ ...prev, [field]: value }));
-    } else {
-      const numValue = typeof value === 'string' ? parseFloat(value) : value;
+    } else if (field === 'checkIntervalSeconds') {
+      // Integer field
+      const numValue = typeof value === 'string' ? parseInt(value, 10) : value;
       if (typeof numValue === 'number' && !isNaN(numValue)) {
         setEditedConfig(prev => ({ ...prev, [field]: numValue }));
       }
+    } else {
+      // Default: keep as-is
+      setEditedConfig(prev => ({ ...prev, [field]: value }));
     }
   };
   
