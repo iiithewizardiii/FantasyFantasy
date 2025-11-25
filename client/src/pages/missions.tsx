@@ -134,7 +134,8 @@ export default function MissionsPage() {
 
   const claimRewardsMutation = useMutation({
     mutationFn: async (missionId: number) => {
-      return apiRequest("POST", `/api/missions/${missionId}/claim`);
+      const res = await apiRequest("POST", `/api/missions/${missionId}/claim`);
+      return res.json();
     },
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
