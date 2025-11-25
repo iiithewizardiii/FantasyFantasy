@@ -6936,22 +6936,22 @@ Roleplay as this character. Stay in character, respond based on your personality
         details: { rewards: mission.accumulatedRewards },
       });
       
-      // Award accumulated rewards to the user
-      const rewards = mission.accumulatedRewards;
-      if (rewards.gold > 0) {
+      // Award accumulated rewards to the user (with null safety)
+      const rewards = mission.accumulatedRewards || { gold: 0, element: 0, xp: 0, items: [] };
+      if (rewards.gold && rewards.gold > 0) {
         await storage.updateUserGold(user.id, rewards.gold);
       }
-      if (rewards.element > 0) {
+      if (rewards.element && rewards.element > 0) {
         await storage.updateUserElement(user.id, rewards.element);
       }
-      if (rewards.xp > 0) {
+      if (rewards.xp && rewards.xp > 0) {
         await storage.awardUserXp(user.id, rewards.xp);
       }
       
       res.json({ 
         success: true, 
         message: "Mission completed! Rewards claimed.",
-        rewards: mission.accumulatedRewards 
+        rewards: rewards 
       });
     } catch (error) {
       console.error("Error claiming mission rewards:", error);
