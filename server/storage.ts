@@ -3515,8 +3515,35 @@ export class DatabaseStorage implements IStorage {
     // Get unique gear count from gear analytics (gear that has been found/generated)
     const uniqueGear = await db.select().from(gearAnalytics);
     
-    // Get total possible gear count from gear effects
-    const possibleGear = await db.select().from(gearEffects);
+    // Calculate total possible gear combinations (same formula as /api/gear/combinations)
+    const counts = await this.getGearEffectCounts();
+    
+    const calculateSectionCombinations = (sectionCounts: Record<string, number>) => {
+      const modifiers = sectionCounts.modifier || 0;
+      const prefixes = sectionCounts.prefix || 0;
+      const items = sectionCounts.item || 0;
+      const suffixes = sectionCounts.suffix || 0;
+      const legendaries = sectionCounts.legendary || 0;
+      const radiants = sectionCounts.radiant || 0;
+
+      const affix1 = items;
+      const affix2 = items * (modifiers + prefixes + suffixes);
+      const affix3 = items * (
+        (modifiers > 0 && prefixes > 0 ? modifiers * prefixes : 0) +
+        (modifiers > 0 && suffixes > 0 ? modifiers * suffixes : 0) +
+        (prefixes > 0 && suffixes > 0 ? prefixes * suffixes : 0)
+      );
+      const affix4 = items * modifiers * prefixes * suffixes;
+      const legendary = legendaries;
+      const radiantLegendary = legendaries * radiants;
+
+      return affix1 + affix2 + affix3 + affix4 + legendary + radiantLegendary;
+    };
+
+    let totalPossibleGear = 0;
+    for (const sectionCounts of Object.values(counts)) {
+      totalPossibleGear += calculateSectionCombinations(sectionCounts);
+    }
 
     // Get image count
     const allImages = await db.select().from(images);
@@ -3535,7 +3562,7 @@ export class DatabaseStorage implements IStorage {
       },
       gear: {
         unique: uniqueGear.length,
-        possible: possibleGear.length,
+        possible: totalPossibleGear,
       },
       images: {
         total: allImages.length,
