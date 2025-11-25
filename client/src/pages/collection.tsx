@@ -48,9 +48,9 @@ export default function CollectionPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [gearFilter, setGearFilter] = useState<string>("all");
-  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low'>('newest');
-  const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low'>('newest');
-  const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low'>('newest');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
+  const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
+  const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
 
   // Fetch inventory
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
@@ -110,13 +110,17 @@ export default function CollectionPage() {
   const treasureSetMap = new Map(treasureSets.map(s => [s.id, s]));
   const imageMap = new Map(images.map(i => [i.id, i]));
 
-  // Helper function to sort gear items (by date or amount)
+  // Helper function to sort gear items (by date, amount, or name)
   const sortGear = (items: InventoryItem[]) => {
     return [...items].sort((a, b) => {
       if (sortOrder === 'amount-high') {
         return b.quantity - a.quantity;
       } else if (sortOrder === 'amount-low') {
         return a.quantity - b.quantity;
+      } else if (sortOrder === 'name-asc' || sortOrder === 'name-desc') {
+        const nameA = getGearName(a.gearPayload).toLowerCase();
+        const nameB = getGearName(b.gearPayload).toLowerCase();
+        return sortOrder === 'name-asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
       } else {
         const dateA = new Date(a.createdAt).getTime();
         const dateB = new Date(b.createdAt).getTime();
@@ -125,13 +129,17 @@ export default function CollectionPage() {
     });
   };
 
-  // Helper function to sort materials (by date or amount)
+  // Helper function to sort materials (by date, amount, or name)
   const sortMaterials = (items: InventoryItem[]) => {
     return [...items].sort((a, b) => {
       if (materialSortOrder === 'amount-high') {
         return b.quantity - a.quantity;
       } else if (materialSortOrder === 'amount-low') {
         return a.quantity - b.quantity;
+      } else if (materialSortOrder === 'name-asc' || materialSortOrder === 'name-desc') {
+        const nameA = (materialMap.get(a.itemId)?.name || '').toLowerCase();
+        const nameB = (materialMap.get(b.itemId)?.name || '').toLowerCase();
+        return materialSortOrder === 'name-asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
       } else {
         const dateA = new Date(a.createdAt).getTime();
         const dateB = new Date(b.createdAt).getTime();
@@ -140,12 +148,18 @@ export default function CollectionPage() {
     });
   };
 
-  // Helper function to sort treasures (by date, set, or amount)
+  // Helper function to sort treasures (by date, set, amount, or name)
   const sortTreasures = (items: InventoryItem[]) => {
     if (treasureSortOrder === 'amount-high') {
       return [...items].sort((a, b) => b.quantity - a.quantity);
     } else if (treasureSortOrder === 'amount-low') {
       return [...items].sort((a, b) => a.quantity - b.quantity);
+    } else if (treasureSortOrder === 'name-asc' || treasureSortOrder === 'name-desc') {
+      return [...items].sort((a, b) => {
+        const nameA = (treasureMap.get(a.itemId)?.name || '').toLowerCase();
+        const nameB = (treasureMap.get(b.itemId)?.name || '').toLowerCase();
+        return treasureSortOrder === 'name-asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+      });
     } else if (treasureSortOrder === 'set') {
       return [...items].sort((a, b) => {
         const treasureA = treasureMap.get(a.itemId);
@@ -262,7 +276,7 @@ export default function CollectionPage() {
                     <ToggleGroup 
                       type="single" 
                       value={sortOrder} 
-                      onValueChange={(value: 'newest' | 'oldest' | 'amount-high' | 'amount-low') => {
+                      onValueChange={(value: 'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc') => {
                         if (value) setSortOrder(value);
                       }}
                     >
@@ -277,6 +291,14 @@ export default function CollectionPage() {
                       </ToggleGroupItem>
                       <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low">
                         Amount (Low)
+                      </ToggleGroupItem>
+                      <ToggleGroupItem 
+                        value={sortOrder === 'name-asc' ? 'name-desc' : 'name-asc'}
+                        aria-label="Sort by name" 
+                        data-testid="sort-name"
+                        data-state={sortOrder === 'name-asc' || sortOrder === 'name-desc' ? 'on' : 'off'}
+                      >
+                        Name {sortOrder === 'name-asc' ? '(A-Z)' : sortOrder === 'name-desc' ? '(Z-A)' : '(A-Z)'}
                       </ToggleGroupItem>
                     </ToggleGroup>
                   </div>
@@ -436,7 +458,7 @@ export default function CollectionPage() {
                 <ToggleGroup 
                   type="single" 
                   value={treasureSortOrder} 
-                  onValueChange={(value: 'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low') => {
+                  onValueChange={(value: 'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc') => {
                     if (value) setTreasureSortOrder(value);
                   }}
                 >
@@ -454,6 +476,14 @@ export default function CollectionPage() {
                   </ToggleGroupItem>
                   <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low-treasure">
                     Amount (Low)
+                  </ToggleGroupItem>
+                  <ToggleGroupItem 
+                    value={treasureSortOrder === 'name-asc' ? 'name-desc' : 'name-asc'}
+                    aria-label="Sort by name" 
+                    data-testid="sort-name-treasure"
+                    data-state={treasureSortOrder === 'name-asc' || treasureSortOrder === 'name-desc' ? 'on' : 'off'}
+                  >
+                    Name {treasureSortOrder === 'name-asc' ? '(A-Z)' : treasureSortOrder === 'name-desc' ? '(Z-A)' : '(A-Z)'}
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
@@ -530,27 +560,35 @@ export default function CollectionPage() {
           {/* Sort Section */}
           <Card>
             <CardContent className="pt-6">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
                 <span className="font-semibold mr-2">Sort by:</span>
                 <ToggleGroup 
                   type="single" 
                   value={materialSortOrder} 
-                  onValueChange={(value: 'newest' | 'oldest' | 'amount-high' | 'amount-low') => {
+                  onValueChange={(value: 'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc') => {
                     if (value) setMaterialSortOrder(value);
                   }}
                 >
                   <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-materials">
-                    Newest First
+                    Newest
                   </ToggleGroupItem>
                   <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-materials">
-                    Oldest First
+                    Oldest
                   </ToggleGroupItem>
                   <ToggleGroupItem value="amount-high" aria-label="Sort by amount (high to low)" data-testid="sort-amount-high-materials">
                     Amount (High)
                   </ToggleGroupItem>
                   <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low-materials">
                     Amount (Low)
+                  </ToggleGroupItem>
+                  <ToggleGroupItem 
+                    value={materialSortOrder === 'name-asc' ? 'name-desc' : 'name-asc'}
+                    aria-label="Sort by name" 
+                    data-testid="sort-name-materials"
+                    data-state={materialSortOrder === 'name-asc' || materialSortOrder === 'name-desc' ? 'on' : 'off'}
+                  >
+                    Name {materialSortOrder === 'name-asc' ? '(A-Z)' : materialSortOrder === 'name-desc' ? '(Z-A)' : '(A-Z)'}
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
