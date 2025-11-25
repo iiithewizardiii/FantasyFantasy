@@ -1,0 +1,279 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Target, Clock, Percent, Calculator, Package } from "lucide-react";
+import type { MissionConfig, LootTable } from "@shared/schema";
+
+export function AdminMissionConfig() {
+  const { toast } = useToast();
+  const [editedConfig, setEditedConfig] = useState<Partial<MissionConfig>>({});
+
+  const { data: config, isLoading } = useQuery<MissionConfig>({
+    queryKey: ['/api/admin/mission-config'],
+  });
+
+  const { data: lootTables } = useQuery<LootTable[]>({
+    queryKey: ['/api/loot-tables'],
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (updates: Partial<MissionConfig>) => {
+      return apiRequest("PATCH", "/api/admin/mission-config", updates);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/admin/mission-config'] });
+      toast({ title: "Success", description: "Mission configuration updated successfully" });
+      setEditedConfig({});
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleInputChange = (field: keyof MissionConfig, value: string | number | null) => {
+    if (field === 'lootTableId') {
+      setEditedConfig(prev => ({ ...prev, [field]: value === 'none' ? null : Number(value) }));
+    } else {
+      const numValue = typeof value === 'string' ? parseFloat(value) : value;
+      if (typeof numValue === 'number' && !isNaN(numValue)) {
+        setEditedConfig(prev => ({ ...prev, [field]: numValue }));
+      }
+    }
+  };
+
+  const handleSave = () => {
+    if (Object.keys(editedConfig).length > 0) {
+      updateMutation.mutate(editedConfig);
+    }
+  };
+
+  const handleCancel = () => {
+    setEditedConfig({});
+  };
+
+  const hasChanges = Object.keys(editedConfig).length > 0;
+
+  const getValue = (field: keyof MissionConfig): number | string | null => {
+    if (field in editedConfig) {
+      return editedConfig[field] as number | string | null;
+    }
+    return config?.[field] ?? null;
+  };
+
+  const getLootTableValue = (): string => {
+    const value = getValue('lootTableId');
+    if (value === null || value === undefined) return 'none';
+    return String(value);
+  };
+
+  const getSelectedLootTableName = (): string => {
+    const tableId = getValue('lootTableId');
+    if (!tableId || !lootTables) return 'No loot table selected';
+    const table = lootTables.find(t => t.id === Number(tableId));
+    return table?.name || 'Unknown table';
+  };
+
+  if (isLoading) {
+    return <div className="p-6">Loading mission configuration...</div>;
+  }
+
+  if (!config) {
+    return <div className="p-6">No mission configuration found</div>;
+  }
+
+  return (
+    <div className="container mx-auto p-6 max-w-6xl">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold mb-2 flex items-center gap-2">
+          <Target className="h-8 w-8" />
+          Mission Configuration
+        </h1>
+        <p className="text-muted-foreground">
+          Configure idle mission parameters including check intervals, success chances, and loot drops
+        </p>
+      </div>
+
+      <div className="space-y-6">
+        {/* Check Interval Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Clock className="h-5 w-5" />
+              Check Interval
+            </CardTitle>
+            <CardDescription>
+              How often the system checks if a character succeeds on their mission
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 max-w-md">
+              <div className="space-y-2">
+                <Label htmlFor="checkIntervalSeconds">Check Interval (seconds)</Label>
+                <Input
+                  id="checkIntervalSeconds"
+                  type="number"
+                  min="5"
+                  max="3600"
+                  value={getValue('checkIntervalSeconds') || 30}
+                  onChange={(e) => handleInputChange('checkIntervalSeconds', e.target.value)}
+                  data-testid="input-check-interval"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Default: 30 seconds. How frequently the mission system evaluates success/failure.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Base Chance Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Percent className="h-5 w-5" />
+              Base Success Chance
+            </CardTitle>
+            <CardDescription>
+              The baseline chance for mission success before stat modifiers
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 max-w-md">
+              <div className="space-y-2">
+                <Label htmlFor="baseChance">Base Chance (%)</Label>
+                <Input
+                  id="baseChance"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  value={getValue('baseChance') || 50}
+                  onChange={(e) => handleInputChange('baseChance', e.target.value)}
+                  data-testid="input-base-chance"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Default: 50%. Characters start with this chance, modified by their stats.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Stat Multiplier Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calculator className="h-5 w-5" />
+              Stat Multiplier
+            </CardTitle>
+            <CardDescription>
+              How much character stats affect mission success rate
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 max-w-md">
+              <div className="space-y-2">
+                <Label htmlFor="statMultiplier">Stat Multiplier</Label>
+                <Input
+                  id="statMultiplier"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="10"
+                  value={getValue('statMultiplier') || 2.0}
+                  onChange={(e) => handleInputChange('statMultiplier', e.target.value)}
+                  data-testid="input-stat-multiplier"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Default: 2.0. Higher values make character stats more impactful on mission success.
+                </p>
+              </div>
+              <div className="p-4 bg-muted rounded-md">
+                <p className="text-sm font-medium mb-2">Success Formula:</p>
+                <code className="text-xs">
+                  Success Chance = Base Chance + (Relevant Stat × Stat Multiplier)
+                </code>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Loot Table Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Loot Table
+            </CardTitle>
+            <CardDescription>
+              The loot table used for successful mission checks
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 max-w-md">
+              <div className="space-y-2">
+                <Label htmlFor="lootTableId">Loot Table</Label>
+                <Select
+                  value={getLootTableValue()}
+                  onValueChange={(value) => handleInputChange('lootTableId', value)}
+                  data-testid="select-loot-table"
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a loot table" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No loot table</SelectItem>
+                    {lootTables?.map((table) => (
+                      <SelectItem key={table.id} value={String(table.id)}>
+                        {table.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-sm text-muted-foreground">
+                  When a character succeeds on a mission check, they receive a drop from this table.
+                </p>
+                {getValue('lootTableId') && (
+                  <div className="p-3 bg-muted rounded-md">
+                    <p className="text-sm">
+                      <span className="font-medium">Current:</span> {getSelectedLootTableName()}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Save/Cancel Buttons */}
+        {hasChanges && (
+          <div className="flex gap-4 sticky bottom-4 bg-background p-4 border rounded-lg shadow-lg">
+            <Button
+              onClick={handleSave}
+              disabled={updateMutation.isPending}
+              data-testid="button-save-config"
+            >
+              {updateMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleCancel}
+              disabled={updateMutation.isPending}
+              data-testid="button-cancel-config"
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default AdminMissionConfig;

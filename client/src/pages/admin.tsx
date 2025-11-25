@@ -20,7 +20,8 @@ import {
   ChevronDown,
   ChevronRight,
   Image,
-  Users
+  Users,
+  Target
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -70,6 +71,7 @@ import AdminPositions from "@/pages/admin/positions";
 import ImagesPage from "@/pages/images";
 import { AdminBattles } from "@/pages/admin/battles";
 import { BattleTester } from "@/pages/admin/battle-tester";
+import { AdminMissionConfig } from "@/pages/admin/mission-config";
 import LootTablesPage from "@/pages/loot-tables";
 import RewardsPage from "@/pages/rewards";
 
@@ -328,6 +330,14 @@ function AdminSidebar() {
                   <Link href="/admin/battle-tester" data-testid="nav-battle-tester">
                     <Shield className="h-4 w-4" />
                     <span>Battle Tester</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/mission-config'}>
+                  <Link href="/admin/mission-config" data-testid="nav-mission-config">
+                    <Target className="h-4 w-4" />
+                    <span>Missions</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -622,6 +632,7 @@ export default function AdminPage() {
             <Route path="/admin/world-map" component={WorldMapPage} />
             <Route path="/admin/battles" component={AdminBattles} />
             <Route path="/admin/battle-tester" component={BattleTester} />
+            <Route path="/admin/mission-config" component={AdminMissionConfig} />
           </Switch>
         </main>
       </div>
