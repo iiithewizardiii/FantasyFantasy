@@ -521,13 +521,35 @@ export default function MissionsPage() {
                                     </div>
                                   )}
                                   
-                                  {/* Items gained from this check */}
-                                  {(event.details as any).newItems?.length > 0 && (
-                                    <div className="flex items-center gap-2 text-green-500">
-                                      <Package className="h-4 w-4" />
-                                      <span>
-                                        Gained: {(event.details as any).newItems.join(', ')}
-                                      </span>
+                                  {/* Rewards gained from this check */}
+                                  {((event.details as any).checkRewards || (event.details as any).newItems?.length > 0) && (
+                                    <div className="space-y-1 text-green-500">
+                                      {/* Currency/XP rewards */}
+                                      {(event.details as any).checkRewards && (
+                                        ((event.details as any).checkRewards.gold > 0 || 
+                                         (event.details as any).checkRewards.element > 0 || 
+                                         (event.details as any).checkRewards.xp > 0) && (
+                                          <div className="flex items-center gap-2">
+                                            <Gift className="h-4 w-4" />
+                                            <span>
+                                              +{[
+                                                (event.details as any).checkRewards.gold > 0 && `${(event.details as any).checkRewards.gold} Gold`,
+                                                (event.details as any).checkRewards.element > 0 && `${(event.details as any).checkRewards.element} Element`,
+                                                (event.details as any).checkRewards.xp > 0 && `${(event.details as any).checkRewards.xp} XP`,
+                                              ].filter(Boolean).join(', ')}
+                                            </span>
+                                          </div>
+                                        )
+                                      )}
+                                      {/* Items gained */}
+                                      {(event.details as any).newItems?.length > 0 && (
+                                        <div className="flex items-center gap-2">
+                                          <Package className="h-4 w-4" />
+                                          <span>
+                                            +{(event.details as any).newItems.join(', ')}
+                                          </span>
+                                        </div>
+                                      )}
                                     </div>
                                   )}
                                   

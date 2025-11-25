@@ -7108,6 +7108,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         // Success - accumulate rewards
         let newRewards = { ...mission.accumulatedRewards };
         const existingItemCount = (newRewards.items?.length || 0);
+        const startingGold = newRewards.gold;
+        const startingElement = newRewards.element;
+        const startingXp = newRewards.xp;
         
         // If there's a loot table, try to get rewards from it
         if (config.lootTableId) {
@@ -7205,6 +7208,13 @@ Roleplay as this character. Stay in character, respond based on your personality
           .map((item: any) => item.name)
           .filter(Boolean);
         
+        // Calculate rewards gained in THIS check
+        const checkRewards = {
+          gold: newRewards.gold - startingGold,
+          element: newRewards.element - startingElement,
+          xp: newRewards.xp - startingXp,
+        };
+        
         // Create success event with math breakdown
         await storage.createMissionEvent({
           missionId,
@@ -7216,6 +7226,7 @@ Roleplay as this character. Stay in character, respond based on your personality
             mathBreakdown,
             totalRewards: newRewards,
             newItems: newItemNames,
+            checkRewards,
           },
         });
         
