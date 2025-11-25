@@ -27,7 +27,7 @@ import {
   Shield
 } from "lucide-react";
 import type { Character, ActiveMission, MissionEvent, MissionConfig, User as UserType } from "@shared/schema";
-import rewardChestIcon from "@assets/image_1764108430447.png";
+import rewardChestIcon from "@assets/ChestAnim_1764108632989.gif";
 
 interface MissionWithEvents {
   mission: ActiveMission;
