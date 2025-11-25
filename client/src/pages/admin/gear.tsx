@@ -1041,11 +1041,11 @@ export function AdminGear() {
               {!combinationsSection ? (
                 // Total view - show all sections
                 <>
-                  <div className="bg-purple-50 dark:bg-purple-950 p-4 rounded-lg border-2 border-purple-600">
-                    <h3 className="text-lg font-bold mb-2" data-testid="text-total-combinations">
+                  <div className="bg-purple-50 dark:bg-purple-950 p-4 rounded-lg border-2 border-purple-600 text-purple-900 dark:text-purple-100">
+                    <h3 className="text-lg font-bold mb-2 text-purple-900 dark:text-purple-100" data-testid="text-total-combinations">
                       Grand Total: {combinationsData.total.total} unique gear combinations
                     </h3>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
+                    <div className="grid grid-cols-2 gap-2 text-sm text-purple-800 dark:text-purple-200">
                       <div data-testid="text-total-affix1">1 Affix: {combinationsData.total.affix1}</div>
                       <div data-testid="text-total-affix2">2 Affixes: {combinationsData.total.affix2}</div>
                       <div data-testid="text-total-affix3">3 Affixes: {combinationsData.total.affix3}</div>
