@@ -2125,6 +2125,15 @@ export const missionConfig = pgTable("mission_config", {
   statMultiplier: decimal("stat_multiplier", { precision: 5, scale: 2 }).notNull().default('2.00'),
   // Loot Table for drops
   lootTableId: integer("loot_table_id").references(() => lootTables.id),
+  // Check names per stat - displayed in Mission Log when that stat is used
+  checkNameStrength: text("check_name_strength").notNull().default('Default'),
+  checkNameIntelligence: text("check_name_intelligence").notNull().default('Default'),
+  checkNameAwareness: text("check_name_awareness").notNull().default('Default'),
+  checkNameSpeed: text("check_name_speed").notNull().default('Default'),
+  checkNameCharisma: text("check_name_charisma").notNull().default('Default'),
+  checkNameAccuracy: text("check_name_accuracy").notNull().default('Default'),
+  checkNameXFactor: text("check_name_x_factor").notNull().default('Default'),
+  checkNameConstitution: text("check_name_constitution").notNull().default('Default'),
   // Metadata
   updatedAt: timestamp("updated_at").defaultNow(),
   updatedBy: integer("updated_by").references(() => authUsers.id),
