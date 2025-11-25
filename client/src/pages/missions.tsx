@@ -532,7 +532,7 @@ export default function MissionsPage() {
                                           <div className="flex items-center gap-2">
                                             <Gift className="h-4 w-4" />
                                             <span>
-                                              +{[
+                                              Discovered {[
                                                 (event.details as any).checkRewards.gold > 0 && `${(event.details as any).checkRewards.gold} Gold`,
                                                 (event.details as any).checkRewards.element > 0 && `${(event.details as any).checkRewards.element} Element`,
                                                 (event.details as any).checkRewards.xp > 0 && `${(event.details as any).checkRewards.xp} XP`,
@@ -546,7 +546,7 @@ export default function MissionsPage() {
                                         <div className="flex items-center gap-2">
                                           <Package className="h-4 w-4" />
                                           <span>
-                                            +{(event.details as any).newItems.join(', ')}
+                                            Discovered {(event.details as any).newItems.join(', ')}
                                           </span>
                                         </div>
                                       )}
