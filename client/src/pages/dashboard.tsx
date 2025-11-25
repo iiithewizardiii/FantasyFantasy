@@ -733,7 +733,7 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground" data-testid="text-recent-collection-item">
-                    {getMostRecentItemName()}
+                    {mostRecentItem ? `Latest: ${getMostRecentItemName()}` : getMostRecentItemName()}
                   </p>
                 </CardContent>
               </Card>
