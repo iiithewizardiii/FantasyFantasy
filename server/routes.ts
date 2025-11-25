@@ -6925,6 +6925,9 @@ Roleplay as this character. Stay in character, respond based on your personality
       
       const character = await storage.getCharacter(mission.characterId);
       
+      // Get rewards with null safety (apply fallback early)
+      const rewards = mission.accumulatedRewards || { gold: 0, element: 0, xp: 0, items: [] };
+      
       // Mark mission as completed
       await storage.endMission(missionId, 'completed');
       
@@ -6933,11 +6936,10 @@ Roleplay as this character. Stay in character, respond based on your personality
         missionId,
         eventType: 'success',
         message: `${character?.name || 'Character'} has returned safely with their rewards!`,
-        details: { rewards: mission.accumulatedRewards },
+        details: { rewards },
       });
       
-      // Award accumulated rewards to the user (with null safety)
-      const rewards = mission.accumulatedRewards || { gold: 0, element: 0, xp: 0, items: [] };
+      // Award accumulated rewards to the user
       if (rewards.gold && rewards.gold > 0) {
         await storage.updateUserGold(user.id, rewards.gold);
       }
