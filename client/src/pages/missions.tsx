@@ -57,7 +57,7 @@ export default function MissionsPage() {
   });
 
   const { data: missionDetails, isLoading: detailsLoading } = useQuery<MissionWithEvents>({
-    queryKey: ['/api/missions', selectedMission],
+    queryKey: [`/api/missions/${selectedMission}`],
     enabled: !!selectedMission,
   });
 
@@ -105,7 +105,9 @@ export default function MissionsPage() {
     },
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
-      await queryClient.invalidateQueries({ queryKey: ['/api/missions', selectedMission] });
+      if (selectedMission) {
+        await queryClient.invalidateQueries({ queryKey: [`/api/missions/${selectedMission}`] });
+      }
       
       if (data.death) {
         toast({ 
