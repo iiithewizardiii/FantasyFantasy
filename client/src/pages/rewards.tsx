@@ -203,11 +203,42 @@ export default function RewardsPage() {
   const handleEditReward = (reward: Reward) => {
     setSelectedReward(reward);
     isLoadingExistingDataRef.current = true; // Flag that we're loading existing data
+    
+    // Ensure config has all required fields for the type
+    let normalizedConfig = { ...reward.config } as any;
+    if (reward.type === 'crafting_material') {
+      normalizedConfig = {
+        mode: normalizedConfig.mode || 'random',
+        amount: normalizedConfig.amount ?? 1,
+        materialId: normalizedConfig.materialId,
+      };
+    } else if (reward.type === 'currency') {
+      normalizedConfig = {
+        currencyType: normalizedConfig.currencyType || 'gold',
+        amount: normalizedConfig.amount ?? 1,
+      };
+    } else if (reward.type === 'xp') {
+      normalizedConfig = {
+        amount: normalizedConfig.amount ?? 1,
+      };
+    } else if (reward.type === 'treasure') {
+      normalizedConfig = {
+        mode: normalizedConfig.mode || 'random',
+        treasureId: normalizedConfig.treasureId,
+      };
+    } else if (reward.type === 'gear') {
+      normalizedConfig = {
+        mode: normalizedConfig.mode || 'random',
+        gearSection: normalizedConfig.gearSection || 'weapon',
+        inventoryId: normalizedConfig.inventoryId,
+      };
+    }
+    
     rewardForm.reset({
       name: reward.name,
       description: reward.description || "",
       type: reward.type,
-      config: reward.config as RewardFormValues['config'],
+      config: normalizedConfig as RewardFormValues['config'],
       thumbnailId: reward.thumbnailId || undefined,
     });
     setIsEditDialogOpen(true);
@@ -225,36 +256,48 @@ export default function RewardsPage() {
   };
 
   const handleRewardFormSubmit = (data: RewardFormValues) => {
-    // Ensure config has all required fields based on type
-    let finalConfig = { ...data.config };
+    // Get all form values directly to ensure nested fields are captured
+    const formValues = rewardForm.getValues();
+    const config = formValues.config;
     
-    // Add default values for any missing required fields
+    // Ensure config has all required fields based on type
+    let finalConfig: any;
+    
     if (data.type === 'crafting_material') {
       finalConfig = {
-        mode: (finalConfig as any).mode || 'random',
-        amount: (finalConfig as any).amount ?? 1,
-        ...(finalConfig as any).mode === 'specific' && { materialId: (finalConfig as any).materialId },
+        mode: (config as any)?.mode || 'random',
+        amount: (config as any)?.amount ?? 1,
       };
+      if ((config as any)?.mode === 'specific' && (config as any)?.materialId) {
+        finalConfig.materialId = (config as any).materialId;
+      }
     } else if (data.type === 'currency') {
       finalConfig = {
-        currencyType: (finalConfig as any).currencyType || 'gold',
-        amount: (finalConfig as any).amount ?? 1,
+        currencyType: (config as any)?.currencyType || 'gold',
+        amount: (config as any)?.amount ?? 1,
       };
     } else if (data.type === 'xp') {
       finalConfig = {
-        amount: (finalConfig as any).amount ?? 1,
+        amount: (config as any)?.amount ?? 1,
       };
     } else if (data.type === 'treasure') {
       finalConfig = {
-        mode: (finalConfig as any).mode || 'random',
-        ...(finalConfig as any).mode === 'specific' && { treasureId: (finalConfig as any).treasureId },
+        mode: (config as any)?.mode || 'random',
       };
+      if ((config as any)?.mode === 'specific' && (config as any)?.treasureId) {
+        finalConfig.treasureId = (config as any).treasureId;
+      }
     } else if (data.type === 'gear') {
       finalConfig = {
-        mode: (finalConfig as any).mode || 'random',
-        ...(finalConfig as any).mode === 'random' && { gearSection: (finalConfig as any).gearSection || 'weapon' },
-        ...(finalConfig as any).mode === 'specific' && { inventoryId: (finalConfig as any).inventoryId },
+        mode: (config as any)?.mode || 'random',
       };
+      if ((config as any)?.mode === 'random') {
+        finalConfig.gearSection = (config as any)?.gearSection || 'weapon';
+      } else if ((config as any)?.inventoryId) {
+        finalConfig.inventoryId = (config as any).inventoryId;
+      }
+    } else {
+      finalConfig = config;
     }
     
     const finalData = { ...data, config: finalConfig };
