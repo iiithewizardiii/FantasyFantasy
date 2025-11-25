@@ -7146,52 +7146,57 @@ Roleplay as this character. Stay in character, respond based on your personality
               random -= parseFloat(entry.dropChance as any) || 1;
               if (random <= 0) {
                 const reward = entry.reward;
+                const lootQuantity = entry.quantity || 1; // Get quantity from loot table entry
+                
                 if (reward) {
-                  // Process reward based on type
+                  // Process reward based on type, respecting loot table quantity
                   const rewardConfig = reward.config as any;
                   if (reward.type === 'currency') {
                     const currencyType = rewardConfig?.currencyType || 'gold';
-                    const amount = rewardConfig?.amount || 10;
+                    const amount = (rewardConfig?.amount || 10) * lootQuantity;
                     if (currencyType === 'gold') {
                       newRewards.gold += amount;
                     } else if (currencyType === 'element') {
                       newRewards.element += amount;
                     }
                   } else if (reward.type === 'xp') {
-                    const amount = rewardConfig?.amount || 5;
+                    const amount = (rewardConfig?.amount || 5) * lootQuantity;
                     newRewards.xp += amount;
                   } else if (reward.type === 'gear') {
-                    // Generate random gear using the Gear Generator
+                    // Generate random gear using the Gear Generator (one for each quantity)
                     try {
                       const { generateWeapon, generateArmor, generateItem } = await import('./gear-generation');
                       const gearConfig = rewardConfig || {};
-                      let generatedGear;
-                      let gearSection: 'weapon' | 'armor' | 'item' = 'item';
                       
-                      // Determine what type of gear to generate based on config
-                      if (gearConfig.gearSection === 'weapon') {
-                        generatedGear = await generateWeapon(storage);
-                        gearSection = 'weapon';
-                      } else if (gearConfig.gearSection === 'armor') {
-                        generatedGear = await generateArmor(storage);
-                        gearSection = 'armor';
-                      } else {
-                        generatedGear = await generateItem(storage);
-                        gearSection = 'item';
-                      }
-                      
-                      // Store full gear payload for later inventory addition
-                      newRewards.items.push({
-                        type: 'gear',
-                        name: generatedGear.name,
-                        gearPayload: {
-                          section: gearSection,
+                      for (let i = 0; i < lootQuantity; i++) {
+                        let generatedGear;
+                        let gearSection: 'weapon' | 'armor' | 'item' = 'item';
+                        
+                        // Determine what type of gear to generate based on config
+                        if (gearConfig.gearSection === 'weapon') {
+                          generatedGear = await generateWeapon(storage);
+                          gearSection = 'weapon';
+                        } else if (gearConfig.gearSection === 'armor') {
+                          generatedGear = await generateArmor(storage);
+                          gearSection = 'armor';
+                        } else {
+                          generatedGear = await generateItem(storage);
+                          gearSection = 'item';
+                        }
+                        
+                        // Store full gear payload for later inventory addition
+                        newRewards.items.push({
+                          type: 'gear',
                           name: generatedGear.name,
-                          affixCount: generatedGear.affixCount,
-                          isRadiant: generatedGear.isRadiant,
-                          affixes: generatedGear.affixes,
-                        },
-                      });
+                          gearPayload: {
+                            section: gearSection,
+                            name: generatedGear.name,
+                            affixCount: generatedGear.affixCount,
+                            isRadiant: generatedGear.isRadiant,
+                            affixes: generatedGear.affixes,
+                          },
+                        });
+                      }
                     } catch (gearError) {
                       console.error('Error generating gear for mission:', gearError);
                       newRewards.items.push({
@@ -7202,7 +7207,8 @@ Roleplay as this character. Stay in character, respond based on your personality
                   } else if (reward.type === 'crafting_material') {
                     // Handle crafting material rewards
                     const materialConfig = rewardConfig || {};
-                    const amount = materialConfig.amount || 1;
+                    const baseAmount = materialConfig.amount || 1;
+                    const totalAmount = baseAmount * lootQuantity; // Multiply by loot quantity
                     
                     // If specific material, use that; if random, pick one
                     let materialId = materialConfig.materialId;
@@ -7229,39 +7235,41 @@ Roleplay as this character. Stay in character, respond based on your personality
                         type: 'material',
                         name: materialName,
                         materialId: materialId,
-                        amount: amount,
+                        amount: totalAmount,
                       });
                     }
                   } else if (reward.type === 'treasure') {
-                    // Handle treasure rewards
+                    // Handle treasure rewards (one for each quantity)
                     const treasureConfig = rewardConfig || {};
                     
-                    // If specific treasure, use that; if random, pick one
-                    let treasureId = treasureConfig.treasureId;
-                    let treasureName = reward.name;
-                    
-                    if (treasureConfig.mode === 'random' || !treasureId) {
-                      // Get all treasures and pick random
-                      const allTreasures = await storage.getAllTreasure();
-                      if (allTreasures.length > 0) {
-                        const randomTreasure = allTreasures[Math.floor(Math.random() * allTreasures.length)];
-                        treasureId = randomTreasure.id;
-                        treasureName = randomTreasure.name;
+                    for (let i = 0; i < lootQuantity; i++) {
+                      // If specific treasure, use that; if random, pick one
+                      let treasureId = treasureConfig.treasureId;
+                      let treasureName = reward.name;
+                      
+                      if (treasureConfig.mode === 'random' || !treasureId) {
+                        // Get all treasures and pick random
+                        const allTreasures = await storage.getAllTreasure();
+                        if (allTreasures.length > 0) {
+                          const randomTreasure = allTreasures[Math.floor(Math.random() * allTreasures.length)];
+                          treasureId = randomTreasure.id;
+                          treasureName = randomTreasure.name;
+                        }
+                      } else if (treasureId) {
+                        // Get the specific treasure name
+                        const treasure = await storage.getTreasureById(treasureId);
+                        if (treasure) {
+                          treasureName = treasure.name;
+                        }
                       }
-                    } else if (treasureId) {
-                      // Get the specific treasure name
-                      const treasure = await storage.getTreasureById(treasureId);
-                      if (treasure) {
-                        treasureName = treasure.name;
+                      
+                      if (treasureId) {
+                        newRewards.items.push({
+                          type: 'treasure',
+                          name: treasureName,
+                          treasureId: treasureId,
+                        });
                       }
-                    }
-                    
-                    if (treasureId) {
-                      newRewards.items.push({
-                        type: 'treasure',
-                        name: treasureName,
-                        treasureId: treasureId,
-                      });
                     }
                   } else {
                     // Add other item types to accumulated items
