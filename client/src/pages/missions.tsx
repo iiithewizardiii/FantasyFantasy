@@ -141,9 +141,17 @@ export default function MissionsPage() {
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
       setSelectedMission(null);
       const rewards = data.rewards || { gold: 0, element: 0, xp: 0, items: [] };
+      const addedItems = data.addedItems || [];
+      
+      // Build detailed description with item names
+      let description = `Received: ${rewards.gold ?? 0} Gold, ${rewards.element ?? 0} Element, ${rewards.xp ?? 0} XP`;
+      if (addedItems.length > 0) {
+        description += `, ${addedItems.length} item${addedItems.length > 1 ? 's' : ''}: ${addedItems.join(', ')}`;
+      }
+      
       toast({ 
         title: "Rewards Claimed!", 
-        description: `Received: ${rewards.gold ?? 0} Gold, ${rewards.element ?? 0} Element, ${rewards.xp ?? 0} XP${(rewards.items?.length ?? 0) > 0 ? `, ${rewards.items.length} items` : ''}` 
+        description
       });
     },
     onError: (error: Error) => {
@@ -475,16 +483,54 @@ export default function MissionsPage() {
                                 {new Date(event.createdAt).toLocaleString()}
                               </p>
                               {event.details && Object.keys(event.details).length > 0 && (
-                                <div className="mt-2 text-sm">
-                                  {(event.details as any).roll && (
-                                    <Badge variant="outline" className="mr-2">
-                                      Roll: {(event.details as any).roll}
-                                    </Badge>
+                                <div className="mt-2 text-sm space-y-2">
+                                  {/* Roll and Chance badges */}
+                                  <div className="flex flex-wrap gap-2">
+                                    {(event.details as any).roll && (
+                                      <Badge variant="outline">
+                                        Roll: {(event.details as any).roll}
+                                      </Badge>
+                                    )}
+                                    {(event.details as any).successChance && (
+                                      <Badge variant="outline">
+                                        Needed: &lt;{(event.details as any).successChance}%
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  
+                                  {/* Math breakdown */}
+                                  {(event.details as any).mathBreakdown && (
+                                    <div className="p-2 rounded bg-muted/50 text-xs font-mono space-y-1">
+                                      <div className="text-muted-foreground">
+                                        Stats: STR {(event.details as any).mathBreakdown.stats?.strength || 0}, AWR {(event.details as any).mathBreakdown.stats?.awareness || 0}
+                                      </div>
+                                      <div>
+                                        {(event.details as any).mathBreakdown.calculation}
+                                        {(event.details as any).mathBreakdown.capped && (
+                                          <span className="text-yellow-500 ml-2">({(event.details as any).mathBreakdown.capped})</span>
+                                        )}
+                                      </div>
+                                    </div>
                                   )}
-                                  {(event.details as any).successChance && (
-                                    <Badge variant="outline" className="mr-2">
-                                      Chance: {(event.details as any).successChance}%
-                                    </Badge>
+                                  
+                                  {/* Items gained from this check */}
+                                  {(event.details as any).newItems?.length > 0 && (
+                                    <div className="flex items-center gap-2 text-green-500">
+                                      <Package className="h-4 w-4" />
+                                      <span>
+                                        Gained: {(event.details as any).newItems.join(', ')}
+                                      </span>
+                                    </div>
+                                  )}
+                                  
+                                  {/* Items lost on death */}
+                                  {(event.details as any).lostItems?.length > 0 && (
+                                    <div className="flex items-center gap-2 text-red-500">
+                                      <Package className="h-4 w-4" />
+                                      <span>
+                                        Lost: {(event.details as any).lostItems.join(', ')}
+                                      </span>
+                                    </div>
                                   )}
                                 </div>
                               )}

@@ -7064,14 +7064,25 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
       
       // Calculate success chance based on stats
-      const relevantStat = (character.strength + character.awareness) / 2;
+      const charStrength = character.strength || 0;
+      const charAwareness = character.awareness || 0;
+      const relevantStat = (charStrength + charAwareness) / 2;
       const baseChance = parseFloat(config.baseChance as unknown as string) || 50;
       const statMultiplier = parseFloat(config.statMultiplier as unknown as string) || 2;
-      const successChance = Math.min(95, Math.max(5, baseChance + (relevantStat * statMultiplier)));
+      const statBonus = relevantStat * statMultiplier;
+      const successChance = Math.min(95, Math.max(5, baseChance + statBonus));
       
       // Roll for success
       const roll = Math.random() * 100;
       const isSuccess = roll < successChance;
+      
+      // Math breakdown for Mission Log
+      const mathBreakdown = {
+        formula: `${baseChance} + ((STR ${charStrength} + AWR ${charAwareness}) / 2) × ${statMultiplier}`,
+        calculation: `${baseChance} + (${relevantStat.toFixed(1)} × ${statMultiplier}) = ${(baseChance + statBonus).toFixed(1)}%`,
+        capped: successChance !== (baseChance + statBonus) ? `Capped to ${successChance.toFixed(1)}%` : null,
+        stats: { strength: charStrength, awareness: charAwareness },
+      };
       
       // Update mission
       const newCheckCount = mission.checkCount + 1;
@@ -7080,6 +7091,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       if (isSuccess) {
         // Success - accumulate rewards
         let newRewards = { ...mission.accumulatedRewards };
+        const existingItemCount = (newRewards.items?.length || 0);
         
         // If there's a loot table, try to get rewards from it
         if (config.lootTableId) {
@@ -7171,7 +7183,13 @@ Roleplay as this character. Stay in character, respond based on your personality
           accumulatedRewards: newRewards,
         });
         
-        // Create success event
+        // Build item names list for the event (only the new items from this check)
+        const newItemNames = (newRewards.items || [])
+          .slice(existingItemCount)
+          .map((item: any) => item.name)
+          .filter(Boolean);
+        
+        // Create success event with math breakdown
         await storage.createMissionEvent({
           missionId,
           eventType: 'reward',
@@ -7179,7 +7197,9 @@ Roleplay as this character. Stay in character, respond based on your personality
           details: { 
             roll: roll.toFixed(1), 
             successChance: successChance.toFixed(1),
+            mathBreakdown,
             totalRewards: newRewards,
+            newItems: newItemNames,
           },
         });
         
@@ -7198,7 +7218,12 @@ Roleplay as this character. Stay in character, respond based on your personality
           status: 'failed',
         });
         
-        // Create death event
+        // Build lost item names list
+        const lostItemNames = (mission.accumulatedRewards?.items || [])
+          .map((item: any) => item.name)
+          .filter(Boolean);
+        
+        // Create death event with math breakdown
         await storage.createMissionEvent({
           missionId,
           eventType: 'death',
@@ -7206,7 +7231,9 @@ Roleplay as this character. Stay in character, respond based on your personality
           details: { 
             roll: roll.toFixed(1), 
             successChance: successChance.toFixed(1),
+            mathBreakdown,
             lostRewards: mission.accumulatedRewards,
+            lostItems: lostItemNames,
           },
         });
         
