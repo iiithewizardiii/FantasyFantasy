@@ -7062,16 +7062,16 @@ Roleplay as this character. Stay in character, respond based on your personality
         
         // If there's a loot table, try to get rewards from it
         if (config.lootTableId) {
-          const lootTable = await storage.getLootTable(config.lootTableId);
-          if (lootTable && lootTable.entries && lootTable.entries.length > 0) {
-            // Roll on the loot table
-            const totalWeight = lootTable.entries.reduce((sum: number, entry: any) => sum + (entry.weight || 1), 0);
+          const lootTableData = await storage.getLootTableWithRewards(config.lootTableId);
+          if (lootTableData && lootTableData.rewards && lootTableData.rewards.length > 0) {
+            // Roll on the loot table using dropChance as weight
+            const totalWeight = lootTableData.rewards.reduce((sum: number, entry: any) => sum + (parseFloat(entry.dropChance) || 1), 0);
             let random = Math.random() * totalWeight;
             
-            for (const entry of lootTable.entries as any[]) {
-              random -= entry.weight || 1;
+            for (const entry of lootTableData.rewards) {
+              random -= parseFloat(entry.dropChance as any) || 1;
               if (random <= 0) {
-                const reward = await storage.getReward(entry.rewardId);
+                const reward = entry.reward;
                 if (reward) {
                   // Process reward based on type
                   const rewardConfig = reward.config as any;
@@ -7086,8 +7086,36 @@ Roleplay as this character. Stay in character, respond based on your personality
                   } else if (reward.type === 'xp') {
                     const amount = rewardConfig?.amount || 5;
                     newRewards.xp += amount;
+                  } else if (reward.type === 'gear') {
+                    // Generate random gear using the Gear Generator
+                    try {
+                      const { generateWeapon, generateArmor, generateItem } = await import('./gear-generation');
+                      const gearConfig = rewardConfig || {};
+                      let generatedGear;
+                      
+                      // Determine what type of gear to generate based on config
+                      if (gearConfig.gearSection === 'weapon') {
+                        generatedGear = await generateWeapon(storage);
+                      } else if (gearConfig.gearSection === 'armor') {
+                        generatedGear = await generateArmor(storage);
+                      } else {
+                        generatedGear = await generateItem(storage);
+                      }
+                      
+                      newRewards.items.push({
+                        type: 'gear',
+                        name: generatedGear.name,
+                        gearId: generatedGear.id,
+                      });
+                    } catch (gearError) {
+                      console.error('Error generating gear for mission:', gearError);
+                      newRewards.items.push({
+                        type: reward.type,
+                        name: reward.name,
+                      });
+                    }
                   } else {
-                    // Add item to accumulated items
+                    // Add item to accumulated items (treasure, crafting_material, etc.)
                     newRewards.items.push({
                       type: reward.type,
                       name: reward.name,
