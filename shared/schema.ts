@@ -2114,3 +2114,33 @@ export const updateBattleConfigSchema = insertBattleConfigSchema.partial();
 export type BattleConfig = typeof battleConfig.$inferSelect;
 export type InsertBattleConfig = z.infer<typeof insertBattleConfigSchema>;
 export type UpdateBattleConfig = z.infer<typeof updateBattleConfigSchema>;
+
+// Mission Configuration System - configurable idle mission parameters
+export const missionConfig = pgTable("mission_config", {
+  id: serial("id").primaryKey(),
+  // Timing
+  checkIntervalSeconds: integer("check_interval_seconds").notNull().default(30),
+  // Check Calculation: baseChance + (statMultiplier * stat) = total % chance
+  baseChance: decimal("base_chance", { precision: 5, scale: 2 }).notNull().default('50.00'),
+  statMultiplier: decimal("stat_multiplier", { precision: 5, scale: 2 }).notNull().default('2.00'),
+  // Loot Table for drops
+  lootTableId: integer("loot_table_id").references(() => lootTables.id),
+  // Metadata
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by").references(() => authUsers.id),
+});
+
+export const insertMissionConfigSchema = createInsertSchema(missionConfig).omit({
+  id: true,
+  updatedAt: true,
+  updatedBy: true,
+}).extend({
+  baseChance: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  statMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+});
+
+export const updateMissionConfigSchema = insertMissionConfigSchema.partial();
+
+export type MissionConfig = typeof missionConfig.$inferSelect;
+export type InsertMissionConfig = z.infer<typeof insertMissionConfigSchema>;
+export type UpdateMissionConfig = z.infer<typeof updateMissionConfigSchema>;

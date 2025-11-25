@@ -1,0 +1,20 @@
+On the Missions page, players will send out Characters on Missions to pass tests and bring back drops from the Rewards system (specifically from Loot Tables).
+
+On the Missions page, describe Missions as follows: Send a Character into Ironveil to adventure, quest, and discover loot. The further they go, the more they bring back! But beware– they will adventure until you call them home and if they fail a test, they bring back… nothing!
+
+Reveal a Choose Character button that brings up the available Characters to choose from (for Admins, it’s all Characters, for default players, it’s only their owned Player Characters). After a Character is chosen, reveal a Start Mission button that begins the Mission.
+
+Show the Character thumbnail and an Action Feed below that that reports on everything that happens during the Mission including Checks, Sucess/Death, and Drops.
+
+Missions are idle quests that continue with the Character passing a series of Checks against their stats to determine Success or Death. At predetermined time intervals (from the Start), a Check is made as follows:
+
+Determine Stat to use (randomly from all base Stats on the Character
+Display the stat used for the Check as “Strength Check” where “Strength is the stat used”
+50% Base Chance (configurable in CMS Admin, described below) + Multiplier to Stat (default 2) * Stat = total % chance of success.
+
+If the Character passes the Check, drop a reward from the Loot Table “Missions” and hold it until the end of the Mission to reward to the player. Now show a Recall button that ends the Mission and rewards whatever accumulated rewards are due the player. Continue the Mission until either Recall is pushed or a Check is failed and the Character dies.
+
+If the Character fails the Check, it is Death, and the Mission is over. They also forfeit any rewards accumulated.
+
+
+In the CMS Admin, add a Mission section under the RPG section that has configurations for Time between Checks (set in seconds), as well as configuration for the Check Equation, which surfaces base Chance as well as what multiplier the Stat used in the Check has (starting with 1 and can do 2 decimal pints). Configure what Loot Tables are available for Drops in Missions from here as well.

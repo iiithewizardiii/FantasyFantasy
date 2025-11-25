@@ -47,7 +47,8 @@ import {
   dailyRewardsSettings, type DailyRewardsSettings, type InsertDailyRewardsSettings,
   dailyRewardsPool, type DailyRewardsPool, type InsertDailyRewardsPool,
   battleConfig, type BattleConfig, type UpdateBattleConfig,
-  gearDrops, type GearDrop, type InsertGearDrop, type UpdateGearDrop
+  gearDrops, type GearDrop, type InsertGearDrop, type UpdateGearDrop,
+  missionConfig, type MissionConfig, type UpdateMissionConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -385,6 +386,10 @@ export interface IStorage {
   // Battle Config methods
   getBattleConfig(): Promise<BattleConfig>;
   updateBattleConfig(data: Partial<UpdateBattleConfig>, userId?: number): Promise<BattleConfig>;
+  
+  // Mission Config methods
+  getMissionConfig(): Promise<MissionConfig>;
+  updateMissionConfig(data: Partial<UpdateMissionConfig>, userId?: number): Promise<MissionConfig>;
   
   // Admin Analytics methods
   getAdminAnalytics(): Promise<{
@@ -3390,6 +3395,36 @@ export class DatabaseStorage implements IStorage {
       .update(battleConfig)
       .set(updateData)
       .where(eq(battleConfig.id, existingConfig.id))
+      .returning();
+    
+    return updated;
+  }
+  
+  // Mission Config methods
+  async getMissionConfig(): Promise<MissionConfig> {
+    const [config] = await db.select().from(missionConfig).limit(1);
+    
+    // If no config exists, return default (should have been seeded)
+    if (!config) {
+      throw new Error("Mission configuration not found. Please seed the database.");
+    }
+    
+    return config;
+  }
+  
+  async updateMissionConfig(data: Partial<UpdateMissionConfig>, userId?: number): Promise<MissionConfig> {
+    const existingConfig = await this.getMissionConfig();
+    
+    const updateData: any = { ...data };
+    if (userId) {
+      updateData.updatedBy = userId;
+      updateData.updatedAt = new Date();
+    }
+    
+    const [updated] = await db
+      .update(missionConfig)
+      .set(updateData)
+      .where(eq(missionConfig.id, existingConfig.id))
       .returning();
     
     return updated;

@@ -6778,6 +6778,47 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Mission Configuration Routes
+  // GET /api/admin/mission-config - Get mission configuration (Admin only)
+  app.get("/api/admin/mission-config", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const config = await storage.getMissionConfig();
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching mission config:", error);
+      res.status(500).json({ message: "Failed to fetch mission configuration" });
+    }
+  });
+
+  // PATCH /api/admin/mission-config - Update mission configuration (Admin only)
+  app.patch("/api/admin/mission-config", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { updateMissionConfigSchema } = await import("@shared/schema");
+      const validatedData = updateMissionConfigSchema.parse(req.body);
+      const updatedConfig = await storage.updateMissionConfig(validatedData, user.id);
+      res.json(updatedConfig);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating mission config:", error);
+      res.status(500).json({ message: "Failed to update mission configuration" });
+    }
+  });
+
+  // GET /api/mission-config - Get mission configuration (Public - for mission page)
+  app.get("/api/mission-config", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const config = await storage.getMissionConfig();
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching mission config:", error);
+      res.status(500).json({ message: "Failed to fetch mission configuration" });
+    }
+  });
+
   // POST /api/admin/battle-test - Execute a battle test round (Admin only)
   app.post("/api/admin/battle-test", requireRole('admin'), async (req: Request, res: Response) => {
     try {
