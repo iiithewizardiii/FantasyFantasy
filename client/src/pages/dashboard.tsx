@@ -41,10 +41,11 @@ import {
   Clock,
   Target
 } from "lucide-react";
-import { type Image, type Location, type Character, type Faction, type ActiveMission } from "@shared/schema";
+import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { getGearName } from "@shared/gearUtils";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -96,6 +97,44 @@ export default function DashboardPage() {
 
   // Filter to only active missions
   const currentActiveMissions = activeMissions.filter(m => m.status === 'active');
+
+  // Fetch inventory for Collection card
+  const { data: inventory = [] } = useQuery<InventoryItem[]>({
+    queryKey: ["/api/inventory"],
+  });
+
+  // Fetch treasure for name lookup
+  const { data: allTreasure = [] } = useQuery<Treasure[]>({
+    queryKey: ["/api/treasure"],
+  });
+
+  // Fetch crafting materials for name lookup
+  const { data: allMaterials = [] } = useQuery<CraftingMaterial[]>({
+    queryKey: ["/api/crafting-materials"],
+  });
+
+  // Get most recent inventory item
+  const mostRecentItem = inventory.length > 0 
+    ? inventory.reduce((latest, item) => 
+        new Date(item.createdAt) > new Date(latest.createdAt) ? item : latest
+      )
+    : null;
+
+  // Get name of most recent item
+  const getMostRecentItemName = () => {
+    if (!mostRecentItem) return "Your collected items will appear here";
+    
+    if (mostRecentItem.itemType === 'gear' && mostRecentItem.gearPayload) {
+      return getGearName(mostRecentItem.gearPayload);
+    } else if (mostRecentItem.itemType === 'treasure') {
+      const treasure = allTreasure.find(t => t.id === mostRecentItem.itemId);
+      return treasure?.name || `Treasure #${mostRecentItem.itemId}`;
+    } else if (mostRecentItem.itemType === 'crafting_material') {
+      const material = allMaterials.find(m => m.id === mostRecentItem.itemId);
+      return material?.name || `Material #${mostRecentItem.itemId}`;
+    }
+    return "Unknown item";
+  };
 
   // Fetch active keepers details (admin only, only when dialog is open)
   const { data: activeKeepersDetails = [] } = useQuery<Array<{ id: number; username: string; lastActiveAt: string | null }>>({
@@ -693,8 +732,8 @@ export default function DashboardPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm text-muted-foreground">
-                    Your collected items will appear here
+                  <p className="text-sm text-muted-foreground" data-testid="text-recent-collection-item">
+                    {getMostRecentItemName()}
                   </p>
                 </CardContent>
               </Card>
