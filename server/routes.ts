@@ -7199,8 +7199,72 @@ Roleplay as this character. Stay in character, respond based on your personality
                         name: reward.name,
                       });
                     }
+                  } else if (reward.type === 'crafting_material') {
+                    // Handle crafting material rewards
+                    const materialConfig = rewardConfig || {};
+                    const amount = materialConfig.amount || 1;
+                    
+                    // If specific material, use that; if random, pick one
+                    let materialId = materialConfig.materialId;
+                    let materialName = reward.name;
+                    
+                    if (materialConfig.mode === 'random' || !materialId) {
+                      // Get all materials and pick random
+                      const allMaterials = await storage.getAllCraftingMaterials();
+                      if (allMaterials.length > 0) {
+                        const randomMaterial = allMaterials[Math.floor(Math.random() * allMaterials.length)];
+                        materialId = randomMaterial.id;
+                        materialName = randomMaterial.name;
+                      }
+                    } else if (materialId) {
+                      // Get the specific material name
+                      const material = await storage.getCraftingMaterialById(materialId);
+                      if (material) {
+                        materialName = material.name;
+                      }
+                    }
+                    
+                    if (materialId) {
+                      newRewards.items.push({
+                        type: 'material',
+                        name: materialName,
+                        materialId: materialId,
+                        amount: amount,
+                      });
+                    }
+                  } else if (reward.type === 'treasure') {
+                    // Handle treasure rewards
+                    const treasureConfig = rewardConfig || {};
+                    
+                    // If specific treasure, use that; if random, pick one
+                    let treasureId = treasureConfig.treasureId;
+                    let treasureName = reward.name;
+                    
+                    if (treasureConfig.mode === 'random' || !treasureId) {
+                      // Get all treasures and pick random
+                      const allTreasures = await storage.getAllTreasure();
+                      if (allTreasures.length > 0) {
+                        const randomTreasure = allTreasures[Math.floor(Math.random() * allTreasures.length)];
+                        treasureId = randomTreasure.id;
+                        treasureName = randomTreasure.name;
+                      }
+                    } else if (treasureId) {
+                      // Get the specific treasure name
+                      const treasure = await storage.getTreasureById(treasureId);
+                      if (treasure) {
+                        treasureName = treasure.name;
+                      }
+                    }
+                    
+                    if (treasureId) {
+                      newRewards.items.push({
+                        type: 'treasure',
+                        name: treasureName,
+                        treasureId: treasureId,
+                      });
+                    }
                   } else {
-                    // Add item to accumulated items (treasure, crafting_material, etc.)
+                    // Add other item types to accumulated items
                     newRewards.items.push({
                       type: reward.type,
                       name: reward.name,
