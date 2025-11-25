@@ -48,8 +48,8 @@ export default function CollectionPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [gearFilter, setGearFilter] = useState<string>("all");
-  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set'>('newest');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low'>('newest');
+  const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low'>('newest');
   const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low'>('newest');
 
   // Fetch inventory
@@ -110,12 +110,18 @@ export default function CollectionPage() {
   const treasureSetMap = new Map(treasureSets.map(s => [s.id, s]));
   const imageMap = new Map(images.map(i => [i.id, i]));
 
-  // Helper function to sort items by date
-  const sortByDate = (items: InventoryItem[]) => {
+  // Helper function to sort gear items (by date or amount)
+  const sortGear = (items: InventoryItem[]) => {
     return [...items].sort((a, b) => {
-      const dateA = new Date(a.createdAt).getTime();
-      const dateB = new Date(b.createdAt).getTime();
-      return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
+      if (sortOrder === 'amount-high') {
+        return b.quantity - a.quantity;
+      } else if (sortOrder === 'amount-low') {
+        return a.quantity - b.quantity;
+      } else {
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
+        return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
+      }
     });
   };
 
@@ -134,9 +140,13 @@ export default function CollectionPage() {
     });
   };
 
-  // Helper function to sort treasures (by date or set)
+  // Helper function to sort treasures (by date, set, or amount)
   const sortTreasures = (items: InventoryItem[]) => {
-    if (treasureSortOrder === 'set') {
+    if (treasureSortOrder === 'amount-high') {
+      return [...items].sort((a, b) => b.quantity - a.quantity);
+    } else if (treasureSortOrder === 'amount-low') {
+      return [...items].sort((a, b) => a.quantity - b.quantity);
+    } else if (treasureSortOrder === 'set') {
       return [...items].sort((a, b) => {
         const treasureA = treasureMap.get(a.itemId);
         const treasureB = treasureMap.get(b.itemId);
@@ -170,7 +180,7 @@ export default function CollectionPage() {
     : gearItems.filter(item => item.gearPayload?.section === gearFilter);
 
   // Apply sorting to all inventory types
-  const sortedGearItems = sortByDate(filteredGearItems);
+  const sortedGearItems = sortGear(filteredGearItems);
   const sortedTreasureItems = sortTreasures(treasureInventory);
   const sortedMaterialItems = sortMaterials(materialInventory);
 
@@ -252,15 +262,21 @@ export default function CollectionPage() {
                     <ToggleGroup 
                       type="single" 
                       value={sortOrder} 
-                      onValueChange={(value: 'newest' | 'oldest') => {
+                      onValueChange={(value: 'newest' | 'oldest' | 'amount-high' | 'amount-low') => {
                         if (value) setSortOrder(value);
                       }}
                     >
                       <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest">
-                        Newest First
+                        Newest
                       </ToggleGroupItem>
                       <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest">
-                        Oldest First
+                        Oldest
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="amount-high" aria-label="Sort by amount (high to low)" data-testid="sort-amount-high">
+                        Amount (High)
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low">
+                        Amount (Low)
                       </ToggleGroupItem>
                     </ToggleGroup>
                   </div>
@@ -414,24 +430,30 @@ export default function CollectionPage() {
           {/* Sort Section */}
           <Card>
             <CardContent className="pt-6">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
                 <span className="font-semibold mr-2">Sort by:</span>
                 <ToggleGroup 
                   type="single" 
                   value={treasureSortOrder} 
-                  onValueChange={(value: 'newest' | 'oldest' | 'set') => {
+                  onValueChange={(value: 'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low') => {
                     if (value) setTreasureSortOrder(value);
                   }}
                 >
                   <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-treasure">
-                    Newest First
+                    Newest
                   </ToggleGroupItem>
                   <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-treasure">
-                    Oldest First
+                    Oldest
                   </ToggleGroupItem>
                   <ToggleGroupItem value="set" aria-label="Sort by set" data-testid="sort-set-treasure">
                     By Set
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="amount-high" aria-label="Sort by amount (high to low)" data-testid="sort-amount-high-treasure">
+                    Amount (High)
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low-treasure">
+                    Amount (Low)
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
