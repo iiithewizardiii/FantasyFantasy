@@ -27,6 +27,7 @@ import {
   Shield
 } from "lucide-react";
 import type { Character, ActiveMission, MissionEvent, MissionConfig, User as UserType } from "@shared/schema";
+import rewardChestIcon from "@assets/image_1764108430447.png";
 
 interface MissionWithEvents {
   mission: ActiveMission;
@@ -192,7 +193,7 @@ export default function MissionsPage() {
       case 'check': return <Clock className="h-4 w-4 text-blue-500" />;
       case 'success': return <CheckCircle className="h-4 w-4 text-green-500" />;
       case 'failure': return <XCircle className="h-4 w-4 text-red-500" />;
-      case 'reward': return <Gift className="h-4 w-4 text-yellow-500" />;
+      case 'reward': return <img src={rewardChestIcon} alt="Reward" className="w-8 h-8" />;
       case 'death': return <Skull className="h-4 w-4 text-red-600" />;
       default: return <Target className="h-4 w-4" />;
     }
@@ -530,7 +531,7 @@ export default function MissionsPage() {
                                          (event.details as any).checkRewards.element > 0 || 
                                          (event.details as any).checkRewards.xp > 0) && (
                                           <div className="flex items-center gap-2">
-                                            <Gift className="h-4 w-4" />
+                                            <img src={rewardChestIcon} alt="Reward" className="w-8 h-8" />
                                             <span>
                                               Discovered {[
                                                 (event.details as any).checkRewards.gold > 0 && `${(event.details as any).checkRewards.gold} Gold`,
