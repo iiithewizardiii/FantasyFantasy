@@ -6956,12 +6956,14 @@ Roleplay as this character. Stay in character, respond based on your personality
         for (const item of rewards.items) {
           try {
             if (item.type === 'gear' && item.gearPayload) {
-              // Add gear item
-              await storage.createInventoryItem({
-                userId: user.id,
-                itemType: 'gear',
-                gearPayload: item.gearPayload,
-              });
+              // Add gear item (uses addInventoryItem to properly stack duplicates)
+              await storage.addInventoryItem(
+                user.id,
+                'gear',
+                0, // itemId is 0 for gear
+                1, // quantity
+                item.gearPayload
+              );
               addedItems.push(item.name);
               console.log(`Added gear to inventory: ${item.name} for user ${user.id}`);
             } else if (item.type === 'material' && item.materialId) {
