@@ -138,9 +138,10 @@ export default function MissionsPage() {
       await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
       setSelectedMission(null);
+      const rewards = data.rewards || { gold: 0, element: 0, xp: 0, items: [] };
       toast({ 
         title: "Rewards Claimed!", 
-        description: `Received: ${data.rewards.gold} Gold, ${data.rewards.xp} XP` 
+        description: `Received: ${rewards.gold ?? 0} Gold, ${rewards.element ?? 0} Element, ${rewards.xp ?? 0} XP${(rewards.items?.length ?? 0) > 0 ? `, ${rewards.items.length} items` : ''}` 
       });
     },
     onError: (error: Error) => {
