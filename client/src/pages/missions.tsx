@@ -279,20 +279,20 @@ export default function MissionsPage() {
                         <div className="grid grid-cols-2 gap-2 text-sm">
                           <div className="flex items-center gap-2">
                             <Coins className="h-4 w-4 text-yellow-500" />
-                            <span>{activeMission.accumulatedRewards.gold} Gold</span>
+                            <span>{activeMission.accumulatedRewards?.gold ?? 0} Gold</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <Sparkles className="h-4 w-4 text-purple-500" />
-                            <span>{activeMission.accumulatedRewards.element} Element</span>
+                            <span>{activeMission.accumulatedRewards?.element ?? 0} Element</span>
                           </div>
                           <div className="flex items-center gap-2 col-span-2">
                             <Package className="h-4 w-4 text-blue-500" />
-                            <span>{activeMission.accumulatedRewards.xp} XP</span>
+                            <span>{activeMission.accumulatedRewards?.xp ?? 0} XP</span>
                           </div>
-                          {activeMission.accumulatedRewards.items.length > 0 && (
+                          {(activeMission.accumulatedRewards?.items?.length ?? 0) > 0 && (
                             <div className="col-span-2">
                               <span className="text-muted-foreground">
-                                {activeMission.accumulatedRewards.items.length} items collected
+                                {activeMission.accumulatedRewards?.items?.length ?? 0} items collected
                               </span>
                             </div>
                           )}
@@ -448,8 +448,8 @@ export default function MissionsPage() {
               {selectedMission && missionDetails ? (
                 <ScrollArea className="h-[500px] pr-4">
                   <div className="space-y-4">
-                    {missionDetails.events.length > 0 ? (
-                      missionDetails.events.map((event) => (
+                    {(missionDetails.events?.length ?? 0) > 0 ? (
+                      missionDetails.events?.map((event) => (
                         <div 
                           key={event.id}
                           className={`p-4 rounded-lg border ${
