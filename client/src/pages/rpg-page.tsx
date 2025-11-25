@@ -94,6 +94,7 @@ export default function RpgPage() {
   const [defeatedNpcId, setDefeatedNpcId] = useState<number | null>(null);
   const [openGearSlot, setOpenGearSlot] = useState<'weapon' | 'armor' | 'item' | null>(null);
   const [isGearMutating, setIsGearMutating] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<'rpg' | 'run'>('rpg');
   
   // Ref for auto-scrolling action feed
   const actionFeedRef = useRef<HTMLDivElement>(null);
@@ -766,8 +767,24 @@ export default function RpgPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-4xl font-bold">RPG</h1>
-        {isAdmin && (
+        <h1 className="text-4xl font-bold" data-testid="text-rpg-header">
+          <span 
+            onClick={() => setActiveTab('rpg')}
+            className={`cursor-pointer transition-colors ${activeTab === 'rpg' ? 'text-orange-500' : 'text-muted-foreground hover:text-foreground'}`}
+            data-testid="tab-rpg"
+          >
+            RPG
+          </span>
+          <span className="text-muted-foreground">/</span>
+          <span 
+            onClick={() => setActiveTab('run')}
+            className={`cursor-pointer transition-colors ${activeTab === 'run' ? 'text-orange-500' : 'text-muted-foreground hover:text-foreground'}`}
+            data-testid="tab-run"
+          >
+            RUN
+          </span>
+        </h1>
+        {isAdmin && activeTab === 'rpg' && (
           <div className="flex gap-2">
             <Button
               onClick={handleRestartSession}
@@ -801,6 +818,12 @@ export default function RpgPage() {
         )}
       </div>
 
+      {activeTab === 'run' ? (
+        <div className="flex items-center justify-center min-h-[400px]" data-testid="run-tab-content">
+          <p className="text-muted-foreground">Run content coming soon...</p>
+        </div>
+      ) : (
+      <>
       {/* 9:16 Portrait Image Display - 3 images centered with buttons below */}
       <div className="flex justify-center">
         <div className="flex flex-col gap-[7px]">
@@ -1635,6 +1658,8 @@ export default function RpgPage() {
             </Card>
           </div>
         </div>
+      )}
+      </>
       )}
 
       {/* Character Selector Dialog */}
