@@ -225,13 +225,47 @@ export default function RewardsPage() {
   };
 
   const handleRewardFormSubmit = (data: RewardFormValues) => {
+    // Ensure config has all required fields based on type
+    let finalConfig = { ...data.config };
+    
+    // Add default values for any missing required fields
+    if (data.type === 'crafting_material') {
+      finalConfig = {
+        mode: (finalConfig as any).mode || 'random',
+        amount: (finalConfig as any).amount ?? 1,
+        ...(finalConfig as any).mode === 'specific' && { materialId: (finalConfig as any).materialId },
+      };
+    } else if (data.type === 'currency') {
+      finalConfig = {
+        currencyType: (finalConfig as any).currencyType || 'gold',
+        amount: (finalConfig as any).amount ?? 1,
+      };
+    } else if (data.type === 'xp') {
+      finalConfig = {
+        amount: (finalConfig as any).amount ?? 1,
+      };
+    } else if (data.type === 'treasure') {
+      finalConfig = {
+        mode: (finalConfig as any).mode || 'random',
+        ...(finalConfig as any).mode === 'specific' && { treasureId: (finalConfig as any).treasureId },
+      };
+    } else if (data.type === 'gear') {
+      finalConfig = {
+        mode: (finalConfig as any).mode || 'random',
+        ...(finalConfig as any).mode === 'random' && { gearSection: (finalConfig as any).gearSection || 'weapon' },
+        ...(finalConfig as any).mode === 'specific' && { inventoryId: (finalConfig as any).inventoryId },
+      };
+    }
+    
+    const finalData = { ...data, config: finalConfig };
+    
     if (selectedReward) {
       updateRewardMutation.mutate({
         rewardId: selectedReward.id,
-        data
+        data: finalData
       });
     } else {
-      createRewardMutation.mutate(data);
+      createRewardMutation.mutate(finalData);
     }
   };
 
@@ -258,7 +292,7 @@ export default function RewardsPage() {
     switch (reward.type) {
       case 'currency': {
         const currencyConfig = config as CurrencyConfig;
-        return `${currencyConfig.amount} ${currencyConfig.currencyType === 'gold' ? 'Gold' : 'Element'}`;
+        return `${currencyConfig.amount ?? 1} ${currencyConfig.currencyType === 'gold' ? 'Gold' : 'Element'}`;
       }
       case 'gear': {
         const gearConfig = config as GearConfig;
@@ -280,16 +314,17 @@ export default function RewardsPage() {
       }
       case 'crafting_material': {
         const materialConfig = config as CraftingMaterialConfig;
+        const amount = materialConfig.amount ?? 1;
         if (materialConfig.mode === 'random') {
-          return `${materialConfig.amount}x Random Material`;
+          return `${amount}x Random Material`;
         } else {
           const material = craftingMaterials.find(m => m.id === materialConfig.materialId);
-          return material ? `${materialConfig.amount}x ${material.name}` : `${materialConfig.amount}x Material`;
+          return material ? `${amount}x ${material.name}` : `${amount}x Material`;
         }
       }
       case 'xp': {
         const xpConfig = config as XpConfig;
-        return `${xpConfig.amount} XP`;
+        return `${xpConfig.amount ?? 1} XP`;
       }
       default:
         return 'Unknown';
