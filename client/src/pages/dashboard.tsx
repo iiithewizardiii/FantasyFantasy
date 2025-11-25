@@ -45,7 +45,7 @@ import { type Image, type Location, type Character, type Faction, type ActiveMis
 import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { getGearName } from "@shared/gearUtils";
+import { getGearName, getGearColorClass } from "@shared/gearUtils";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -732,8 +732,19 @@ export default function DashboardPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm text-muted-foreground" data-testid="text-recent-collection-item">
-                    {mostRecentItem ? `Latest: ${getMostRecentItemName()}` : getMostRecentItemName()}
+                  <p className="text-sm" data-testid="text-recent-collection-item">
+                    {mostRecentItem ? (
+                      <>
+                        <span className="text-muted-foreground">Latest: </span>
+                        <span className={mostRecentItem.itemType === 'gear' && mostRecentItem.gearPayload 
+                          ? getGearColorClass(mostRecentItem.gearPayload) 
+                          : 'text-muted-foreground'}>
+                          {getMostRecentItemName()}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">{getMostRecentItemName()}</span>
+                    )}
                   </p>
                 </CardContent>
               </Card>
