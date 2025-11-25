@@ -335,8 +335,11 @@ export default function RewardsPage() {
                       type="number" 
                       min="1"
                       {...field}
-                      value={field.value || ""}
-                      onChange={e => field.onChange(parseInt(e.target.value))}
+                      value={field.value ?? 1}
+                      onChange={e => {
+                        const parsed = parseInt(e.target.value);
+                        field.onChange(isNaN(parsed) ? 1 : parsed);
+                      }}
                       data-testid="input-currency-amount"
                     />
                   </FormControl>
@@ -520,8 +523,11 @@ export default function RewardsPage() {
                       type="number" 
                       min="1"
                       {...field}
-                      value={field.value || ""}
-                      onChange={e => field.onChange(parseInt(e.target.value))}
+                      value={field.value ?? 1}
+                      onChange={e => {
+                        const parsed = parseInt(e.target.value);
+                        field.onChange(isNaN(parsed) ? 1 : parsed);
+                      }}
                       data-testid="input-material-amount"
                     />
                   </FormControl>
@@ -574,8 +580,11 @@ export default function RewardsPage() {
                     type="number" 
                     min="1"
                     {...field}
-                    value={field.value || ""}
-                    onChange={e => field.onChange(parseInt(e.target.value))}
+                    value={field.value ?? 1}
+                    onChange={e => {
+                      const parsed = parseInt(e.target.value);
+                      field.onChange(isNaN(parsed) ? 1 : parsed);
+                    }}
                     data-testid="input-xp-amount"
                   />
                 </FormControl>
