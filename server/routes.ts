@@ -6871,7 +6871,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(404).json({ message: "Character not found" });
       }
       
-      if (character.createdBy !== user.id && character.characterType !== 'admin') {
+      // Admins can use any character, regular users can only use their own player characters
+      const isAdmin = user.role === 'admin';
+      if (!isAdmin && character.createdBy !== user.id) {
         return res.status(403).json({ message: "You don't own this character" });
       }
       

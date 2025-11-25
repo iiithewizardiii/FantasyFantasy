@@ -23,9 +23,10 @@ import {
   User,
   Loader2,
   AlertTriangle,
-  Gift
+  Gift,
+  Shield
 } from "lucide-react";
-import type { Character, ActiveMission, MissionEvent, MissionConfig } from "@shared/schema";
+import type { Character, ActiveMission, MissionEvent, MissionConfig, User as UserType } from "@shared/schema";
 
 interface MissionWithEvents {
   mission: ActiveMission;
@@ -37,8 +38,14 @@ export default function MissionsPage() {
   const [selectedMission, setSelectedMission] = useState<number | null>(null);
   const [countdown, setCountdown] = useState<number>(0);
 
+  const { data: session } = useQuery<{ user: UserType }>({
+    queryKey: ['/api/auth/session'],
+  });
+
+  const isAdmin = session?.user?.role === 'admin';
+
   const { data: characters, isLoading: charactersLoading } = useQuery<Character[]>({
-    queryKey: ['/api/characters/mine'],
+    queryKey: ['/api/characters'],
   });
 
   const { data: missions, isLoading: missionsLoading } = useQuery<ActiveMission[]>({
@@ -158,10 +165,11 @@ export default function MissionsPage() {
     },
   });
 
-  const availableCharacters = characters?.filter(c => 
-    c.characterType === 'player' && 
-    !missions?.find(m => m.characterId === c.id && m.status === 'active')
-  );
+  const availableCharacters = characters?.filter(c => {
+    const isOnMission = missions?.find(m => m.characterId === c.id && m.status === 'active');
+    if (isOnMission) return false;
+    return true;
+  });
 
   const getCharacterForMission = (mission: ActiveMission) => {
     return characters?.find(c => c.id === mission.characterId);
