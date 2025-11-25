@@ -408,7 +408,7 @@ export interface IStorage {
   // Admin Analytics methods
   getAdminAnalytics(): Promise<{
     characters: { admin: number; player: number; total: number };
-    gear: { unique: number };
+    gear: { unique: number; possible: number };
     images: { total: number };
     locations: { visible: number };
     events: { published: number };
@@ -3512,8 +3512,11 @@ export class DatabaseStorage implements IStorage {
     const adminCharacters = allCharacters.filter(c => c.characterType === 'admin');
     const playerCharacters = allCharacters.filter(c => c.characterType === 'player');
 
-    // Get unique gear count from gear analytics
+    // Get unique gear count from gear analytics (gear that has been found/generated)
     const uniqueGear = await db.select().from(gearAnalytics);
+    
+    // Get total possible gear count from gear effects
+    const possibleGear = await db.select().from(gearEffects);
 
     // Get image count
     const allImages = await db.select().from(images);
@@ -3532,6 +3535,7 @@ export class DatabaseStorage implements IStorage {
       },
       gear: {
         unique: uniqueGear.length,
+        possible: possibleGear.length,
       },
       images: {
         total: allImages.length,

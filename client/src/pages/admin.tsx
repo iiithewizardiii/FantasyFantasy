@@ -413,6 +413,7 @@ interface AdminAnalytics {
   };
   gear: {
     unique: number;
+    possible: number;
   };
   images: {
     total: number;
@@ -475,7 +476,8 @@ function AdminDashboard() {
       icon: Shield,
       path: "/admin/gear",
       stats: analytics ? [
-        { label: "Unique Items", value: analytics.gear.unique },
+        { label: "Unique Items", value: analytics.gear.possible },
+        { label: "Unique Items Found", value: analytics.gear.unique },
       ] : [],
     },
     {
