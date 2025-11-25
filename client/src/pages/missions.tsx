@@ -1,33 +1,509 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Target } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { 
+  Target, 
+  Play, 
+  Square, 
+  Trophy, 
+  Clock, 
+  Skull, 
+  CheckCircle, 
+  XCircle,
+  Coins,
+  Sparkles,
+  Package,
+  User,
+  Loader2,
+  AlertTriangle,
+  Gift
+} from "lucide-react";
+import type { Character, ActiveMission, MissionEvent, MissionConfig } from "@shared/schema";
+
+interface MissionWithEvents {
+  mission: ActiveMission;
+  events: MissionEvent[];
+}
 
 export default function MissionsPage() {
+  const { toast } = useToast();
+  const [selectedMission, setSelectedMission] = useState<number | null>(null);
+  const [countdown, setCountdown] = useState<number>(0);
+
+  const { data: characters, isLoading: charactersLoading } = useQuery<Character[]>({
+    queryKey: ['/api/characters/mine'],
+  });
+
+  const { data: missions, isLoading: missionsLoading } = useQuery<ActiveMission[]>({
+    queryKey: ['/api/missions'],
+  });
+
+  const { data: missionConfig } = useQuery<MissionConfig>({
+    queryKey: ['/api/mission-config'],
+  });
+
+  const { data: missionDetails, isLoading: detailsLoading } = useQuery<MissionWithEvents>({
+    queryKey: ['/api/missions', selectedMission],
+    enabled: !!selectedMission,
+  });
+
+  const activeMission = missions?.find(m => m.status === 'active');
+
+  useEffect(() => {
+    if (activeMission) {
+      setSelectedMission(activeMission.id);
+    }
+  }, [activeMission?.id]);
+
+  useEffect(() => {
+    if (!activeMission || !missionConfig) return;
+
+    const updateCountdown = () => {
+      const lastCheck = new Date(activeMission.lastCheckAt).getTime();
+      const interval = missionConfig.checkIntervalSeconds * 1000;
+      const nextCheck = lastCheck + interval;
+      const now = Date.now();
+      const remaining = Math.max(0, Math.ceil((nextCheck - now) / 1000));
+      setCountdown(remaining);
+    };
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+    return () => clearInterval(timer);
+  }, [activeMission?.lastCheckAt, missionConfig?.checkIntervalSeconds]);
+
+  const startMissionMutation = useMutation({
+    mutationFn: async (characterId: number) => {
+      return apiRequest("POST", "/api/missions", { characterId });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      toast({ title: "Mission Started", description: "Your character has embarked on a dangerous quest!" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const checkMissionMutation = useMutation({
+    mutationFn: async (missionId: number) => {
+      return apiRequest("POST", `/api/missions/${missionId}/check`);
+    },
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions', selectedMission] });
+      
+      if (data.death) {
+        toast({ 
+          title: "Mission Failed!", 
+          description: data.message, 
+          variant: "destructive" 
+        });
+      } else if (data.success) {
+        toast({ 
+          title: "Check Passed!", 
+          description: "Your character survived and gained rewards!" 
+        });
+      } else if (data.timeRemaining) {
+        toast({ 
+          title: "Not Ready", 
+          description: `Next check available in ${data.timeRemaining} seconds` 
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const claimRewardsMutation = useMutation({
+    mutationFn: async (missionId: number) => {
+      return apiRequest("POST", `/api/missions/${missionId}/claim`);
+    },
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
+      setSelectedMission(null);
+      toast({ 
+        title: "Rewards Claimed!", 
+        description: `Received: ${data.rewards.gold} Gold, ${data.rewards.xp} XP` 
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const abandonMissionMutation = useMutation({
+    mutationFn: async (missionId: number) => {
+      return apiRequest("DELETE", `/api/missions/${missionId}`);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      setSelectedMission(null);
+      toast({ 
+        title: "Mission Abandoned", 
+        description: "All accumulated rewards were lost." 
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const availableCharacters = characters?.filter(c => 
+    c.characterType === 'player' && 
+    !missions?.find(m => m.characterId === c.id && m.status === 'active')
+  );
+
+  const getCharacterForMission = (mission: ActiveMission) => {
+    return characters?.find(c => c.id === mission.characterId);
+  };
+
+  const getEventIcon = (eventType: string) => {
+    switch (eventType) {
+      case 'check': return <Clock className="h-4 w-4 text-blue-500" />;
+      case 'success': return <CheckCircle className="h-4 w-4 text-green-500" />;
+      case 'failure': return <XCircle className="h-4 w-4 text-red-500" />;
+      case 'reward': return <Gift className="h-4 w-4 text-yellow-500" />;
+      case 'death': return <Skull className="h-4 w-4 text-red-600" />;
+      default: return <Target className="h-4 w-4" />;
+    }
+  };
+
+  const formatTime = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+  };
+
+  if (charactersLoading || missionsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold flex items-center gap-2">
+        <h1 className="text-3xl font-bold flex items-center gap-2" data-testid="text-page-title">
           <Target className="h-8 w-8" />
           Missions
         </h1>
         <p className="text-muted-foreground mt-2">
-          Complete missions to earn rewards and progress your adventure
+          Send your characters on dangerous quests. They must pass periodic stat checks to survive and accumulate rewards.
+          Claim rewards anytime, but failing a check means death and losing everything!
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Missions Coming Soon</CardTitle>
-          <CardDescription>
-            This feature is under construction
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground">
-            Missions will allow you to complete challenges and earn valuable rewards.
-            Check back soon!
-          </p>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column - Character Selection / Active Mission */}
+        <div className="lg:col-span-1 space-y-4">
+          {activeMission ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Target className="h-5 w-5" />
+                  Active Mission
+                </CardTitle>
+                <CardDescription>
+                  Your character is currently on a mission
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {(() => {
+                  const char = getCharacterForMission(activeMission);
+                  return (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        {char?.portrait ? (
+                          <img 
+                            src={char.portrait} 
+                            alt={char.name}
+                            className="w-16 h-16 rounded-full object-cover border-2 border-primary"
+                          />
+                        ) : (
+                          <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center">
+                            <User className="h-8 w-8 text-muted-foreground" />
+                          </div>
+                        )}
+                        <div>
+                          <h3 className="font-semibold" data-testid="text-mission-character">
+                            {char?.name || "Unknown"}
+                          </h3>
+                          <p className="text-sm text-muted-foreground">
+                            Level {char?.level || 1} {char?.characterClass || "Adventurer"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span>Checks Passed</span>
+                          <span className="font-bold text-green-500">
+                            {activeMission.successCount} / {activeMission.checkCount}
+                          </span>
+                        </div>
+                        <Progress 
+                          value={activeMission.checkCount > 0 
+                            ? (activeMission.successCount / activeMission.checkCount) * 100 
+                            : 0
+                          } 
+                        />
+                      </div>
+
+                      <Separator />
+
+                      <div className="space-y-2">
+                        <h4 className="font-medium flex items-center gap-2">
+                          <Trophy className="h-4 w-4 text-yellow-500" />
+                          Accumulated Rewards
+                        </h4>
+                        <div className="grid grid-cols-2 gap-2 text-sm">
+                          <div className="flex items-center gap-2">
+                            <Coins className="h-4 w-4 text-yellow-500" />
+                            <span>{activeMission.accumulatedRewards.gold} Gold</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Sparkles className="h-4 w-4 text-purple-500" />
+                            <span>{activeMission.accumulatedRewards.element} Element</span>
+                          </div>
+                          <div className="flex items-center gap-2 col-span-2">
+                            <Package className="h-4 w-4 text-blue-500" />
+                            <span>{activeMission.accumulatedRewards.xp} XP</span>
+                          </div>
+                          {activeMission.accumulatedRewards.items.length > 0 && (
+                            <div className="col-span-2">
+                              <span className="text-muted-foreground">
+                                {activeMission.accumulatedRewards.items.length} items collected
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <Separator />
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm">Next Check</span>
+                          <Badge variant={countdown === 0 ? "default" : "secondary"}>
+                            {countdown === 0 ? "Ready!" : formatTime(countdown)}
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2">
+                        <Button
+                          onClick={() => checkMissionMutation.mutate(activeMission.id)}
+                          disabled={countdown > 0 || checkMissionMutation.isPending}
+                          className="flex-1"
+                          data-testid="button-check-mission"
+                        >
+                          {checkMissionMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          ) : (
+                            <Play className="h-4 w-4 mr-2" />
+                          )}
+                          Roll Check
+                        </Button>
+                        <Button
+                          onClick={() => claimRewardsMutation.mutate(activeMission.id)}
+                          disabled={claimRewardsMutation.isPending}
+                          variant="secondary"
+                          data-testid="button-claim-rewards"
+                        >
+                          <Gift className="h-4 w-4 mr-2" />
+                          Claim
+                        </Button>
+                      </div>
+
+                      <Button
+                        onClick={() => abandonMissionMutation.mutate(activeMission.id)}
+                        disabled={abandonMissionMutation.isPending}
+                        variant="destructive"
+                        className="w-full"
+                        data-testid="button-abandon-mission"
+                      >
+                        <AlertTriangle className="h-4 w-4 mr-2" />
+                        Abandon (Lose All)
+                      </Button>
+                    </div>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  Select Character
+                </CardTitle>
+                <CardDescription>
+                  Choose a character to send on a mission
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {availableCharacters && availableCharacters.length > 0 ? (
+                  <div className="space-y-3">
+                    {availableCharacters.map((char) => (
+                      <div
+                        key={char.id}
+                        className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors"
+                      >
+                        <div className="flex items-center gap-3">
+                          {char.portrait ? (
+                            <img 
+                              src={char.portrait} 
+                              alt={char.name}
+                              className="w-12 h-12 rounded-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center">
+                              <User className="h-6 w-6 text-muted-foreground" />
+                            </div>
+                          )}
+                          <div>
+                            <h4 className="font-medium">{char.name}</h4>
+                            <p className="text-xs text-muted-foreground">
+                              Lvl {char.level} | STR {char.strength} | AWR {char.awareness}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={() => startMissionMutation.mutate(char.id)}
+                          disabled={startMissionMutation.isPending}
+                          data-testid={`button-start-mission-${char.id}`}
+                        >
+                          {startMissionMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Play className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-6 text-muted-foreground">
+                    <User className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                    <p>No available characters</p>
+                    <p className="text-sm">Create a character to start missions</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Mission Rules */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <AlertTriangle className="h-5 w-5 text-yellow-500" />
+                Mission Rules
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-sm space-y-2 text-muted-foreground">
+              <p>• Characters make periodic stat checks while on missions</p>
+              <p>• Passing checks accumulates rewards from the loot table</p>
+              <p>• Failing a check means character "death" - all rewards lost!</p>
+              <p>• Claim rewards at any time to safely collect your loot</p>
+              <p>• Higher stats = higher success chance</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column - Mission Events Feed */}
+        <div className="lg:col-span-2">
+          <Card className="h-full">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="h-5 w-5" />
+                Mission Log
+              </CardTitle>
+              <CardDescription>
+                Real-time feed of mission events
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {selectedMission && missionDetails ? (
+                <ScrollArea className="h-[500px] pr-4">
+                  <div className="space-y-4">
+                    {missionDetails.events.length > 0 ? (
+                      missionDetails.events.map((event) => (
+                        <div 
+                          key={event.id}
+                          className={`p-4 rounded-lg border ${
+                            event.eventType === 'death' 
+                              ? 'bg-red-500/10 border-red-500/30' 
+                              : event.eventType === 'reward'
+                              ? 'bg-yellow-500/10 border-yellow-500/30'
+                              : event.eventType === 'success'
+                              ? 'bg-green-500/10 border-green-500/30'
+                              : 'bg-muted/50'
+                          }`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="mt-0.5">
+                              {getEventIcon(event.eventType)}
+                            </div>
+                            <div className="flex-1">
+                              <p className="font-medium">{event.message}</p>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {new Date(event.createdAt).toLocaleString()}
+                              </p>
+                              {event.details && Object.keys(event.details).length > 0 && (
+                                <div className="mt-2 text-sm">
+                                  {(event.details as any).roll && (
+                                    <Badge variant="outline" className="mr-2">
+                                      Roll: {(event.details as any).roll}
+                                    </Badge>
+                                  )}
+                                  {(event.details as any).successChance && (
+                                    <Badge variant="outline" className="mr-2">
+                                      Chance: {(event.details as any).successChance}%
+                                    </Badge>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-center py-12 text-muted-foreground">
+                        <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
+                        <p>No events yet</p>
+                        <p className="text-sm">Events will appear here as the mission progresses</p>
+                      </div>
+                    )}
+                  </div>
+                </ScrollArea>
+              ) : (
+                <div className="flex flex-col items-center justify-center h-[500px] text-muted-foreground">
+                  <Target className="h-16 w-16 mb-4 opacity-30" />
+                  <h3 className="text-lg font-medium mb-2">No Active Mission</h3>
+                  <p className="text-sm text-center max-w-md">
+                    Select a character and start a mission to see the real-time event feed.
+                    Watch as your character faces dangerous challenges!
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

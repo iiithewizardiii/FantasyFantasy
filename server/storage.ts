@@ -48,7 +48,9 @@ import {
   dailyRewardsPool, type DailyRewardsPool, type InsertDailyRewardsPool,
   battleConfig, type BattleConfig, type UpdateBattleConfig,
   gearDrops, type GearDrop, type InsertGearDrop, type UpdateGearDrop,
-  missionConfig, type MissionConfig, type UpdateMissionConfig
+  missionConfig, type MissionConfig, type UpdateMissionConfig,
+  activeMissions, type ActiveMission, type InsertActiveMission,
+  missionEvents, type MissionEvent, type InsertMissionEvent
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -390,6 +392,18 @@ export interface IStorage {
   // Mission Config methods
   getMissionConfig(): Promise<MissionConfig>;
   updateMissionConfig(data: Partial<UpdateMissionConfig>, userId?: number): Promise<MissionConfig>;
+  
+  // Active Missions methods
+  getActiveMissions(userId: number): Promise<ActiveMission[]>;
+  getActiveMission(id: number): Promise<ActiveMission | undefined>;
+  getActiveMissionByCharacter(characterId: number): Promise<ActiveMission | undefined>;
+  createActiveMission(mission: InsertActiveMission): Promise<ActiveMission>;
+  updateActiveMission(id: number, data: Partial<ActiveMission>): Promise<ActiveMission | undefined>;
+  endMission(id: number, status: 'completed' | 'failed'): Promise<ActiveMission | undefined>;
+  
+  // Mission Events methods
+  getMissionEvents(missionId: number, limit?: number): Promise<MissionEvent[]>;
+  createMissionEvent(event: InsertMissionEvent): Promise<MissionEvent>;
   
   // Admin Analytics methods
   getAdminAnalytics(): Promise<{
@@ -3428,6 +3442,67 @@ export class DatabaseStorage implements IStorage {
       .returning();
     
     return updated;
+  }
+  
+  // Active Missions methods
+  async getActiveMissions(userId: number): Promise<ActiveMission[]> {
+    return await db.select().from(activeMissions)
+      .where(and(
+        eq(activeMissions.userId, userId),
+        eq(activeMissions.status, 'active')
+      ))
+      .orderBy(desc(activeMissions.startedAt));
+  }
+  
+  async getActiveMission(id: number): Promise<ActiveMission | undefined> {
+    const [mission] = await db.select().from(activeMissions)
+      .where(eq(activeMissions.id, id))
+      .limit(1);
+    return mission;
+  }
+  
+  async getActiveMissionByCharacter(characterId: number): Promise<ActiveMission | undefined> {
+    const [mission] = await db.select().from(activeMissions)
+      .where(and(
+        eq(activeMissions.characterId, characterId),
+        eq(activeMissions.status, 'active')
+      ))
+      .limit(1);
+    return mission;
+  }
+  
+  async createActiveMission(mission: InsertActiveMission): Promise<ActiveMission> {
+    const [created] = await db.insert(activeMissions).values({
+      ...mission,
+      accumulatedRewards: { gold: 0, element: 0, xp: 0, items: [] },
+    }).returning();
+    return created;
+  }
+  
+  async updateActiveMission(id: number, data: Partial<ActiveMission>): Promise<ActiveMission | undefined> {
+    const [updated] = await db
+      .update(activeMissions)
+      .set(data)
+      .where(eq(activeMissions.id, id))
+      .returning();
+    return updated;
+  }
+  
+  async endMission(id: number, status: 'completed' | 'failed'): Promise<ActiveMission | undefined> {
+    return await this.updateActiveMission(id, { status });
+  }
+  
+  // Mission Events methods
+  async getMissionEvents(missionId: number, limit: number = 50): Promise<MissionEvent[]> {
+    return await db.select().from(missionEvents)
+      .where(eq(missionEvents.missionId, missionId))
+      .orderBy(desc(missionEvents.createdAt))
+      .limit(limit);
+  }
+  
+  async createMissionEvent(event: InsertMissionEvent): Promise<MissionEvent> {
+    const [created] = await db.insert(missionEvents).values(event).returning();
+    return created;
   }
 
   // Admin Analytics methods

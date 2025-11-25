@@ -2144,3 +2144,51 @@ export const updateMissionConfigSchema = insertMissionConfigSchema.partial();
 export type MissionConfig = typeof missionConfig.$inferSelect;
 export type InsertMissionConfig = z.infer<typeof insertMissionConfigSchema>;
 export type UpdateMissionConfig = z.infer<typeof updateMissionConfigSchema>;
+
+// Active Missions - tracks characters currently on missions
+export const activeMissions = pgTable("active_missions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id),
+  characterId: integer("character_id").notNull().references(() => characters.id),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  lastCheckAt: timestamp("last_check_at").defaultNow().notNull(),
+  checkCount: integer("check_count").notNull().default(0),
+  successCount: integer("success_count").notNull().default(0),
+  accumulatedRewards: jsonb("accumulated_rewards").$type<{
+    gold: number;
+    element: number;
+    xp: number;
+    items: Array<{ type: string; name: string; itemId?: number }>;
+  }>().notNull().default({ gold: 0, element: 0, xp: 0, items: [] }),
+  status: text("status").$type<'active' | 'completed' | 'failed'>().notNull().default('active'),
+});
+
+// Mission Events - log of all mission checks and results
+export const missionEvents = pgTable("mission_events", {
+  id: serial("id").primaryKey(),
+  missionId: integer("mission_id").notNull().references(() => activeMissions.id),
+  eventType: text("event_type").$type<'check' | 'success' | 'failure' | 'reward' | 'death'>().notNull(),
+  message: text("message").notNull(),
+  details: jsonb("details").$type<Record<string, unknown>>().default({}),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertActiveMissionSchema = createInsertSchema(activeMissions).omit({
+  id: true,
+  startedAt: true,
+  lastCheckAt: true,
+  checkCount: true,
+  successCount: true,
+  accumulatedRewards: true,
+  status: true,
+});
+
+export const insertMissionEventSchema = createInsertSchema(missionEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ActiveMission = typeof activeMissions.$inferSelect;
+export type InsertActiveMission = z.infer<typeof insertActiveMissionSchema>;
+export type MissionEvent = typeof missionEvents.$inferSelect;
+export type InsertMissionEvent = z.infer<typeof insertMissionEventSchema>;

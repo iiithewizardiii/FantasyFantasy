@@ -6819,6 +6819,349 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Active Missions Routes
+  // GET /api/missions - Get user's active missions
+  app.get("/api/missions", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const missions = await storage.getActiveMissions(user.id);
+      res.json(missions);
+    } catch (error) {
+      console.error("Error fetching missions:", error);
+      res.status(500).json({ message: "Failed to fetch missions" });
+    }
+  });
+
+  // GET /api/missions/:id - Get a specific mission with events
+  app.get("/api/missions/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const missionId = parseInt(req.params.id);
+      const mission = await storage.getActiveMission(missionId);
+      
+      if (!mission) {
+        return res.status(404).json({ message: "Mission not found" });
+      }
+      
+      if (mission.userId !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      const events = await storage.getMissionEvents(missionId);
+      res.json({ mission, events });
+    } catch (error) {
+      console.error("Error fetching mission:", error);
+      res.status(500).json({ message: "Failed to fetch mission" });
+    }
+  });
+
+  // POST /api/missions - Start a new mission
+  app.post("/api/missions", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { characterId } = req.body;
+      
+      if (!characterId) {
+        return res.status(400).json({ message: "Character ID is required" });
+      }
+      
+      // Check if character exists and belongs to user
+      const character = await storage.getCharacter(characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+      
+      if (character.createdBy !== user.id && character.characterType !== 'admin') {
+        return res.status(403).json({ message: "You don't own this character" });
+      }
+      
+      // Check if character is already on a mission
+      const existingMission = await storage.getActiveMissionByCharacter(characterId);
+      if (existingMission) {
+        return res.status(400).json({ message: "Character is already on a mission" });
+      }
+      
+      // Create the mission
+      const mission = await storage.createActiveMission({
+        userId: user.id,
+        characterId,
+      });
+      
+      // Create initial event
+      await storage.createMissionEvent({
+        missionId: mission.id,
+        eventType: 'check',
+        message: `${character.name} has embarked on a dangerous mission!`,
+        details: { characterName: character.name },
+      });
+      
+      res.json(mission);
+    } catch (error) {
+      console.error("Error starting mission:", error);
+      res.status(500).json({ message: "Failed to start mission" });
+    }
+  });
+
+  // POST /api/missions/:id/claim - End mission and claim rewards
+  app.post("/api/missions/:id/claim", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const missionId = parseInt(req.params.id);
+      const mission = await storage.getActiveMission(missionId);
+      
+      if (!mission) {
+        return res.status(404).json({ message: "Mission not found" });
+      }
+      
+      if (mission.userId !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      if (mission.status !== 'active') {
+        return res.status(400).json({ message: "Mission is not active" });
+      }
+      
+      const character = await storage.getCharacter(mission.characterId);
+      
+      // Mark mission as completed
+      await storage.endMission(missionId, 'completed');
+      
+      // Create completion event
+      await storage.createMissionEvent({
+        missionId,
+        eventType: 'success',
+        message: `${character?.name || 'Character'} has returned safely with their rewards!`,
+        details: { rewards: mission.accumulatedRewards },
+      });
+      
+      // Award accumulated rewards to the user
+      const rewards = mission.accumulatedRewards;
+      if (rewards.gold > 0) {
+        await storage.updateUserGold(user.id, rewards.gold);
+      }
+      if (rewards.element > 0) {
+        await storage.updateUserElement(user.id, rewards.element);
+      }
+      if (rewards.xp > 0) {
+        await storage.awardUserXp(user.id, rewards.xp);
+      }
+      
+      res.json({ 
+        success: true, 
+        message: "Mission completed! Rewards claimed.",
+        rewards: mission.accumulatedRewards 
+      });
+    } catch (error) {
+      console.error("Error claiming mission rewards:", error);
+      res.status(500).json({ message: "Failed to claim rewards" });
+    }
+  });
+
+  // DELETE /api/missions/:id - Cancel/abandon a mission
+  app.delete("/api/missions/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const missionId = parseInt(req.params.id);
+      const mission = await storage.getActiveMission(missionId);
+      
+      if (!mission) {
+        return res.status(404).json({ message: "Mission not found" });
+      }
+      
+      if (mission.userId !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      if (mission.status !== 'active') {
+        return res.status(400).json({ message: "Mission is not active" });
+      }
+      
+      const character = await storage.getCharacter(mission.characterId);
+      
+      // Mark mission as failed (abandoned)
+      await storage.endMission(missionId, 'failed');
+      
+      // Create abandonment event
+      await storage.createMissionEvent({
+        missionId,
+        eventType: 'failure',
+        message: `${character?.name || 'Character'} abandoned the mission. All accumulated rewards were lost.`,
+        details: { lostRewards: mission.accumulatedRewards },
+      });
+      
+      res.json({ success: true, message: "Mission abandoned. All accumulated rewards were lost." });
+    } catch (error) {
+      console.error("Error cancelling mission:", error);
+      res.status(500).json({ message: "Failed to cancel mission" });
+    }
+  });
+
+  // POST /api/missions/:id/check - Process a mission check (called by game loop or client polling)
+  app.post("/api/missions/:id/check", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const missionId = parseInt(req.params.id);
+      const mission = await storage.getActiveMission(missionId);
+      
+      if (!mission) {
+        return res.status(404).json({ message: "Mission not found" });
+      }
+      
+      if (mission.userId !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      if (mission.status !== 'active') {
+        return res.status(400).json({ message: "Mission is not active" });
+      }
+      
+      // Get mission config
+      const config = await storage.getMissionConfig();
+      
+      // Check if enough time has passed since last check
+      const now = new Date();
+      const lastCheck = new Date(mission.lastCheckAt);
+      const secondsSinceLastCheck = (now.getTime() - lastCheck.getTime()) / 1000;
+      
+      if (secondsSinceLastCheck < config.checkIntervalSeconds) {
+        const timeRemaining = Math.ceil(config.checkIntervalSeconds - secondsSinceLastCheck);
+        return res.json({ 
+          message: "Not enough time has passed for the next check",
+          timeRemaining,
+          nextCheckAt: new Date(lastCheck.getTime() + config.checkIntervalSeconds * 1000),
+        });
+      }
+      
+      // Get character stats
+      const character = await storage.getCharacter(mission.characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+      
+      // Calculate success chance based on stats
+      const relevantStat = (character.strength + character.awareness) / 2;
+      const baseChance = parseFloat(config.baseChance as unknown as string) || 50;
+      const statMultiplier = parseFloat(config.statMultiplier as unknown as string) || 2;
+      const successChance = Math.min(95, Math.max(5, baseChance + (relevantStat * statMultiplier)));
+      
+      // Roll for success
+      const roll = Math.random() * 100;
+      const isSuccess = roll < successChance;
+      
+      // Update mission
+      const newCheckCount = mission.checkCount + 1;
+      const newSuccessCount = isSuccess ? mission.successCount + 1 : mission.successCount;
+      
+      if (isSuccess) {
+        // Success - accumulate rewards
+        let newRewards = { ...mission.accumulatedRewards };
+        
+        // If there's a loot table, try to get rewards from it
+        if (config.lootTableId) {
+          const lootTable = await storage.getLootTable(config.lootTableId);
+          if (lootTable && lootTable.entries && lootTable.entries.length > 0) {
+            // Roll on the loot table
+            const totalWeight = lootTable.entries.reduce((sum: number, entry: any) => sum + (entry.weight || 1), 0);
+            let random = Math.random() * totalWeight;
+            
+            for (const entry of lootTable.entries as any[]) {
+              random -= entry.weight || 1;
+              if (random <= 0) {
+                const reward = await storage.getReward(entry.rewardId);
+                if (reward) {
+                  // Process reward based on type
+                  const rewardConfig = reward.config as any;
+                  if (reward.type === 'currency') {
+                    const currencyType = rewardConfig?.currencyType || 'gold';
+                    const amount = rewardConfig?.amount || 10;
+                    if (currencyType === 'gold') {
+                      newRewards.gold += amount;
+                    } else if (currencyType === 'element') {
+                      newRewards.element += amount;
+                    }
+                  } else if (reward.type === 'xp') {
+                    const amount = rewardConfig?.amount || 5;
+                    newRewards.xp += amount;
+                  } else {
+                    // Add item to accumulated items
+                    newRewards.items.push({
+                      type: reward.type,
+                      name: reward.name,
+                    });
+                  }
+                }
+                break;
+              }
+            }
+          }
+        } else {
+          // No loot table - give default rewards
+          newRewards.gold += 5;
+          newRewards.xp += 2;
+        }
+        
+        await storage.updateActiveMission(missionId, {
+          lastCheckAt: now,
+          checkCount: newCheckCount,
+          successCount: newSuccessCount,
+          accumulatedRewards: newRewards,
+        });
+        
+        // Create success event
+        await storage.createMissionEvent({
+          missionId,
+          eventType: 'reward',
+          message: `${character.name} succeeded on check #${newCheckCount}! Rewards accumulated.`,
+          details: { 
+            roll: roll.toFixed(1), 
+            successChance: successChance.toFixed(1),
+            totalRewards: newRewards,
+          },
+        });
+        
+        res.json({
+          success: true,
+          checkNumber: newCheckCount,
+          roll: roll.toFixed(1),
+          successChance: successChance.toFixed(1),
+          accumulatedRewards: newRewards,
+        });
+      } else {
+        // Failure - character "dies" and mission ends
+        await storage.updateActiveMission(missionId, {
+          lastCheckAt: now,
+          checkCount: newCheckCount,
+          status: 'failed',
+        });
+        
+        // Create death event
+        await storage.createMissionEvent({
+          missionId,
+          eventType: 'death',
+          message: `${character.name} failed check #${newCheckCount} and perished! All accumulated rewards were lost.`,
+          details: { 
+            roll: roll.toFixed(1), 
+            successChance: successChance.toFixed(1),
+            lostRewards: mission.accumulatedRewards,
+          },
+        });
+        
+        res.json({
+          success: false,
+          death: true,
+          checkNumber: newCheckCount,
+          roll: roll.toFixed(1),
+          successChance: successChance.toFixed(1),
+          lostRewards: mission.accumulatedRewards,
+          message: `${character.name} has perished! All accumulated rewards were lost.`,
+        });
+      }
+    } catch (error) {
+      console.error("Error processing mission check:", error);
+      res.status(500).json({ message: "Failed to process mission check" });
+    }
+  });
+
   // POST /api/admin/battle-test - Execute a battle test round (Admin only)
   app.post("/api/admin/battle-test", requireRole('admin'), async (req: Request, res: Response) => {
     try {
