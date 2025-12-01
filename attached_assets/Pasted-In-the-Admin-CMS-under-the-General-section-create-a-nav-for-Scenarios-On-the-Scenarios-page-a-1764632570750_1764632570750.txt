@@ -1,0 +1,24 @@
+In the Admin CMS, under the General section, create a nav for “Scenarios”
+
+On the Scenarios page allow for the creation, editing, and deletion of Scenarios (Scenarios are simulated Battles, events, and other simulations that Characters take part in to score points for their Team)
+
+For the creation and editing of these Scenarios entries, 
+
+Name
+Description (optional)
+Type (dragdown with choices being PVP, PVE, or Trait)
+
+If Type is PVP, display an additional choice for Random, All or Specific.
+If Random is chosen, keep that as the choice and random Characters will be chosen for the Scenario later when this Scenario is chosen.
+If All is chosen, keep that as the choice and all active Characters will be chosen for the Scenario later when this Scenario is chosen.
+If Specific is chosen, allow the admin to choose Faction or Characters. When Faction is chosen here, allow the admin to choose from any of the Factions in the database to be involved in the Scenario (no maximum) and assign them to one or the other side of the Battle. When Characters is chosen here, allow the admin to choose any individual existing Characters from the database and assign them to one or the other side of the Battle.
+
+If Type is PVE, display an additional choice for Random, All or Specific for Player Characters.
+If Random is chosen, keep that as the choice and random Characters will be chosen for the Scenario later when this Scenario is chosen.
+If Specific is chosen, allow the admin to choose Faction or Characters. When Faction is chosen here, allow the admin to choose from any of the Factions in the database to be involved in the Scenario (no maximum). When Characters is chosen here, allow the admin to choose any individual existing Characters from the database.
+If Type is PVE, display an additional choice for Random or Specific for NPCs.
+If Random is then chosen, let the admin choose the number of random NPCs in the Scenario. 
+If Specific is then chosen, let the admin choose the type (from all NPCs in the database) and number of NPCs in the Scenario. 
+
+
+If Type is Trait, then leave the Scenario as is and we will add functionality to them later.

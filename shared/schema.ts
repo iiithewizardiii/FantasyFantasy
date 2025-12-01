@@ -2233,3 +2233,83 @@ export const scoringEntrySchema = z.object({
 export type ScoringEntry = typeof scoringEntries.$inferSelect;
 export type InsertScoringEntry = z.infer<typeof insertScoringEntrySchema>;
 export type ScoringEntryFormValues = z.infer<typeof scoringEntrySchema>;
+
+// Scenario Type Enum - defines the type of scenario
+export const scenarioTypeEnum = pgEnum('scenario_type', ['pvp', 'pve', 'trait']);
+
+// Scenarios - simulated Battles, events, and other simulations where Characters score points for Teams
+export const scenarios = pgTable("scenarios", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: varchar("description", { length: 500 }),
+  type: scenarioTypeEnum("type").notNull(),
+  config: jsonb("config").notNull().default({}),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertScenarioSchema = createInsertSchema(scenarios).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// PVP Config Schema
+const pvpConfigSchema = z.object({
+  selectionMode: z.enum(['random', 'all', 'specific']),
+  specificConfig: z.object({
+    mode: z.enum(['faction', 'characters']),
+    side1: z.object({
+      factionIds: z.array(z.number()).optional(),
+      characterIds: z.array(z.number()).optional(),
+    }),
+    side2: z.object({
+      factionIds: z.array(z.number()).optional(),
+      characterIds: z.array(z.number()).optional(),
+    }),
+  }).optional(),
+});
+
+// PVE Config Schema
+const pveConfigSchema = z.object({
+  playerSelection: z.object({
+    mode: z.enum(['random', 'all', 'specific']),
+    specificConfig: z.object({
+      type: z.enum(['faction', 'characters']),
+      factionIds: z.array(z.number()).optional(),
+      characterIds: z.array(z.number()).optional(),
+    }).optional(),
+  }),
+  npcSelection: z.object({
+    mode: z.enum(['random', 'specific']),
+    randomCount: z.number().optional(),
+    specificConfig: z.array(z.object({
+      npcId: z.number(),
+      count: z.number().min(1),
+    })).optional(),
+  }),
+});
+
+// Trait Config Schema (empty for future functionality)
+const traitConfigSchema = z.object({});
+
+// Combined Scenario Config Schema
+export const scenarioConfigSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('pvp'), ...pvpConfigSchema.shape }),
+  z.object({ type: z.literal('pve'), ...pveConfigSchema.shape }),
+  z.object({ type: z.literal('trait'), ...traitConfigSchema.shape }),
+]);
+
+export const scenarioSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().min(1, "Name is required").max(100),
+  description: z.string().max(500).optional().nullable(),
+  type: z.enum(['pvp', 'pve', 'trait']),
+  config: z.record(z.any()).default({}),
+});
+
+export type Scenario = typeof scenarios.$inferSelect;
+export type InsertScenario = z.infer<typeof insertScenarioSchema>;
+export type ScenarioFormValues = z.infer<typeof scenarioSchema>;
+export type PvpConfig = z.infer<typeof pvpConfigSchema>;
+export type PveConfig = z.infer<typeof pveConfigSchema>;
