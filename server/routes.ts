@@ -59,6 +59,8 @@ import {
   updateBattleConfigSchema,
   scoringEntrySchema,
   insertScoringEntrySchema,
+  scenarioSchema,
+  insertScenarioSchema,
   type Stronghold,
   type StrongholdConfig
 } from "@shared/schema";
@@ -8002,6 +8004,97 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error deleting scoring entry:", error);
       res.status(500).json({ message: "Failed to delete scoring entry" });
+    }
+  });
+
+  // ========================
+  // SCENARIOS ROUTES
+  // ========================
+
+  // GET /api/scenarios - Get all scenarios
+  app.get("/api/scenarios", async (_req: Request, res: Response) => {
+    try {
+      const scenariosList = await storage.getScenarios();
+      res.json(scenariosList);
+    } catch (error) {
+      console.error("Error fetching scenarios:", error);
+      res.status(500).json({ message: "Failed to fetch scenarios" });
+    }
+  });
+
+  // GET /api/scenarios/:id - Get a specific scenario
+  app.get("/api/scenarios/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const scenario = await storage.getScenario(id);
+      if (!scenario) {
+        return res.status(404).json({ message: "Scenario not found" });
+      }
+      res.json(scenario);
+    } catch (error) {
+      console.error("Error fetching scenario:", error);
+      res.status(500).json({ message: "Failed to fetch scenario" });
+    }
+  });
+
+  // POST /api/scenarios - Create a new scenario
+  app.post("/api/scenarios", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const data = scenarioSchema.parse(req.body);
+      const scenario = await storage.createScenario({
+        name: data.name,
+        description: data.description || null,
+        type: data.type,
+        config: data.config,
+      });
+      res.status(201).json(scenario);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating scenario:", error);
+      res.status(500).json({ message: "Failed to create scenario" });
+    }
+  });
+
+  // PUT /api/scenarios/:id - Update a scenario
+  app.put("/api/scenarios/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = scenarioSchema.parse(req.body);
+      const scenario = await storage.updateScenario(id, {
+        name: data.name,
+        description: data.description || null,
+        type: data.type,
+        config: data.config,
+      });
+      if (!scenario) {
+        return res.status(404).json({ message: "Scenario not found" });
+      }
+      res.json(scenario);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating scenario:", error);
+      res.status(500).json({ message: "Failed to update scenario" });
+    }
+  });
+
+  // DELETE /api/scenarios/:id - Delete a scenario
+  app.delete("/api/scenarios/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteScenario(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Scenario not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting scenario:", error);
+      res.status(500).json({ message: "Failed to delete scenario" });
     }
   });
 

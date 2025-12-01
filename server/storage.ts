@@ -51,7 +51,8 @@ import {
   missionConfig, type MissionConfig, type UpdateMissionConfig,
   activeMissions, type ActiveMission, type InsertActiveMission,
   missionEvents, type MissionEvent, type InsertMissionEvent,
-  scoringEntries, type ScoringEntry, type InsertScoringEntry
+  scoringEntries, type ScoringEntry, type InsertScoringEntry,
+  scenarios, type Scenario, type InsertScenario
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -421,6 +422,13 @@ export interface IStorage {
   createScoringEntry(entry: InsertScoringEntry): Promise<ScoringEntry>;
   updateScoringEntry(id: number, entry: Partial<InsertScoringEntry>): Promise<ScoringEntry | undefined>;
   deleteScoringEntry(id: number): Promise<boolean>;
+
+  // Scenarios methods
+  getScenarios(): Promise<Scenario[]>;
+  getScenario(id: number): Promise<Scenario | undefined>;
+  createScenario(scenario: InsertScenario): Promise<Scenario>;
+  updateScenario(id: number, scenario: Partial<InsertScenario>): Promise<Scenario | undefined>;
+  deleteScenario(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3610,6 +3618,35 @@ export class DatabaseStorage implements IStorage {
 
   async deleteScoringEntry(id: number): Promise<boolean> {
     const result = await db.delete(scoringEntries).where(eq(scoringEntries.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Scenarios methods
+  async getScenarios(): Promise<Scenario[]> {
+    return await db.select().from(scenarios).orderBy(asc(scenarios.name));
+  }
+
+  async getScenario(id: number): Promise<Scenario | undefined> {
+    const [scenario] = await db.select().from(scenarios).where(eq(scenarios.id, id));
+    return scenario;
+  }
+
+  async createScenario(scenario: InsertScenario): Promise<Scenario> {
+    const [newScenario] = await db.insert(scenarios).values(scenario).returning();
+    return newScenario;
+  }
+
+  async updateScenario(id: number, scenario: Partial<InsertScenario>): Promise<Scenario | undefined> {
+    const [updated] = await db
+      .update(scenarios)
+      .set({ ...scenario, updatedAt: new Date() })
+      .where(eq(scenarios.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteScenario(id: number): Promise<boolean> {
+    const result = await db.delete(scenarios).where(eq(scenarios.id, id)).returning();
     return result.length > 0;
   }
 }
