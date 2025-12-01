@@ -2201,3 +2201,35 @@ export type ActiveMission = typeof activeMissions.$inferSelect;
 export type InsertActiveMission = z.infer<typeof insertActiveMissionSchema>;
 export type MissionEvent = typeof missionEvents.$inferSelect;
 export type InsertMissionEvent = z.infer<typeof insertMissionEventSchema>;
+
+// Scoring Points Per Enum - determines how points are awarded
+export const scoringPointsPerEnum = pgEnum('scoring_points_per', ['per_amount', 'per_completion', 'per_round', 'per_scenario']);
+
+// Scoring Entries - defines ways Characters score points in Scenarios
+export const scoringEntries = pgTable("scoring_entries", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: varchar("description", { length: 500 }),
+  points: integer("points").notNull().default(1),
+  pointsPer: scoringPointsPerEnum("points_per").notNull().default('per_completion'),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertScoringEntrySchema = createInsertSchema(scoringEntries).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const scoringEntrySchema = z.object({
+  id: z.number().optional(),
+  name: z.string().min(1, "Name is required").max(100),
+  description: z.string().max(500).optional().nullable(),
+  points: z.number().min(1, "Points must be at least 1"),
+  pointsPer: z.enum(['per_amount', 'per_completion', 'per_round', 'per_scenario']),
+});
+
+export type ScoringEntry = typeof scoringEntries.$inferSelect;
+export type InsertScoringEntry = z.infer<typeof insertScoringEntrySchema>;
+export type ScoringEntryFormValues = z.infer<typeof scoringEntrySchema>;
