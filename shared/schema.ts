@@ -2226,7 +2226,7 @@ export const scoringEntrySchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, "Name is required").max(100),
   description: z.string().max(500).optional().nullable(),
-  points: z.number().min(1, "Points must be at least 1"),
+  points: z.coerce.number().min(1, "Points must be at least 1"),
   pointsPer: z.enum(['per_amount', 'per_completion', 'per_round', 'per_scenario']),
 });
 
