@@ -57,6 +57,8 @@ import {
   insertDailyRewardsSettingsSchema,
   insertDailyRewardsPoolSchema,
   updateBattleConfigSchema,
+  scoringEntrySchema,
+  insertScoringEntrySchema,
   type Stronghold,
   type StrongholdConfig
 } from "@shared/schema";
@@ -7912,6 +7914,94 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error refreshing rules:", error);
       res.status(500).json({ message: "Failed to refresh rules documentation" });
+    }
+  });
+
+  // Scoring Entries Routes (Admin Only)
+  // GET /api/scoring-entries - Get all scoring entries
+  app.get("/api/scoring-entries", async (_req: Request, res: Response) => {
+    try {
+      const entries = await storage.getScoringEntries();
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching scoring entries:", error);
+      res.status(500).json({ message: "Failed to fetch scoring entries" });
+    }
+  });
+
+  // GET /api/scoring-entries/:id - Get a specific scoring entry
+  app.get("/api/scoring-entries/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const entry = await storage.getScoringEntry(id);
+      if (!entry) {
+        return res.status(404).json({ message: "Scoring entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      console.error("Error fetching scoring entry:", error);
+      res.status(500).json({ message: "Failed to fetch scoring entry" });
+    }
+  });
+
+  // POST /api/scoring-entries - Create a new scoring entry
+  app.post("/api/scoring-entries", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const data = scoringEntrySchema.parse(req.body);
+      const entry = await storage.createScoringEntry({
+        name: data.name,
+        description: data.description || null,
+        points: data.points,
+        pointsPer: data.pointsPer,
+      });
+      res.status(201).json(entry);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error creating scoring entry:", error);
+      res.status(500).json({ message: "Failed to create scoring entry" });
+    }
+  });
+
+  // PUT /api/scoring-entries/:id - Update a scoring entry
+  app.put("/api/scoring-entries/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const data = scoringEntrySchema.parse(req.body);
+      const entry = await storage.updateScoringEntry(id, {
+        name: data.name,
+        description: data.description || null,
+        points: data.points,
+        pointsPer: data.pointsPer,
+      });
+      if (!entry) {
+        return res.status(404).json({ message: "Scoring entry not found" });
+      }
+      res.json(entry);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating scoring entry:", error);
+      res.status(500).json({ message: "Failed to update scoring entry" });
+    }
+  });
+
+  // DELETE /api/scoring-entries/:id - Delete a scoring entry
+  app.delete("/api/scoring-entries/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteScoringEntry(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Scoring entry not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting scoring entry:", error);
+      res.status(500).json({ message: "Failed to delete scoring entry" });
     }
   });
 

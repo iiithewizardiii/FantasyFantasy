@@ -50,7 +50,8 @@ import {
   gearDrops, type GearDrop, type InsertGearDrop, type UpdateGearDrop,
   missionConfig, type MissionConfig, type UpdateMissionConfig,
   activeMissions, type ActiveMission, type InsertActiveMission,
-  missionEvents, type MissionEvent, type InsertMissionEvent
+  missionEvents, type MissionEvent, type InsertMissionEvent,
+  scoringEntries, type ScoringEntry, type InsertScoringEntry
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -413,6 +414,13 @@ export interface IStorage {
     locations: { visible: number };
     events: { published: number };
   }>;
+  
+  // Scoring Entries methods
+  getScoringEntries(): Promise<ScoringEntry[]>;
+  getScoringEntry(id: number): Promise<ScoringEntry | undefined>;
+  createScoringEntry(entry: InsertScoringEntry): Promise<ScoringEntry>;
+  updateScoringEntry(id: number, entry: Partial<InsertScoringEntry>): Promise<ScoringEntry | undefined>;
+  deleteScoringEntry(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3574,6 +3582,35 @@ export class DatabaseStorage implements IStorage {
         published: publishedEvents.length,
       },
     };
+  }
+
+  // Scoring Entries methods
+  async getScoringEntries(): Promise<ScoringEntry[]> {
+    return await db.select().from(scoringEntries).orderBy(asc(scoringEntries.name));
+  }
+
+  async getScoringEntry(id: number): Promise<ScoringEntry | undefined> {
+    const [entry] = await db.select().from(scoringEntries).where(eq(scoringEntries.id, id));
+    return entry;
+  }
+
+  async createScoringEntry(entry: InsertScoringEntry): Promise<ScoringEntry> {
+    const [newEntry] = await db.insert(scoringEntries).values(entry).returning();
+    return newEntry;
+  }
+
+  async updateScoringEntry(id: number, entry: Partial<InsertScoringEntry>): Promise<ScoringEntry | undefined> {
+    const [updated] = await db
+      .update(scoringEntries)
+      .set({ ...entry, updatedAt: new Date() })
+      .where(eq(scoringEntries.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteScoringEntry(id: number): Promise<boolean> {
+    const result = await db.delete(scoringEntries).where(eq(scoringEntries.id, id)).returning();
+    return result.length > 0;
   }
 }
 
