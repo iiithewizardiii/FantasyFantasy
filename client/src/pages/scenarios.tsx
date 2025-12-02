@@ -31,6 +31,10 @@ type ScenarioFormValues = z.infer<typeof scenarioFormSchema>;
 
 interface PvpConfig {
   selectionMode: 'random' | 'all' | 'specific';
+  randomConfig?: {
+    side1Count: number;
+    side2Count: number;
+  };
   specificConfig?: {
     mode: 'faction' | 'characters';
     side1: { factionIds?: number[]; characterIds?: number[] };
@@ -103,6 +107,8 @@ export default function ScenariosPage() {
   const watchedConfig = useWatch({ control: form.control, name: "config" });
 
   const [pvpSelectionMode, setPvpSelectionMode] = useState<'random' | 'all' | 'specific'>('random');
+  const [pvpRandomSide1Count, setPvpRandomSide1Count] = useState(1);
+  const [pvpRandomSide2Count, setPvpRandomSide2Count] = useState(1);
   const [pvpSpecificMode, setPvpSpecificMode] = useState<'faction' | 'characters'>('faction');
   const [pvpSide1Factions, setPvpSide1Factions] = useState<number[]>([]);
   const [pvpSide2Factions, setPvpSide2Factions] = useState<number[]>([]);
@@ -119,6 +125,8 @@ export default function ScenariosPage() {
 
   const resetConfigState = () => {
     setPvpSelectionMode('random');
+    setPvpRandomSide1Count(1);
+    setPvpRandomSide2Count(1);
     setPvpSpecificMode('faction');
     setPvpSide1Factions([]);
     setPvpSide2Factions([]);
@@ -139,6 +147,10 @@ export default function ScenariosPage() {
     
     if (scenario.type === 'pvp' && config) {
       setPvpSelectionMode(config.selectionMode || 'random');
+      if (config.randomConfig) {
+        setPvpRandomSide1Count(config.randomConfig.side1Count || 1);
+        setPvpRandomSide2Count(config.randomConfig.side2Count || 1);
+      }
       if (config.specificConfig) {
         setPvpSpecificMode(config.specificConfig.mode || 'faction');
         setPvpSide1Factions(config.specificConfig.side1?.factionIds || []);
@@ -166,7 +178,12 @@ export default function ScenariosPage() {
   const buildConfig = (): Record<string, any> => {
     if (watchedType === 'pvp') {
       const config: PvpConfig = { selectionMode: pvpSelectionMode };
-      if (pvpSelectionMode === 'specific') {
+      if (pvpSelectionMode === 'random') {
+        config.randomConfig = {
+          side1Count: pvpRandomSide1Count,
+          side2Count: pvpRandomSide2Count,
+        };
+      } else if (pvpSelectionMode === 'specific') {
         config.specificConfig = {
           mode: pvpSpecificMode,
           side1: pvpSpecificMode === 'faction' 
@@ -323,7 +340,11 @@ export default function ScenariosPage() {
 
     if (scenario.type === 'pvp') {
       const mode = config.selectionMode || 'random';
-      if (mode === 'random') return "Random character selection";
+      if (mode === 'random') {
+        const side1Count = config.randomConfig?.side1Count || 1;
+        const side2Count = config.randomConfig?.side2Count || 1;
+        return `Random: ${side1Count} vs ${side2Count}`;
+      }
       if (mode === 'all') return "All active characters";
       if (mode === 'specific') {
         const specificMode = config.specificConfig?.mode || 'faction';
@@ -486,6 +507,37 @@ export default function ScenariosPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            {pvpSelectionMode === 'random' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">Side 1 Characters</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={pvpRandomSide1Count}
+                      onChange={(e) => setPvpRandomSide1Count(Math.max(1, parseInt(e.target.value) || 1))}
+                      data-testid="input-pvp-side1-count"
+                    />
+                    <p className="text-xs text-muted-foreground">Number of random characters</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">Side 2 Characters</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={pvpRandomSide2Count}
+                      onChange={(e) => setPvpRandomSide2Count(Math.max(1, parseInt(e.target.value) || 1))}
+                      data-testid="input-pvp-side2-count"
+                    />
+                    <p className="text-xs text-muted-foreground">Number of random characters</p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {pvpSelectionMode === 'specific' && (
               <div className="space-y-4">
