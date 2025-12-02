@@ -6,6 +6,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Form,
   FormControl,
@@ -13,6 +14,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from "@/components/ui/form";
 import {
   Select,
@@ -45,9 +47,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { PlusCircle, Trash2, Pencil, Sparkles, Calendar, Check, Image as ImageIcon } from "lucide-react";
+import { PlusCircle, Trash2, Pencil, Sparkles, Calendar, Check, Image as ImageIcon, Swords, Play, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { insertEventCategorySchema, insertEventSchema, type InsertEventCategory, type InsertEvent, type EventCategory, type Event } from "@shared/schema";
+import { insertEventCategorySchema, insertEventSchema, type InsertEventCategory, type InsertEvent, type EventCategory, type Event, type Scenario } from "@shared/schema";
 
 export default function WorldEventsPage() {
   const { toast } = useToast();
@@ -60,6 +62,8 @@ export default function WorldEventsPage() {
   const [generatingAI, setGeneratingAI] = useState(false);
   const [imagePreview, setImagePreview] = useState('');
   const [imageSelectDialogOpen, setImageSelectDialogOpen] = useState(false);
+  const [scenarioResultsDialogOpen, setScenarioResultsDialogOpen] = useState(false);
+  const [selectedEventForResults, setSelectedEventForResults] = useState<Event | null>(null);
 
   const { data: categories = [], isLoading: categoriesLoading } = useQuery<EventCategory[]>({
     queryKey: ["/api/event-categories"],
@@ -75,6 +79,10 @@ export default function WorldEventsPage() {
 
   const { data: locations = [] } = useQuery<any[]>({
     queryKey: ["/api/locations"],
+  });
+
+  const { data: scenarios = [] } = useQuery<Scenario[]>({
+    queryKey: ["/api/scenarios"],
   });
 
   const categoryForm = useForm<InsertEventCategory>({
@@ -197,6 +205,23 @@ export default function WorldEventsPage() {
     },
     onError: () => {
       toast({ title: "Failed to delete event", variant: "destructive" });
+    },
+  });
+
+  const executeScenarioMutation = useMutation({
+    mutationFn: async (eventId: number) => {
+      return await apiRequest("POST", `/api/world-events/${eventId}/execute-scenario`);
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/world-events"] });
+      toast({ title: "Scenario executed successfully!" });
+      if (data.event) {
+        setSelectedEventForResults(data.event);
+        setScenarioResultsDialogOpen(true);
+      }
+    },
+    onError: () => {
+      toast({ title: "Failed to execute scenario", variant: "destructive" });
     },
   });
 
@@ -338,6 +363,7 @@ export default function WorldEventsPage() {
                     <TableHead>Title</TableHead>
                     <TableHead>Image</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Scenario</TableHead>
                     <TableHead>Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -383,7 +409,51 @@ export default function WorldEventsPage() {
                           </Badge>
                         </TableCell>
                         <TableCell>
+                          {event.scenarioId ? (
+                            <div className="flex items-center gap-1">
+                              {event.scenarioExecutedAt ? (
+                                <Badge 
+                                  variant="default" 
+                                  className="bg-green-600 cursor-pointer hover:bg-green-700"
+                                  onClick={() => {
+                                    setSelectedEventForResults(event);
+                                    setScenarioResultsDialogOpen(true);
+                                  }}
+                                  data-testid={`badge-scenario-executed-${event.id}`}
+                                >
+                                  <Check className="h-3 w-3 mr-1" />
+                                  Executed
+                                </Badge>
+                              ) : event.scenarioExecuteAt ? (
+                                <Badge variant="outline" className="text-amber-600 border-amber-600" data-testid={`badge-scenario-scheduled-${event.id}`}>
+                                  <Clock className="h-3 w-3 mr-1" />
+                                  Scheduled
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" data-testid={`badge-scenario-pending-${event.id}`}>
+                                  <Swords className="h-3 w-3 mr-1" />
+                                  Pending
+                                </Badge>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground text-sm">None</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
                           <div className="flex gap-1">
+                            {event.scenarioId && !event.scenarioExecutedAt && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => executeScenarioMutation.mutate(event.id)}
+                                disabled={executeScenarioMutation.isPending}
+                                title="Execute Scenario"
+                                data-testid={`button-execute-scenario-${event.id}`}
+                              >
+                                <Play className="h-3 w-3" />
+                              </Button>
+                            )}
                             <Button
                               size="sm"
                               variant="ghost"
@@ -724,6 +794,108 @@ export default function WorldEventsPage() {
                   </FormItem>
                 )}
               />
+
+              {/* Scenario Integration Section */}
+              <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+                <div className="flex items-center gap-2">
+                  <Swords className="h-5 w-5" />
+                  <h3 className="font-semibold">Scenario Integration</h3>
+                </div>
+                
+                <FormField
+                  control={eventForm.control}
+                  name="scenarioId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Attached Scenario (Optional)</FormLabel>
+                      <Select 
+                        onValueChange={(val) => field.onChange(val === "none" ? null : parseInt(val))} 
+                        value={field.value?.toString() || "none"}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-event-scenario">
+                            <SelectValue placeholder="Select a scenario" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">None</SelectItem>
+                          {scenarios.map((scenario: Scenario) => (
+                            <SelectItem key={scenario.id} value={scenario.id.toString()}>
+                              {scenario.name} ({scenario.scenarioType})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        Link a scenario to this event for automatic execution
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {eventForm.watch("scenarioId") && (
+                  <>
+                    <FormField
+                      control={eventForm.control}
+                      name="scenarioExecuteWithPublish"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                          <div className="space-y-0.5">
+                            <FormLabel>Execute with Publish</FormLabel>
+                            <FormDescription>
+                              Run the scenario when this event is published
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value ?? true}
+                              onCheckedChange={field.onChange}
+                              data-testid="switch-execute-with-publish"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    {!eventForm.watch("scenarioExecuteWithPublish") && (
+                      <FormItem>
+                        <FormLabel>Schedule Execution</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="datetime-local"
+                            value={
+                              eventForm.watch("scenarioExecuteAt") 
+                                ? new Date(eventForm.watch("scenarioExecuteAt") as string).toISOString().slice(0, 16)
+                                : ""
+                            }
+                            onChange={(e) => {
+                              eventForm.setValue("scenarioExecuteAt", e.target.value ? new Date(e.target.value).toISOString() : null);
+                            }}
+                            data-testid="input-scenario-execute-at"
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Schedule when the scenario should be executed
+                        </FormDescription>
+                      </FormItem>
+                    )}
+
+                    {editingEvent?.scenarioExecutedAt && (
+                      <div className="rounded-lg border border-green-500 bg-green-50 dark:bg-green-950 p-3">
+                        <div className="flex items-center gap-2 text-green-700 dark:text-green-300">
+                          <Check className="h-4 w-4" />
+                          <span className="font-medium">Scenario Executed</span>
+                        </div>
+                        <p className="text-sm text-green-600 dark:text-green-400 mt-1">
+                          Executed at: {new Date(editingEvent.scenarioExecutedAt).toLocaleString()}
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setEventDialogOpen(false)} data-testid="button-cancel-event">
                   Cancel
@@ -810,6 +982,95 @@ export default function WorldEventsPage() {
                 </div>
               ))}
             </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Scenario Results Dialog */}
+      <Dialog open={scenarioResultsDialogOpen} onOpenChange={setScenarioResultsDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto" data-testid="dialog-scenario-results">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Swords className="h-5 w-5" />
+              Scenario Results
+            </DialogTitle>
+            <DialogDescription>
+              Results from the executed scenario for "{selectedEventForResults?.title}"
+            </DialogDescription>
+          </DialogHeader>
+          {selectedEventForResults?.scenarioResults ? (
+            <div className="space-y-4">
+              {selectedEventForResults.scenarioExecutedAt && (
+                <div className="text-sm text-muted-foreground">
+                  Executed: {new Date(selectedEventForResults.scenarioExecutedAt).toLocaleString()}
+                </div>
+              )}
+              
+              {/* Leaderboard */}
+              {(selectedEventForResults.scenarioResults as any)?.leaderboard && (
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Leaderboard</h4>
+                  <div className="grid gap-2">
+                    {((selectedEventForResults.scenarioResults as any).leaderboard || []).map((entry: any, index: number) => (
+                      <div 
+                        key={index}
+                        className={`flex items-center justify-between p-3 rounded-lg border ${
+                          index === 0 ? 'bg-yellow-400 text-white' :
+                          index === 1 ? 'bg-slate-400 text-white' :
+                          index === 2 ? 'bg-orange-400 text-white' :
+                          'bg-muted'
+                        }`}
+                        data-testid={`result-leaderboard-entry-${index}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="text-2xl font-bold drop-shadow-sm">#{index + 1}</span>
+                          <span className="text-lg font-medium drop-shadow-sm">{entry.characterName || entry.character?.name || `Character ${entry.characterId}`}</span>
+                        </div>
+                        <span className="text-3xl font-bold drop-shadow-sm">{entry.points} pts</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Battle Results */}
+              {(selectedEventForResults.scenarioResults as any)?.battles && (
+                <div className="space-y-2">
+                  <h4 className="font-semibold">Battle Results</h4>
+                  <div className="grid gap-2">
+                    {((selectedEventForResults.scenarioResults as any).battles || []).map((battle: any, index: number) => (
+                      <div 
+                        key={index}
+                        className="p-3 rounded-lg border bg-muted"
+                        data-testid={`result-battle-${index}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-medium">{battle.fighter1Name} vs {battle.fighter2Name}</span>
+                          <Badge variant="default">
+                            Winner: {battle.winnerName}
+                          </Badge>
+                        </div>
+                        <div className="text-sm text-muted-foreground mt-1">
+                          {battle.rounds} rounds
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Raw Results */}
+              <details className="mt-4">
+                <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+                  View Raw Results
+                </summary>
+                <pre className="mt-2 p-3 rounded-lg bg-muted text-xs overflow-auto max-h-48">
+                  {JSON.stringify(selectedEventForResults.scenarioResults, null, 2)}
+                </pre>
+              </details>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">No results available yet.</p>
           )}
         </DialogContent>
       </Dialog>
