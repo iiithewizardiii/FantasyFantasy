@@ -2,7 +2,7 @@ import { db } from "./db";
 import { characters, npcs, scenarios, factions, scoringEntries } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
-import type { Scenario, Character, Npc, BattleConfig, ScoringEntry } from "@shared/schema";
+import type { Scenario, Character, Npc, BattleConfig, ScoringEntry, ScenarioExecution } from "@shared/schema";
 import { RPGBattleService, type BattleParticipant, type RPGBattleState } from "./rpg-battle-service";
 
 export interface ScenarioCombatant {
@@ -120,8 +120,48 @@ interface PveConfig {
   };
 }
 
+export interface ExecutionOptions {
+  executionType: 'test' | 'event';
+  eventId?: number;
+  executedById?: number;
+}
+
+export interface ExecutionResultWithRecord {
+  execution: ScenarioExecution;
+  result: ScenarioExecutionResult;
+}
+
 export class ScenarioExecutionService {
   
+  /**
+   * Execute a scenario and record it in the database
+   * @param scenarioId - The scenario to execute
+   * @param options - Execution options including type (test/event), eventId, and who triggered it
+   * @returns The execution record and full results
+   */
+  static async executeAndRecord(
+    scenarioId: number,
+    options: ExecutionOptions
+  ): Promise<ExecutionResultWithRecord> {
+    // Execute the scenario
+    const result = await this.executeScenario(scenarioId);
+    
+    // Create execution record
+    const execution = await storage.createScenarioExecution({
+      scenarioId,
+      eventId: options.eventId ?? null,
+      executionType: options.executionType,
+      results: result as any,
+      executedById: options.executedById ?? null,
+    });
+    
+    return { execution, result };
+  }
+  
+  /**
+   * Execute a scenario without recording (for backwards compatibility)
+   * @deprecated Use executeAndRecord instead for proper tracking
+   */
   static async executeScenario(scenarioId: number): Promise<ScenarioExecutionResult> {
     const startTime = Date.now();
     
