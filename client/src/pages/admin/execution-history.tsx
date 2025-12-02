@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChevronDown, ChevronUp, Play, Calendar, Trophy, Clock, Filter, History, Swords, Users, Target, AlertCircle } from "lucide-react";
-import type { Scenario, Event } from "@shared/schema";
+import type { Scenario, Event, Faction, RpgImage } from "@shared/schema";
 
 interface ScenarioExecution {
   id: number;
@@ -28,8 +28,9 @@ interface ExecutionWithDetails extends ScenarioExecution {
 export function AdminExecutionHistory() {
   const [executionTypeFilter, setExecutionTypeFilter] = useState<'all' | 'test' | 'event'>('all');
   const [scenarioFilter, setScenarioFilter] = useState<string>('all');
-  const [selectedExecution, setSelectedExecution] = useState<ExecutionWithDetails | null>(null);
-  const [expandedExecutions, setExpandedExecutions] = useState<Set<number>>(new Set());
+  const [selectedExecution, setSelectedExecution] = useState<ScenarioExecution | null>(null);
+  const [showResultsDialog, setShowResultsDialog] = useState(false);
+  const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
 
   const { data: executions, isLoading: executionsLoading } = useQuery<ScenarioExecution[]>({
     queryKey: ['/api/scenario-executions', executionTypeFilter, scenarioFilter],
@@ -56,16 +57,28 @@ export function AdminExecutionHistory() {
     queryKey: ['/api/lore-engine/events'],
   });
 
-  const toggleExpand = (id: number) => {
-    setExpandedExecutions(prev => {
+  const { data: factions } = useQuery<Faction[]>({
+    queryKey: ['/api/factions'],
+  });
+
+  const { data: images } = useQuery<RpgImage[]>({
+    queryKey: ['/api/images'],
+  });
+
+  const toggleMatchExpanded = (matchId: string) => {
+    setExpandedMatches(prev => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
+      if (next.has(matchId)) {
+        next.delete(matchId);
       } else {
-        next.add(id);
+        next.add(matchId);
       }
       return next;
     });
+  };
+
+  const getScenarioById = (scenarioId: number) => {
+    return scenarios?.find(s => s.id === scenarioId);
   };
 
   const getScenarioName = (scenarioId: number) => {
@@ -100,6 +113,37 @@ export function AdminExecutionHistory() {
       side2Wins: results.side2Wins || 0,
     };
   };
+
+  const isFactionBasedScenario = (scenario: Scenario | undefined) => {
+    if (!scenario?.config) return false;
+    const config = scenario.config as any;
+    return config.assignmentMode === 'faction';
+  };
+
+  const getScenarioFactionIds = (scenario: Scenario | undefined) => {
+    if (!scenario?.config) return { side1: [], side2: [] };
+    const config = scenario.config as any;
+    return {
+      side1: config.side1Factions || [],
+      side2: config.side2Factions || [],
+    };
+  };
+
+  const getFactionThumbnail = (factionId: number) => {
+    const faction = factions?.find(f => f.id === factionId);
+    if (!faction?.thumbnailId) return null;
+    const image = images?.find(img => img.id === faction.thumbnailId);
+    return image?.url || null;
+  };
+
+  const handleExecutionClick = (execution: ScenarioExecution) => {
+    setSelectedExecution(execution);
+    setShowResultsDialog(true);
+    setExpandedMatches(new Set());
+  };
+
+  const selectedScenario = selectedExecution ? getScenarioById(selectedExecution.scenarioId) : null;
+  const executionResult = selectedExecution?.results;
 
   return (
     <div className="p-6">
@@ -170,188 +214,458 @@ export function AdminExecutionHistory() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-2">
           {executions?.map((execution) => {
             const summary = getResultsSummary(execution.results);
-            const isExpanded = expandedExecutions.has(execution.id);
             const eventName = getEventName(execution.eventId);
 
             return (
-              <Card key={execution.id} className="overflow-hidden" data-testid={`execution-card-${execution.id}`}>
-                <Collapsible open={isExpanded} onOpenChange={() => toggleExpand(execution.id)}>
-                  <CollapsibleTrigger asChild>
-                    <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <Badge 
-                            variant={execution.executionType === 'test' ? 'secondary' : 'default'}
-                            className="font-mono"
-                            data-testid={`badge-execution-type-${execution.id}`}
-                          >
-                            {execution.executionType === 'test' ? (
-                              <><Play className="h-3 w-3 mr-1" /> Test</>
-                            ) : (
-                              <><Calendar className="h-3 w-3 mr-1" /> Event</>
-                            )}
-                          </Badge>
-                          <div>
-                            <CardTitle className="text-lg">{getScenarioName(execution.scenarioId)}</CardTitle>
-                            {eventName && (
-                              <p className="text-sm text-muted-foreground">
-                                Triggered by: {eventName}
-                              </p>
-                            )}
-                          </div>
+              <Card 
+                key={execution.id} 
+                className="cursor-pointer hover:bg-muted/50 transition-colors" 
+                data-testid={`execution-card-${execution.id}`}
+                onClick={() => handleExecutionClick(execution)}
+              >
+                <CardHeader className="py-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <Badge 
+                        variant={execution.executionType === 'test' ? 'secondary' : 'default'}
+                        className="font-mono"
+                        data-testid={`badge-execution-type-${execution.id}`}
+                      >
+                        {execution.executionType === 'test' ? (
+                          <><Play className="h-3 w-3 mr-1" /> Test</>
+                        ) : (
+                          <><Calendar className="h-3 w-3 mr-1" /> Event</>
+                        )}
+                      </Badge>
+                      <div>
+                        <CardTitle className="text-lg">{getScenarioName(execution.scenarioId)}</CardTitle>
+                        {eventName && (
+                          <p className="text-sm text-muted-foreground">
+                            Triggered by: {eventName}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <div className="text-right text-sm">
+                        <div className="flex items-center gap-1 text-muted-foreground">
+                          <Clock className="h-3 w-3" />
+                          {formatDate(execution.executedAt)}
                         </div>
-                        <div className="flex items-center gap-4">
-                          <div className="text-right text-sm">
-                            <div className="flex items-center gap-1 text-muted-foreground">
-                              <Clock className="h-3 w-3" />
-                              {formatDate(execution.executedAt)}
-                            </div>
-                            <div className="flex items-center gap-2 mt-1">
-                              <span className="text-primary font-semibold">{summary.matches} matches</span>
-                              <span>•</span>
-                              <span className={summary.winner === 'Tie' ? 'text-muted-foreground' : 'text-green-500'}>
-                                Winner: {summary.winner}
-                              </span>
-                            </div>
-                          </div>
-                          {isExpanded ? (
-                            <ChevronUp className="h-5 w-5 text-muted-foreground" />
-                          ) : (
-                            <ChevronDown className="h-5 w-5 text-muted-foreground" />
-                          )}
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-primary font-semibold">{summary.matches} matches</span>
+                          <span>•</span>
+                          <span className={summary.winner === 'Tie' ? 'text-muted-foreground' : 'text-green-500'}>
+                            Winner: {summary.winner}
+                          </span>
                         </div>
                       </div>
-                    </CardHeader>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <CardContent className="border-t bg-muted/20">
-                      {execution.results ? (
-                        <div className="space-y-6">
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <Card className="bg-background">
-                              <CardContent className="p-4">
-                                <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                                  <Users className="h-4 w-4" />
-                                  <span className="text-sm font-medium">Side 1</span>
-                                </div>
-                                <p className="text-2xl font-bold text-primary">{summary.side1Wins} Wins</p>
-                                <p className="text-sm text-muted-foreground">
-                                  {execution.results.side1?.length || 0} combatants
-                                </p>
-                              </CardContent>
-                            </Card>
-                            <Card className="bg-background">
-                              <CardContent className="p-4">
-                                <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                                  <Swords className="h-4 w-4" />
-                                  <span className="text-sm font-medium">Matches</span>
-                                </div>
-                                <p className="text-2xl font-bold">{summary.matches}</p>
-                                <p className="text-sm text-muted-foreground">
-                                  {summary.rounds} total rounds
-                                </p>
-                              </CardContent>
-                            </Card>
-                            <Card className="bg-background">
-                              <CardContent className="p-4">
-                                <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                                  <Users className="h-4 w-4" />
-                                  <span className="text-sm font-medium">Side 2</span>
-                                </div>
-                                <p className="text-2xl font-bold text-destructive">{summary.side2Wins} Wins</p>
-                                <p className="text-sm text-muted-foreground">
-                                  {execution.results.side2?.length || 0} combatants
-                                </p>
-                              </CardContent>
-                            </Card>
-                          </div>
-
-                          {execution.results.scoringSummary && (
-                            <div className="mt-4">
-                              <h4 className="font-semibold flex items-center gap-2 mb-3">
-                                <Trophy className="h-4 w-4 text-yellow-500" />
-                                Scoring Summary
-                              </h4>
-                              <div className="grid grid-cols-2 gap-4">
-                                <Card className="bg-primary/5 border-primary/20">
-                                  <CardContent className="p-3">
-                                    <p className="text-sm text-muted-foreground">Side 1 Total</p>
-                                    <p className="text-xl font-bold text-primary">
-                                      {execution.results.scoringSummary.side1TotalPoints} pts
-                                    </p>
-                                  </CardContent>
-                                </Card>
-                                <Card className="bg-destructive/5 border-destructive/20">
-                                  <CardContent className="p-3">
-                                    <p className="text-sm text-muted-foreground">Side 2 Total</p>
-                                    <p className="text-xl font-bold text-destructive">
-                                      {execution.results.scoringSummary.side2TotalPoints} pts
-                                    </p>
-                                  </CardContent>
-                                </Card>
-                              </div>
-                            </div>
-                          )}
-
-                          {execution.results.matches && execution.results.matches.length > 0 && (
-                            <div className="mt-4">
-                              <h4 className="font-semibold flex items-center gap-2 mb-3">
-                                <Target className="h-4 w-4" />
-                                Match Details
-                              </h4>
-                              <ScrollArea className="h-48">
-                                <div className="space-y-2">
-                                  {execution.results.matches.map((match: any, idx: number) => (
-                                    <div 
-                                      key={match.matchId || idx} 
-                                      className="flex items-center justify-between p-3 bg-background rounded-lg border"
-                                    >
-                                      <div className="flex items-center gap-3">
-                                        <span className="text-xs text-muted-foreground">#{idx + 1}</span>
-                                        <span className="font-medium">{match.side1Combatant?.name}</span>
-                                        <span className="text-muted-foreground">vs</span>
-                                        <span className="font-medium">{match.side2Combatant?.name}</span>
-                                      </div>
-                                      <div className="flex items-center gap-3">
-                                        <Badge variant="outline">{match.rounds} rounds</Badge>
-                                        <Badge 
-                                          variant={match.winner?.side === 1 ? 'default' : 'destructive'}
-                                        >
-                                          {match.winner?.name || 'Draw'}
-                                        </Badge>
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </ScrollArea>
-                            </div>
-                          )}
-
-                          {execution.results.summary && execution.results.summary.length > 0 && (
-                            <div className="mt-4">
-                              <h4 className="font-semibold mb-2">Summary</h4>
-                              <ul className="text-sm text-muted-foreground space-y-1">
-                                {execution.results.summary.map((line: string, idx: number) => (
-                                  <li key={idx}>{line}</li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <p className="text-muted-foreground py-4">No detailed results available</p>
-                      )}
-                    </CardContent>
-                  </CollapsibleContent>
-                </Collapsible>
+                    </div>
+                  </div>
+                </CardHeader>
               </Card>
             );
           })}
         </div>
       )}
+
+      {/* Results Dialog */}
+      <Dialog open={showResultsDialog} onOpenChange={(open) => {
+        setShowResultsDialog(open);
+        if (!open) {
+          setSelectedExecution(null);
+          setExpandedMatches(new Set());
+        }
+      }}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trophy className="h-5 w-5" />
+              Execution Results: {selectedScenario?.name || `Scenario #${selectedExecution?.scenarioId}`}
+              {selectedExecution?.executionType === 'test' && (
+                <Badge variant="secondary" className="ml-2">Test</Badge>
+              )}
+              {selectedExecution?.executionType === 'event' && (
+                <Badge variant="default" className="ml-2">Event</Badge>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          
+          {executionResult ? (
+            <ScrollArea className="flex-1 pr-4">
+              <Tabs defaultValue="summary" className="w-full">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="summary" data-testid="tab-summary">Summary</TabsTrigger>
+                  <TabsTrigger value="scores" data-testid="tab-scores">Scores</TabsTrigger>
+                  <TabsTrigger value="matches" data-testid="tab-matches">Matches ({executionResult.matches?.length ?? 0})</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="summary" className="space-y-4">
+                  {/* Overall Result */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="flex items-center gap-2 text-lg">
+                        <Trophy className="h-5 w-5" />
+                        Overall Winner
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="flex items-center justify-center gap-8">
+                        {/* Side 1 */}
+                        <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side1' ? 'bg-green-600 text-white' : 'bg-muted'}`}>
+                          {/* Thumbnail */}
+                          {(() => {
+                            const isFactionBased = isFactionBasedScenario(selectedScenario);
+                            const factionIds = getScenarioFactionIds(selectedScenario);
+                            const thumbnail = isFactionBased && factionIds.side1.length > 0
+                              ? getFactionThumbnail(factionIds.side1[0])
+                              : executionResult.side1?.[0]?.portrait;
+                            
+                            return thumbnail ? (
+                              <div className="mb-2 flex justify-center">
+                                <img 
+                                  src={thumbnail} 
+                                  alt="Side 1" 
+                                  className="w-16 h-16 rounded-full object-cover border-2 border-white/50"
+                                  data-testid="img-side1-thumbnail"
+                                />
+                              </div>
+                            ) : null;
+                          })()}
+                          <div className="text-3xl font-bold">{executionResult.side1Wins ?? 0}</div>
+                          <div className={`text-sm ${executionResult.overallWinner === 'side1' ? 'text-green-100' : 'text-muted-foreground'}`}>Side 1 Wins</div>
+                          <div className={`text-xs mt-1 ${executionResult.overallWinner === 'side1' ? 'text-green-100' : ''}`}>
+                            {(() => {
+                              const isFactionBased = isFactionBasedScenario(selectedScenario);
+                              const factionIds = getScenarioFactionIds(selectedScenario);
+                              if (isFactionBased && factionIds.side1.length > 0) {
+                                return factionIds.side1.map((id: number) => factions?.find(f => f.id === id)?.name).filter(Boolean).join(', ') || 'No factions';
+                              }
+                              return (executionResult.side1 ?? []).map((c: any) => c.name).join(', ') || 'No combatants';
+                            })()}
+                          </div>
+                        </div>
+                        <div className="text-2xl font-bold text-muted-foreground">VS</div>
+                        {/* Side 2 */}
+                        <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side2' ? 'bg-green-600 text-white' : 'bg-muted'}`}>
+                          {/* Thumbnail */}
+                          {(() => {
+                            const isFactionBased = isFactionBasedScenario(selectedScenario);
+                            const factionIds = getScenarioFactionIds(selectedScenario);
+                            const thumbnail = isFactionBased && factionIds.side2.length > 0
+                              ? getFactionThumbnail(factionIds.side2[0])
+                              : executionResult.side2?.[0]?.portrait;
+                            
+                            return thumbnail ? (
+                              <div className="mb-2 flex justify-center">
+                                <img 
+                                  src={thumbnail} 
+                                  alt="Side 2" 
+                                  className="w-16 h-16 rounded-full object-cover border-2 border-white/50"
+                                  data-testid="img-side2-thumbnail"
+                                />
+                              </div>
+                            ) : null;
+                          })()}
+                          <div className="text-3xl font-bold">{executionResult.side2Wins ?? 0}</div>
+                          <div className={`text-sm ${executionResult.overallWinner === 'side2' ? 'text-green-100' : 'text-muted-foreground'}`}>Side 2 Wins</div>
+                          <div className={`text-xs mt-1 ${executionResult.overallWinner === 'side2' ? 'text-green-100' : ''}`}>
+                            {(() => {
+                              const isFactionBased = isFactionBasedScenario(selectedScenario);
+                              const factionIds = getScenarioFactionIds(selectedScenario);
+                              if (isFactionBased && factionIds.side2.length > 0) {
+                                return factionIds.side2.map((id: number) => factions?.find(f => f.id === id)?.name).filter(Boolean).join(', ') || 'No factions';
+                              }
+                              return (executionResult.side2 ?? []).map((c: any) => c.name).join(', ') || 'No combatants';
+                            })()}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-center mt-4">
+                        <Badge variant={executionResult.overallWinner === 'tie' ? 'secondary' : 'default'} className="text-lg px-4 py-1">
+                          {executionResult.overallWinner === 'tie' ? 'TIE' : executionResult.overallWinner === 'side1' ? 'Side 1 Wins!' : 'Side 2 Wins!'}
+                        </Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Team Scores Summary */}
+                  {executionResult.scoringSummary && (
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="flex items-center gap-2 text-lg">
+                          <Target className="h-5 w-5" />
+                          Team Scores
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="flex items-center justify-center gap-8">
+                          <div className={`text-center p-4 rounded-lg ${executionResult.scoringSummary.side1TotalPoints > executionResult.scoringSummary.side2TotalPoints ? 'bg-purple-600 text-white' : 'bg-muted'}`}>
+                            <div className="text-3xl font-bold">{executionResult.scoringSummary.side1TotalPoints}</div>
+                            <div className={`text-sm ${executionResult.scoringSummary.side1TotalPoints > executionResult.scoringSummary.side2TotalPoints ? 'text-purple-100' : 'text-muted-foreground'}`}>Side 1 Points</div>
+                          </div>
+                          <div className="text-2xl font-bold text-muted-foreground">VS</div>
+                          <div className={`text-center p-4 rounded-lg ${executionResult.scoringSummary.side2TotalPoints > executionResult.scoringSummary.side1TotalPoints ? 'bg-purple-600 text-white' : 'bg-muted'}`}>
+                            <div className="text-3xl font-bold">{executionResult.scoringSummary.side2TotalPoints}</div>
+                            <div className={`text-sm ${executionResult.scoringSummary.side2TotalPoints > executionResult.scoringSummary.side1TotalPoints ? 'text-purple-100' : 'text-muted-foreground'}`}>Side 2 Points</div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* Stats */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="flex items-center gap-2 text-lg">
+                        <Clock className="h-5 w-5" />
+                        Execution Stats
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                          <div className="text-2xl font-bold">{executionResult.matches?.length ?? 0}</div>
+                          <div className="text-sm text-muted-foreground">Total Matches</div>
+                        </div>
+                        <div>
+                          <div className="text-2xl font-bold">
+                            {(executionResult.matches ?? []).reduce((sum: number, m: any) => sum + m.rounds, 0)}
+                          </div>
+                          <div className="text-sm text-muted-foreground">Total Rounds</div>
+                        </div>
+                        <div>
+                          <div className="text-2xl font-bold">{executionResult.executionTime ?? 0}ms</div>
+                          <div className="text-sm text-muted-foreground">Execution Time</div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Execution Info */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="flex items-center gap-2 text-lg">
+                        <History className="h-5 w-5" />
+                        Execution Details
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Execution ID:</span>
+                          <span className="ml-2 font-medium">#{selectedExecution?.id}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Type:</span>
+                          <span className="ml-2 font-medium capitalize">{selectedExecution?.executionType}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Executed At:</span>
+                          <span className="ml-2 font-medium">{formatDate(selectedExecution?.executedAt)}</span>
+                        </div>
+                        {selectedExecution?.eventId && (
+                          <div>
+                            <span className="text-muted-foreground">Triggered By Event:</span>
+                            <span className="ml-2 font-medium">{getEventName(selectedExecution.eventId)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                {/* Scores Tab */}
+                <TabsContent value="scores" className="space-y-4">
+                  {executionResult.scoringSummary ? (
+                    <>
+                      {/* Leaderboard */}
+                      <Card>
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <Trophy className="h-5 w-5" />
+                            Character Leaderboard
+                          </CardTitle>
+                          <CardDescription>
+                            Points earned by each combatant across all matches
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-3">
+                            {executionResult.scoringSummary.combatantScores?.map((score: any, index: number) => (
+                              <div 
+                                key={`${score.combatantId}-${score.side}`}
+                                className={`p-4 rounded-lg border-2 ${
+                                  index === 0 ? 'bg-yellow-400 dark:bg-yellow-500 border-yellow-500 dark:border-yellow-600' :
+                                  index === 1 ? 'bg-slate-400 dark:bg-slate-500 border-slate-500 dark:border-slate-600' :
+                                  index === 2 ? 'bg-orange-400 dark:bg-orange-500 border-orange-500 dark:border-orange-600' :
+                                  'bg-slate-300 dark:bg-slate-600 border-slate-400'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-4">
+                                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                                    <span className={`font-black text-3xl w-10 flex-shrink-0 text-white drop-shadow-sm`}>
+                                      #{index + 1}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <div className="text-lg font-bold text-white drop-shadow-sm truncate">{score.combatantName}</div>
+                                      <div className="text-sm font-semibold text-white/90 drop-shadow-sm">
+                                        Side {score.side} • {score.damageDealt} dmg • {score.kills} {score.kills === 1 ? 'kill' : 'kills'}
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="text-right flex-shrink-0">
+                                    <div className="text-5xl font-black text-white drop-shadow-sm">{score.totalPoints}</div>
+                                    <div className="text-sm font-bold text-white/90 drop-shadow-sm">pts</div>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Scoring Rules */}
+                      {executionResult.scoringSummary.scoringEntriesUsed && (
+                        <Card>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-lg">Scoring Rules Applied</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="flex flex-wrap gap-2">
+                              {executionResult.scoringSummary.scoringEntriesUsed.map((entry: any) => (
+                                <Badge key={entry.id} variant="outline" className="py-1">
+                                  {entry.name}: {entry.points} pts/{entry.pointsPer.replace('per_', '')}
+                                </Badge>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
+                    </>
+                  ) : (
+                    <Card>
+                      <CardContent className="py-8 text-center text-muted-foreground">
+                        No scoring data available for this execution
+                      </CardContent>
+                    </Card>
+                  )}
+                </TabsContent>
+
+                {/* Matches Tab */}
+                <TabsContent value="matches" className="space-y-2">
+                  {(executionResult.matches ?? []).map((match: any, index: number) => (
+                    <Collapsible
+                      key={match.matchId || index}
+                      open={expandedMatches.has(match.matchId)}
+                      onOpenChange={() => toggleMatchExpanded(match.matchId)}
+                    >
+                      <Card>
+                        <CollapsibleTrigger asChild>
+                          <CardHeader className="cursor-pointer hover:bg-muted/50 py-3">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-4">
+                                <span className="text-muted-foreground">#{index + 1}</span>
+                                <span className={match.winner?.side === 1 ? 'font-bold text-green-600' : ''}>
+                                  {match.side1Combatant?.name}
+                                </span>
+                                <span className="text-muted-foreground">vs</span>
+                                <span className={match.winner?.side === 2 ? 'font-bold text-green-600' : ''}>
+                                  {match.side2Combatant?.name}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline">{match.rounds} rounds</Badge>
+                                {match.scoring && (
+                                  <Badge variant="secondary" className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300">
+                                    {match.scoring.side1Score?.totalPoints ?? 0} vs {match.scoring.side2Score?.totalPoints ?? 0} pts
+                                  </Badge>
+                                )}
+                                <Badge variant={match.winner ? 'default' : 'secondary'}>
+                                  {match.winner ? `${match.winner.name} wins` : 'Draw'}
+                                </Badge>
+                                {expandedMatches.has(match.matchId) ? (
+                                  <ChevronUp className="h-4 w-4" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4" />
+                                )}
+                              </div>
+                            </div>
+                          </CardHeader>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <CardContent className="pt-0 space-y-4">
+                            {/* Match Scoring Summary */}
+                            {match.scoring && (
+                              <div className="grid grid-cols-2 gap-4">
+                                <div className={`p-3 rounded-lg ${(match.scoring.side1Score?.totalPoints ?? 0) >= (match.scoring.side2Score?.totalPoints ?? 0) ? 'bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700' : 'bg-muted'}`}>
+                                  <div className="font-medium text-sm mb-2">{match.side1Combatant?.name}</div>
+                                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                                    <div>
+                                      <div className="font-bold">{match.scoring.side1Score?.damageDealt ?? 0}</div>
+                                      <div className="text-muted-foreground">Damage</div>
+                                    </div>
+                                    <div>
+                                      <div className="font-bold">{match.scoring.side1Score?.kills ?? 0}</div>
+                                      <div className="text-muted-foreground">Kills</div>
+                                    </div>
+                                    <div>
+                                      <div className="font-bold text-lg">{match.scoring.side1Score?.totalPoints ?? 0}</div>
+                                      <div className="text-muted-foreground">Points</div>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className={`p-3 rounded-lg ${(match.scoring.side2Score?.totalPoints ?? 0) > (match.scoring.side1Score?.totalPoints ?? 0) ? 'bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700' : 'bg-muted'}`}>
+                                  <div className="font-medium text-sm mb-2">{match.side2Combatant?.name}</div>
+                                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                                    <div>
+                                      <div className="font-bold">{match.scoring.side2Score?.damageDealt ?? 0}</div>
+                                      <div className="text-muted-foreground">Damage</div>
+                                    </div>
+                                    <div>
+                                      <div className="font-bold">{match.scoring.side2Score?.kills ?? 0}</div>
+                                      <div className="text-muted-foreground">Kills</div>
+                                    </div>
+                                    <div>
+                                      <div className="font-bold text-lg">{match.scoring.side2Score?.totalPoints ?? 0}</div>
+                                      <div className="text-muted-foreground">Points</div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Battle Log */}
+                            {match.battleLog && match.battleLog.length > 0 && (
+                              <div>
+                                <h4 className="font-medium mb-2 text-sm">Battle Log</h4>
+                                <ScrollArea className="h-32 border rounded p-2">
+                                  <div className="space-y-1 text-xs font-mono">
+                                    {match.battleLog.map((log: string, logIndex: number) => (
+                                      <div key={logIndex} className="text-muted-foreground">{log}</div>
+                                    ))}
+                                  </div>
+                                </ScrollArea>
+                              </div>
+                            )}
+                          </CardContent>
+                        </CollapsibleContent>
+                      </Card>
+                    </Collapsible>
+                  ))}
+                </TabsContent>
+              </Tabs>
+            </ScrollArea>
+          ) : (
+            <div className="py-8 text-center text-muted-foreground">
+              No detailed results available for this execution
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
