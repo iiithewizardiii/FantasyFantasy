@@ -1321,32 +1321,27 @@ export default function ScenariosPage() {
                               <div 
                                 key={`${score.combatantId}-${score.side}`}
                                 className={`p-4 rounded-lg border-2 ${
-                                  index === 0 ? 'bg-yellow-50 dark:bg-yellow-950/40 border-yellow-300 dark:border-yellow-600' :
-                                  index === 1 ? 'bg-slate-50 dark:bg-slate-900/40 border-slate-300 dark:border-slate-600' :
-                                  index === 2 ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-600' :
-                                  'bg-muted/40 border-border'
+                                  index === 0 ? 'bg-yellow-400 dark:bg-yellow-500 border-yellow-500 dark:border-yellow-600' :
+                                  index === 1 ? 'bg-slate-400 dark:bg-slate-500 border-slate-500 dark:border-slate-600' :
+                                  index === 2 ? 'bg-orange-400 dark:bg-orange-500 border-orange-500 dark:border-orange-600' :
+                                  'bg-slate-300 dark:bg-slate-600 border-slate-400'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-4">
                                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                                    <span className={`font-black text-2xl w-10 flex-shrink-0 ${
-                                      index === 0 ? 'text-yellow-600 dark:text-yellow-400' :
-                                      index === 1 ? 'text-slate-600 dark:text-slate-400' :
-                                      index === 2 ? 'text-orange-600 dark:text-orange-400' :
-                                      'text-muted-foreground'
-                                    }`}>
+                                    <span className={`font-black text-3xl w-10 flex-shrink-0 text-white drop-shadow-sm`}>
                                       #{index + 1}
                                     </span>
                                     <div className="min-w-0">
-                                      <div className="text-lg font-bold text-foreground truncate">{score.combatantName}</div>
-                                      <div className="text-sm text-muted-foreground">
+                                      <div className="text-lg font-bold text-white drop-shadow-sm truncate">{score.combatantName}</div>
+                                      <div className="text-sm font-semibold text-white/90 drop-shadow-sm">
                                         Side {score.side} • {score.damageDealt} dmg • {score.kills} {score.kills === 1 ? 'kill' : 'kills'}
                                       </div>
                                     </div>
                                   </div>
                                   <div className="text-right flex-shrink-0">
-                                    <div className="text-4xl font-black text-foreground">{score.totalPoints}</div>
-                                    <div className="text-xs font-medium text-muted-foreground">pts</div>
+                                    <div className="text-5xl font-black text-white drop-shadow-sm">{score.totalPoints}</div>
+                                    <div className="text-sm font-bold text-white/90 drop-shadow-sm">pts</div>
                                   </div>
                                 </div>
                               </div>
