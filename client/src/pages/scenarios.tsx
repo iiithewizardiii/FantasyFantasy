@@ -339,7 +339,7 @@ export default function ScenariosPage() {
       setExpandedMatches(new Set());
       toast({
         title: "Scenario executed",
-        description: `Execution completed in ${result.executionTime}ms with ${result.matches.length} matches.`,
+        description: `Execution completed in ${result.executionTime}ms with ${result.matches?.length ?? 0} matches.`,
       });
     },
     onError: (error: any) => {
@@ -1155,7 +1155,7 @@ export default function ScenariosPage() {
               <Tabs defaultValue="summary" className="w-full">
                 <TabsList className="mb-4">
                   <TabsTrigger value="summary" data-testid="tab-summary">Summary</TabsTrigger>
-                  <TabsTrigger value="matches" data-testid="tab-matches">Matches ({executionResult.matches.length})</TabsTrigger>
+                  <TabsTrigger value="matches" data-testid="tab-matches">Matches ({executionResult.matches?.length ?? 0})</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="summary" className="space-y-4">
@@ -1170,18 +1170,18 @@ export default function ScenariosPage() {
                     <CardContent>
                       <div className="flex items-center justify-center gap-8">
                         <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side1' ? 'bg-green-100 dark:bg-green-900/30' : 'bg-muted'}`}>
-                          <div className="text-3xl font-bold">{executionResult.side1Wins}</div>
+                          <div className="text-3xl font-bold">{executionResult.side1Wins ?? 0}</div>
                           <div className="text-sm text-muted-foreground">Side 1 Wins</div>
                           <div className="text-xs mt-1">
-                            {executionResult.side1.map(c => c.name).join(', ')}
+                            {(executionResult.side1 ?? []).map(c => c.name).join(', ') || 'No combatants'}
                           </div>
                         </div>
                         <div className="text-2xl font-bold text-muted-foreground">VS</div>
                         <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side2' ? 'bg-green-100 dark:bg-green-900/30' : 'bg-muted'}`}>
-                          <div className="text-3xl font-bold">{executionResult.side2Wins}</div>
+                          <div className="text-3xl font-bold">{executionResult.side2Wins ?? 0}</div>
                           <div className="text-sm text-muted-foreground">Side 2 Wins</div>
                           <div className="text-xs mt-1">
-                            {executionResult.side2.map(c => c.name).join(', ')}
+                            {(executionResult.side2 ?? []).map(c => c.name).join(', ') || 'No combatants'}
                           </div>
                         </div>
                       </div>
@@ -1204,12 +1204,12 @@ export default function ScenariosPage() {
                     <CardContent>
                       <div className="grid grid-cols-3 gap-4 text-center">
                         <div>
-                          <div className="text-2xl font-bold">{executionResult.matches.length}</div>
+                          <div className="text-2xl font-bold">{executionResult.matches?.length ?? 0}</div>
                           <div className="text-sm text-muted-foreground">Total Matches</div>
                         </div>
                         <div>
                           <div className="text-2xl font-bold">
-                            {executionResult.matches.reduce((sum, m) => sum + m.rounds, 0)}
+                            {(executionResult.matches ?? []).reduce((sum, m) => sum + m.rounds, 0)}
                           </div>
                           <div className="text-sm text-muted-foreground">Total Rounds</div>
                         </div>
@@ -1223,7 +1223,7 @@ export default function ScenariosPage() {
                 </TabsContent>
 
                 <TabsContent value="matches" className="space-y-2">
-                  {executionResult.matches.map((match, index) => (
+                  {(executionResult.matches ?? []).map((match, index) => (
                     <Collapsible
                       key={match.matchId}
                       open={expandedMatches.has(match.matchId)}
