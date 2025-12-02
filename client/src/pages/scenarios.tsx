@@ -1172,18 +1172,18 @@ export default function ScenariosPage() {
                     </CardHeader>
                     <CardContent>
                       <div className="flex items-center justify-center gap-8">
-                        <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side1' ? 'bg-green-100 dark:bg-green-900/30' : 'bg-muted'}`}>
+                        <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side1' ? 'bg-green-600 text-white' : 'bg-muted'}`}>
                           <div className="text-3xl font-bold">{executionResult.side1Wins ?? 0}</div>
-                          <div className="text-sm text-muted-foreground">Side 1 Wins</div>
-                          <div className="text-xs mt-1">
+                          <div className={`text-sm ${executionResult.overallWinner === 'side1' ? 'text-green-100' : 'text-muted-foreground'}`}>Side 1 Wins</div>
+                          <div className={`text-xs mt-1 ${executionResult.overallWinner === 'side1' ? 'text-green-100' : ''}`}>
                             {(executionResult.side1 ?? []).map(c => c.name).join(', ') || 'No combatants'}
                           </div>
                         </div>
                         <div className="text-2xl font-bold text-muted-foreground">VS</div>
-                        <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side2' ? 'bg-green-100 dark:bg-green-900/30' : 'bg-muted'}`}>
+                        <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side2' ? 'bg-green-600 text-white' : 'bg-muted'}`}>
                           <div className="text-3xl font-bold">{executionResult.side2Wins ?? 0}</div>
-                          <div className="text-sm text-muted-foreground">Side 2 Wins</div>
-                          <div className="text-xs mt-1">
+                          <div className={`text-sm ${executionResult.overallWinner === 'side2' ? 'text-green-100' : 'text-muted-foreground'}`}>Side 2 Wins</div>
+                          <div className={`text-xs mt-1 ${executionResult.overallWinner === 'side2' ? 'text-green-100' : ''}`}>
                             {(executionResult.side2 ?? []).map(c => c.name).join(', ') || 'No combatants'}
                           </div>
                         </div>
