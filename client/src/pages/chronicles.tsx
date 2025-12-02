@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { MapPin as MapPinIcon, Users, Filter } from "lucide-react";
-import { type Event, type EventCategory, type EventEffect } from "@shared/schema";
+import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check } from "lucide-react";
+import { type Event, type EventCategory, type EventEffect, type Scenario } from "@shared/schema";
 
 const formatEventDate = (event: Event): string => {
   if (!event.month || !event.day) return `Year ${event.year}`;
@@ -49,7 +49,16 @@ export default function ChroniclesPage() {
     queryKey: ["/api/world-events"],
   });
 
+  const { data: scenarios = [] } = useQuery<Scenario[]>({
+    queryKey: ["/api/scenarios"],
+  });
+
   const publishedEvents = allEvents.filter((event: Event) => event.status === "published");
+
+  const getScenarioById = (id: number | null) => {
+    if (!id) return null;
+    return scenarios.find((s: Scenario) => s.id === id);
+  };
 
   const uniqueLocations = useMemo(() => {
     const locations = new Set<string>();
@@ -272,6 +281,16 @@ export default function ChroniclesPage() {
                             {event.location}
                           </div>
                         )}
+
+                        {/* Scenario Badge */}
+                        {event.scenarioId && event.scenarioExecutedAt && (
+                          <div className="mt-3 pt-3 border-t">
+                            <Badge className="bg-amber-600 hover:bg-amber-700 text-white">
+                              <Swords className="h-3 w-3 mr-1" />
+                              Scenario Battle Concluded
+                            </Badge>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   </div>
@@ -355,6 +374,78 @@ export default function ChroniclesPage() {
                   <Badge variant="outline">
                     AI Generated Event
                   </Badge>
+                </div>
+              )}
+
+              {/* Scenario Results Section */}
+              {selectedEvent.scenarioId && selectedEvent.scenarioExecutedAt && selectedEvent.scenarioResults && (
+                <div className="pt-4 border-t">
+                  <h3 className="font-semibold mb-3 flex items-center gap-2">
+                    <Swords className="h-4 w-4" />
+                    Battle Scenario Results
+                  </h3>
+                  
+                  {(() => {
+                    const scenario = getScenarioById(selectedEvent.scenarioId);
+                    return scenario && (
+                      <div className="mb-3 text-sm text-muted-foreground">
+                        Scenario: {scenario.name} ({scenario.scenarioType})
+                      </div>
+                    );
+                  })()}
+
+                  {/* Leaderboard */}
+                  {(selectedEvent.scenarioResults as any)?.leaderboard && (
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium flex items-center gap-1">
+                        <Trophy className="h-4 w-4 text-amber-500" />
+                        Final Standings
+                      </h4>
+                      <div className="grid gap-2">
+                        {((selectedEvent.scenarioResults as any).leaderboard || []).slice(0, 5).map((entry: any, index: number) => (
+                          <div 
+                            key={index}
+                            className={`flex items-center justify-between p-3 rounded-lg border ${
+                              index === 0 ? 'bg-yellow-400 text-white' :
+                              index === 1 ? 'bg-slate-400 text-white' :
+                              index === 2 ? 'bg-orange-400 text-white' :
+                              'bg-muted'
+                            }`}
+                            data-testid={`chronicle-result-entry-${index}`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <span className="text-xl font-bold drop-shadow-sm">#{index + 1}</span>
+                              <span className="font-medium drop-shadow-sm">
+                                {entry.characterName || entry.character?.name || `Character ${entry.characterId}`}
+                              </span>
+                            </div>
+                            <span className="text-2xl font-bold drop-shadow-sm">{entry.points} pts</span>
+                          </div>
+                        ))}
+                      </div>
+                      
+                      {((selectedEvent.scenarioResults as any).leaderboard || []).length > 5 && (
+                        <p className="text-sm text-muted-foreground text-center mt-2">
+                          +{(selectedEvent.scenarioResults as any).leaderboard.length - 5} more participants
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Battle Summary */}
+                  {(selectedEvent.scenarioResults as any)?.battles && (
+                    <div className="mt-4 space-y-2">
+                      <h4 className="text-sm font-medium">Battle Summary</h4>
+                      <div className="text-sm text-muted-foreground">
+                        Total battles: {(selectedEvent.scenarioResults as any).battles.length}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+                    <Check className="h-3 w-3" />
+                    Executed {new Date(selectedEvent.scenarioExecutedAt).toLocaleDateString()}
+                  </div>
                 </div>
               )}
             </div>
