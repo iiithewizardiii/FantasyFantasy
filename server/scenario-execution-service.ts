@@ -1,9 +1,9 @@
 import { db } from "./db";
-import { characters, npcs, scenarios, factions, abilities } from "@shared/schema";
+import { characters, npcs, scenarios, factions } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
 import type { Scenario, Character, Npc, BattleConfig } from "@shared/schema";
-import { RPGBattleService, type BattleParticipant } from "./rpg-battle-service";
+import { RPGBattleService, type BattleParticipant, type RPGBattleState } from "./rpg-battle-service";
 
 export interface ScenarioCombatant {
   id: number;
@@ -345,6 +345,29 @@ export class ScenarioExecutionService {
     };
   }
 
+  private static createFreshBattleParticipant(combatant: ScenarioCombatant, id: string): BattleParticipant {
+    return {
+      id,
+      characterId: combatant.id,
+      name: combatant.name,
+      portrait: combatant.portrait,
+      currentHp: combatant.maxHp,
+      maxHp: combatant.maxHp,
+      stats: {
+        strength: combatant.stats.strength,
+        intelligence: combatant.stats.intelligence,
+        awareness: combatant.stats.awareness,
+        speed: combatant.stats.speed,
+        charisma: combatant.stats.charisma,
+        accuracy: combatant.stats.accuracy,
+        xFactor: combatant.stats.xFactor,
+        constitution: combatant.stats.constitution,
+      },
+      abilities: combatant.abilities.slice(),
+      activeEffects: [],
+    };
+  }
+
   private static async runMatches(
     side1: ScenarioCombatant[],
     side2: ScenarioCombatant[],
@@ -354,7 +377,7 @@ export class ScenarioExecutionService {
     
     for (const combatant1 of side1) {
       for (const combatant2 of side2) {
-        const match = await this.runSingleMatch(combatant1, combatant2, config);
+        const match = await this.runSingleMatchWithBattleService(combatant1, combatant2, config);
         matches.push(match);
       }
     }
@@ -362,129 +385,77 @@ export class ScenarioExecutionService {
     return matches;
   }
 
-  private static combatantToParticipant(combatant: ScenarioCombatant, id: string): BattleParticipant {
-    return {
-      id,
-      characterId: combatant.id,
-      name: combatant.name,
-      portrait: combatant.portrait,
-      currentHp: combatant.maxHp,
-      maxHp: combatant.maxHp,
-      stats: { ...combatant.stats },
-      abilities: [...combatant.abilities],
-      activeEffects: [],
-    };
-  }
-
-  private static async runSingleMatch(
+  private static async runSingleMatchWithBattleService(
     combatant1: ScenarioCombatant,
     combatant2: ScenarioCombatant,
     config: BattleConfig
   ): Promise<BattleMatch> {
     const log: string[] = [];
-    let rounds = 0;
     const maxRounds = 50;
     
-    const participant1 = this.combatantToParticipant(combatant1, 'side1');
-    const participant2 = this.combatantToParticipant(combatant2, 'side2');
+    const player = this.createFreshBattleParticipant(combatant1, 'player');
+    const npc = this.createFreshBattleParticipant(combatant2, 'npc');
     
-    log.push(`=== ${participant1.name} vs ${participant2.name} ===`);
-    log.push(`${participant1.name} HP: ${participant1.maxHp} | ${participant2.name} HP: ${participant2.maxHp}`);
-    log.push(`${participant1.name} Abilities: ${participant1.abilities.length > 0 ? participant1.abilities.join(', ') : 'None (basic attack)'}`);
-    log.push(`${participant2.name} Abilities: ${participant2.abilities.length > 0 ? participant2.abilities.join(', ') : 'None (basic attack)'}`);
+    const battleState: RPGBattleState = {
+      battleId: `scenario-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      player,
+      npc,
+      currentRound: 1,
+      isComplete: false,
+      actionLog: [],
+      debugLog: [],
+      config,
+    };
     
-    while (participant1.currentHp > 0 && participant2.currentHp > 0 && rounds < maxRounds) {
-      rounds++;
-      log.push(`\n--- Round ${rounds} ---`);
+    log.push(`=== ${player.name} vs ${npc.name} ===`);
+    log.push(`${player.name} HP: ${player.maxHp} | ${npc.name} HP: ${npc.maxHp}`);
+    log.push(`${player.name} Abilities: ${player.abilities.length > 0 ? player.abilities.join(', ') : 'None (basic attack)'}`);
+    log.push(`${npc.name} Abilities: ${npc.abilities.length > 0 ? npc.abilities.join(', ') : 'None (basic attack)'}`);
+    
+    while (!battleState.isComplete && battleState.currentRound <= maxRounds) {
+      const playerAbilityId = this.selectAbility(battleState.player);
       
-      const roundLog: string[] = [];
+      const roundResult = await RPGBattleService.executeRound(battleState, playerAbilityId);
       
-      RPGBattleService.processEffectDurations(participant1, [], roundLog);
-      RPGBattleService.processEffectDurations(participant2, [], roundLog);
+      log.push(`\n--- Round ${battleState.currentRound - 1} ---`);
       
-      if (roundLog.length > 0) {
-        log.push(...roundLog.map(l => `  ${l}`));
+      for (const msg of roundResult.debugMessages) {
+        log.push(`  ${msg}`);
       }
       
-      const { playerFirst, playerInitiative, npcInitiative } = RPGBattleService.rollInitiative(
-        participant1, 
-        participant2, 
-        config, 
-        []
-      );
-      
-      log.push(`Initiative: ${participant1.name} rolled ${playerInitiative}, ${participant2.name} rolled ${npcInitiative}`);
-      log.push(`${playerFirst ? participant1.name : participant2.name} goes first!`);
-      
-      const firstAttacker = playerFirst ? participant1 : participant2;
-      const firstDefender = playerFirst ? participant2 : participant1;
-      const secondAttacker = playerFirst ? participant2 : participant1;
-      const secondDefender = playerFirst ? participant1 : participant2;
-      
-      const firstAbilityId = this.selectAbility(firstAttacker);
-      const actionLog1: string[] = [];
-      const events1: any[] = [];
-      
-      await RPGBattleService.executeAction(
-        firstAttacker,
-        firstDefender,
-        firstAbilityId,
-        config,
-        events1,
-        actionLog1
-      );
-      
-      log.push(...actionLog1.map(l => `  ${l}`));
-      for (const event of events1) {
+      for (const event of roundResult.events) {
         if (event.message) {
           log.push(`  >> ${event.message}`);
         }
       }
       
-      if (firstDefender.currentHp > 0) {
-        const secondAbilityId = this.selectAbility(secondAttacker);
-        const actionLog2: string[] = [];
-        const events2: any[] = [];
-        
-        await RPGBattleService.executeAction(
-          secondAttacker,
-          secondDefender,
-          secondAbilityId,
-          config,
-          events2,
-          actionLog2
-        );
-        
-        log.push(...actionLog2.map(l => `  ${l}`));
-        for (const event of events2) {
-          if (event.message) {
-            log.push(`  >> ${event.message}`);
-          }
-        }
-      }
+      log.push(`End of Round: ${player.name} ${roundResult.playerHp}/${player.maxHp} HP | ${npc.name} ${roundResult.npcHp}/${npc.maxHp} HP`);
       
-      log.push(`End of Round ${rounds}: ${participant1.name} ${participant1.currentHp}/${participant1.maxHp} HP | ${participant2.name} ${participant2.currentHp}/${participant2.maxHp} HP`);
+      if (roundResult.isComplete) {
+        battleState.isComplete = true;
+        battleState.winnerId = roundResult.winnerId;
+      }
     }
     
     let winner: ScenarioCombatant | null = null;
-    if (participant1.currentHp > 0 && participant2.currentHp <= 0) {
+    if (battleState.winnerId === 'player') {
       winner = combatant1;
       log.push(`\n*** ${combatant1.name} WINS! ***`);
-    } else if (participant2.currentHp > 0 && participant1.currentHp <= 0) {
+    } else if (battleState.winnerId === 'npc') {
       winner = combatant2;
       log.push(`\n*** ${combatant2.name} WINS! ***`);
-    } else if (participant1.currentHp <= 0 && participant2.currentHp <= 0) {
+    } else if (battleState.player.currentHp <= 0 && battleState.npc.currentHp <= 0) {
       log.push(`\n*** DOUBLE KNOCKOUT! ***`);
     } else {
       log.push(`\n*** DRAW (max rounds reached) ***`);
     }
     
     return {
-      matchId: `match-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      matchId: battleState.battleId,
       side1Combatant: combatant1,
       side2Combatant: combatant2,
       winner,
-      rounds,
+      rounds: battleState.currentRound - 1,
       log,
     };
   }

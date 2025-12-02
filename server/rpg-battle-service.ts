@@ -170,10 +170,11 @@ export class RPGBattleService {
   /**
    * Execute a combat round
    * Player chooses ability, NPC auto-selects
+   * Pass null for playerAbilityId to use basic attack
    */
   static async executeRound(
     battleState: RPGBattleState,
-    playerAbilityId: number
+    playerAbilityId: number | null
   ): Promise<RoundResult> {
     const events: CombatEvent[] = [];
     const debugMessages: string[] = [];
