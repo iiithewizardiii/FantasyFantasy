@@ -8098,19 +8098,70 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
-  // POST /api/scenarios/:id/execute - Execute a scenario (run battles)
+  // POST /api/scenarios/:id/execute - Execute a scenario (run battles) - Test execution
   app.post("/api/scenarios/:id/execute", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       const { ScenarioExecutionService } = await import("./scenario-execution-service");
-      const result = await ScenarioExecutionService.executeScenario(id);
-      res.json(result);
+      
+      // Execute and record as a test execution
+      const { execution, result } = await ScenarioExecutionService.executeAndRecord(id, {
+        executionType: 'test',
+        executedById: req.user?.id,
+      });
+      
+      res.json({
+        ...result,
+        executionId: execution.id,
+        executionType: execution.executionType,
+      });
     } catch (error) {
       console.error("Error executing scenario:", error);
       res.status(500).json({ 
         message: "Failed to execute scenario",
         error: error instanceof Error ? error.message : "Unknown error"
       });
+    }
+  });
+
+  // GET /api/scenario-executions - Get all scenario executions with optional filters
+  app.get("/api/scenario-executions", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const filters: { scenarioId?: number; eventId?: number; executionType?: 'test' | 'event'; limit?: number } = {};
+      
+      if (req.query.scenarioId) {
+        filters.scenarioId = parseInt(req.query.scenarioId as string);
+      }
+      if (req.query.eventId) {
+        filters.eventId = parseInt(req.query.eventId as string);
+      }
+      if (req.query.executionType && ['test', 'event'].includes(req.query.executionType as string)) {
+        filters.executionType = req.query.executionType as 'test' | 'event';
+      }
+      if (req.query.limit) {
+        filters.limit = parseInt(req.query.limit as string);
+      }
+      
+      const executions = await storage.getScenarioExecutions(filters);
+      res.json(executions);
+    } catch (error) {
+      console.error("Error fetching scenario executions:", error);
+      res.status(500).json({ message: "Failed to fetch scenario executions" });
+    }
+  });
+
+  // GET /api/scenario-executions/:id - Get a single scenario execution by ID
+  app.get("/api/scenario-executions/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const execution = await storage.getScenarioExecution(id);
+      if (!execution) {
+        return res.status(404).json({ message: "Execution not found" });
+      }
+      res.json(execution);
+    } catch (error) {
+      console.error("Error fetching scenario execution:", error);
+      res.status(500).json({ message: "Failed to fetch scenario execution" });
     }
   });
 
