@@ -1877,6 +1877,11 @@ export const events = pgTable("events", {
   aiSystemPrompt: text("ai_system_prompt"),
   aiUserPrompt: text("ai_user_prompt"),
   aiResponse: text("ai_response"),
+  scenarioId: integer("scenario_id").references(() => scenarios.id),
+  scenarioExecuteWithPublish: boolean("scenario_execute_with_publish").default(true),
+  scenarioExecuteAt: timestamp("scenario_execute_at"),
+  scenarioExecutedAt: timestamp("scenario_executed_at"),
+  scenarioResults: jsonb("scenario_results").$type<Record<string, any>>(),
   createdBy: integer("created_by").references(() => authUsers.id).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -1933,6 +1938,10 @@ export const eventsRelations = relations(events, ({ one }) => ({
   createdBy: one(authUsers, {
     fields: [events.createdBy],
     references: [authUsers.id],
+  }),
+  scenario: one(scenarios, {
+    fields: [events.scenarioId],
+    references: [scenarios.id],
   }),
 }));
 
