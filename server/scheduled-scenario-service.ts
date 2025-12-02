@@ -62,17 +62,21 @@ export class ScheduledScenarioService {
         try {
           console.log(`[ScheduledScenario] Executing scenario ${event.scenarioId} for event "${event.title}" (ID: ${event.id})`);
 
-          const results = await ScenarioExecutionService.executeScenario(event.scenarioId);
+          const { execution, result } = await ScenarioExecutionService.executeAndRecord(event.scenarioId, {
+            executionType: 'event',
+            eventId: event.id,
+          });
 
           await db
             .update(events)
             .set({
               scenarioExecutedAt: new Date(),
-              scenarioResults: results
+              scenarioResults: result,
+              scenarioExecutionId: execution.id,
             })
             .where(eq(events.id, event.id));
 
-          console.log(`[ScheduledScenario] Successfully executed scenario for event "${event.title}"`);
+          console.log(`[ScheduledScenario] Successfully executed scenario for event "${event.title}" (execution #${execution.id})`);
         } catch (error) {
           console.error(`[ScheduledScenario] Failed to execute scenario for event ${event.id}:`, error);
         }
@@ -111,17 +115,21 @@ export class ScheduledScenarioService {
 
       console.log(`[ScheduledScenario] Executing scenario ${event.scenarioId} on publish for event "${event.title}"`);
 
-      const results = await ScenarioExecutionService.executeScenario(event.scenarioId);
+      const { execution, result } = await ScenarioExecutionService.executeAndRecord(event.scenarioId, {
+        executionType: 'event',
+        eventId: event.id,
+      });
 
       await db
         .update(events)
         .set({
           scenarioExecutedAt: new Date(),
-          scenarioResults: results
+          scenarioResults: result,
+          scenarioExecutionId: execution.id,
         })
         .where(eq(events.id, event.id));
 
-      console.log(`[ScheduledScenario] Successfully executed scenario on publish for event "${event.title}"`);
+      console.log(`[ScheduledScenario] Successfully executed scenario on publish for event "${event.title}" (execution #${execution.id})`);
       return true;
     } catch (error) {
       console.error(`[ScheduledScenario] Failed to execute scenario on publish for event ${eventId}:`, error);

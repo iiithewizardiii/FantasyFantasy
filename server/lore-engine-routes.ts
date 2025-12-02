@@ -300,13 +300,18 @@ export function registerLoreEngineRoutes(app: Express) {
         });
       }
 
-      // Execute the scenario
-      const results = await ScenarioExecutionService.executeScenario(event.scenarioId);
+      // Execute and record the scenario
+      const { execution, result } = await ScenarioExecutionService.executeAndRecord(event.scenarioId, {
+        executionType: 'event',
+        eventId: id,
+        executedById: req.user?.id,
+      });
 
-      // Store results in the event
+      // Store results in the event with execution reference
       const updatedEvent = await storage.updateEvent(id, {
         scenarioExecutedAt: new Date(),
-        scenarioResults: results
+        scenarioResults: result,
+        scenarioExecutionId: execution.id,
       });
 
       if (req.user?.id) {
@@ -315,14 +320,15 @@ export function registerLoreEngineRoutes(app: Express) {
           entityType: "event",
           entityId: id.toString(),
           userId: req.user.id,
-          changes: { scenarioExecuted: true, scenarioId: event.scenarioId }
+          changes: { scenarioExecuted: true, scenarioId: event.scenarioId, executionId: execution.id }
         });
       }
 
       res.json({
         message: "Scenario executed successfully",
         event: updatedEvent,
-        results
+        execution,
+        results: result
       });
     } catch (error) {
       console.error("Error executing scenario for event:", error);
