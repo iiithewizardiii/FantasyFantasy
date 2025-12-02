@@ -52,7 +52,8 @@ import {
   activeMissions, type ActiveMission, type InsertActiveMission,
   missionEvents, type MissionEvent, type InsertMissionEvent,
   scoringEntries, type ScoringEntry, type InsertScoringEntry,
-  scenarios, type Scenario, type InsertScenario
+  scenarios, type Scenario, type InsertScenario,
+  scenarioExecutions, type ScenarioExecution, type InsertScenarioExecution
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -429,6 +430,18 @@ export interface IStorage {
   createScenario(scenario: InsertScenario): Promise<Scenario>;
   updateScenario(id: number, scenario: Partial<InsertScenario>): Promise<Scenario | undefined>;
   deleteScenario(id: number): Promise<boolean>;
+  
+  // Scenario Executions methods
+  getScenarioExecutions(filters?: { 
+    scenarioId?: number; 
+    eventId?: number; 
+    executionType?: 'test' | 'event';
+    limit?: number;
+  }): Promise<ScenarioExecution[]>;
+  getScenarioExecution(id: number): Promise<ScenarioExecution | undefined>;
+  createScenarioExecution(execution: InsertScenarioExecution): Promise<ScenarioExecution>;
+  getScenarioExecutionsByScenario(scenarioId: number): Promise<ScenarioExecution[]>;
+  getScenarioExecutionsByEvent(eventId: number): Promise<ScenarioExecution[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3648,6 +3661,65 @@ export class DatabaseStorage implements IStorage {
   async deleteScenario(id: number): Promise<boolean> {
     const result = await db.delete(scenarios).where(eq(scenarios.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Scenario Executions methods
+  async getScenarioExecutions(filters?: { 
+    scenarioId?: number; 
+    eventId?: number; 
+    executionType?: 'test' | 'event';
+    limit?: number;
+  }): Promise<ScenarioExecution[]> {
+    let query = db.select().from(scenarioExecutions);
+    
+    const conditions = [];
+    if (filters?.scenarioId) {
+      conditions.push(eq(scenarioExecutions.scenarioId, filters.scenarioId));
+    }
+    if (filters?.eventId) {
+      conditions.push(eq(scenarioExecutions.eventId, filters.eventId));
+    }
+    if (filters?.executionType) {
+      conditions.push(eq(scenarioExecutions.executionType, filters.executionType));
+    }
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    query = query.orderBy(desc(scenarioExecutions.executedAt)) as any;
+    
+    if (filters?.limit) {
+      query = query.limit(filters.limit) as any;
+    }
+    
+    return await query;
+  }
+
+  async getScenarioExecution(id: number): Promise<ScenarioExecution | undefined> {
+    const [execution] = await db.select().from(scenarioExecutions).where(eq(scenarioExecutions.id, id));
+    return execution;
+  }
+
+  async createScenarioExecution(execution: InsertScenarioExecution): Promise<ScenarioExecution> {
+    const [newExecution] = await db.insert(scenarioExecutions).values(execution).returning();
+    return newExecution;
+  }
+
+  async getScenarioExecutionsByScenario(scenarioId: number): Promise<ScenarioExecution[]> {
+    return await db
+      .select()
+      .from(scenarioExecutions)
+      .where(eq(scenarioExecutions.scenarioId, scenarioId))
+      .orderBy(desc(scenarioExecutions.executedAt));
+  }
+
+  async getScenarioExecutionsByEvent(eventId: number): Promise<ScenarioExecution[]> {
+    return await db
+      .select()
+      .from(scenarioExecutions)
+      .where(eq(scenarioExecutions.eventId, eventId))
+      .orderBy(desc(scenarioExecutions.executedAt));
   }
 }
 
