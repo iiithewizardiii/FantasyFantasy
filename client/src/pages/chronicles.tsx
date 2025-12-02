@@ -29,7 +29,7 @@ interface ScenarioExecution {
   eventId: number | null;
   executionType: 'test' | 'event';
   results: any;
-  createdAt: string;
+  executedAt: string;
   executedById: number | null;
 }
 

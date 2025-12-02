@@ -16,7 +16,7 @@ interface ScenarioExecution {
   eventId: number | null;
   executionType: 'test' | 'event';
   results: any;
-  createdAt: string;
+  executedAt: string;
   executedById: number | null;
 }
 
@@ -79,8 +79,15 @@ export function AdminExecutionHistory() {
     return event?.title || `Event #${eventId}`;
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString();
+  const formatDate = (dateString: string | Date | null | undefined) => {
+    if (!dateString) return 'Unknown';
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return 'Unknown';
+      return date.toLocaleString();
+    } catch (error) {
+      return 'Unknown';
+    }
   };
 
   const getResultsSummary = (results: any) => {
@@ -200,7 +207,7 @@ export function AdminExecutionHistory() {
                           <div className="text-right text-sm">
                             <div className="flex items-center gap-1 text-muted-foreground">
                               <Clock className="h-3 w-3" />
-                              {formatDate(execution.createdAt)}
+                              {formatDate(execution.executedAt)}
                             </div>
                             <div className="flex items-center gap-2 mt-1">
                               <span className="text-primary font-semibold">{summary.matches} matches</span>
