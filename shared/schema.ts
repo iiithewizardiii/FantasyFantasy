@@ -1646,6 +1646,16 @@ export type TreasureSet = typeof treasureSets.$inferSelect;
 export type InsertTreasureSet = z.infer<typeof insertTreasureSetSchema>;
 export type UpdateTreasureSet = z.infer<typeof updateTreasureSetSchema>;
 
+// Treasure rarity enum
+export const treasureRarityEnum = pgEnum("treasure_rarity", [
+  "common",
+  "uncommon", 
+  "rare",
+  "epic",
+  "legendary",
+  "radiant"
+]);
+
 // Treasure table
 export const treasure = pgTable("treasure", {
   id: serial("id").primaryKey(),
@@ -1653,6 +1663,7 @@ export const treasure = pgTable("treasure", {
   thumbnailId: integer("thumbnail_id").references(() => images.id),
   description: text("description"),
   setId: integer("set_id").references(() => treasureSets.id),
+  rarity: treasureRarityEnum("rarity").default("common").notNull(),
 });
 
 export const insertTreasureSchema = createInsertSchema(treasure).omit({
