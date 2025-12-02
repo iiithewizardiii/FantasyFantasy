@@ -1,8 +1,9 @@
 import { db } from "./db";
-import { characters, npcs, scenarios, factions } from "@shared/schema";
+import { characters, npcs, scenarios, factions, abilities } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
 import type { Scenario, Character, Npc, BattleConfig } from "@shared/schema";
+import { RPGBattleService, type BattleParticipant } from "./rpg-battle-service";
 
 export interface ScenarioCombatant {
   id: number;
@@ -120,12 +121,20 @@ export class ScenarioExecutionService {
     
     const allCharacters = await db.query.characters.findMany();
     
+    if (allCharacters.length < 2) {
+      throw new Error("Not enough characters available for PVP scenario (minimum 2 required)");
+    }
+    
     let side1Characters: Character[] = [];
     let side2Characters: Character[] = [];
     
     if (pvpConfig.selectionMode === 'random') {
-      const side1Count = pvpConfig.randomConfig?.side1Count || 1;
-      const side2Count = pvpConfig.randomConfig?.side2Count || 1;
+      const side1Count = Math.min(pvpConfig.randomConfig?.side1Count || 1, allCharacters.length);
+      const side2Count = Math.min(pvpConfig.randomConfig?.side2Count || 1, allCharacters.length - side1Count);
+      
+      if (side1Count + side2Count > allCharacters.length) {
+        throw new Error(`Not enough characters for requested counts: ${side1Count} + ${side2Count} > ${allCharacters.length}`);
+      }
       
       const shuffled = [...allCharacters].sort(() => Math.random() - 0.5);
       side1Characters = shuffled.slice(0, side1Count);
@@ -168,6 +177,10 @@ export class ScenarioExecutionService {
       }
     }
 
+    if (side1Characters.length === 0 || side2Characters.length === 0) {
+      throw new Error("Both sides must have at least one combatant");
+    }
+
     const side1Combatants = side1Characters.map(c => this.characterToCombatant(c, 1));
     const side2Combatants = side2Characters.map(c => this.characterToCombatant(c, 2));
 
@@ -200,13 +213,21 @@ export class ScenarioExecutionService {
     const allCharacters = await db.query.characters.findMany();
     const allNpcs = await db.query.npcs.findMany();
     
+    if (allCharacters.length === 0) {
+      throw new Error("No characters available for PVE scenario");
+    }
+    
+    if (allNpcs.length === 0) {
+      throw new Error("No NPCs available for PVE scenario");
+    }
+    
     let playerCharacters: Character[] = [];
     let selectedNpcs: Npc[] = [];
     
     const playerMode = pveConfig.playerSelection?.mode || 'random';
     
     if (playerMode === 'random') {
-      const count = pveConfig.playerSelection?.randomCount || 1;
+      const count = Math.min(pveConfig.playerSelection?.randomCount || 1, allCharacters.length);
       const shuffled = [...allCharacters].sort(() => Math.random() - 0.5);
       playerCharacters = shuffled.slice(0, count);
     } else if (playerMode === 'all') {
@@ -229,7 +250,7 @@ export class ScenarioExecutionService {
     const npcMode = pveConfig.npcSelection?.mode || 'random';
     
     if (npcMode === 'random') {
-      const count = pveConfig.npcSelection?.randomCount || 1;
+      const count = Math.min(pveConfig.npcSelection?.randomCount || 1, allNpcs.length);
       const shuffled = [...allNpcs].sort(() => Math.random() - 0.5);
       selectedNpcs = shuffled.slice(0, count);
     } else if (npcMode === 'specific' && pveConfig.npcSelection?.specificConfig) {
@@ -241,6 +262,14 @@ export class ScenarioExecutionService {
           }
         }
       }
+    }
+
+    if (playerCharacters.length === 0) {
+      throw new Error("No player characters selected for PVE scenario");
+    }
+    
+    if (selectedNpcs.length === 0) {
+      throw new Error("No NPCs selected for PVE scenario");
     }
 
     const side1Combatants = playerCharacters.map(c => this.characterToCombatant(c, 1));
@@ -293,8 +322,8 @@ export class ScenarioExecutionService {
 
   private static npcToCombatant(npc: Npc, side: 1 | 2, index: number): ScenarioCombatant {
     return {
-      id: npc.id * 1000 + index,
-      name: npc.name,
+      id: npc.id,
+      name: index > 0 ? `${npc.name} #${index + 1}` : npc.name,
       portrait: npc.portrait || null,
       type: 'npc',
       side,
@@ -333,6 +362,20 @@ export class ScenarioExecutionService {
     return matches;
   }
 
+  private static combatantToParticipant(combatant: ScenarioCombatant, id: string): BattleParticipant {
+    return {
+      id,
+      characterId: combatant.id,
+      name: combatant.name,
+      portrait: combatant.portrait,
+      currentHp: combatant.maxHp,
+      maxHp: combatant.maxHp,
+      stats: { ...combatant.stats },
+      abilities: [...combatant.abilities],
+      activeEffects: [],
+    };
+  }
+
   private static async runSingleMatch(
     combatant1: ScenarioCombatant,
     combatant2: ScenarioCombatant,
@@ -342,42 +385,96 @@ export class ScenarioExecutionService {
     let rounds = 0;
     const maxRounds = 50;
     
-    const fighter1 = { ...combatant1, currentHp: combatant1.maxHp };
-    const fighter2 = { ...combatant2, currentHp: combatant2.maxHp };
+    const participant1 = this.combatantToParticipant(combatant1, 'side1');
+    const participant2 = this.combatantToParticipant(combatant2, 'side2');
     
-    log.push(`=== ${fighter1.name} vs ${fighter2.name} ===`);
-    log.push(`${fighter1.name} HP: ${fighter1.maxHp} | ${fighter2.name} HP: ${fighter2.maxHp}`);
+    log.push(`=== ${participant1.name} vs ${participant2.name} ===`);
+    log.push(`${participant1.name} HP: ${participant1.maxHp} | ${participant2.name} HP: ${participant2.maxHp}`);
+    log.push(`${participant1.name} Abilities: ${participant1.abilities.length > 0 ? participant1.abilities.join(', ') : 'None (basic attack)'}`);
+    log.push(`${participant2.name} Abilities: ${participant2.abilities.length > 0 ? participant2.abilities.join(', ') : 'None (basic attack)'}`);
     
-    while (fighter1.currentHp > 0 && fighter2.currentHp > 0 && rounds < maxRounds) {
+    while (participant1.currentHp > 0 && participant2.currentHp > 0 && rounds < maxRounds) {
       rounds++;
       log.push(`\n--- Round ${rounds} ---`);
       
-      const f1Init = this.rollInitiative(fighter1, config);
-      const f2Init = this.rollInitiative(fighter2, config);
+      const roundLog: string[] = [];
       
-      const firstAttacker = f1Init >= f2Init ? fighter1 : fighter2;
-      const secondAttacker = f1Init >= f2Init ? fighter2 : fighter1;
-      const firstDefender = f1Init >= f2Init ? fighter2 : fighter1;
-      const secondDefender = f1Init >= f2Init ? fighter1 : fighter2;
+      RPGBattleService.processEffectDurations(participant1, [], roundLog);
+      RPGBattleService.processEffectDurations(participant2, [], roundLog);
       
-      log.push(`Initiative: ${firstAttacker.name} (${f1Init >= f2Init ? f1Init : f2Init}) goes first`);
-      
-      this.executeAttack(firstAttacker, firstDefender, config, log);
-      
-      if (firstDefender.currentHp > 0) {
-        this.executeAttack(secondAttacker, secondDefender, config, log);
+      if (roundLog.length > 0) {
+        log.push(...roundLog.map(l => `  ${l}`));
       }
       
-      log.push(`End of Round ${rounds}: ${fighter1.name} ${fighter1.currentHp}/${fighter1.maxHp} HP | ${fighter2.name} ${fighter2.currentHp}/${fighter2.maxHp} HP`);
+      const { playerFirst, playerInitiative, npcInitiative } = RPGBattleService.rollInitiative(
+        participant1, 
+        participant2, 
+        config, 
+        []
+      );
+      
+      log.push(`Initiative: ${participant1.name} rolled ${playerInitiative}, ${participant2.name} rolled ${npcInitiative}`);
+      log.push(`${playerFirst ? participant1.name : participant2.name} goes first!`);
+      
+      const firstAttacker = playerFirst ? participant1 : participant2;
+      const firstDefender = playerFirst ? participant2 : participant1;
+      const secondAttacker = playerFirst ? participant2 : participant1;
+      const secondDefender = playerFirst ? participant1 : participant2;
+      
+      const firstAbilityId = this.selectAbility(firstAttacker);
+      const actionLog1: string[] = [];
+      const events1: any[] = [];
+      
+      await RPGBattleService.executeAction(
+        firstAttacker,
+        firstDefender,
+        firstAbilityId,
+        config,
+        events1,
+        actionLog1
+      );
+      
+      log.push(...actionLog1.map(l => `  ${l}`));
+      for (const event of events1) {
+        if (event.message) {
+          log.push(`  >> ${event.message}`);
+        }
+      }
+      
+      if (firstDefender.currentHp > 0) {
+        const secondAbilityId = this.selectAbility(secondAttacker);
+        const actionLog2: string[] = [];
+        const events2: any[] = [];
+        
+        await RPGBattleService.executeAction(
+          secondAttacker,
+          secondDefender,
+          secondAbilityId,
+          config,
+          events2,
+          actionLog2
+        );
+        
+        log.push(...actionLog2.map(l => `  ${l}`));
+        for (const event of events2) {
+          if (event.message) {
+            log.push(`  >> ${event.message}`);
+          }
+        }
+      }
+      
+      log.push(`End of Round ${rounds}: ${participant1.name} ${participant1.currentHp}/${participant1.maxHp} HP | ${participant2.name} ${participant2.currentHp}/${participant2.maxHp} HP`);
     }
     
     let winner: ScenarioCombatant | null = null;
-    if (fighter1.currentHp > 0 && fighter2.currentHp <= 0) {
+    if (participant1.currentHp > 0 && participant2.currentHp <= 0) {
       winner = combatant1;
       log.push(`\n*** ${combatant1.name} WINS! ***`);
-    } else if (fighter2.currentHp > 0 && fighter1.currentHp <= 0) {
+    } else if (participant2.currentHp > 0 && participant1.currentHp <= 0) {
       winner = combatant2;
       log.push(`\n*** ${combatant2.name} WINS! ***`);
+    } else if (participant1.currentHp <= 0 && participant2.currentHp <= 0) {
+      log.push(`\n*** DOUBLE KNOCKOUT! ***`);
     } else {
       log.push(`\n*** DRAW (max rounds reached) ***`);
     }
@@ -392,32 +489,12 @@ export class ScenarioExecutionService {
     };
   }
 
-  private static rollInitiative(combatant: ScenarioCombatant, config: BattleConfig): number {
-    const roll = Math.floor(Math.random() * config.initiativeDiceSize) + 1;
-    return roll + combatant.stats.speed;
-  }
-
-  private static executeAttack(
-    attacker: ScenarioCombatant,
-    defender: ScenarioCombatant,
-    config: BattleConfig,
-    log: string[]
-  ): void {
-    const attackRoll = Math.floor(Math.random() * config.hitDiceSize) + 1 + attacker.stats.accuracy;
-    const defenseRoll = Math.floor(Math.random() * config.hitDiceSize) + 1 + defender.stats.awareness;
-    
-    const hit = attackRoll >= defenseRoll;
-    log.push(`${attacker.name} attacks: Roll ${attackRoll} vs Defense ${defenseRoll} = ${hit ? 'HIT' : 'MISS'}`);
-    
-    if (hit) {
-      const baseDamage = Math.floor(Math.random() * config.basicAttackDiceSize) + 1;
-      const strMod = Math.floor(attacker.stats.strength * Number(config.basicAttackStrengthMultiplier));
-      const totalDamage = Math.max(1, baseDamage + strMod);
-      
-      defender.currentHp = Math.max(0, defender.currentHp - totalDamage);
-      log.push(`  Damage: d${config.basicAttackDiceSize}(${baseDamage}) + STR×${config.basicAttackStrengthMultiplier}(${strMod}) = ${totalDamage}`);
-      log.push(`  ${defender.name} takes ${totalDamage} damage (${defender.currentHp}/${defender.maxHp} HP remaining)`);
+  private static selectAbility(participant: BattleParticipant): number | null {
+    if (!participant.abilities || participant.abilities.length === 0) {
+      return null;
     }
+    const randomIndex = Math.floor(Math.random() * participant.abilities.length);
+    return participant.abilities[randomIndex];
   }
 
   private static generateSummary(

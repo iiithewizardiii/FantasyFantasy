@@ -258,8 +258,9 @@ export class RPGBattleService {
 
   /**
    * Process effect durations at start of round
+   * Made public for use by ScenarioExecutionService
    */
-  private static processEffectDurations(
+  static processEffectDurations(
     participant: BattleParticipant,
     events: CombatEvent[],
     debugMessages: string[]
@@ -291,8 +292,9 @@ export class RPGBattleService {
 
   /**
    * Roll initiative to determine action order
+   * Made public for use by ScenarioExecutionService
    */
-  private static rollInitiative(
+  static rollInitiative(
     player: BattleParticipant,
     npc: BattleParticipant,
     config: BattleConfig,
@@ -317,8 +319,9 @@ export class RPGBattleService {
 
   /**
    * Execute an action (ability use)
+   * Made public for use by ScenarioExecutionService
    */
-  private static async executeAction(
+  static async executeAction(
     attacker: BattleParticipant,
     defender: BattleParticipant,
     abilityId: number | null,
