@@ -129,8 +129,8 @@ export class ScenarioExecutionService {
     let side2Characters: Character[] = [];
     
     if (pvpConfig.selectionMode === 'random') {
-      const side1Count = Math.min(pvpConfig.randomConfig?.side1Count || 1, allCharacters.length);
-      const side2Count = Math.min(pvpConfig.randomConfig?.side2Count || 1, allCharacters.length - side1Count);
+      const side1Count = Math.min(pvpConfig.randomConfig?.side1Count ?? 1, allCharacters.length);
+      const side2Count = Math.min(pvpConfig.randomConfig?.side2Count ?? 1, allCharacters.length - side1Count);
       
       if (side1Count + side2Count > allCharacters.length) {
         throw new Error(`Not enough characters for requested counts: ${side1Count} + ${side2Count} > ${allCharacters.length}`);

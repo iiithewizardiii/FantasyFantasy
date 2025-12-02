@@ -333,7 +333,10 @@ export default function ScenariosPage() {
   });
 
   const executeMutation = useMutation({
-    mutationFn: (id: number) => apiRequest<ScenarioExecutionResult>("POST", `/api/scenarios/${id}/execute`),
+    mutationFn: async (id: number) => {
+      const response = await apiRequest("POST", `/api/scenarios/${id}/execute`);
+      return response.json() as Promise<ScenarioExecutionResult>;
+    },
     onSuccess: (result) => {
       setExecutionResult(result);
       setExpandedMatches(new Set());
