@@ -1306,7 +1306,7 @@ export default function ScenariosPage() {
                     <>
                       {/* Leaderboard */}
                       <Card>
-                        <CardHeader className="pb-2">
+                        <CardHeader className="pb-3">
                           <CardTitle className="flex items-center gap-2 text-lg">
                             <Trophy className="h-5 w-5" />
                             Character Leaderboard
@@ -1316,36 +1316,38 @@ export default function ScenariosPage() {
                           </CardDescription>
                         </CardHeader>
                         <CardContent>
-                          <div className="space-y-2">
+                          <div className="space-y-3">
                             {executionResult.scoringSummary.combatantScores.map((score, index) => (
                               <div 
                                 key={`${score.combatantId}-${score.side}`}
-                                className={`flex items-center justify-between p-3 rounded-lg ${
-                                  index === 0 ? 'bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700' :
-                                  index === 1 ? 'bg-gray-100 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-600' :
-                                  index === 2 ? 'bg-orange-100 dark:bg-orange-900/30 border border-orange-300 dark:border-orange-700' :
-                                  'bg-muted'
+                                className={`p-4 rounded-lg border-2 ${
+                                  index === 0 ? 'bg-yellow-50 dark:bg-yellow-950/40 border-yellow-300 dark:border-yellow-600' :
+                                  index === 1 ? 'bg-slate-50 dark:bg-slate-900/40 border-slate-300 dark:border-slate-600' :
+                                  index === 2 ? 'bg-orange-50 dark:bg-orange-950/40 border-orange-300 dark:border-orange-600' :
+                                  'bg-muted/40 border-border'
                                 }`}
                               >
-                                <div className="flex items-center gap-3">
-                                  <span className={`font-bold text-lg w-8 ${
-                                    index === 0 ? 'text-yellow-600 dark:text-yellow-400' :
-                                    index === 1 ? 'text-gray-600 dark:text-gray-400' :
-                                    index === 2 ? 'text-orange-600 dark:text-orange-400' :
-                                    'text-muted-foreground'
-                                  }`}>
-                                    #{index + 1}
-                                  </span>
-                                  <div>
-                                    <div className="font-medium">{score.combatantName}</div>
-                                    <div className="text-xs text-muted-foreground">
-                                      Side {score.side} | {score.damageDealt} dmg | {score.kills} kills
+                                <div className="flex items-center justify-between gap-4">
+                                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                                    <span className={`font-black text-2xl w-10 flex-shrink-0 ${
+                                      index === 0 ? 'text-yellow-600 dark:text-yellow-400' :
+                                      index === 1 ? 'text-slate-600 dark:text-slate-400' :
+                                      index === 2 ? 'text-orange-600 dark:text-orange-400' :
+                                      'text-muted-foreground'
+                                    }`}>
+                                      #{index + 1}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <div className="text-lg font-bold text-foreground truncate">{score.combatantName}</div>
+                                      <div className="text-sm text-muted-foreground">
+                                        Side {score.side} • {score.damageDealt} dmg • {score.kills} {score.kills === 1 ? 'kill' : 'kills'}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                                <div className="text-right">
-                                  <div className="text-2xl font-bold">{score.totalPoints}</div>
-                                  <div className="text-xs text-muted-foreground">points</div>
+                                  <div className="text-right flex-shrink-0">
+                                    <div className="text-4xl font-black text-foreground">{score.totalPoints}</div>
+                                    <div className="text-xs font-medium text-muted-foreground">pts</div>
+                                  </div>
                                 </div>
                               </div>
                             ))}
