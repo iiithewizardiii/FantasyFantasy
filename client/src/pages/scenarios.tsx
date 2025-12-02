@@ -1,0 +1,995 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { Scenario, Character, Npc, Faction } from "@shared/schema";
+
+const scenarioFormSchema = z.object({
+  name: z.string().min(1, "Name is required").max(100, "Name must be 100 characters or less"),
+  description: z.string().max(500, "Description must be 500 characters or less").optional().nullable(),
+  type: z.enum(["pvp", "pve", "trait"]),
+  config: z.record(z.any()).default({}),
+});
+
+type ScenarioFormValues = z.infer<typeof scenarioFormSchema>;
+
+interface PvpConfig {
+  selectionMode: 'random' | 'all' | 'specific';
+  specificConfig?: {
+    mode: 'faction' | 'characters';
+    side1: { factionIds?: number[]; characterIds?: number[] };
+    side2: { factionIds?: number[]; characterIds?: number[] };
+  };
+}
+
+interface PveConfig {
+  playerSelection: {
+    mode: 'random' | 'all' | 'specific';
+    specificConfig?: {
+      type: 'faction' | 'characters';
+      factionIds?: number[];
+      characterIds?: number[];
+    };
+  };
+  npcSelection: {
+    mode: 'random' | 'specific';
+    randomCount?: number;
+    specificConfig?: Array<{ npcId: number; count: number }>;
+  };
+}
+
+const TYPE_OPTIONS = [
+  { value: "pvp", label: "PVP", icon: Swords, description: "Player vs Player battle" },
+  { value: "pve", label: "PVE", icon: Shield, description: "Player vs Environment" },
+  { value: "trait", label: "Trait", icon: Sparkles, description: "Trait-based scenario (future)" },
+] as const;
+
+const SELECTION_MODE_OPTIONS = [
+  { value: "random", label: "Random", icon: Shuffle, description: "Random selection" },
+  { value: "all", label: "All", icon: LayoutGrid, description: "All active characters" },
+  { value: "specific", label: "Specific", icon: Target, description: "Choose specific" },
+] as const;
+
+export default function ScenariosPage() {
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
+  const { toast } = useToast();
+  const queryClientInstance = useQueryClient();
+
+  const { data: scenarios = [], isLoading } = useQuery<Scenario[]>({
+    queryKey: ["/api/scenarios"],
+  });
+
+  const { data: characters = [] } = useQuery<Character[]>({
+    queryKey: ["/api/characters"],
+  });
+
+  const { data: npcs = [] } = useQuery<Npc[]>({
+    queryKey: ["/api/npcs"],
+  });
+
+  const { data: factions = [] } = useQuery<Faction[]>({
+    queryKey: ["/api/factions"],
+  });
+
+  const form = useForm<ScenarioFormValues>({
+    resolver: zodResolver(scenarioFormSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      type: "pvp",
+      config: {},
+    },
+  });
+
+  const watchedType = useWatch({ control: form.control, name: "type" });
+  const watchedConfig = useWatch({ control: form.control, name: "config" });
+
+  const [pvpSelectionMode, setPvpSelectionMode] = useState<'random' | 'all' | 'specific'>('random');
+  const [pvpSpecificMode, setPvpSpecificMode] = useState<'faction' | 'characters'>('faction');
+  const [pvpSide1Factions, setPvpSide1Factions] = useState<number[]>([]);
+  const [pvpSide2Factions, setPvpSide2Factions] = useState<number[]>([]);
+  const [pvpSide1Characters, setPvpSide1Characters] = useState<number[]>([]);
+  const [pvpSide2Characters, setPvpSide2Characters] = useState<number[]>([]);
+
+  const [pvePlayerMode, setPvePlayerMode] = useState<'random' | 'all' | 'specific'>('random');
+  const [pvePlayerSpecificType, setPvePlayerSpecificType] = useState<'faction' | 'characters'>('faction');
+  const [pvePlayerFactions, setPvePlayerFactions] = useState<number[]>([]);
+  const [pvePlayerCharacters, setPvePlayerCharacters] = useState<number[]>([]);
+  const [pveNpcMode, setPveNpcMode] = useState<'random' | 'specific'>('random');
+  const [pveNpcRandomCount, setPveNpcRandomCount] = useState(1);
+  const [pveNpcSpecific, setPveNpcSpecific] = useState<Array<{ npcId: number; count: number }>>([]);
+
+  const resetConfigState = () => {
+    setPvpSelectionMode('random');
+    setPvpSpecificMode('faction');
+    setPvpSide1Factions([]);
+    setPvpSide2Factions([]);
+    setPvpSide1Characters([]);
+    setPvpSide2Characters([]);
+    setPvePlayerMode('random');
+    setPvePlayerSpecificType('faction');
+    setPvePlayerFactions([]);
+    setPvePlayerCharacters([]);
+    setPveNpcMode('random');
+    setPveNpcRandomCount(1);
+    setPveNpcSpecific([]);
+  };
+
+  const loadConfigFromScenario = (scenario: Scenario) => {
+    resetConfigState();
+    const config = scenario.config as Record<string, any>;
+    
+    if (scenario.type === 'pvp' && config) {
+      setPvpSelectionMode(config.selectionMode || 'random');
+      if (config.specificConfig) {
+        setPvpSpecificMode(config.specificConfig.mode || 'faction');
+        setPvpSide1Factions(config.specificConfig.side1?.factionIds || []);
+        setPvpSide2Factions(config.specificConfig.side2?.factionIds || []);
+        setPvpSide1Characters(config.specificConfig.side1?.characterIds || []);
+        setPvpSide2Characters(config.specificConfig.side2?.characterIds || []);
+      }
+    } else if (scenario.type === 'pve' && config) {
+      if (config.playerSelection) {
+        setPvePlayerMode(config.playerSelection.mode || 'random');
+        if (config.playerSelection.specificConfig) {
+          setPvePlayerSpecificType(config.playerSelection.specificConfig.type || 'faction');
+          setPvePlayerFactions(config.playerSelection.specificConfig.factionIds || []);
+          setPvePlayerCharacters(config.playerSelection.specificConfig.characterIds || []);
+        }
+      }
+      if (config.npcSelection) {
+        setPveNpcMode(config.npcSelection.mode || 'random');
+        setPveNpcRandomCount(config.npcSelection.randomCount || 1);
+        setPveNpcSpecific(config.npcSelection.specificConfig || []);
+      }
+    }
+  };
+
+  const buildConfig = (): Record<string, any> => {
+    if (watchedType === 'pvp') {
+      const config: PvpConfig = { selectionMode: pvpSelectionMode };
+      if (pvpSelectionMode === 'specific') {
+        config.specificConfig = {
+          mode: pvpSpecificMode,
+          side1: pvpSpecificMode === 'faction' 
+            ? { factionIds: pvpSide1Factions } 
+            : { characterIds: pvpSide1Characters },
+          side2: pvpSpecificMode === 'faction' 
+            ? { factionIds: pvpSide2Factions } 
+            : { characterIds: pvpSide2Characters },
+        };
+      }
+      return config;
+    } else if (watchedType === 'pve') {
+      const config: PveConfig = {
+        playerSelection: {
+          mode: pvePlayerMode,
+        },
+        npcSelection: {
+          mode: pveNpcMode,
+        },
+      };
+      if (pvePlayerMode === 'specific') {
+        config.playerSelection.specificConfig = {
+          type: pvePlayerSpecificType,
+          ...(pvePlayerSpecificType === 'faction' 
+            ? { factionIds: pvePlayerFactions } 
+            : { characterIds: pvePlayerCharacters }),
+        };
+      }
+      if (pveNpcMode === 'random') {
+        config.npcSelection.randomCount = pveNpcRandomCount;
+      } else {
+        config.npcSelection.specificConfig = pveNpcSpecific;
+      }
+      return config;
+    }
+    return {};
+  };
+
+  useEffect(() => {
+    if (selectedScenario && isEditDialogOpen) {
+      form.reset({
+        name: selectedScenario.name,
+        description: selectedScenario.description || "",
+        type: selectedScenario.type as ScenarioFormValues["type"],
+        config: selectedScenario.config as Record<string, any>,
+      });
+      loadConfigFromScenario(selectedScenario);
+    }
+  }, [selectedScenario, isEditDialogOpen, form]);
+
+  const createMutation = useMutation({
+    mutationFn: (data: ScenarioFormValues) => apiRequest("POST", "/api/scenarios", data),
+    onSuccess: () => {
+      queryClientInstance.invalidateQueries({ queryKey: ["/api/scenarios"] });
+      setIsCreateDialogOpen(false);
+      form.reset();
+      resetConfigState();
+      toast({
+        title: "Scenario created",
+        description: "The scenario has been successfully created.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Create failed",
+        description: "Failed to create the scenario. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: ScenarioFormValues }) =>
+      apiRequest("PUT", `/api/scenarios/${id}`, data),
+    onSuccess: () => {
+      queryClientInstance.invalidateQueries({ queryKey: ["/api/scenarios"] });
+      setIsEditDialogOpen(false);
+      setSelectedScenario(null);
+      toast({
+        title: "Scenario updated",
+        description: "The scenario has been successfully updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Update failed",
+        description: "Failed to update the scenario. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/scenarios/${id}`),
+    onSuccess: () => {
+      queryClientInstance.invalidateQueries({ queryKey: ["/api/scenarios"] });
+      toast({
+        title: "Scenario deleted",
+        description: "The scenario has been successfully deleted.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Delete failed",
+        description: "Failed to delete the scenario. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: ScenarioFormValues) => {
+    const config = buildConfig();
+    const submitData = { ...data, config };
+    
+    if (selectedScenario) {
+      updateMutation.mutate({ id: selectedScenario.id, data: submitData });
+    } else {
+      createMutation.mutate(submitData);
+    }
+  };
+
+  const openCreateDialog = () => {
+    form.reset({
+      name: "",
+      description: "",
+      type: "pvp",
+      config: {},
+    });
+    resetConfigState();
+    setSelectedScenario(null);
+    setIsCreateDialogOpen(true);
+  };
+
+  const openEditDialog = (scenario: Scenario) => {
+    setSelectedScenario(scenario);
+    setIsEditDialogOpen(true);
+  };
+
+  const getTypeIcon = (type: string) => {
+    const option = TYPE_OPTIONS.find(o => o.value === type);
+    if (!option) return <Swords className="h-4 w-4" />;
+    const Icon = option.icon;
+    return <Icon className="h-4 w-4" />;
+  };
+
+  const getTypeLabel = (type: string) => {
+    const option = TYPE_OPTIONS.find(o => o.value === type);
+    return option?.label || type.toUpperCase();
+  };
+
+  const getConfigSummary = (scenario: Scenario) => {
+    const config = scenario.config as Record<string, any>;
+    if (!config) return "No configuration";
+
+    if (scenario.type === 'pvp') {
+      const mode = config.selectionMode || 'random';
+      if (mode === 'random') return "Random character selection";
+      if (mode === 'all') return "All active characters";
+      if (mode === 'specific') {
+        const specificMode = config.specificConfig?.mode || 'faction';
+        return `Specific ${specificMode === 'faction' ? 'factions' : 'characters'}`;
+      }
+    } else if (scenario.type === 'pve') {
+      const playerMode = config.playerSelection?.mode || 'random';
+      const npcMode = config.npcSelection?.mode || 'random';
+      return `Players: ${playerMode}, NPCs: ${npcMode}`;
+    } else if (scenario.type === 'trait') {
+      return "Trait-based (future)";
+    }
+    return "Custom configuration";
+  };
+
+  const toggleFaction = (factionId: number, side: 'side1' | 'side2', isPvp: boolean) => {
+    if (isPvp) {
+      if (side === 'side1') {
+        setPvpSide1Factions(prev => 
+          prev.includes(factionId) ? prev.filter(id => id !== factionId) : [...prev, factionId]
+        );
+      } else {
+        setPvpSide2Factions(prev => 
+          prev.includes(factionId) ? prev.filter(id => id !== factionId) : [...prev, factionId]
+        );
+      }
+    } else {
+      setPvePlayerFactions(prev => 
+        prev.includes(factionId) ? prev.filter(id => id !== factionId) : [...prev, factionId]
+      );
+    }
+  };
+
+  const toggleCharacter = (characterId: number, side: 'side1' | 'side2', isPvp: boolean) => {
+    if (isPvp) {
+      if (side === 'side1') {
+        setPvpSide1Characters(prev => 
+          prev.includes(characterId) ? prev.filter(id => id !== characterId) : [...prev, characterId]
+        );
+      } else {
+        setPvpSide2Characters(prev => 
+          prev.includes(characterId) ? prev.filter(id => id !== characterId) : [...prev, characterId]
+        );
+      }
+    } else {
+      setPvePlayerCharacters(prev => 
+        prev.includes(characterId) ? prev.filter(id => id !== characterId) : [...prev, characterId]
+      );
+    }
+  };
+
+  const addNpcSelection = () => {
+    if (npcs.length > 0) {
+      setPveNpcSpecific(prev => [...prev, { npcId: npcs[0].id, count: 1 }]);
+    }
+  };
+
+  const removeNpcSelection = (index: number) => {
+    setPveNpcSpecific(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const updateNpcSelection = (index: number, field: 'npcId' | 'count', value: number) => {
+    setPveNpcSpecific(prev => prev.map((item, i) => 
+      i === index ? { ...item, [field]: value } : item
+    ));
+  };
+
+  const ScenarioFormContent = ({ isEdit }: { isEdit: boolean }) => (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Name</FormLabel>
+              <FormControl>
+                <Input 
+                  placeholder="Enter scenario name" 
+                  {...field} 
+                  data-testid="input-scenario-name"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Description (Optional)</FormLabel>
+              <FormControl>
+                <Textarea 
+                  placeholder="Enter description" 
+                  rows={2}
+                  {...field} 
+                  value={field.value || ""}
+                  data-testid="input-scenario-description"
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="type"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Type</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-scenario-type">
+                    <SelectValue placeholder="Select scenario type" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {TYPE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      <div className="flex items-center gap-2">
+                        <option.icon className="h-4 w-4" />
+                        <span>{option.label}</span>
+                        <span className="text-xs text-muted-foreground ml-2">- {option.description}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {watchedType === 'pvp' && (
+          <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+            <h4 className="font-medium flex items-center gap-2">
+              <Swords className="h-4 w-4" />
+              PVP Configuration
+            </h4>
+            
+            <div className="space-y-2">
+              <Label>Character Selection Mode</Label>
+              <Select value={pvpSelectionMode} onValueChange={(v) => setPvpSelectionMode(v as any)}>
+                <SelectTrigger data-testid="select-pvp-selection-mode">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SELECTION_MODE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      <div className="flex items-center gap-2">
+                        <option.icon className="h-4 w-4" />
+                        <span>{option.label}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {pvpSelectionMode === 'specific' && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Selection Type</Label>
+                  <Select value={pvpSpecificMode} onValueChange={(v) => setPvpSpecificMode(v as any)}>
+                    <SelectTrigger data-testid="select-pvp-specific-mode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="faction">
+                        <div className="flex items-center gap-2">
+                          <Users className="h-4 w-4" />
+                          <span>By Faction</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="characters">
+                        <div className="flex items-center gap-2">
+                          <UserCircle className="h-4 w-4" />
+                          <span>By Characters</span>
+                        </div>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {pvpSpecificMode === 'faction' && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Side 1 Factions</Label>
+                      <ScrollArea className="h-32 border rounded-md p-2">
+                        {factions.map((faction) => (
+                          <div key={faction.id} className="flex items-center space-x-2 py-1">
+                            <Checkbox
+                              id={`side1-faction-${faction.id}`}
+                              checked={pvpSide1Factions.includes(faction.id)}
+                              onCheckedChange={() => toggleFaction(faction.id, 'side1', true)}
+                              data-testid={`checkbox-side1-faction-${faction.id}`}
+                            />
+                            <Label htmlFor={`side1-faction-${faction.id}`} className="text-sm">
+                              {faction.name}
+                            </Label>
+                          </div>
+                        ))}
+                        {factions.length === 0 && (
+                          <p className="text-xs text-muted-foreground">No factions available</p>
+                        )}
+                      </ScrollArea>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Side 2 Factions</Label>
+                      <ScrollArea className="h-32 border rounded-md p-2">
+                        {factions.map((faction) => (
+                          <div key={faction.id} className="flex items-center space-x-2 py-1">
+                            <Checkbox
+                              id={`side2-faction-${faction.id}`}
+                              checked={pvpSide2Factions.includes(faction.id)}
+                              onCheckedChange={() => toggleFaction(faction.id, 'side2', true)}
+                              data-testid={`checkbox-side2-faction-${faction.id}`}
+                            />
+                            <Label htmlFor={`side2-faction-${faction.id}`} className="text-sm">
+                              {faction.name}
+                            </Label>
+                          </div>
+                        ))}
+                        {factions.length === 0 && (
+                          <p className="text-xs text-muted-foreground">No factions available</p>
+                        )}
+                      </ScrollArea>
+                    </div>
+                  </div>
+                )}
+
+                {pvpSpecificMode === 'characters' && (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Side 1 Characters</Label>
+                      <ScrollArea className="h-32 border rounded-md p-2">
+                        {characters.map((character) => (
+                          <div key={character.id} className="flex items-center space-x-2 py-1">
+                            <Checkbox
+                              id={`side1-char-${character.id}`}
+                              checked={pvpSide1Characters.includes(character.id)}
+                              onCheckedChange={() => toggleCharacter(character.id, 'side1', true)}
+                              data-testid={`checkbox-side1-character-${character.id}`}
+                            />
+                            <Label htmlFor={`side1-char-${character.id}`} className="text-sm">
+                              {character.name}
+                            </Label>
+                          </div>
+                        ))}
+                        {characters.length === 0 && (
+                          <p className="text-xs text-muted-foreground">No characters available</p>
+                        )}
+                      </ScrollArea>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Side 2 Characters</Label>
+                      <ScrollArea className="h-32 border rounded-md p-2">
+                        {characters.map((character) => (
+                          <div key={character.id} className="flex items-center space-x-2 py-1">
+                            <Checkbox
+                              id={`side2-char-${character.id}`}
+                              checked={pvpSide2Characters.includes(character.id)}
+                              onCheckedChange={() => toggleCharacter(character.id, 'side2', true)}
+                              data-testid={`checkbox-side2-character-${character.id}`}
+                            />
+                            <Label htmlFor={`side2-char-${character.id}`} className="text-sm">
+                              {character.name}
+                            </Label>
+                          </div>
+                        ))}
+                        {characters.length === 0 && (
+                          <p className="text-xs text-muted-foreground">No characters available</p>
+                        )}
+                      </ScrollArea>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {watchedType === 'pve' && (
+          <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+            <h4 className="font-medium flex items-center gap-2">
+              <Shield className="h-4 w-4" />
+              PVE Configuration
+            </h4>
+            
+            <div className="border-b pb-4 space-y-4">
+              <h5 className="text-sm font-medium flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                Player Characters
+              </h5>
+              
+              <div className="space-y-2">
+                <Label>Selection Mode</Label>
+                <Select value={pvePlayerMode} onValueChange={(v) => setPvePlayerMode(v as any)}>
+                  <SelectTrigger data-testid="select-pve-player-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SELECTION_MODE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        <div className="flex items-center gap-2">
+                          <option.icon className="h-4 w-4" />
+                          <span>{option.label}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {pvePlayerMode === 'specific' && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Selection Type</Label>
+                    <Select value={pvePlayerSpecificType} onValueChange={(v) => setPvePlayerSpecificType(v as any)}>
+                      <SelectTrigger data-testid="select-pve-player-specific-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="faction">
+                          <div className="flex items-center gap-2">
+                            <Users className="h-4 w-4" />
+                            <span>By Faction</span>
+                          </div>
+                        </SelectItem>
+                        <SelectItem value="characters">
+                          <div className="flex items-center gap-2">
+                            <UserCircle className="h-4 w-4" />
+                            <span>By Characters</span>
+                          </div>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {pvePlayerSpecificType === 'faction' && (
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Player Factions</Label>
+                      <ScrollArea className="h-32 border rounded-md p-2">
+                        {factions.map((faction) => (
+                          <div key={faction.id} className="flex items-center space-x-2 py-1">
+                            <Checkbox
+                              id={`pve-faction-${faction.id}`}
+                              checked={pvePlayerFactions.includes(faction.id)}
+                              onCheckedChange={() => toggleFaction(faction.id, 'side1', false)}
+                              data-testid={`checkbox-pve-faction-${faction.id}`}
+                            />
+                            <Label htmlFor={`pve-faction-${faction.id}`} className="text-sm">
+                              {faction.name}
+                            </Label>
+                          </div>
+                        ))}
+                        {factions.length === 0 && (
+                          <p className="text-xs text-muted-foreground">No factions available</p>
+                        )}
+                      </ScrollArea>
+                    </div>
+                  )}
+
+                  {pvePlayerSpecificType === 'characters' && (
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Player Characters</Label>
+                      <ScrollArea className="h-32 border rounded-md p-2">
+                        {characters.map((character) => (
+                          <div key={character.id} className="flex items-center space-x-2 py-1">
+                            <Checkbox
+                              id={`pve-char-${character.id}`}
+                              checked={pvePlayerCharacters.includes(character.id)}
+                              onCheckedChange={() => toggleCharacter(character.id, 'side1', false)}
+                              data-testid={`checkbox-pve-character-${character.id}`}
+                            />
+                            <Label htmlFor={`pve-char-${character.id}`} className="text-sm">
+                              {character.name}
+                            </Label>
+                          </div>
+                        ))}
+                        {characters.length === 0 && (
+                          <p className="text-xs text-muted-foreground">No characters available</p>
+                        )}
+                      </ScrollArea>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-4 pt-2">
+              <h5 className="text-sm font-medium flex items-center gap-2">
+                <Skull className="h-4 w-4" />
+                NPCs
+              </h5>
+              
+              <div className="space-y-2">
+                <Label>NPC Selection Mode</Label>
+                <Select value={pveNpcMode} onValueChange={(v) => setPveNpcMode(v as any)}>
+                  <SelectTrigger data-testid="select-pve-npc-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="random">
+                      <div className="flex items-center gap-2">
+                        <Shuffle className="h-4 w-4" />
+                        <span>Random</span>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="specific">
+                      <div className="flex items-center gap-2">
+                        <Target className="h-4 w-4" />
+                        <span>Specific</span>
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {pveNpcMode === 'random' && (
+                <div className="space-y-2">
+                  <Label>Number of Random NPCs</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    value={pveNpcRandomCount}
+                    onChange={(e) => setPveNpcRandomCount(parseInt(e.target.value) || 1)}
+                    data-testid="input-pve-npc-random-count"
+                  />
+                </div>
+              )}
+
+              {pveNpcMode === 'specific' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-medium">NPC Selection</Label>
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={addNpcSelection}
+                      data-testid="button-add-npc"
+                    >
+                      <Plus className="h-3 w-3 mr-1" />
+                      Add NPC
+                    </Button>
+                  </div>
+                  <div className="space-y-2">
+                    {pveNpcSpecific.map((npcSelection, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <Select 
+                          value={npcSelection.npcId.toString()} 
+                          onValueChange={(v) => updateNpcSelection(index, 'npcId', parseInt(v))}
+                        >
+                          <SelectTrigger className="flex-1" data-testid={`select-npc-${index}`}>
+                            <SelectValue placeholder="Select NPC" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {npcs.map((npc) => (
+                              <SelectItem key={npc.id} value={npc.id.toString()}>
+                                {npc.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Input
+                          type="number"
+                          min={1}
+                          value={npcSelection.count}
+                          onChange={(e) => updateNpcSelection(index, 'count', parseInt(e.target.value) || 1)}
+                          className="w-20"
+                          placeholder="Count"
+                          data-testid={`input-npc-count-${index}`}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeNpcSelection(index)}
+                          data-testid={`button-remove-npc-${index}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    ))}
+                    {pveNpcSpecific.length === 0 && (
+                      <p className="text-xs text-muted-foreground">No NPCs selected. Click "Add NPC" to add one.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {watchedType === 'trait' && (
+          <div className="border rounded-lg p-4 bg-muted/30">
+            <h4 className="font-medium flex items-center gap-2">
+              <Sparkles className="h-4 w-4" />
+              Trait Configuration
+            </h4>
+            <p className="text-sm text-muted-foreground mt-2">
+              Trait-based scenarios are planned for future development. The basic scenario will be created without additional configuration.
+            </p>
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-4">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              if (isEdit) {
+                setIsEditDialogOpen(false);
+                setSelectedScenario(null);
+              } else {
+                setIsCreateDialogOpen(false);
+              }
+            }}
+            data-testid="button-cancel"
+          >
+            Cancel
+          </Button>
+          <Button 
+            type="submit" 
+            disabled={createMutation.isPending || updateMutation.isPending}
+            data-testid="button-submit"
+          >
+            {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : (isEdit ? "Update Scenario" : "Create Scenario")}
+          </Button>
+        </div>
+      </form>
+    </Form>
+  );
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Swords className="h-6 w-6" />
+          <h2 className="text-2xl font-bold">Scenarios</h2>
+        </div>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button onClick={openCreateDialog} data-testid="button-create-scenario">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Scenario
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Create New Scenario</DialogTitle>
+            </DialogHeader>
+            <ScenarioFormContent isEdit={false} />
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {scenarios.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <Swords className="h-12 w-12 text-muted-foreground mb-4" />
+            <h3 className="text-lg font-semibold mb-2">No Scenarios</h3>
+            <p className="text-muted-foreground text-center mb-4">
+              Create scenarios to define simulated battles and events where characters compete.
+            </p>
+            <Button onClick={openCreateDialog} data-testid="button-create-first-scenario">
+              <Plus className="h-4 w-4 mr-2" />
+              Create First Scenario
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {scenarios.map((scenario) => (
+            <Card key={scenario.id} data-testid={`card-scenario-${scenario.id}`}>
+              <CardHeader className="pb-2">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-2">
+                    {getTypeIcon(scenario.type)}
+                    <CardTitle className="text-lg">{scenario.name}</CardTitle>
+                  </div>
+                  <Badge variant={
+                    scenario.type === 'pvp' ? 'destructive' : 
+                    scenario.type === 'pve' ? 'default' : 
+                    'secondary'
+                  }>
+                    {getTypeLabel(scenario.type)}
+                  </Badge>
+                </div>
+                {scenario.description && (
+                  <CardDescription className="line-clamp-2">{scenario.description}</CardDescription>
+                )}
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4">{getConfigSummary(scenario)}</p>
+                <div className="flex justify-end gap-2">
+                  <Dialog open={isEditDialogOpen && selectedScenario?.id === scenario.id} onOpenChange={(open) => {
+                    setIsEditDialogOpen(open);
+                    if (!open) setSelectedScenario(null);
+                  }}>
+                    <DialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEditDialog(scenario)}
+                        data-testid={`button-edit-scenario-${scenario.id}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                      <DialogHeader>
+                        <DialogTitle>Edit Scenario</DialogTitle>
+                      </DialogHeader>
+                      <ScenarioFormContent isEdit={true} />
+                    </DialogContent>
+                  </Dialog>
+                  
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        data-testid={`button-delete-scenario-${scenario.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Scenario</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Are you sure you want to delete "{scenario.name}"? This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel data-testid="button-delete-cancel">Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => deleteMutation.mutate(scenario.id)}
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          data-testid="button-delete-confirm"
+                        >
+                          Delete
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

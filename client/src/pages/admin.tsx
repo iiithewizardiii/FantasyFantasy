@@ -75,6 +75,7 @@ import { AdminMissionConfig } from "@/pages/admin/mission-config";
 import LootTablesPage from "@/pages/loot-tables";
 import RewardsPage from "@/pages/rewards";
 import ScoringPage from "@/pages/scoring";
+import ScenariosPage from "@/pages/scenarios";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -241,6 +242,14 @@ function AdminSidebar() {
                   <Link href="/admin/scoring" data-testid="nav-scoring">
                     <Target className="h-4 w-4" />
                     <span>Scoring</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/scenarios'}>
+                  <Link href="/admin/scenarios" data-testid="nav-scenarios">
+                    <Swords className="h-4 w-4" />
+                    <span>Scenarios</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -626,6 +635,7 @@ export default function AdminPage() {
             <Route path="/admin/positions" component={AdminPositions} />
             <Route path="/admin/images" component={ImagesPage} />
             <Route path="/admin/scoring" component={ScoringPage} />
+            <Route path="/admin/scenarios" component={ScenariosPage} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />
             <Route path="/admin/quests" component={AdminQuests} />
