@@ -34,6 +34,7 @@ const IMAGE_CATEGORIES = [
   "Location",
   "Faction",
   "Header",
+  "Scene",
   "Other"
 ];
 
