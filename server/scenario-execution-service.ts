@@ -37,6 +37,7 @@ export interface CombatantScore {
 }
 
 export interface ScoreBreakdown {
+  scoringEntryId: number;
   scoringEntryName: string;
   amount: number;
   pointsPerUnit: number;
@@ -592,6 +593,7 @@ export class ScenarioExecutionService {
         ? damageDealt * damageEntry.points 
         : damageEntry.points;
       breakdown.push({
+        scoringEntryId: damageEntry.id,
         scoringEntryName: damageEntry.name,
         amount: damageDealt,
         pointsPerUnit: damageEntry.points,
@@ -606,6 +608,7 @@ export class ScenarioExecutionService {
         ? kills * killsEntry.points 
         : killsEntry.points;
       breakdown.push({
+        scoringEntryId: killsEntry.id,
         scoringEntryName: killsEntry.name,
         amount: kills,
         pointsPerUnit: killsEntry.points,

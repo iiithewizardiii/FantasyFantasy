@@ -33,6 +33,7 @@ interface ScenarioCombatant {
 }
 
 interface ScoreBreakdown {
+  scoringEntryId: number;
   scoringEntryName: string;
   amount: number;
   pointsPerUnit: number;
