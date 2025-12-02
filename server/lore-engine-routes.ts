@@ -9,6 +9,7 @@ import {
   insertMapPinSchema,
   insertLocationSchema,
 } from "@shared/schema";
+import { ScenarioExecutionService } from "./scenario-execution-service";
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
@@ -271,6 +272,62 @@ export function registerLoreEngineRoutes(app: Express) {
     } catch (error) {
       console.error("Error fetching events for location:", error);
       res.status(500).json({ message: "Failed to fetch events for location" });
+    }
+  });
+
+  // Execute scenario attached to an event
+  app.post("/api/world-events/:id/execute-scenario", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+
+      const event = await storage.getEvent(id);
+      if (!event) {
+        return res.status(404).json({ message: "Event not found" });
+      }
+
+      if (!event.scenarioId) {
+        return res.status(400).json({ message: "Event has no attached scenario" });
+      }
+
+      // Check if scenario already executed
+      if (event.scenarioExecutedAt) {
+        return res.status(400).json({ 
+          message: "Scenario has already been executed",
+          results: event.scenarioResults 
+        });
+      }
+
+      // Execute the scenario
+      const executionService = new ScenarioExecutionService();
+      const results = await executionService.executeScenario(event.scenarioId);
+
+      // Store results in the event
+      const updatedEvent = await storage.updateEvent(id, {
+        scenarioExecutedAt: new Date(),
+        scenarioResults: results
+      });
+
+      if (req.user?.id) {
+        await storage.createAuditLog({
+          action: "update",
+          entityType: "event",
+          entityId: id.toString(),
+          userId: req.user.id,
+          changes: { scenarioExecuted: true, scenarioId: event.scenarioId }
+        });
+      }
+
+      res.json({
+        message: "Scenario executed successfully",
+        event: updatedEvent,
+        results
+      });
+    } catch (error) {
+      console.error("Error executing scenario for event:", error);
+      res.status(500).json({ message: "Failed to execute scenario" });
     }
   });
 
