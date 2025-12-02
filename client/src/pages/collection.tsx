@@ -20,9 +20,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown } from "lucide-react";
 import type { InventoryItem, CraftingMaterial, Treasure, TreasureSet, Image } from "@shared/schema";
-import { getGearName, getGearColorClass } from "@shared/gearUtils";
+import { getGearName, getGearColorClass, getGearRarity } from "@shared/gearUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+
+// Rarity configuration for styling (matching gear rarity colors)
+const RARITY_CONFIG = {
+  common: { label: "Common", borderColor: "border-gray-400", textColor: "text-gray-400", order: 1 },
+  uncommon: { label: "Uncommon", borderColor: "border-green-500", textColor: "text-green-600", order: 2 },
+  rare: { label: "Rare", borderColor: "border-blue-500", textColor: "text-blue-500", order: 3 },
+  epic: { label: "Epic", borderColor: "border-purple-500", textColor: "text-purple-500", order: 4 },
+  legendary: { label: "Legendary", borderColor: "border-yellow-500", textColor: "text-yellow-500", order: 5 },
+  radiant: { label: "Radiant", borderColor: "border-red-500", textColor: "text-red-500", order: 6 },
+} as const;
+
+type RarityType = keyof typeof RARITY_CONFIG;
 
 // Helper function to format effect descriptions
 function formatEffect(effect: any): string {
@@ -48,8 +60,8 @@ export default function CollectionPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [gearFilter, setGearFilter] = useState<string>("all");
-  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
-  const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low'>('newest');
+  const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low'>('newest');
   const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
 
   // Fetch inventory
@@ -110,7 +122,7 @@ export default function CollectionPage() {
   const treasureSetMap = new Map(treasureSets.map(s => [s.id, s]));
   const imageMap = new Map(images.map(i => [i.id, i]));
 
-  // Helper function to sort gear items (by date, amount, or name)
+  // Helper function to sort gear items (by date, amount, name, or rarity)
   const sortGear = (items: InventoryItem[]) => {
     return [...items].sort((a, b) => {
       if (sortOrder === 'amount-high') {
@@ -121,6 +133,10 @@ export default function CollectionPage() {
         const nameA = getGearName(a.gearPayload).toLowerCase();
         const nameB = getGearName(b.gearPayload).toLowerCase();
         return sortOrder === 'name-asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+      } else if (sortOrder === 'rarity-high' || sortOrder === 'rarity-low') {
+        const rarityA = getGearRarity(a.gearPayload);
+        const rarityB = getGearRarity(b.gearPayload);
+        return sortOrder === 'rarity-high' ? rarityB - rarityA : rarityA - rarityB;
       } else {
         const dateA = new Date(a.createdAt).getTime();
         const dateB = new Date(b.createdAt).getTime();
@@ -148,7 +164,7 @@ export default function CollectionPage() {
     });
   };
 
-  // Helper function to sort treasures (by date, set, amount, or name)
+  // Helper function to sort treasures (by date, set, amount, name, or rarity)
   const sortTreasures = (items: InventoryItem[]) => {
     if (treasureSortOrder === 'amount-high') {
       return [...items].sort((a, b) => b.quantity - a.quantity);
@@ -159,6 +175,18 @@ export default function CollectionPage() {
         const nameA = (treasureMap.get(a.itemId)?.name || '').toLowerCase();
         const nameB = (treasureMap.get(b.itemId)?.name || '').toLowerCase();
         return treasureSortOrder === 'name-asc' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+      });
+    } else if (treasureSortOrder === 'rarity-high' || treasureSortOrder === 'rarity-low') {
+      return [...items].sort((a, b) => {
+        const treasureA = treasureMap.get(a.itemId);
+        const treasureB = treasureMap.get(b.itemId);
+        const rawRarityA = treasureA?.rarity ?? null;
+        const rawRarityB = treasureB?.rarity ?? null;
+        const rarityA: RarityType = (rawRarityA !== null && typeof rawRarityA === 'string' && rawRarityA in RARITY_CONFIG) ? rawRarityA as RarityType : 'common';
+        const rarityB: RarityType = (rawRarityB !== null && typeof rawRarityB === 'string' && rawRarityB in RARITY_CONFIG) ? rawRarityB as RarityType : 'common';
+        const orderA = RARITY_CONFIG[rarityA].order;
+        const orderB = RARITY_CONFIG[rarityB].order;
+        return treasureSortOrder === 'rarity-high' ? orderB - orderA : orderA - orderB;
       });
     } else if (treasureSortOrder === 'set') {
       return [...items].sort((a, b) => {
@@ -276,7 +304,7 @@ export default function CollectionPage() {
                     <ToggleGroup 
                       type="single" 
                       value={sortOrder} 
-                      onValueChange={(value: 'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc') => {
+                      onValueChange={(value: 'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low') => {
                         if (value) setSortOrder(value);
                       }}
                     >
@@ -299,6 +327,14 @@ export default function CollectionPage() {
                         data-state={sortOrder === 'name-asc' || sortOrder === 'name-desc' ? 'on' : 'off'}
                       >
                         Name {sortOrder === 'name-asc' ? '(A-Z)' : sortOrder === 'name-desc' ? '(Z-A)' : '(A-Z)'}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem 
+                        value={sortOrder === 'rarity-high' ? 'rarity-low' : 'rarity-high'}
+                        aria-label="Sort by rarity" 
+                        data-testid="sort-rarity"
+                        data-state={sortOrder === 'rarity-high' || sortOrder === 'rarity-low' ? 'on' : 'off'}
+                      >
+                        Rarity {sortOrder === 'rarity-high' ? '(High)' : sortOrder === 'rarity-low' ? '(Low)' : '(High)'}
                       </ToggleGroupItem>
                     </ToggleGroup>
                   </div>
@@ -458,7 +494,7 @@ export default function CollectionPage() {
                 <ToggleGroup 
                   type="single" 
                   value={treasureSortOrder} 
-                  onValueChange={(value: 'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc') => {
+                  onValueChange={(value: 'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low') => {
                     if (value) setTreasureSortOrder(value);
                   }}
                 >
@@ -484,6 +520,14 @@ export default function CollectionPage() {
                     data-state={treasureSortOrder === 'name-asc' || treasureSortOrder === 'name-desc' ? 'on' : 'off'}
                   >
                     Name {treasureSortOrder === 'name-asc' ? '(A-Z)' : treasureSortOrder === 'name-desc' ? '(Z-A)' : '(A-Z)'}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem 
+                    value={treasureSortOrder === 'rarity-high' ? 'rarity-low' : 'rarity-high'}
+                    aria-label="Sort by rarity" 
+                    data-testid="sort-rarity-treasure"
+                    data-state={treasureSortOrder === 'rarity-high' || treasureSortOrder === 'rarity-low' ? 'on' : 'off'}
+                  >
+                    Rarity {treasureSortOrder === 'rarity-high' ? '(High)' : treasureSortOrder === 'rarity-low' ? '(Low)' : '(High)'}
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
@@ -515,28 +559,36 @@ export default function CollectionPage() {
                 const treasureSet = treasureDetails?.setId
                   ? treasureSetMap.get(treasureDetails.setId)
                   : null;
+                const rawRarity = treasureDetails?.rarity ?? null;
+                const treasureRarity: RarityType = (rawRarity !== null && typeof rawRarity === 'string' && rawRarity in RARITY_CONFIG) ? rawRarity as RarityType : 'common';
+                const rarityConfig = RARITY_CONFIG[treasureRarity];
 
                 return (
-                  <Card key={`${item.id}-${index}`} data-testid={`treasure-item-${item.itemId}`}>
+                  <Card key={`${item.id}-${index}`} className={`border-2 ${rarityConfig.borderColor}`} data-testid={`treasure-item-${item.itemId}`}>
                     <CardHeader>
                       <div className="flex items-start gap-3">
                         {thumbnail && (
                           <img
                             src={thumbnail.imageData}
                             alt={treasureDetails?.name || 'Treasure'}
-                            className="w-8 h-8 object-cover rounded border flex-shrink-0"
+                            className={`w-8 h-8 object-cover rounded border-2 ${rarityConfig.borderColor} flex-shrink-0`}
                           />
                         )}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex flex-col gap-1">
-                              <CardTitle className="text-lg">{treasureDetails?.name || `Treasure #${item.itemId}`}</CardTitle>
-                              {treasureSet && (
-                                <Badge variant="outline" className="w-fit text-xs">
-                                  <Boxes className="h-3 w-3 mr-1" />
-                                  {treasureSet.name}
+                              <CardTitle className={`text-lg ${rarityConfig.textColor}`}>{treasureDetails?.name || `Treasure #${item.itemId}`}</CardTitle>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <Badge variant="outline" className={`w-fit text-xs ${rarityConfig.textColor}`}>
+                                  {rarityConfig.label}
                                 </Badge>
-                              )}
+                                {treasureSet && (
+                                  <Badge variant="outline" className="w-fit text-xs">
+                                    <Boxes className="h-3 w-3 mr-1" />
+                                    {treasureSet.name}
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                             <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
                           </div>

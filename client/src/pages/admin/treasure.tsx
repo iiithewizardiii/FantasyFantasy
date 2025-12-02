@@ -18,11 +18,21 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 
+const RARITY_OPTIONS = [
+  { value: "common", label: "Common", color: "text-gray-400", borderColor: "border-gray-400" },
+  { value: "uncommon", label: "Uncommon", color: "text-green-600", borderColor: "border-green-500" },
+  { value: "rare", label: "Rare", color: "text-blue-500", borderColor: "border-blue-500" },
+  { value: "epic", label: "Epic", color: "text-purple-500", borderColor: "border-purple-500" },
+  { value: "legendary", label: "Legendary", color: "text-yellow-500", borderColor: "border-yellow-500" },
+  { value: "radiant", label: "Radiant", color: "text-red-500", borderColor: "border-red-500" },
+] as const;
+
 const treasureFormSchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
   thumbnailId: z.number().nullable().optional(),
   description: z.string().optional(),
   setId: z.number().nullable().optional(),
+  rarity: z.enum(["common", "uncommon", "rare", "epic", "legendary", "radiant"]).default("common"),
 });
 
 type TreasureFormValues = z.infer<typeof treasureFormSchema>;
@@ -58,8 +68,11 @@ export function AdminTreasure() {
   const [treasureSetImageName, setTreasureSetImageName] = useState<string>("");
 
   // Sorting state for treasure items
-  const [sortBy, setSortBy] = useState<"name" | "description" | "set">("name");
+  const [sortBy, setSortBy] = useState<"name" | "description" | "set" | "rarity">("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+
+  // Rarity order for sorting (low to high)
+  const RARITY_ORDER = ["common", "uncommon", "rare", "epic", "legendary", "radiant"];
 
   const form = useForm<TreasureFormValues>({
     resolver: zodResolver(treasureFormSchema),
@@ -68,6 +81,7 @@ export function AdminTreasure() {
       thumbnailId: null,
       description: "",
       setId: null,
+      rarity: "common",
     },
   });
 
@@ -230,6 +244,8 @@ export function AdminTreasure() {
       name: "",
       thumbnailId: null,
       description: "",
+      setId: null,
+      rarity: "common",
     });
     setDialogOpen(true);
   };
@@ -240,6 +256,8 @@ export function AdminTreasure() {
       name: treasure.name,
       thumbnailId: treasure.thumbnailId,
       description: treasure.description || "",
+      setId: treasure.setId,
+      rarity: treasure.rarity || "common",
     });
     setDialogOpen(true);
   };
@@ -415,7 +433,7 @@ export function AdminTreasure() {
   };
 
   // Handle sorting
-  const handleSort = (column: "name" | "description" | "set") => {
+  const handleSort = (column: "name" | "description" | "set" | "rarity") => {
     if (sortBy === column) {
       setSortOrder(sortOrder === "asc" ? "desc" : "asc");
     } else {
@@ -426,6 +444,12 @@ export function AdminTreasure() {
 
   // Sort treasure items
   const sortedTreasureItems = [...treasureItems].sort((a, b) => {
+    if (sortBy === "rarity") {
+      const indexA = RARITY_ORDER.indexOf(a.rarity || "common");
+      const indexB = RARITY_ORDER.indexOf(b.rarity || "common");
+      return sortOrder === "asc" ? indexA - indexB : indexB - indexA;
+    }
+
     let compareA: string;
     let compareB: string;
 
@@ -577,6 +601,16 @@ export function AdminTreasure() {
                 </TableHead>
                 <TableHead 
                   className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => handleSort("rarity")}
+                  data-testid="header-sort-rarity"
+                >
+                  <div className="flex items-center gap-2">
+                    Rarity
+                    <ArrowUpDown className="h-4 w-4" />
+                  </div>
+                </TableHead>
+                <TableHead 
+                  className="cursor-pointer hover:bg-muted/50"
                   onClick={() => handleSort("description")}
                   data-testid="header-sort-description"
                 >
@@ -601,13 +635,14 @@ export function AdminTreasure() {
             <TableBody>
               {sortedTreasureItems.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="text-center text-muted-foreground">
                     No treasure items found. Create one to get started.
                   </TableCell>
                 </TableRow>
               ) : (
                 sortedTreasureItems.map((treasure) => {
                   const thumbnailUrl = getThumbnailUrl(treasure.thumbnailId);
+                  const rarityOption = RARITY_OPTIONS.find(r => r.value === treasure.rarity) || RARITY_OPTIONS[0];
                   return (
                     <TableRow key={treasure.id} data-testid={`row-treasure-${treasure.id}`}>
                       <TableCell>
@@ -615,16 +650,19 @@ export function AdminTreasure() {
                           <img
                             src={thumbnailUrl}
                             alt={treasure.name}
-                            className="w-12 h-12 object-cover rounded"
+                            className={`w-12 h-12 object-cover rounded border-2 ${rarityOption.borderColor}`}
                           />
                         ) : (
-                          <div className="w-12 h-12 bg-muted rounded flex items-center justify-center text-xs">
+                          <div className={`w-12 h-12 bg-muted rounded flex items-center justify-center text-xs border-2 ${rarityOption.borderColor}`}>
                             No image
                           </div>
                         )}
                       </TableCell>
                       <TableCell className="font-medium" data-testid={`text-treasure-name-${treasure.id}`}>
                         {treasure.name}
+                      </TableCell>
+                      <TableCell data-testid={`text-treasure-rarity-${treasure.id}`}>
+                        <span className={`font-medium ${rarityOption.color}`}>{rarityOption.label}</span>
                       </TableCell>
                       <TableCell className="max-w-md truncate" data-testid={`text-treasure-description-${treasure.id}`}>
                         {treasure.description || "—"}
@@ -849,6 +887,34 @@ export function AdminTreasure() {
                         data-testid="input-treasure-description"
                       />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="rarity"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Rarity</FormLabel>
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-treasure-rarity">
+                          <SelectValue placeholder="Select rarity" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {RARITY_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            <span className={option.color}>{option.label}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
