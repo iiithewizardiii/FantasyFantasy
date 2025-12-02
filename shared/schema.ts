@@ -2333,3 +2333,40 @@ export type InsertScenario = z.infer<typeof insertScenarioSchema>;
 export type ScenarioFormValues = z.infer<typeof scenarioSchema>;
 export type PvpConfig = z.infer<typeof pvpConfigSchema>;
 export type PveConfig = z.infer<typeof pveConfigSchema>;
+
+// Scenario Execution Type Enum - distinguishes test runs from event-triggered executions
+export const scenarioExecutionTypeEnum = pgEnum('scenario_execution_type', ['test', 'event']);
+
+// Scenario Executions - tracks individual instances of scenario runs with outcomes
+export const scenarioExecutions = pgTable("scenario_executions", {
+  id: serial("id").primaryKey(),
+  scenarioId: integer("scenario_id").references(() => scenarios.id).notNull(),
+  eventId: integer("event_id").references(() => events.id), // null for test executions
+  executionType: scenarioExecutionTypeEnum("execution_type").notNull(),
+  results: jsonb("results").notNull().default({}),
+  executedAt: timestamp("executed_at").defaultNow().notNull(),
+  executedById: integer("executed_by_id").references(() => authUsers.id), // who triggered it
+});
+
+export const scenarioExecutionsRelations = relations(scenarioExecutions, ({ one }) => ({
+  scenario: one(scenarios, {
+    fields: [scenarioExecutions.scenarioId],
+    references: [scenarios.id],
+  }),
+  event: one(events, {
+    fields: [scenarioExecutions.eventId],
+    references: [events.id],
+  }),
+  executedBy: one(authUsers, {
+    fields: [scenarioExecutions.executedById],
+    references: [authUsers.id],
+  }),
+}));
+
+export const insertScenarioExecutionSchema = createInsertSchema(scenarioExecutions).omit({
+  id: true,
+  executedAt: true,
+});
+
+export type ScenarioExecution = typeof scenarioExecutions.$inferSelect;
+export type InsertScenarioExecution = z.infer<typeof insertScenarioExecutionSchema>;
