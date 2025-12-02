@@ -489,24 +489,53 @@ export default function ChroniclesPage() {
                         </div>
                       )}
 
-                      {/* Scenario Execution Summary */}
-                      {executionResults?.matches && (
-                        <div className="mt-4 space-y-2">
-                          <h4 className="text-sm font-medium">Battle Summary</h4>
-                          <div className="text-sm text-muted-foreground space-y-1">
-                            <p>Total matches: {executionResults.matches.length}</p>
-                            {executionResults.side1Wins !== undefined && (
-                              <p>Side 1 wins: {executionResults.side1Wins}</p>
-                            )}
-                            {executionResults.side2Wins !== undefined && (
-                              <p>Side 2 wins: {executionResults.side2Wins}</p>
-                            )}
-                            {executionResults.overallWinner && (
-                              <p className="font-medium">
-                                Overall Winner: {executionResults.overallWinner === 'tie' ? 'Tie' : 
-                                  executionResults.overallWinner === 'side1' ? 'Side 1' : 'Side 2'}
-                              </p>
-                            )}
+                      {/* Scenario Execution Summary with Thumbnails */}
+                      {executionResults?.matches && executionResults.overallWinner && (
+                        <div className="mt-4 space-y-3">
+                          <h4 className="text-sm font-medium">Battle Results</h4>
+                          
+                          {/* Side-by-Side with Thumbnails */}
+                          <div className="bg-muted/50 p-3 rounded-lg">
+                            <div className="flex items-center justify-center gap-4">
+                              {/* Side 1 */}
+                              <div className={`flex flex-col items-center p-2 rounded-lg ${executionResults.overallWinner === 'side1' ? 'bg-green-600 text-white' : ''}`}>
+                                {executionResults.side1?.[0]?.portrait && (
+                                  <img 
+                                    src={executionResults.side1[0].portrait} 
+                                    alt="Side 1" 
+                                    className="w-12 h-12 rounded-full object-cover border-2 border-white/50 mb-1"
+                                  />
+                                )}
+                                <div className="text-lg font-bold">{executionResults.side1Wins ?? 0}</div>
+                                <div className="text-xs">{executionResults.side1?.[0]?.name || 'Side 1'}</div>
+                              </div>
+                              
+                              <div className="text-muted-foreground font-bold">VS</div>
+                              
+                              {/* Side 2 */}
+                              <div className={`flex flex-col items-center p-2 rounded-lg ${executionResults.overallWinner === 'side2' ? 'bg-green-600 text-white' : ''}`}>
+                                {executionResults.side2?.[0]?.portrait && (
+                                  <img 
+                                    src={executionResults.side2[0].portrait} 
+                                    alt="Side 2" 
+                                    className="w-12 h-12 rounded-full object-cover border-2 border-white/50 mb-1"
+                                  />
+                                )}
+                                <div className="text-lg font-bold">{executionResults.side2Wins ?? 0}</div>
+                                <div className="text-xs">{executionResults.side2?.[0]?.name || 'Side 2'}</div>
+                              </div>
+                            </div>
+                            
+                            <div className="text-center mt-2">
+                              <Badge className={executionResults.overallWinner === 'tie' ? 'bg-muted-foreground' : 'bg-green-600'}>
+                                <Trophy className="h-3 w-3 mr-1" />
+                                {executionResults.overallWinner === 'tie' ? 'TIE' : executionResults.overallWinner === 'side1' ? 'Side 1 Wins!' : 'Side 2 Wins!'}
+                              </Badge>
+                            </div>
+                          </div>
+                          
+                          <div className="text-sm text-muted-foreground">
+                            Total matches: {executionResults.matches.length}
                           </div>
                         </div>
                       )}

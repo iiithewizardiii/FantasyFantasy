@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Scenario, Character, Npc, Faction } from "@shared/schema";
+import type { Scenario, Character, Npc, Faction, Image } from "@shared/schema";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
@@ -179,6 +179,46 @@ export default function ScenariosPage() {
   const { data: factions = [] } = useQuery<Faction[]>({
     queryKey: ["/api/factions"],
   });
+
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
+  });
+
+  // Helper to get faction thumbnail image
+  const getFactionThumbnail = (factionId: number): string | null => {
+    const faction = factions.find(f => f.id === factionId);
+    if (!faction?.thumbnailId) return null;
+    const image = images.find(img => img.id === faction.thumbnailId);
+    return image?.imageData || null;
+  };
+
+  // Helper to determine if scenario is faction-based
+  const isFactionBasedScenario = (scenario: Scenario | null): boolean => {
+    if (!scenario) return false;
+    const config = scenario.config as PvpConfig | PveConfig | undefined;
+    if (scenario.type === 'pvp' && config) {
+      const pvpConfig = config as PvpConfig;
+      return pvpConfig.selectionMode === 'specific' && pvpConfig.specificConfig?.mode === 'faction';
+    }
+    if (scenario.type === 'pve' && config) {
+      const pveConfig = config as PveConfig;
+      return pveConfig.playerSelection?.mode === 'specific' && pveConfig.playerSelection?.specificConfig?.type === 'faction';
+    }
+    return false;
+  };
+
+  // Helper to get faction IDs from scenario config
+  const getScenarioFactionIds = (scenario: Scenario | null): { side1: number[], side2: number[] } => {
+    if (!scenario) return { side1: [], side2: [] };
+    const config = scenario.config as PvpConfig | undefined;
+    if (scenario.type === 'pvp' && config?.specificConfig?.mode === 'faction') {
+      return {
+        side1: config.specificConfig.side1?.factionIds || [],
+        side2: config.specificConfig.side2?.factionIds || [],
+      };
+    }
+    return { side1: [], side2: [] };
+  };
 
   const form = useForm<ScenarioFormValues>({
     resolver: zodResolver(scenarioFormSchema),
@@ -1222,19 +1262,73 @@ export default function ScenariosPage() {
                     </CardHeader>
                     <CardContent>
                       <div className="flex items-center justify-center gap-8">
+                        {/* Side 1 */}
                         <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side1' ? 'bg-green-600 text-white' : 'bg-muted'}`}>
+                          {/* Thumbnail */}
+                          {(() => {
+                            const isFactionBased = isFactionBasedScenario(selectedScenario);
+                            const factionIds = getScenarioFactionIds(selectedScenario);
+                            const thumbnail = isFactionBased && factionIds.side1.length > 0
+                              ? getFactionThumbnail(factionIds.side1[0])
+                              : executionResult.side1?.[0]?.portrait;
+                            
+                            return thumbnail ? (
+                              <div className="mb-2 flex justify-center">
+                                <img 
+                                  src={thumbnail} 
+                                  alt="Side 1" 
+                                  className="w-16 h-16 rounded-full object-cover border-2 border-white/50"
+                                  data-testid="img-side1-thumbnail"
+                                />
+                              </div>
+                            ) : null;
+                          })()}
                           <div className="text-3xl font-bold">{executionResult.side1Wins ?? 0}</div>
                           <div className={`text-sm ${executionResult.overallWinner === 'side1' ? 'text-green-100' : 'text-muted-foreground'}`}>Side 1 Wins</div>
                           <div className={`text-xs mt-1 ${executionResult.overallWinner === 'side1' ? 'text-green-100' : ''}`}>
-                            {(executionResult.side1 ?? []).map(c => c.name).join(', ') || 'No combatants'}
+                            {(() => {
+                              const isFactionBased = isFactionBasedScenario(selectedScenario);
+                              const factionIds = getScenarioFactionIds(selectedScenario);
+                              if (isFactionBased && factionIds.side1.length > 0) {
+                                return factionIds.side1.map(id => factions.find(f => f.id === id)?.name).filter(Boolean).join(', ') || 'No factions';
+                              }
+                              return (executionResult.side1 ?? []).map(c => c.name).join(', ') || 'No combatants';
+                            })()}
                           </div>
                         </div>
                         <div className="text-2xl font-bold text-muted-foreground">VS</div>
+                        {/* Side 2 */}
                         <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side2' ? 'bg-green-600 text-white' : 'bg-muted'}`}>
+                          {/* Thumbnail */}
+                          {(() => {
+                            const isFactionBased = isFactionBasedScenario(selectedScenario);
+                            const factionIds = getScenarioFactionIds(selectedScenario);
+                            const thumbnail = isFactionBased && factionIds.side2.length > 0
+                              ? getFactionThumbnail(factionIds.side2[0])
+                              : executionResult.side2?.[0]?.portrait;
+                            
+                            return thumbnail ? (
+                              <div className="mb-2 flex justify-center">
+                                <img 
+                                  src={thumbnail} 
+                                  alt="Side 2" 
+                                  className="w-16 h-16 rounded-full object-cover border-2 border-white/50"
+                                  data-testid="img-side2-thumbnail"
+                                />
+                              </div>
+                            ) : null;
+                          })()}
                           <div className="text-3xl font-bold">{executionResult.side2Wins ?? 0}</div>
                           <div className={`text-sm ${executionResult.overallWinner === 'side2' ? 'text-green-100' : 'text-muted-foreground'}`}>Side 2 Wins</div>
                           <div className={`text-xs mt-1 ${executionResult.overallWinner === 'side2' ? 'text-green-100' : ''}`}>
-                            {(executionResult.side2 ?? []).map(c => c.name).join(', ') || 'No combatants'}
+                            {(() => {
+                              const isFactionBased = isFactionBasedScenario(selectedScenario);
+                              const factionIds = getScenarioFactionIds(selectedScenario);
+                              if (isFactionBased && factionIds.side2.length > 0) {
+                                return factionIds.side2.map(id => factions.find(f => f.id === id)?.name).filter(Boolean).join(', ') || 'No factions';
+                              }
+                              return (executionResult.side2 ?? []).map(c => c.name).join(', ') || 'No combatants';
+                            })()}
                           </div>
                         </div>
                       </div>
