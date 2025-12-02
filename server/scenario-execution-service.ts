@@ -1,8 +1,8 @@
 import { db } from "./db";
-import { characters, npcs, scenarios, factions } from "@shared/schema";
+import { characters, npcs, scenarios, factions, scoringEntries } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
-import type { Scenario, Character, Npc, BattleConfig } from "@shared/schema";
+import type { Scenario, Character, Npc, BattleConfig, ScoringEntry } from "@shared/schema";
 import { RPGBattleService, type BattleParticipant, type RPGBattleState } from "./rpg-battle-service";
 
 export interface ScenarioCombatant {
@@ -26,6 +26,37 @@ export interface ScenarioCombatant {
   abilities: number[];
 }
 
+export interface CombatantScore {
+  combatantId: number;
+  combatantName: string;
+  side: 1 | 2;
+  damageDealt: number;
+  kills: number;
+  totalPoints: number;
+  breakdown: ScoreBreakdown[];
+}
+
+export interface ScoreBreakdown {
+  scoringEntryName: string;
+  amount: number;
+  pointsPerUnit: number;
+  totalPoints: number;
+}
+
+export interface RoundScore {
+  round: number;
+  side1DamageDealt: number;
+  side2DamageDealt: number;
+  side1PointsEarned: number;
+  side2PointsEarned: number;
+}
+
+export interface MatchScoring {
+  side1Score: CombatantScore;
+  side2Score: CombatantScore;
+  roundScores: RoundScore[];
+}
+
 export interface BattleMatch {
   matchId: string;
   side1Combatant: ScenarioCombatant;
@@ -33,6 +64,14 @@ export interface BattleMatch {
   winner: ScenarioCombatant | null;
   rounds: number;
   log: string[];
+  scoring: MatchScoring;
+}
+
+export interface ScenarioScoreSummary {
+  side1TotalPoints: number;
+  side2TotalPoints: number;
+  combatantScores: CombatantScore[];
+  scoringEntriesUsed: ScoringEntry[];
 }
 
 export interface ScenarioExecutionResult {
@@ -47,6 +86,7 @@ export interface ScenarioExecutionResult {
   overallWinner: 'side1' | 'side2' | 'tie';
   executionTime: number;
   summary: string[];
+  scoringSummary: ScenarioScoreSummary;
 }
 
 interface PvpConfig {
