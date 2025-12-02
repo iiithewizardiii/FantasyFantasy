@@ -230,14 +230,17 @@ export function registerLoreEngineRoutes(app: Express) {
       const statusChangedToPublished = updates.status === 'published' && existingEvent.status !== 'published';
       if (statusChangedToPublished && event.scenarioId && event.scenarioExecuteWithPublish && !event.scenarioExecutedAt) {
         console.log(`[WorldEvents] Event ${id} published with execute-on-publish enabled, triggering scenario execution`);
-        // Execute in background - don't await to avoid blocking the response
-        scheduledScenarioService.executeOnPublish(id).then(success => {
+        try {
+          const success = await scheduledScenarioService.executeOnPublish(id);
           if (success) {
             console.log(`[WorldEvents] Scenario executed successfully for event ${id}`);
+            // Re-fetch the event to get updated scenarioExecutedAt
+            const updatedEvent = await storage.getEvent(id);
+            return res.json(updatedEvent);
           }
-        }).catch(error => {
+        } catch (error) {
           console.error(`[WorldEvents] Failed to execute scenario for event ${id}:`, error);
-        });
+        }
       }
 
       res.json(event);
