@@ -11,14 +11,24 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
-import { MapPin as MapPinIcon, Calendar } from "lucide-react";
-import { type Image, type Location, type Event } from "@shared/schema";
+import { Badge } from "@/components/ui/badge";
+import { MapPin as MapPinIcon, Calendar, Swords, Trophy } from "lucide-react";
+import { type Image, type Location, type Event, type Scenario } from "@shared/schema";
 
 // Component to display published events for a location
 function LocationEvents({ locationId }: { locationId: number }) {
   const { data: events = [], isLoading } = useQuery<Event[]>({
     queryKey: [`/api/locations/${locationId}/events`],
   });
+
+  const { data: scenarios = [] } = useQuery<Scenario[]>({
+    queryKey: ["/api/scenarios"],
+  });
+
+  const getScenarioById = (id: number | null) => {
+    if (!id) return null;
+    return scenarios.find((s: Scenario) => s.id === id);
+  };
 
   if (isLoading) {
     return <div className="text-xs text-muted-foreground">Loading events...</div>;
@@ -37,19 +47,56 @@ function LocationEvents({ locationId }: { locationId: number }) {
           Published Events ({events.length})
         </h4>
         <div className="space-y-1.5">
-          {events.map((event) => (
-            <div 
-              key={event.id} 
-              className="text-xs p-2 rounded-md bg-muted/50 hover:bg-muted transition-colors"
-              data-testid={`event-item-${event.id}`}
-            >
-              <div className="font-semibold text-foreground">{event.title}</div>
-              <div className="text-muted-foreground">
-                Year {event.year}
-                {event.month && event.day && `, ${event.month}/${event.day}`}
+          {events.map((event) => {
+            const scenario = getScenarioById(event.scenarioId);
+            const eventAny = event as any;
+            
+            return (
+              <div 
+                key={event.id} 
+                className="text-xs p-2 rounded-md bg-muted/50 hover:bg-muted transition-colors"
+                data-testid={`event-item-${event.id}`}
+              >
+                <div className="font-semibold text-foreground">{event.title}</div>
+                <div className="text-muted-foreground">
+                  Year {event.year}
+                  {event.month && event.day && `, ${event.month}/${event.day}`}
+                </div>
+                
+                {/* Scenario Information */}
+                {scenario && (
+                  <div className="mt-2 pt-2 border-t border-border/50">
+                    <div className="flex items-center gap-1 mb-1">
+                      <Swords className="h-3 w-3 text-amber-500" />
+                      <span className="font-medium text-amber-600">{scenario.name}</span>
+                    </div>
+                    <div className="text-muted-foreground text-[10px]">
+                      Type: {scenario.type}
+                    </div>
+                    
+                    {/* Show execution status */}
+                    {event.scenarioExecutedAt ? (
+                      <Badge className="mt-1 bg-green-600 text-white text-[10px] px-1.5 py-0" data-testid={`badge-executed-${event.id}`}>
+                        Battle Concluded
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="mt-1 text-amber-600 border-amber-600 text-[10px] px-1.5 py-0" data-testid={`badge-pending-${event.id}`}>
+                        Pending
+                      </Badge>
+                    )}
+                    
+                    {/* Show winner if executed and results available */}
+                    {event.scenarioExecutedAt && eventAny.scenarioResults?.overallWinner && (
+                      <div className="mt-1 flex items-center gap-1 text-green-600">
+                        <Trophy className="h-3 w-3" />
+                        <span className="font-medium">Winner: {eventAny.scenarioResults.overallWinner}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
