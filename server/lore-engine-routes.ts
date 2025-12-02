@@ -10,6 +10,7 @@ import {
   insertLocationSchema,
 } from "@shared/schema";
 import { ScenarioExecutionService } from "./scenario-execution-service";
+import { scheduledScenarioService } from "./scheduled-scenario-service";
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
@@ -202,6 +203,12 @@ export function registerLoreEngineRoutes(app: Express) {
         return res.status(400).json({ message: "Invalid event ID" });
       }
 
+      // Get the existing event to check if status is changing to published
+      const existingEvent = await storage.getEvent(id);
+      if (!existingEvent) {
+        return res.status(404).json({ message: "Event not found" });
+      }
+
       const updates = req.body;
       const event = await storage.updateEvent(id, updates);
 
@@ -216,6 +223,20 @@ export function registerLoreEngineRoutes(app: Express) {
           entityId: event.id.toString(),
           userId: req.user.id,
           changes: { updates }
+        });
+      }
+
+      // Check if status was changed to "published" and trigger scenario execution if configured
+      const statusChangedToPublished = updates.status === 'published' && existingEvent.status !== 'published';
+      if (statusChangedToPublished && event.scenarioId && event.scenarioExecuteWithPublish && !event.scenarioExecutedAt) {
+        console.log(`[WorldEvents] Event ${id} published with execute-on-publish enabled, triggering scenario execution`);
+        // Execute in background - don't await to avoid blocking the response
+        scheduledScenarioService.executeOnPublish(id).then(success => {
+          if (success) {
+            console.log(`[WorldEvents] Scenario executed successfully for event ${id}`);
+          }
+        }).catch(error => {
+          console.error(`[WorldEvents] Failed to execute scenario for event ${id}:`, error);
         });
       }
 
