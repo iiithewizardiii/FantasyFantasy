@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Card,
@@ -20,8 +20,18 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check } from "lucide-react";
+import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2 } from "lucide-react";
 import { type Event, type EventCategory, type EventEffect, type Scenario } from "@shared/schema";
+
+interface ScenarioExecution {
+  id: number;
+  scenarioId: number;
+  eventId: number | null;
+  executionType: 'test' | 'event';
+  results: any;
+  createdAt: string;
+  executedById: number | null;
+}
 
 const formatEventDate = (event: Event): string => {
   if (!event.month || !event.day) return `Year ${event.year}`;
@@ -40,6 +50,8 @@ export default function ChroniclesPage() {
   const [locationFilter, setLocationFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("date");
   const [searchQuery, setSearchQuery] = useState("");
+  const [executionResults, setExecutionResults] = useState<any>(null);
+  const [loadingExecution, setLoadingExecution] = useState(false);
 
   const { data: categories = [] } = useQuery<EventCategory[]>({
     queryKey: ["/api/event-categories"],
@@ -59,6 +71,39 @@ export default function ChroniclesPage() {
     if (!id) return null;
     return scenarios.find((s: Scenario) => s.id === id);
   };
+
+  useEffect(() => {
+    const fetchExecutionResults = async () => {
+      if (!selectedEvent) {
+        setExecutionResults(null);
+        return;
+      }
+
+      if ((selectedEvent as any).scenarioExecutionId) {
+        setLoadingExecution(true);
+        try {
+          const response = await fetch(`/api/scenario-executions/${(selectedEvent as any).scenarioExecutionId}`);
+          if (response.ok) {
+            const execution: ScenarioExecution = await response.json();
+            setExecutionResults(execution.results);
+          } else {
+            setExecutionResults((selectedEvent as any).scenarioResults || null);
+          }
+        } catch (error) {
+          console.error('Error fetching execution results:', error);
+          setExecutionResults((selectedEvent as any).scenarioResults || null);
+        } finally {
+          setLoadingExecution(false);
+        }
+      } else if ((selectedEvent as any).scenarioResults) {
+        setExecutionResults((selectedEvent as any).scenarioResults);
+      } else {
+        setExecutionResults(null);
+      }
+    };
+
+    fetchExecutionResults();
+  }, [selectedEvent]);
 
   const uniqueLocations = useMemo(() => {
     const locations = new Set<string>();
@@ -378,11 +423,16 @@ export default function ChroniclesPage() {
               )}
 
               {/* Scenario Results Section */}
-              {selectedEvent.scenarioId && selectedEvent.scenarioExecutedAt && selectedEvent.scenarioResults && (
+              {selectedEvent.scenarioId && selectedEvent.scenarioExecutedAt && (
                 <div className="pt-4 border-t">
                   <h3 className="font-semibold mb-3 flex items-center gap-2">
                     <Swords className="h-4 w-4" />
                     Battle Scenario Results
+                    {(selectedEvent as any).scenarioExecutionId && (
+                      <Badge variant="outline" className="text-xs">
+                        Execution #{(selectedEvent as any).scenarioExecutionId}
+                      </Badge>
+                    )}
                   </h3>
                   
                   {(() => {
@@ -394,52 +444,85 @@ export default function ChroniclesPage() {
                     );
                   })()}
 
-                  {/* Leaderboard */}
-                  {(selectedEvent.scenarioResults as any)?.leaderboard && (
-                    <div className="space-y-2">
-                      <h4 className="text-sm font-medium flex items-center gap-1">
-                        <Trophy className="h-4 w-4 text-amber-500" />
-                        Final Standings
-                      </h4>
-                      <div className="grid gap-2">
-                        {((selectedEvent.scenarioResults as any).leaderboard || []).slice(0, 5).map((entry: any, index: number) => (
-                          <div 
-                            key={index}
-                            className={`flex items-center justify-between p-3 rounded-lg border ${
-                              index === 0 ? 'bg-yellow-400 text-white' :
-                              index === 1 ? 'bg-slate-400 text-white' :
-                              index === 2 ? 'bg-orange-400 text-white' :
-                              'bg-muted'
-                            }`}
-                            data-testid={`chronicle-result-entry-${index}`}
-                          >
-                            <div className="flex items-center gap-3">
-                              <span className="text-xl font-bold drop-shadow-sm">#{index + 1}</span>
-                              <span className="font-medium drop-shadow-sm">
-                                {entry.characterName || entry.character?.name || `Character ${entry.characterId}`}
-                              </span>
-                            </div>
-                            <span className="text-2xl font-bold drop-shadow-sm">{entry.points} pts</span>
+                  {loadingExecution ? (
+                    <div className="flex items-center gap-2 py-4 text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Loading execution results...
+                    </div>
+                  ) : executionResults ? (
+                    <>
+                      {/* Leaderboard */}
+                      {executionResults?.leaderboard && (
+                        <div className="space-y-2">
+                          <h4 className="text-sm font-medium flex items-center gap-1">
+                            <Trophy className="h-4 w-4 text-amber-500" />
+                            Final Standings
+                          </h4>
+                          <div className="grid gap-2">
+                            {(executionResults.leaderboard || []).slice(0, 5).map((entry: any, index: number) => (
+                              <div 
+                                key={index}
+                                className={`flex items-center justify-between p-3 rounded-lg border ${
+                                  index === 0 ? 'bg-yellow-400 text-white' :
+                                  index === 1 ? 'bg-slate-400 text-white' :
+                                  index === 2 ? 'bg-orange-400 text-white' :
+                                  'bg-muted'
+                                }`}
+                                data-testid={`chronicle-result-entry-${index}`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <span className="text-xl font-bold drop-shadow-sm">#{index + 1}</span>
+                                  <span className="font-medium drop-shadow-sm">
+                                    {entry.characterName || entry.character?.name || `Character ${entry.characterId}`}
+                                  </span>
+                                </div>
+                                <span className="text-2xl font-bold drop-shadow-sm">{entry.points} pts</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                      
-                      {((selectedEvent.scenarioResults as any).leaderboard || []).length > 5 && (
-                        <p className="text-sm text-muted-foreground text-center mt-2">
-                          +{(selectedEvent.scenarioResults as any).leaderboard.length - 5} more participants
-                        </p>
+                          
+                          {(executionResults.leaderboard || []).length > 5 && (
+                            <p className="text-sm text-muted-foreground text-center mt-2">
+                              +{executionResults.leaderboard.length - 5} more participants
+                            </p>
+                          )}
+                        </div>
                       )}
-                    </div>
-                  )}
 
-                  {/* Battle Summary */}
-                  {(selectedEvent.scenarioResults as any)?.battles && (
-                    <div className="mt-4 space-y-2">
-                      <h4 className="text-sm font-medium">Battle Summary</h4>
-                      <div className="text-sm text-muted-foreground">
-                        Total battles: {(selectedEvent.scenarioResults as any).battles.length}
-                      </div>
-                    </div>
+                      {/* Scenario Execution Summary */}
+                      {executionResults?.matches && (
+                        <div className="mt-4 space-y-2">
+                          <h4 className="text-sm font-medium">Battle Summary</h4>
+                          <div className="text-sm text-muted-foreground space-y-1">
+                            <p>Total matches: {executionResults.matches.length}</p>
+                            {executionResults.side1Wins !== undefined && (
+                              <p>Side 1 wins: {executionResults.side1Wins}</p>
+                            )}
+                            {executionResults.side2Wins !== undefined && (
+                              <p>Side 2 wins: {executionResults.side2Wins}</p>
+                            )}
+                            {executionResults.overallWinner && (
+                              <p className="font-medium">
+                                Overall Winner: {executionResults.overallWinner === 'tie' ? 'Tie' : 
+                                  executionResults.overallWinner === 'side1' ? 'Side 1' : 'Side 2'}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Legacy Battle Summary */}
+                      {executionResults?.battles && !executionResults?.matches && (
+                        <div className="mt-4 space-y-2">
+                          <h4 className="text-sm font-medium">Battle Summary</h4>
+                          <div className="text-sm text-muted-foreground">
+                            Total battles: {executionResults.battles.length}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground py-2">No detailed results available</p>
                   )}
 
                   <div className="mt-3 text-xs text-muted-foreground flex items-center gap-1">

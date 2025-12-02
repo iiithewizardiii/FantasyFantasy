@@ -21,7 +21,8 @@ import {
   ChevronRight,
   Image,
   Users,
-  Target
+  Target,
+  History
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -76,6 +77,7 @@ import LootTablesPage from "@/pages/loot-tables";
 import RewardsPage from "@/pages/rewards";
 import ScoringPage from "@/pages/scoring";
 import ScenariosPage from "@/pages/scenarios";
+import { AdminExecutionHistory } from "@/pages/admin/execution-history";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -250,6 +252,14 @@ function AdminSidebar() {
                   <Link href="/admin/scenarios" data-testid="nav-scenarios">
                     <Swords className="h-4 w-4" />
                     <span>Scenarios</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/execution-history'}>
+                  <Link href="/admin/execution-history" data-testid="nav-execution-history">
+                    <History className="h-4 w-4" />
+                    <span>Execution History</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -636,6 +646,7 @@ export default function AdminPage() {
             <Route path="/admin/images" component={ImagesPage} />
             <Route path="/admin/scoring" component={ScoringPage} />
             <Route path="/admin/scenarios" component={ScenariosPage} />
+            <Route path="/admin/execution-history" component={AdminExecutionHistory} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />
             <Route path="/admin/quests" component={AdminQuests} />
