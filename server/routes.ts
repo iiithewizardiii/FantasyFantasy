@@ -8098,6 +8098,22 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // POST /api/scenarios/:id/execute - Execute a scenario (run battles)
+  app.post("/api/scenarios/:id/execute", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { ScenarioExecutionService } = await import("./scenario-execution-service");
+      const result = await ScenarioExecutionService.executeScenario(id);
+      res.json(result);
+    } catch (error) {
+      console.error("Error executing scenario:", error);
+      res.status(500).json({ 
+        message: "Failed to execute scenario",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
   // Register AI RPG routes
   const { registerAiRpgRoutes } = await import("./ai-rpg-routes");
   registerAiRpgRoutes(app);

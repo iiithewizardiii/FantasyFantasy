@@ -15,10 +15,45 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull } from "lucide-react";
+import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Scenario, Character, Npc, Faction } from "@shared/schema";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+
+interface ScenarioCombatant {
+  id: number;
+  name: string;
+  portrait: string | null;
+  type: 'character' | 'npc';
+  side: 1 | 2;
+  currentHp: number;
+  maxHp: number;
+}
+
+interface BattleMatch {
+  matchId: string;
+  side1Combatant: ScenarioCombatant;
+  side2Combatant: ScenarioCombatant;
+  winner: ScenarioCombatant | null;
+  rounds: number;
+  log: string[];
+}
+
+interface ScenarioExecutionResult {
+  scenarioId: number;
+  scenarioName: string;
+  scenarioType: string;
+  side1: ScenarioCombatant[];
+  side2: ScenarioCombatant[];
+  matches: BattleMatch[];
+  side1Wins: number;
+  side2Wins: number;
+  overallWinner: 'side1' | 'side2' | 'tie';
+  executionTime: number;
+  summary: string[];
+}
 
 const scenarioFormSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name must be 100 characters or less"),
@@ -73,7 +108,10 @@ const SELECTION_MODE_OPTIONS = [
 export default function ScenariosPage() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [isTestDialogOpen, setIsTestDialogOpen] = useState(false);
   const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
+  const [executionResult, setExecutionResult] = useState<ScenarioExecutionResult | null>(null);
+  const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
   const { toast } = useToast();
   const queryClientInstance = useQueryClient();
 
@@ -293,6 +331,43 @@ export default function ScenariosPage() {
       });
     },
   });
+
+  const executeMutation = useMutation({
+    mutationFn: (id: number) => apiRequest<ScenarioExecutionResult>("POST", `/api/scenarios/${id}/execute`),
+    onSuccess: (result) => {
+      setExecutionResult(result);
+      setExpandedMatches(new Set());
+      toast({
+        title: "Scenario executed",
+        description: `Execution completed in ${result.executionTime}ms with ${result.matches.length} matches.`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Execution failed",
+        description: error?.message || "Failed to execute the scenario. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleTestScenario = (scenario: Scenario) => {
+    setSelectedScenario(scenario);
+    setExecutionResult(null);
+    setExpandedMatches(new Set());
+    setIsTestDialogOpen(true);
+    executeMutation.mutate(scenario.id);
+  };
+
+  const toggleMatchExpanded = (matchId: string) => {
+    const newSet = new Set(expandedMatches);
+    if (newSet.has(matchId)) {
+      newSet.delete(matchId);
+    } else {
+      newSet.add(matchId);
+    }
+    setExpandedMatches(newSet);
+  };
 
   const onSubmit = (data: ScenarioFormValues) => {
     const config = buildConfig();
@@ -985,6 +1060,17 @@ export default function ScenariosPage() {
               <CardContent>
                 <p className="text-sm text-muted-foreground mb-4">{getConfigSummary(scenario)}</p>
                 <div className="flex justify-end gap-2">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => handleTestScenario(scenario)}
+                    disabled={scenario.type === 'trait'}
+                    data-testid={`button-test-scenario-${scenario.id}`}
+                  >
+                    <Play className="h-4 w-4 mr-1" />
+                    Test
+                  </Button>
+                  
                   <Dialog open={isEditDialogOpen && selectedScenario?.id === scenario.id} onOpenChange={(open) => {
                     setIsEditDialogOpen(open);
                     if (!open) setSelectedScenario(null);
@@ -1042,6 +1128,157 @@ export default function ScenariosPage() {
           ))}
         </div>
       )}
+
+      {/* Test Results Dialog */}
+      <Dialog open={isTestDialogOpen} onOpenChange={(open) => {
+        setIsTestDialogOpen(open);
+        if (!open) {
+          setSelectedScenario(null);
+          setExecutionResult(null);
+        }
+      }}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trophy className="h-5 w-5" />
+              Scenario Test Results: {selectedScenario?.name}
+            </DialogTitle>
+          </DialogHeader>
+          
+          {executeMutation.isPending ? (
+            <div className="flex flex-col items-center justify-center py-12">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-4"></div>
+              <p className="text-muted-foreground">Executing scenario battles...</p>
+            </div>
+          ) : executionResult ? (
+            <ScrollArea className="flex-1 pr-4">
+              <Tabs defaultValue="summary" className="w-full">
+                <TabsList className="mb-4">
+                  <TabsTrigger value="summary" data-testid="tab-summary">Summary</TabsTrigger>
+                  <TabsTrigger value="matches" data-testid="tab-matches">Matches ({executionResult.matches.length})</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="summary" className="space-y-4">
+                  {/* Overall Result */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="flex items-center gap-2 text-lg">
+                        <Trophy className="h-5 w-5" />
+                        Overall Winner
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="flex items-center justify-center gap-8">
+                        <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side1' ? 'bg-green-100 dark:bg-green-900/30' : 'bg-muted'}`}>
+                          <div className="text-3xl font-bold">{executionResult.side1Wins}</div>
+                          <div className="text-sm text-muted-foreground">Side 1 Wins</div>
+                          <div className="text-xs mt-1">
+                            {executionResult.side1.map(c => c.name).join(', ')}
+                          </div>
+                        </div>
+                        <div className="text-2xl font-bold text-muted-foreground">VS</div>
+                        <div className={`text-center p-4 rounded-lg ${executionResult.overallWinner === 'side2' ? 'bg-green-100 dark:bg-green-900/30' : 'bg-muted'}`}>
+                          <div className="text-3xl font-bold">{executionResult.side2Wins}</div>
+                          <div className="text-sm text-muted-foreground">Side 2 Wins</div>
+                          <div className="text-xs mt-1">
+                            {executionResult.side2.map(c => c.name).join(', ')}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-center mt-4">
+                        <Badge variant={executionResult.overallWinner === 'tie' ? 'secondary' : 'default'} className="text-lg px-4 py-1">
+                          {executionResult.overallWinner === 'tie' ? 'TIE' : executionResult.overallWinner === 'side1' ? 'Side 1 Wins!' : 'Side 2 Wins!'}
+                        </Badge>
+                      </div>
+                    </CardContent>
+                  </Card>
+
+                  {/* Stats */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="flex items-center gap-2 text-lg">
+                        <Clock className="h-5 w-5" />
+                        Execution Stats
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-3 gap-4 text-center">
+                        <div>
+                          <div className="text-2xl font-bold">{executionResult.matches.length}</div>
+                          <div className="text-sm text-muted-foreground">Total Matches</div>
+                        </div>
+                        <div>
+                          <div className="text-2xl font-bold">
+                            {executionResult.matches.reduce((sum, m) => sum + m.rounds, 0)}
+                          </div>
+                          <div className="text-sm text-muted-foreground">Total Rounds</div>
+                        </div>
+                        <div>
+                          <div className="text-2xl font-bold">{executionResult.executionTime}ms</div>
+                          <div className="text-sm text-muted-foreground">Execution Time</div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </TabsContent>
+
+                <TabsContent value="matches" className="space-y-2">
+                  {executionResult.matches.map((match, index) => (
+                    <Collapsible
+                      key={match.matchId}
+                      open={expandedMatches.has(match.matchId)}
+                      onOpenChange={() => toggleMatchExpanded(match.matchId)}
+                    >
+                      <Card>
+                        <CollapsibleTrigger asChild>
+                          <CardHeader className="cursor-pointer hover:bg-muted/50 py-3">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-4">
+                                <span className="text-muted-foreground">#{index + 1}</span>
+                                <span className={match.winner?.side === 1 ? 'font-bold text-green-600' : ''}>
+                                  {match.side1Combatant.name}
+                                </span>
+                                <span className="text-muted-foreground">vs</span>
+                                <span className={match.winner?.side === 2 ? 'font-bold text-green-600' : ''}>
+                                  {match.side2Combatant.name}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline">{match.rounds} rounds</Badge>
+                                <Badge variant={match.winner ? 'default' : 'secondary'}>
+                                  {match.winner ? `${match.winner.name} wins` : 'Draw'}
+                                </Badge>
+                                {expandedMatches.has(match.matchId) ? (
+                                  <ChevronUp className="h-4 w-4" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4" />
+                                )}
+                              </div>
+                            </div>
+                          </CardHeader>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent>
+                          <CardContent className="pt-0">
+                            <ScrollArea className="h-48 rounded border bg-muted/30 p-2">
+                              <pre className="text-xs font-mono whitespace-pre-wrap">
+                                {match.log.join('\n')}
+                              </pre>
+                            </ScrollArea>
+                          </CardContent>
+                        </CollapsibleContent>
+                      </Card>
+                    </Collapsible>
+                  ))}
+                </TabsContent>
+              </Tabs>
+            </ScrollArea>
+          ) : (
+            <div className="flex flex-col items-center justify-center py-12">
+              <p className="text-muted-foreground">No results available</p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
