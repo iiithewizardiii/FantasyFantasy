@@ -601,37 +601,37 @@ export function AdminExecutionHistory() {
                             {/* Match Scoring Summary */}
                             {match.scoring && (
                               <div className="grid grid-cols-2 gap-4">
-                                <div className={`p-3 rounded-lg ${(match.scoring.side1Score?.totalPoints ?? 0) >= (match.scoring.side2Score?.totalPoints ?? 0) ? 'bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700' : 'bg-muted'}`}>
-                                  <div className="font-medium text-sm mb-2">{match.side1Combatant?.name}</div>
+                                <div className={`p-3 rounded-lg ${(match.scoring.side1Score?.totalPoints ?? 0) >= (match.scoring.side2Score?.totalPoints ?? 0) ? 'bg-purple-500/20 border border-purple-400' : 'bg-muted/50 border border-border'}`}>
+                                  <div className="font-semibold text-sm mb-2 text-foreground">{match.side1Combatant?.name}</div>
                                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
                                     <div>
-                                      <div className="font-bold">{match.scoring.side1Score?.damageDealt ?? 0}</div>
-                                      <div className="text-muted-foreground">Damage</div>
+                                      <div className="font-bold text-lg text-foreground">{match.scoring.side1Score?.damageDealt ?? 0}</div>
+                                      <div className="text-foreground/60">Damage</div>
                                     </div>
                                     <div>
-                                      <div className="font-bold">{match.scoring.side1Score?.kills ?? 0}</div>
-                                      <div className="text-muted-foreground">Kills</div>
+                                      <div className="font-bold text-lg text-foreground">{match.scoring.side1Score?.kills ?? 0}</div>
+                                      <div className="text-foreground/60">Kills</div>
                                     </div>
                                     <div>
-                                      <div className="font-bold text-lg">{match.scoring.side1Score?.totalPoints ?? 0}</div>
-                                      <div className="text-muted-foreground">Points</div>
+                                      <div className="font-bold text-lg text-amber-500">{match.scoring.side1Score?.totalPoints ?? 0}</div>
+                                      <div className="text-foreground/60">Points</div>
                                     </div>
                                   </div>
                                 </div>
-                                <div className={`p-3 rounded-lg ${(match.scoring.side2Score?.totalPoints ?? 0) > (match.scoring.side1Score?.totalPoints ?? 0) ? 'bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700' : 'bg-muted'}`}>
-                                  <div className="font-medium text-sm mb-2">{match.side2Combatant?.name}</div>
+                                <div className={`p-3 rounded-lg ${(match.scoring.side2Score?.totalPoints ?? 0) > (match.scoring.side1Score?.totalPoints ?? 0) ? 'bg-purple-500/20 border border-purple-400' : 'bg-muted/50 border border-border'}`}>
+                                  <div className="font-semibold text-sm mb-2 text-foreground">{match.side2Combatant?.name}</div>
                                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
                                     <div>
-                                      <div className="font-bold">{match.scoring.side2Score?.damageDealt ?? 0}</div>
-                                      <div className="text-muted-foreground">Damage</div>
+                                      <div className="font-bold text-lg text-foreground">{match.scoring.side2Score?.damageDealt ?? 0}</div>
+                                      <div className="text-foreground/60">Damage</div>
                                     </div>
                                     <div>
-                                      <div className="font-bold">{match.scoring.side2Score?.kills ?? 0}</div>
-                                      <div className="text-muted-foreground">Kills</div>
+                                      <div className="font-bold text-lg text-foreground">{match.scoring.side2Score?.kills ?? 0}</div>
+                                      <div className="text-foreground/60">Kills</div>
                                     </div>
                                     <div>
-                                      <div className="font-bold text-lg">{match.scoring.side2Score?.totalPoints ?? 0}</div>
-                                      <div className="text-muted-foreground">Points</div>
+                                      <div className="font-bold text-lg text-amber-500">{match.scoring.side2Score?.totalPoints ?? 0}</div>
+                                      <div className="text-foreground/60">Points</div>
                                     </div>
                                   </div>
                                 </div>

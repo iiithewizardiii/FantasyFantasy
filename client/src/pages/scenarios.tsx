@@ -1508,37 +1508,37 @@ export default function ScenariosPage() {
                             {/* Match Scoring Summary */}
                             {match.scoring && (
                               <div className="grid grid-cols-2 gap-4">
-                                <div className={`p-3 rounded-lg ${match.scoring.side1Score.totalPoints >= match.scoring.side2Score.totalPoints ? 'bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700' : 'bg-muted'}`}>
-                                  <div className="font-medium text-sm mb-2">{match.side1Combatant.name}</div>
+                                <div className={`p-3 rounded-lg ${match.scoring.side1Score.totalPoints >= match.scoring.side2Score.totalPoints ? 'bg-purple-500/20 border border-purple-400' : 'bg-muted/50 border border-border'}`}>
+                                  <div className="font-semibold text-sm mb-2 text-foreground">{match.side1Combatant.name}</div>
                                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
                                     <div>
-                                      <div className="font-bold text-lg">{match.scoring.side1Score.damageDealt}</div>
-                                      <div className="text-muted-foreground">Damage</div>
+                                      <div className="font-bold text-lg text-foreground">{match.scoring.side1Score.damageDealt}</div>
+                                      <div className="text-foreground/60">Damage</div>
                                     </div>
                                     <div>
-                                      <div className="font-bold text-lg">{match.scoring.side1Score.kills}</div>
-                                      <div className="text-muted-foreground">Kills</div>
+                                      <div className="font-bold text-lg text-foreground">{match.scoring.side1Score.kills}</div>
+                                      <div className="text-foreground/60">Kills</div>
                                     </div>
                                     <div>
-                                      <div className="font-bold text-lg text-purple-600 dark:text-purple-400">{match.scoring.side1Score.totalPoints}</div>
-                                      <div className="text-muted-foreground">Points</div>
+                                      <div className="font-bold text-lg text-amber-500">{match.scoring.side1Score.totalPoints}</div>
+                                      <div className="text-foreground/60">Points</div>
                                     </div>
                                   </div>
                                 </div>
-                                <div className={`p-3 rounded-lg ${match.scoring.side2Score.totalPoints >= match.scoring.side1Score.totalPoints ? 'bg-purple-100 dark:bg-purple-900/30 border border-purple-300 dark:border-purple-700' : 'bg-muted'}`}>
-                                  <div className="font-medium text-sm mb-2">{match.side2Combatant.name}</div>
+                                <div className={`p-3 rounded-lg ${match.scoring.side2Score.totalPoints >= match.scoring.side1Score.totalPoints ? 'bg-purple-500/20 border border-purple-400' : 'bg-muted/50 border border-border'}`}>
+                                  <div className="font-semibold text-sm mb-2 text-foreground">{match.side2Combatant.name}</div>
                                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
                                     <div>
-                                      <div className="font-bold text-lg">{match.scoring.side2Score.damageDealt}</div>
-                                      <div className="text-muted-foreground">Damage</div>
+                                      <div className="font-bold text-lg text-foreground">{match.scoring.side2Score.damageDealt}</div>
+                                      <div className="text-foreground/60">Damage</div>
                                     </div>
                                     <div>
-                                      <div className="font-bold text-lg">{match.scoring.side2Score.kills}</div>
-                                      <div className="text-muted-foreground">Kills</div>
+                                      <div className="font-bold text-lg text-foreground">{match.scoring.side2Score.kills}</div>
+                                      <div className="text-foreground/60">Kills</div>
                                     </div>
                                     <div>
-                                      <div className="font-bold text-lg text-purple-600 dark:text-purple-400">{match.scoring.side2Score.totalPoints}</div>
-                                      <div className="text-muted-foreground">Points</div>
+                                      <div className="font-bold text-lg text-amber-500">{match.scoring.side2Score.totalPoints}</div>
+                                      <div className="text-foreground/60">Points</div>
                                     </div>
                                   </div>
                                 </div>
@@ -1547,27 +1547,27 @@ export default function ScenariosPage() {
                             
                             {/* Round-by-Round Scoring */}
                             {match.scoring?.roundScores && match.scoring.roundScores.length > 0 && (
-                              <div className="rounded border p-2 bg-muted/20">
-                                <div className="text-xs font-medium mb-2">Round-by-Round Scoring</div>
+                              <div className="rounded border border-border p-3 bg-card">
+                                <div className="text-sm font-semibold mb-3 text-foreground">Round-by-Round Scoring</div>
                                 <div className="overflow-x-auto">
-                                  <table className="w-full text-xs">
+                                  <table className="w-full text-sm">
                                     <thead>
-                                      <tr className="border-b">
-                                        <th className="text-left py-1 px-2">Round</th>
-                                        <th className="text-right py-1 px-2">{match.side1Combatant.name} Dmg</th>
-                                        <th className="text-right py-1 px-2">{match.side1Combatant.name} Pts</th>
-                                        <th className="text-right py-1 px-2">{match.side2Combatant.name} Dmg</th>
-                                        <th className="text-right py-1 px-2">{match.side2Combatant.name} Pts</th>
+                                      <tr className="border-b border-border">
+                                        <th className="text-left py-2 px-3 font-semibold text-foreground">Round</th>
+                                        <th className="text-right py-2 px-3 font-semibold text-foreground">{match.side1Combatant.name} Dmg</th>
+                                        <th className="text-right py-2 px-3 font-semibold text-foreground">{match.side1Combatant.name} Pts</th>
+                                        <th className="text-right py-2 px-3 font-semibold text-foreground">{match.side2Combatant.name} Dmg</th>
+                                        <th className="text-right py-2 px-3 font-semibold text-foreground">{match.side2Combatant.name} Pts</th>
                                       </tr>
                                     </thead>
                                     <tbody>
                                       {match.scoring.roundScores.map((rs) => (
-                                        <tr key={rs.round} className="border-b border-muted">
-                                          <td className="py-1 px-2 font-medium">R{rs.round}</td>
-                                          <td className="text-right py-1 px-2">{rs.side1DamageDealt}</td>
-                                          <td className="text-right py-1 px-2 text-purple-600 dark:text-purple-400">+{rs.side1PointsEarned}</td>
-                                          <td className="text-right py-1 px-2">{rs.side2DamageDealt}</td>
-                                          <td className="text-right py-1 px-2 text-purple-600 dark:text-purple-400">+{rs.side2PointsEarned}</td>
+                                        <tr key={rs.round} className="border-b border-border/50">
+                                          <td className="py-2 px-3 font-medium text-foreground">R{rs.round}</td>
+                                          <td className="text-right py-2 px-3 text-foreground">{rs.side1DamageDealt}</td>
+                                          <td className="text-right py-2 px-3 text-amber-500 font-semibold">+{rs.side1PointsEarned}</td>
+                                          <td className="text-right py-2 px-3 text-foreground">{rs.side2DamageDealt}</td>
+                                          <td className="text-right py-2 px-3 text-amber-500 font-semibold">+{rs.side2PointsEarned}</td>
                                         </tr>
                                       ))}
                                     </tbody>
