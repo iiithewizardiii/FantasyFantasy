@@ -389,7 +389,7 @@ export default function ChroniclesPage() {
                     const scenario = getScenarioById(selectedEvent.scenarioId);
                     return scenario && (
                       <div className="mb-3 text-sm text-muted-foreground">
-                        Scenario: {scenario.name} ({scenario.scenarioType})
+                        Scenario: {scenario.name} ({scenario.type})
                       </div>
                     );
                   })()}

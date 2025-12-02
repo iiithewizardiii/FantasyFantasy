@@ -133,6 +133,10 @@ app.use((req, res, next) => {
   const { startGameLoop } = await import("./gameLoop");
   await startGameLoop();
 
+  // Start scheduled scenario service for timed scenario execution
+  const { scheduledScenarioService } = await import("./scheduled-scenario-service");
+  scheduledScenarioService.start(60000); // Check every minute
+
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";

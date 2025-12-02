@@ -301,8 +301,7 @@ export function registerLoreEngineRoutes(app: Express) {
       }
 
       // Execute the scenario
-      const executionService = new ScenarioExecutionService();
-      const results = await executionService.executeScenario(event.scenarioId);
+      const results = await ScenarioExecutionService.executeScenario(event.scenarioId);
 
       // Store results in the event
       const updatedEvent = await storage.updateEvent(id, {
