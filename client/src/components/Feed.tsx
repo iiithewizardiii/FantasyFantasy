@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -10,8 +10,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { MapPin as MapPinIcon, Users, Clock } from "lucide-react";
-import { type Event, type EventCategory } from "@shared/schema";
+import { MapPin as MapPinIcon, Users, Clock, Swords, Trophy, Loader2, Check } from "lucide-react";
+import { type Event, type EventCategory, type Scenario } from "@shared/schema";
+
+interface ScenarioExecution {
+  id: number;
+  scenarioId: number;
+  eventId: number | null;
+  executionType: 'test' | 'event';
+  results: any;
+  executedAt: string;
+  executedById: number | null;
+}
 
 const formatEventDate = (event: Event): string => {
   if (!event.month || !event.day) return `Year ${event.year}`;
@@ -26,6 +36,8 @@ const formatEventDate = (event: Event): string => {
 
 export function Feed() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [executionResults, setExecutionResults] = useState<any>(null);
+  const [loadingExecution, setLoadingExecution] = useState(false);
 
   const { data: categories = [] } = useQuery<EventCategory[]>({
     queryKey: ["/api/event-categories"],
@@ -33,6 +45,10 @@ export function Feed() {
 
   const { data: allEvents = [] } = useQuery<Event[]>({
     queryKey: ["/api/world-events"],
+  });
+
+  const { data: scenarios = [] } = useQuery<Scenario[]>({
+    queryKey: ["/api/scenarios"],
   });
 
   const publishedEvents = allEvents
@@ -46,6 +62,46 @@ export function Feed() {
   const getCategoryById = (id: number) => {
     return categories.find((c: EventCategory) => c.id === id);
   };
+
+  const getScenarioById = (id: number | null) => {
+    if (!id) return null;
+    return scenarios.find((s: Scenario) => s.id === id);
+  };
+
+  // Fetch execution results when a scenario event is selected
+  useEffect(() => {
+    const fetchExecutionResults = async () => {
+      if (!selectedEvent) {
+        setExecutionResults(null);
+        return;
+      }
+
+      const eventAny = selectedEvent as any;
+      if (eventAny.scenarioExecutionId) {
+        setLoadingExecution(true);
+        try {
+          const response = await fetch(`/api/scenario-executions/${eventAny.scenarioExecutionId}`);
+          if (response.ok) {
+            const execution: ScenarioExecution = await response.json();
+            setExecutionResults(execution.results);
+          } else {
+            setExecutionResults(eventAny.scenarioResults || null);
+          }
+        } catch (error) {
+          console.error('Error fetching execution results:', error);
+          setExecutionResults(eventAny.scenarioResults || null);
+        } finally {
+          setLoadingExecution(false);
+        }
+      } else if (eventAny.scenarioResults) {
+        setExecutionResults(eventAny.scenarioResults);
+      } else {
+        setExecutionResults(null);
+      }
+    };
+
+    fetchExecutionResults();
+  }, [selectedEvent]);
 
   return (
     <>
@@ -189,6 +245,81 @@ export function Feed() {
                   <Badge variant="outline">
                     AI Generated Event
                   </Badge>
+                </div>
+              )}
+
+              {/* Scenario Results Section */}
+              {selectedEvent.scenarioId && (
+                <div className="pt-4 border-t">
+                  <h3 className="font-semibold mb-3 flex items-center gap-2">
+                    <Swords className="h-4 w-4" />
+                    Battle Scenario
+                    {(selectedEvent as any).scenarioExecutionId && (
+                      <Badge variant="outline" className="text-xs">
+                        Execution #{(selectedEvent as any).scenarioExecutionId}
+                      </Badge>
+                    )}
+                  </h3>
+                  
+                  {(() => {
+                    const scenario = getScenarioById(selectedEvent.scenarioId);
+                    return scenario && (
+                      <div className="mb-3 text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">{scenario.name}</span>
+                        <span className="ml-2">({scenario.type})</span>
+                      </div>
+                    );
+                  })()}
+
+                  {selectedEvent.scenarioExecutedAt ? (
+                    <>
+                      {loadingExecution ? (
+                        <div className="flex items-center gap-2 py-4 text-muted-foreground">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Loading execution results...
+                        </div>
+                      ) : executionResults ? (
+                        <div className="space-y-3">
+                          {/* Overall Winner */}
+                          {executionResults.overallWinner && (
+                            <div className="flex items-center gap-2 text-green-600 bg-green-600/10 p-3 rounded-lg">
+                              <Trophy className="h-5 w-5" />
+                              <span className="font-semibold">Winner: {executionResults.overallWinner}</span>
+                            </div>
+                          )}
+
+                          {/* Battle Summary */}
+                          {executionResults.matches && (
+                            <div className="space-y-2">
+                              <h4 className="text-sm font-medium">Battle Summary</h4>
+                              <div className="text-sm text-muted-foreground space-y-1">
+                                <p>Total matches: {executionResults.matches.length}</p>
+                                {executionResults.side1Wins !== undefined && (
+                                  <p>Side 1 wins: {executionResults.side1Wins}</p>
+                                )}
+                                {executionResults.side2Wins !== undefined && (
+                                  <p>Side 2 wins: {executionResults.side2Wins}</p>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-sm text-muted-foreground">
+                          Battle concluded but detailed results are not available.
+                        </div>
+                      )}
+
+                      <div className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+                        <Check className="h-3 w-3" />
+                        Executed {new Date(selectedEvent.scenarioExecutedAt).toLocaleDateString()}
+                      </div>
+                    </>
+                  ) : (
+                    <Badge variant="outline" className="text-amber-600 border-amber-600">
+                      Pending Execution
+                    </Badge>
+                  )}
                 </div>
               )}
             </div>
