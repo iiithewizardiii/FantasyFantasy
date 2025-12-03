@@ -421,15 +421,15 @@ export default function PoolPage() {
                 </div>
               )}
               <div className="absolute inset-0 bg-black/30" />
-              <div className="relative z-10 flex flex-col items-center justify-center min-h-[400px] p-8 space-y-6">
+              <div className="relative z-10 flex flex-col items-center min-h-[400px] p-8">
                 {!displayConfig?.poolBackgroundUrl && (
-                  <div className={`transition-all duration-500 ${isCasting ? 'animate-bounce' : ''}`}>
+                  <div className={`transition-all duration-500 mt-8 ${isCasting ? 'animate-bounce' : ''}`}>
                     <Waves className="h-24 w-24 text-blue-400" />
                   </div>
                 )}
                 
                 {lastCatch && (
-                  <div className="text-center animate-fadeIn">
+                  <div className="text-center animate-fadeIn mt-4">
                     <Badge className={`text-lg px-4 py-2 ${
                       lastCatch.catchType === 'fish' ? 'bg-blue-500' :
                       lastCatch.catchType === 'gold' ? 'bg-yellow-500' :
@@ -444,19 +444,23 @@ export default function PoolPage() {
                   </div>
                 )}
 
-                <Button
-                  size="lg"
-                  className="text-xl px-8 py-6 bg-primary/90 hover:bg-primary shadow-lg"
-                  onClick={handleCast}
-                  disabled={isCasting || castMutation.isPending || !player?.bait}
-                  data-testid="button-cast"
-                >
-                  <Anchor className="h-6 w-6 mr-2" />
-                  {isCasting ? "Fishing..." : "Cast Line"}
-                </Button>
-
-                <div className="bg-black/60 px-4 py-2 rounded-lg text-white">
-                  {player?.bait ? `${player.bait} bait remaining` : "Buy bait from the shop!"}
+                <div className="flex-1" />
+                
+                <div className="flex flex-col items-center gap-3 mb-4">
+                  <div className="bg-black/60 px-4 py-2 rounded-lg text-white" data-testid="text-bait-overlay">
+                    {player?.bait ? `${player.bait} bait remaining` : "Buy bait from the shop!"}
+                  </div>
+                  
+                  <Button
+                    size="lg"
+                    className="text-xl px-8 py-6 bg-primary/90 hover:bg-primary shadow-lg"
+                    onClick={handleCast}
+                    disabled={isCasting || castMutation.isPending || !player?.bait}
+                    data-testid="button-cast"
+                  >
+                    <Anchor className="h-6 w-6 mr-2" />
+                    {isCasting ? "Fishing..." : "Cast Line"}
+                  </Button>
                 </div>
               </div>
             </div>
