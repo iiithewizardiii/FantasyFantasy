@@ -143,7 +143,8 @@ export default function PoolPage() {
 
   const castMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest("POST", "/api/pool/cast");
+      const res = await apiRequest("POST", "/api/pool/cast");
+      return await res.json() as CastResult;
     },
     onSuccess: (data: CastResult) => {
       setLastCatch(data);
