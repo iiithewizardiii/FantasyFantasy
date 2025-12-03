@@ -446,7 +446,7 @@ export default function PoolPage() {
 
                 <div className="flex-1" />
                 
-                <div className="flex flex-col items-center gap-3 mb-4">
+                <div className="flex flex-col items-center gap-3 mb-1">
                   <div className="bg-black/60 px-4 py-2 rounded-lg text-white" data-testid="text-bait-overlay">
                     {player?.bait ? `${player.bait} bait remaining` : "Buy bait from the shop!"}
                   </div>
