@@ -28,8 +28,10 @@ import {
   Settings,
   Save,
   Waves,
-  ScrollText
+  ScrollText,
+  Image as ImageIcon
 } from "lucide-react";
+import { ImageSelector } from "@/components/ImageSelector";
 import type { PoolConfig, PoolRod, PoolBait, PoolGear, PoolFish, PoolQuestTemplate, InsertPoolRod, InsertPoolBait, InsertPoolGear, InsertPoolFish, InsertPoolQuestTemplate } from "@shared/schema";
 
 const RARITIES = ["common", "uncommon", "rare", "epic", "legendary", "radiant"] as const;
@@ -292,6 +294,28 @@ export function AdminPoolConfig() {
                   data-testid="input-starting-bait"
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ImageIcon className="h-5 w-5" />
+                Pool Appearance
+              </CardTitle>
+              <CardDescription>Configure the visual appearance of The Pool</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <ImageSelector
+                value={formData.poolBackgroundUrl ?? config?.poolBackgroundUrl ?? ""}
+                onChange={(imageData) => setFormData({ ...formData, poolBackgroundUrl: imageData })}
+                label="Pool Background Image"
+                category="Location"
+                allowUpload={true}
+              />
+              <p className="text-xs text-muted-foreground">
+                This image will be displayed as the background of The Pool fishing interface. Supports GIF animations.
+              </p>
             </CardContent>
           </Card>
         </div>

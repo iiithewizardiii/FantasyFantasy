@@ -456,6 +456,7 @@ export interface IStorage {
   // Pool Config methods
   getPoolConfig(): Promise<PoolConfig[]>;
   getPoolConfigByKey(key: string): Promise<PoolConfig | undefined>;
+  createPoolConfig(config: { key: string; value: string; description: string | null }): Promise<PoolConfig>;
   updatePoolConfig(key: string, value: string): Promise<PoolConfig | undefined>;
   
   // Pool Rods methods (Admin)
@@ -3791,6 +3792,11 @@ export class DatabaseStorage implements IStorage {
   async getPoolConfigByKey(key: string): Promise<PoolConfig | undefined> {
     const [config] = await db.select().from(poolConfig).where(eq(poolConfig.key, key));
     return config;
+  }
+
+  async createPoolConfig(config: { key: string; value: string; description: string | null }): Promise<PoolConfig> {
+    const [newConfig] = await db.insert(poolConfig).values(config).returning();
+    return newConfig;
   }
 
   async updatePoolConfig(key: string, value: string): Promise<PoolConfig | undefined> {

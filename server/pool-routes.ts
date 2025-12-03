@@ -38,7 +38,19 @@ export function registerPoolRoutes(app: Express) {
   
   app.get("/api/pool/config", requireRole("admin"), async (req: Request, res: Response) => {
     try {
-      const config = await storage.getPoolConfig();
+      const configRows = await storage.getPoolConfig();
+      // Transform key-value rows into an object for frontend consumption
+      const config: Record<string, any> = {};
+      for (const row of configRows) {
+        // Convert snake_case to camelCase and parse values
+        const camelKey = row.key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+        // Parse numbers and booleans
+        let value: any = row.value;
+        if (value === 'true') value = true;
+        else if (value === 'false') value = false;
+        else if (!isNaN(Number(value)) && value !== '') value = Number(value);
+        config[camelKey] = value;
+      }
       res.json(config);
     } catch (error) {
       console.error("Error fetching pool config:", error);
@@ -64,17 +76,36 @@ export function registerPoolRoutes(app: Express) {
   app.put("/api/pool/config", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const updates = req.body;
-      const config = await storage.getPoolConfig();
-      if (!config) {
+      const configRows = await storage.getPoolConfig();
+      if (!configRows || configRows.length === 0) {
         return res.status(404).json({ message: "Config not found" });
       }
       for (const [key, value] of Object.entries(updates)) {
         if (key !== 'id') {
-          await storage.updatePoolConfig(key, value);
+          // Convert camelCase to snake_case for database storage
+          const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
+          // Handle creating new config keys that don't exist yet
+          const existingConfig = await storage.getPoolConfigByKey(snakeKey);
+          if (existingConfig) {
+            await storage.updatePoolConfig(snakeKey, String(value));
+          } else {
+            // If key doesn't exist, create it
+            await storage.createPoolConfig({ key: snakeKey, value: String(value), description: null });
+          }
         }
       }
-      const updatedConfig = await storage.getPoolConfig();
-      res.json(updatedConfig);
+      // Return transformed config object
+      const updatedRows = await storage.getPoolConfig();
+      const config: Record<string, any> = {};
+      for (const row of updatedRows) {
+        const camelKey = row.key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+        let val: any = row.value;
+        if (val === 'true') val = true;
+        else if (val === 'false') val = false;
+        else if (!isNaN(Number(val)) && val !== '') val = Number(val);
+        config[camelKey] = val;
+      }
+      res.json(config);
     } catch (error) {
       console.error("Error updating pool config:", error);
       res.status(500).json({ message: "Failed to update pool config" });
