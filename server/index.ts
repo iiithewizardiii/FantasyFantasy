@@ -9,8 +9,8 @@ import { storage } from "./storage";
 import type { AuthUser } from "@shared/schema";
 
 const app = express();
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: false, limit: '50mb' }));
+app.use(express.json({ limit: '100mb' }));
+app.use(express.urlencoded({ extended: false, limit: '100mb' }));
 
 app.use(
   session({
