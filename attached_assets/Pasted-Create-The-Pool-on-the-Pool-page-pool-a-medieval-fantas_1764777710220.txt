@@ -1,0 +1,123 @@
+Create "The Pool" on the Pool page (/pool)- a medieval fantasy RPG-style fishing feature where fishing acts as the core mechanic. Players cast into "The Pool" to catch fish, gold, Element, XP, Treasure, and gear, creating a tight gameplay loop focused on equipment optimization and strategic progression. Create a “The Pool” subsection of the CMS admin to house the configurable elements mentioned below.
+
+Database Schema
+Create/add to these tables as needed using the existing database setup:
+
+Core Tables:
+
+auth_users (for this one, some of the data already exists so just add what is needed) - id, odic, odic userId, odic username, level, xp, xpToNextLevel, gold, bait, upgradePoints, pityCounter, totalGoldEarned, totalXpEarned, createdAt
+rods - id, name, description, rarity (common/uncommon/rare/epic/legendary), fishBonus, goldBonus, xpBonus, gearBonus, imageUrl, isActive
+baits - id, name, description, rarity, fishBonus, goldBonus, xpBonus, gearBonus, imageUrl, isActive
+Gear (or inventory) - id, name, description, rarity, fishBonus, goldBonus, xpBonus, gearBonus, imageUrl, isActive
+fish - id, name, description, rarity, xpValue, goldValue, imageUrl, isActive
+Player Equipment Tables:
+6. playerRods - id, playerId, rodId, isEquipped, upgradeLevel
+
+playerBaits - id, playerId, baitId, isEquipped, upgradeLevel
+playerGear - id, playerId, gearId, isEquipped, equipSlot (0-2), upgradeLevel
+Game Data Tables:
+9. catches - id, playerId, catchType (fish/gold/xp/gear), itemId, amount, createdAt
+
+dailyQuests - id, playerId, questDate, questType, questDescription, targetAmount, currentProgress, isCompleted, isClaimed, rewardType, rewardAmount
+questTemplates - id, questType (catch_fish/upgrade_equipment/spend_gold/earn_xp), questDescription, targetAmount, rewardType, rewardAmount, isActive
+catchThumbnails - id, catchType, rarity, imageUrl
+shopPrices - id, itemType (rod/bait), itemId, price, isActive
+gameConfig - id, key, value, updatedAt
+Core Game Mechanics
+1. Fishing System:
+
+Players spend 1 bait per cast
+Each cast has probability-weighted outcomes: Fish, Gold, XP, or Gear
+Base probabilities (configurable in CMS Admin Pool subscection): Fish 30%, Gold 25%, XP 25%, Gear 20%
+Equipment modifiers affect catch rates (percentage bonuses)
+Pity system: Gear drop rate increases after consecutive non-gear catches
+Every cast grants base XP (2 + level × 0.3)
+2. Equipment System:
+
+3-slot loadout: 1 Rod + 1 Bait + 3 Gear slots
+Rarity tiers: Common (gray), Uncommon (green), Rare (blue), Epic (purple), Legendary (orange), Radiant (red)
+Each item has percentage bonuses for fish/gold/xp/gear catch rates
+Upgrade system using upgrade points (gained on level up)
+Players can equip/unequip items from their inventory
+3. Progression System:
+
+XP-based leveling with exponential curve
+Upgrade points awarded per level (default: 3 points)
+Daily quests: Catch Fish, Upgrade Equipment, Spend Gold, Earn XP
+Quest completion awards gold, bait, XP, or other rewards
+4. Shop System:
+
+Purchase rods and bait with gold
+Configurable prices per item in CMS Admin
+Purchases update "Spend Gold" quest progress
+Pages & UI Components
+1. Home Page (Main Game):
+
+Animated pool background (supports GIF) with "Cast" button
+Equipment loadout display showing equipped Rod, Bait, and 3 Gear slots
+Catch probability display showing current rates
+Recent catches list with thumbnails
+Daily quests panel with progress bars and claim buttons
+Player stats: Level, XP bar, Gold, Bait count, Upgrade Points
+Inventory modal for managing equipment
+2. Shop Page:
+
+Grid of purchasable rods and bait
+Price display with buy buttons
+Owned item indicators
+3. Achievements Page:
+
+Player statistics (Level, Total XP, Total Gold, Total Casts)
+Gear Collection grid with all gear items
+Fish Collection grid with all fish species
+Items found at least once have gold frames
+Sorting options (name, rarity, times found)
+Rarity-colored badges and text
+4. Leaderboard Page:
+
+Rankings by XP or Gold
+Player name, level, and score display
+5. Admin Page (admin users only):
+
+Tabbed interface for managing: Rods, Baits, Gear, Fish, Quests, Shop Prices, Game Config, Users
+Full CRUD operations with image upload
+Pool background configuration
+User role management (promote/demote admins)
+Visual Design
+Theme: Dark medieval fantasy with rich amber/gold accents
+
+Background: Dark slate (slate-900/slate-800)
+Accent colors: Amber/gold for highlights, themed per rarity
+Rarity colors: Common (gray), Uncommon (green), Rare (blue), Epic (purple), Legendary (orange/amber)
+Font: Medieval-style headings, clean body text
+Cards with subtle transparency and border styling
+Gradient backgrounds on equipment thumbnails based on rarity
+API Endpoints
+Auth: GET /api/auth/user, POST /api/auth/login, POST /api/auth/logout
+Player: GET /api/player, POST /api/fish (cast), GET /api/probabilities
+Equipment: GET /api/equipment, POST /api/equipment/equip, POST /api/equipment/unequip, POST /api/equipment/upgrade
+Quests: GET /api/quests/daily, POST /api/quests/claim/:questId
+Shop: GET /api/shop/prices, POST /api/shop/purchase
+Data: GET /api/catches/recent, GET /api/achievements, GET /api/leaderboard
+Admin: Full CRUD for all game entities, image upload, user management
+
+Special Features
+Animated pool background with configurable GIF support
+Catch reveal animation/modal when fishing
+Toast notifications for all actions
+Responsive grid layouts
+Equipment thumbnails with rarity-based gradient backgrounds
+Real-time probability calculations based on equipped items
+Pity counter for guaranteed gear drops
+Bait regeneration system (optional timer-based)
+Implementation Order
+Database schema setup
+Storage interface with all CRUD operations
+API routes for core functionality
+Home page with fishing mechanics
+Equipment and inventory system
+Quest system
+Shop page
+Achievements and leaderboard
+Admin panel
+Visual polish and animations

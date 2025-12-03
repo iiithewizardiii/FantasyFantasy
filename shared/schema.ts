@@ -29,6 +29,13 @@ export const authUsers = pgTable("auth_users", {
   factionId: integer("faction_id"),
   factionPortrait: text("faction_portrait"),
   lastActiveAt: timestamp("last_active_at"),
+  // Pool (fishing game) columns
+  bait: integer("bait").notNull().default(10),
+  upgradePoints: integer("upgrade_points").notNull().default(0),
+  pityCounter: integer("pity_counter").notNull().default(0),
+  totalGoldEarned: integer("total_gold_earned").notNull().default(0),
+  totalXpEarned: integer("total_xp_earned").notNull().default(0),
+  totalCasts: integer("total_casts").notNull().default(0),
 });
 
 export const insertAuthUserSchema = createInsertSchema(authUsers).omit({
@@ -2355,3 +2362,213 @@ export const insertScenarioExecutionSchema = createInsertSchema(scenarioExecutio
 
 export type ScenarioExecution = typeof scenarioExecutions.$inferSelect;
 export type InsertScenarioExecution = z.infer<typeof insertScenarioExecutionSchema>;
+
+// ============================================
+// THE POOL - Fishing Game Schema
+// ============================================
+
+// Pool Rarity Enum
+export const poolRarityEnum = pgEnum('pool_rarity', ['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant']);
+
+// Pool Catch Type Enum
+export const poolCatchTypeEnum = pgEnum('pool_catch_type', ['fish', 'gold', 'xp', 'gear', 'treasure']);
+
+// Pool Quest Type Enum
+export const poolQuestTypeEnum = pgEnum('pool_quest_type', ['catch_fish', 'upgrade_equipment', 'spend_gold', 'earn_xp', 'cast_times']);
+
+// Pool Config - Game configuration settings
+export const poolConfig = pgTable("pool_config", {
+  id: serial("id").primaryKey(),
+  key: varchar("key", { length: 100 }).notNull().unique(),
+  value: text("value").notNull(),
+  description: text("description"),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertPoolConfigSchema = createInsertSchema(poolConfig).omit({ id: true, updatedAt: true });
+export type PoolConfig = typeof poolConfig.$inferSelect;
+export type InsertPoolConfig = z.infer<typeof insertPoolConfigSchema>;
+
+// Pool Rods - Fishing rod items
+export const poolRods = pgTable("pool_rods", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  rarity: poolRarityEnum("rarity").notNull().default('common'),
+  fishBonus: integer("fish_bonus").notNull().default(0),
+  goldBonus: integer("gold_bonus").notNull().default(0),
+  xpBonus: integer("xp_bonus").notNull().default(0),
+  gearBonus: integer("gear_bonus").notNull().default(0),
+  imageUrl: text("image_url"),
+  isActive: boolean("is_active").notNull().default(true),
+  price: integer("price").notNull().default(100),
+});
+
+export const insertPoolRodSchema = createInsertSchema(poolRods).omit({ id: true });
+export type PoolRod = typeof poolRods.$inferSelect;
+export type InsertPoolRod = z.infer<typeof insertPoolRodSchema>;
+
+// Pool Baits - Bait items
+export const poolBaits = pgTable("pool_baits", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  rarity: poolRarityEnum("rarity").notNull().default('common'),
+  fishBonus: integer("fish_bonus").notNull().default(0),
+  goldBonus: integer("gold_bonus").notNull().default(0),
+  xpBonus: integer("xp_bonus").notNull().default(0),
+  gearBonus: integer("gear_bonus").notNull().default(0),
+  imageUrl: text("image_url"),
+  isActive: boolean("is_active").notNull().default(true),
+  price: integer("price").notNull().default(10),
+});
+
+export const insertPoolBaitSchema = createInsertSchema(poolBaits).omit({ id: true });
+export type PoolBait = typeof poolBaits.$inferSelect;
+export type InsertPoolBait = z.infer<typeof insertPoolBaitSchema>;
+
+// Pool Gear - Equipment items for gear slots
+export const poolGear = pgTable("pool_gear", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  rarity: poolRarityEnum("rarity").notNull().default('common'),
+  fishBonus: integer("fish_bonus").notNull().default(0),
+  goldBonus: integer("gold_bonus").notNull().default(0),
+  xpBonus: integer("xp_bonus").notNull().default(0),
+  gearBonus: integer("gear_bonus").notNull().default(0),
+  imageUrl: text("image_url"),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const insertPoolGearSchema = createInsertSchema(poolGear).omit({ id: true });
+export type PoolGear = typeof poolGear.$inferSelect;
+export type InsertPoolGear = z.infer<typeof insertPoolGearSchema>;
+
+// Pool Fish - Fish species that can be caught
+export const poolFish = pgTable("pool_fish", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  rarity: poolRarityEnum("rarity").notNull().default('common'),
+  xpValue: integer("xp_value").notNull().default(5),
+  goldValue: integer("gold_value").notNull().default(1),
+  imageUrl: text("image_url"),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const insertPoolFishSchema = createInsertSchema(poolFish).omit({ id: true });
+export type PoolFish = typeof poolFish.$inferSelect;
+export type InsertPoolFish = z.infer<typeof insertPoolFishSchema>;
+
+// Pool Player Rods - Player's rod inventory
+export const poolPlayerRods = pgTable("pool_player_rods", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => authUsers.id).notNull(),
+  rodId: integer("rod_id").references(() => poolRods.id).notNull(),
+  isEquipped: boolean("is_equipped").notNull().default(false),
+  upgradeLevel: integer("upgrade_level").notNull().default(0),
+  acquiredAt: timestamp("acquired_at").defaultNow(),
+});
+
+export const insertPoolPlayerRodSchema = createInsertSchema(poolPlayerRods).omit({ id: true, acquiredAt: true });
+export type PoolPlayerRod = typeof poolPlayerRods.$inferSelect;
+export type InsertPoolPlayerRod = z.infer<typeof insertPoolPlayerRodSchema>;
+
+// Pool Player Baits - Player's bait inventory
+export const poolPlayerBaits = pgTable("pool_player_baits", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => authUsers.id).notNull(),
+  baitId: integer("bait_id").references(() => poolBaits.id).notNull(),
+  isEquipped: boolean("is_equipped").notNull().default(false),
+  upgradeLevel: integer("upgrade_level").notNull().default(0),
+  acquiredAt: timestamp("acquired_at").defaultNow(),
+});
+
+export const insertPoolPlayerBaitSchema = createInsertSchema(poolPlayerBaits).omit({ id: true, acquiredAt: true });
+export type PoolPlayerBait = typeof poolPlayerBaits.$inferSelect;
+export type InsertPoolPlayerBait = z.infer<typeof insertPoolPlayerBaitSchema>;
+
+// Pool Player Gear - Player's gear inventory (3 equip slots)
+export const poolPlayerGear = pgTable("pool_player_gear", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => authUsers.id).notNull(),
+  gearId: integer("gear_id").references(() => poolGear.id).notNull(),
+  isEquipped: boolean("is_equipped").notNull().default(false),
+  equipSlot: integer("equip_slot"), // 0, 1, or 2 for gear slots
+  upgradeLevel: integer("upgrade_level").notNull().default(0),
+  acquiredAt: timestamp("acquired_at").defaultNow(),
+});
+
+export const insertPoolPlayerGearSchema = createInsertSchema(poolPlayerGear).omit({ id: true, acquiredAt: true });
+export type PoolPlayerGear = typeof poolPlayerGear.$inferSelect;
+export type InsertPoolPlayerGear = z.infer<typeof insertPoolPlayerGearSchema>;
+
+// Pool Catches - Catch history
+export const poolCatches = pgTable("pool_catches", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => authUsers.id).notNull(),
+  catchType: poolCatchTypeEnum("catch_type").notNull(),
+  itemId: integer("item_id"), // References fish, gear, or treasure depending on type
+  amount: integer("amount").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPoolCatchSchema = createInsertSchema(poolCatches).omit({ id: true, createdAt: true });
+export type PoolCatch = typeof poolCatches.$inferSelect;
+export type InsertPoolCatch = z.infer<typeof insertPoolCatchSchema>;
+
+// Pool Quest Templates - Quest definitions
+export const poolQuestTemplates = pgTable("pool_quest_templates", {
+  id: serial("id").primaryKey(),
+  questType: poolQuestTypeEnum("quest_type").notNull(),
+  questDescription: text("quest_description").notNull(),
+  targetAmount: integer("target_amount").notNull().default(10),
+  rewardType: varchar("reward_type", { length: 50 }).notNull(), // gold, bait, xp
+  rewardAmount: integer("reward_amount").notNull().default(50),
+  isActive: boolean("is_active").notNull().default(true),
+});
+
+export const insertPoolQuestTemplateSchema = createInsertSchema(poolQuestTemplates).omit({ id: true });
+export type PoolQuestTemplate = typeof poolQuestTemplates.$inferSelect;
+export type InsertPoolQuestTemplate = z.infer<typeof insertPoolQuestTemplateSchema>;
+
+// Pool Daily Quests - Player's active daily quests
+export const poolDailyQuests = pgTable("pool_daily_quests", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => authUsers.id).notNull(),
+  templateId: integer("template_id").references(() => poolQuestTemplates.id).notNull(),
+  questDate: timestamp("quest_date").defaultNow().notNull(),
+  currentProgress: integer("current_progress").notNull().default(0),
+  isCompleted: boolean("is_completed").notNull().default(false),
+  isClaimed: boolean("is_claimed").notNull().default(false),
+});
+
+export const insertPoolDailyQuestSchema = createInsertSchema(poolDailyQuests).omit({ id: true });
+export type PoolDailyQuest = typeof poolDailyQuests.$inferSelect;
+export type InsertPoolDailyQuest = z.infer<typeof insertPoolDailyQuestSchema>;
+
+// Pool Catch Thumbnails - Images for catch types
+export const poolCatchThumbnails = pgTable("pool_catch_thumbnails", {
+  id: serial("id").primaryKey(),
+  catchType: poolCatchTypeEnum("catch_type").notNull(),
+  rarity: poolRarityEnum("rarity"),
+  imageUrl: text("image_url").notNull(),
+});
+
+export const insertPoolCatchThumbnailSchema = createInsertSchema(poolCatchThumbnails).omit({ id: true });
+export type PoolCatchThumbnail = typeof poolCatchThumbnails.$inferSelect;
+export type InsertPoolCatchThumbnail = z.infer<typeof insertPoolCatchThumbnailSchema>;
+
+// Pool Player Fish Collection - Track fish caught for achievements
+export const poolPlayerFish = pgTable("pool_player_fish", {
+  id: serial("id").primaryKey(),
+  playerId: integer("player_id").references(() => authUsers.id).notNull(),
+  fishId: integer("fish_id").references(() => poolFish.id).notNull(),
+  timesCaught: integer("times_caught").notNull().default(1),
+  firstCaughtAt: timestamp("first_caught_at").defaultNow(),
+});
+
+export const insertPoolPlayerFishSchema = createInsertSchema(poolPlayerFish).omit({ id: true, firstCaughtAt: true });
+export type PoolPlayerFish = typeof poolPlayerFish.$inferSelect;
+export type InsertPoolPlayerFish = z.infer<typeof insertPoolPlayerFishSchema>;
