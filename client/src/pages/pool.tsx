@@ -113,6 +113,10 @@ export default function PoolPage() {
     queryKey: ["/api/pool/player"],
   });
 
+  const { data: displayConfig } = useQuery<{ poolBackgroundUrl: string | null }>({
+    queryKey: ["/api/pool/display-config"],
+  });
+
   const { data: rods, isLoading: rodsLoading } = useQuery<PoolRod[]>({
     queryKey: ["/api/pool/rods"],
   });
@@ -405,12 +409,24 @@ export default function PoolPage() {
 
         <div className="lg:col-span-2 space-y-6">
           <Card className="overflow-hidden" data-testid="card-fishing">
-            <div className="relative bg-gradient-to-b from-blue-900/50 to-blue-950/50 p-8">
-              <div className="absolute inset-0 bg-[url('/water-pattern.png')] opacity-10" />
-              <div className="relative z-10 flex flex-col items-center justify-center space-y-6">
-                <div className={`transition-all duration-500 ${isCasting ? 'animate-bounce' : ''}`}>
-                  <Waves className="h-24 w-24 text-blue-400" />
-                </div>
+            <div className="relative min-h-[400px]">
+              {displayConfig?.poolBackgroundUrl ? (
+                <img 
+                  src={displayConfig.poolBackgroundUrl} 
+                  alt="The Pool" 
+                  className="absolute inset-0 w-full h-full object-cover"
+                  data-testid="img-pool-background"
+                />
+              ) : (
+                <div className="absolute inset-0 bg-gradient-to-b from-blue-900/50 to-blue-950/50" />
+              )}
+              <div className="absolute inset-0 bg-black/30" />
+              <div className="relative z-10 flex flex-col items-center justify-center min-h-[400px] p-8 space-y-6">
+                {!displayConfig?.poolBackgroundUrl && (
+                  <div className={`transition-all duration-500 ${isCasting ? 'animate-bounce' : ''}`}>
+                    <Waves className="h-24 w-24 text-blue-400" />
+                  </div>
+                )}
                 
                 {lastCatch && (
                   <div className="text-center animate-fadeIn">
@@ -430,7 +446,7 @@ export default function PoolPage() {
 
                 <Button
                   size="lg"
-                  className="text-xl px-8 py-6"
+                  className="text-xl px-8 py-6 bg-primary/90 hover:bg-primary shadow-lg"
                   onClick={handleCast}
                   disabled={isCasting || castMutation.isPending || !player?.bait}
                   data-testid="button-cast"
@@ -439,9 +455,9 @@ export default function PoolPage() {
                   {isCasting ? "Fishing..." : "Cast Line"}
                 </Button>
 
-                <p className="text-muted-foreground">
+                <div className="bg-black/60 px-4 py-2 rounded-lg text-white">
                   {player?.bait ? `${player.bait} bait remaining` : "Buy bait from the shop!"}
-                </p>
+                </div>
               </div>
             </div>
           </Card>

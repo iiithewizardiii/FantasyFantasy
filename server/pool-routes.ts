@@ -76,12 +76,8 @@ export function registerPoolRoutes(app: Express) {
   app.put("/api/pool/config", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const updates = req.body;
-      const configRows = await storage.getPoolConfig();
-      if (!configRows || configRows.length === 0) {
-        return res.status(404).json({ message: "Config not found" });
-      }
       for (const [key, value] of Object.entries(updates)) {
-        if (key !== 'id') {
+        if (key !== 'id' && value !== undefined && value !== null) {
           // Convert camelCase to snake_case for database storage
           const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
           // Handle creating new config keys that don't exist yet
@@ -109,6 +105,22 @@ export function registerPoolRoutes(app: Express) {
     } catch (error) {
       console.error("Error updating pool config:", error);
       res.status(500).json({ message: "Failed to update pool config" });
+    }
+  });
+
+  // ============================================
+  // DISPLAY CONFIG - For Players (authenticated)
+  // ============================================
+  
+  app.get("/api/pool/display-config", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const backgroundConfig = await storage.getPoolConfigByKey("pool_background_url");
+      res.json({
+        poolBackgroundUrl: backgroundConfig?.value || null
+      });
+    } catch (error) {
+      console.error("Error fetching pool display config:", error);
+      res.status(500).json({ message: "Failed to fetch pool display config" });
     }
   });
 
