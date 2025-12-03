@@ -8115,6 +8115,10 @@ Return ONLY valid JSON, no markdown formatting.`;
   const { registerLoreEngineRoutes } = await import("./lore-engine-routes");
   registerLoreEngineRoutes(app);
 
+  // Register Pool (Fishing Game) routes
+  const { registerPoolRoutes } = await import("./pool-routes");
+  registerPoolRoutes(app);
+
   // Initialize default images (Tavern Header)
   try {
     const existingImages = await storage.getImages();

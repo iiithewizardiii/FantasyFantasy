@@ -52,7 +52,21 @@ import {
   missionEvents, type MissionEvent, type InsertMissionEvent,
   scoringEntries, type ScoringEntry, type InsertScoringEntry,
   scenarios, type Scenario, type InsertScenario,
-  scenarioExecutions, type ScenarioExecution, type InsertScenarioExecution
+  scenarioExecutions, type ScenarioExecution, type InsertScenarioExecution,
+  // Pool (Fishing Game) imports
+  poolConfig, type PoolConfig, type InsertPoolConfig,
+  poolRods, type PoolRod, type InsertPoolRod,
+  poolBaits, type PoolBait, type InsertPoolBait,
+  poolGear, type PoolGear, type InsertPoolGear,
+  poolFish, type PoolFish, type InsertPoolFish,
+  poolPlayerRods, type PoolPlayerRod, type InsertPoolPlayerRod,
+  poolPlayerBaits, type PoolPlayerBait, type InsertPoolPlayerBait,
+  poolPlayerGear, type PoolPlayerGear, type InsertPoolPlayerGear,
+  poolCatches, type PoolCatch, type InsertPoolCatch,
+  poolQuestTemplates, type PoolQuestTemplate, type InsertPoolQuestTemplate,
+  poolDailyQuests, type PoolDailyQuest, type InsertPoolDailyQuest,
+  poolCatchThumbnails, type PoolCatchThumbnail, type InsertPoolCatchThumbnail,
+  poolPlayerFish, type PoolPlayerFish, type InsertPoolPlayerFish
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -434,6 +448,89 @@ export interface IStorage {
   createScenarioExecution(execution: InsertScenarioExecution): Promise<ScenarioExecution>;
   getScenarioExecutionsByScenario(scenarioId: number): Promise<ScenarioExecution[]>;
   getScenarioExecutionsByEvent(eventId: number): Promise<ScenarioExecution[]>;
+
+  // ============================================
+  // THE POOL - Fishing Game Methods
+  // ============================================
+  
+  // Pool Config methods
+  getPoolConfig(): Promise<PoolConfig[]>;
+  getPoolConfigByKey(key: string): Promise<PoolConfig | undefined>;
+  updatePoolConfig(key: string, value: string): Promise<PoolConfig | undefined>;
+  
+  // Pool Rods methods (Admin)
+  getPoolRods(): Promise<PoolRod[]>;
+  getPoolRod(id: number): Promise<PoolRod | undefined>;
+  createPoolRod(rod: InsertPoolRod): Promise<PoolRod>;
+  updatePoolRod(id: number, rod: Partial<InsertPoolRod>): Promise<PoolRod | undefined>;
+  deletePoolRod(id: number): Promise<boolean>;
+  
+  // Pool Baits methods (Admin)
+  getPoolBaits(): Promise<PoolBait[]>;
+  getPoolBait(id: number): Promise<PoolBait | undefined>;
+  createPoolBait(bait: InsertPoolBait): Promise<PoolBait>;
+  updatePoolBait(id: number, bait: Partial<InsertPoolBait>): Promise<PoolBait | undefined>;
+  deletePoolBait(id: number): Promise<boolean>;
+  
+  // Pool Gear methods (Admin)
+  getPoolGear(): Promise<PoolGear[]>;
+  getPoolGearItem(id: number): Promise<PoolGear | undefined>;
+  createPoolGear(gear: InsertPoolGear): Promise<PoolGear>;
+  updatePoolGear(id: number, gear: Partial<InsertPoolGear>): Promise<PoolGear | undefined>;
+  deletePoolGear(id: number): Promise<boolean>;
+  
+  // Pool Fish methods (Admin)
+  getPoolFish(): Promise<PoolFish[]>;
+  getPoolFishItem(id: number): Promise<PoolFish | undefined>;
+  createPoolFish(fish: InsertPoolFish): Promise<PoolFish>;
+  updatePoolFish(id: number, fish: Partial<InsertPoolFish>): Promise<PoolFish | undefined>;
+  deletePoolFish(id: number): Promise<boolean>;
+  
+  // Pool Quest Templates methods (Admin)
+  getPoolQuestTemplates(): Promise<PoolQuestTemplate[]>;
+  getPoolQuestTemplate(id: number): Promise<PoolQuestTemplate | undefined>;
+  createPoolQuestTemplate(template: InsertPoolQuestTemplate): Promise<PoolQuestTemplate>;
+  updatePoolQuestTemplate(id: number, template: Partial<InsertPoolQuestTemplate>): Promise<PoolQuestTemplate | undefined>;
+  deletePoolQuestTemplate(id: number): Promise<boolean>;
+  
+  // Pool Player Rods methods
+  getPlayerRods(playerId: number): Promise<PoolPlayerRod[]>;
+  getPlayerRod(id: number): Promise<PoolPlayerRod | undefined>;
+  addPlayerRod(data: InsertPoolPlayerRod): Promise<PoolPlayerRod>;
+  equipPlayerRod(playerId: number, rodId: number): Promise<void>;
+  upgradePlayerRod(id: number): Promise<PoolPlayerRod | undefined>;
+  
+  // Pool Player Baits methods
+  getPlayerBaits(playerId: number): Promise<PoolPlayerBait[]>;
+  getPlayerBait(id: number): Promise<PoolPlayerBait | undefined>;
+  addPlayerBait(data: InsertPoolPlayerBait): Promise<PoolPlayerBait>;
+  equipPlayerBait(playerId: number, baitId: number): Promise<void>;
+  upgradePlayerBait(id: number): Promise<PoolPlayerBait | undefined>;
+  
+  // Pool Player Gear methods
+  getPlayerPoolGear(playerId: number): Promise<PoolPlayerGear[]>;
+  getPlayerPoolGearItem(id: number): Promise<PoolPlayerGear | undefined>;
+  addPlayerPoolGear(data: InsertPoolPlayerGear): Promise<PoolPlayerGear>;
+  equipPlayerPoolGear(playerId: number, gearId: number, slot: number): Promise<void>;
+  unequipPlayerPoolGear(playerId: number, slot: number): Promise<void>;
+  upgradePlayerPoolGear(id: number): Promise<PoolPlayerGear | undefined>;
+  
+  // Pool Catches methods
+  getPoolCatches(playerId: number, limit?: number): Promise<PoolCatch[]>;
+  createPoolCatch(data: InsertPoolCatch): Promise<PoolCatch>;
+  
+  // Pool Daily Quests methods
+  getPlayerDailyQuests(playerId: number): Promise<PoolDailyQuest[]>;
+  createPlayerDailyQuest(data: InsertPoolDailyQuest): Promise<PoolDailyQuest>;
+  updateDailyQuestProgress(id: number, progress: number): Promise<PoolDailyQuest | undefined>;
+  claimDailyQuest(id: number): Promise<PoolDailyQuest | undefined>;
+  
+  // Pool Player Fish Collection methods
+  getPlayerFishCollection(playerId: number): Promise<PoolPlayerFish[]>;
+  addOrUpdatePlayerFish(playerId: number, fishId: number): Promise<PoolPlayerFish>;
+  
+  // Pool Leaderboard methods
+  getPoolLeaderboard(sortBy: 'xp' | 'gold', limit?: number): Promise<AuthUser[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3680,6 +3777,348 @@ export class DatabaseStorage implements IStorage {
       .from(scenarioExecutions)
       .where(eq(scenarioExecutions.eventId, eventId))
       .orderBy(desc(scenarioExecutions.executedAt));
+  }
+
+  // ============================================
+  // THE POOL - Fishing Game Methods
+  // ============================================
+  
+  // Pool Config methods
+  async getPoolConfig(): Promise<PoolConfig[]> {
+    return await db.select().from(poolConfig);
+  }
+
+  async getPoolConfigByKey(key: string): Promise<PoolConfig | undefined> {
+    const [config] = await db.select().from(poolConfig).where(eq(poolConfig.key, key));
+    return config;
+  }
+
+  async updatePoolConfig(key: string, value: string): Promise<PoolConfig | undefined> {
+    const [updated] = await db
+      .update(poolConfig)
+      .set({ value, updatedAt: new Date() })
+      .where(eq(poolConfig.key, key))
+      .returning();
+    return updated;
+  }
+
+  // Pool Rods methods (Admin)
+  async getPoolRods(): Promise<PoolRod[]> {
+    return await db.select().from(poolRods).orderBy(asc(poolRods.rarity), asc(poolRods.name));
+  }
+
+  async getPoolRod(id: number): Promise<PoolRod | undefined> {
+    const [rod] = await db.select().from(poolRods).where(eq(poolRods.id, id));
+    return rod;
+  }
+
+  async createPoolRod(rod: InsertPoolRod): Promise<PoolRod> {
+    const [newRod] = await db.insert(poolRods).values(rod).returning();
+    return newRod;
+  }
+
+  async updatePoolRod(id: number, rod: Partial<InsertPoolRod>): Promise<PoolRod | undefined> {
+    const [updated] = await db.update(poolRods).set(rod).where(eq(poolRods.id, id)).returning();
+    return updated;
+  }
+
+  async deletePoolRod(id: number): Promise<boolean> {
+    const result = await db.delete(poolRods).where(eq(poolRods.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Pool Baits methods (Admin)
+  async getPoolBaits(): Promise<PoolBait[]> {
+    return await db.select().from(poolBaits).orderBy(asc(poolBaits.rarity), asc(poolBaits.name));
+  }
+
+  async getPoolBait(id: number): Promise<PoolBait | undefined> {
+    const [bait] = await db.select().from(poolBaits).where(eq(poolBaits.id, id));
+    return bait;
+  }
+
+  async createPoolBait(bait: InsertPoolBait): Promise<PoolBait> {
+    const [newBait] = await db.insert(poolBaits).values(bait).returning();
+    return newBait;
+  }
+
+  async updatePoolBait(id: number, bait: Partial<InsertPoolBait>): Promise<PoolBait | undefined> {
+    const [updated] = await db.update(poolBaits).set(bait).where(eq(poolBaits.id, id)).returning();
+    return updated;
+  }
+
+  async deletePoolBait(id: number): Promise<boolean> {
+    const result = await db.delete(poolBaits).where(eq(poolBaits.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Pool Gear methods (Admin)
+  async getPoolGear(): Promise<PoolGear[]> {
+    return await db.select().from(poolGear).orderBy(asc(poolGear.rarity), asc(poolGear.name));
+  }
+
+  async getPoolGearItem(id: number): Promise<PoolGear | undefined> {
+    const [gear] = await db.select().from(poolGear).where(eq(poolGear.id, id));
+    return gear;
+  }
+
+  async createPoolGear(gear: InsertPoolGear): Promise<PoolGear> {
+    const [newGear] = await db.insert(poolGear).values(gear).returning();
+    return newGear;
+  }
+
+  async updatePoolGear(id: number, gear: Partial<InsertPoolGear>): Promise<PoolGear | undefined> {
+    const [updated] = await db.update(poolGear).set(gear).where(eq(poolGear.id, id)).returning();
+    return updated;
+  }
+
+  async deletePoolGear(id: number): Promise<boolean> {
+    const result = await db.delete(poolGear).where(eq(poolGear.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Pool Fish methods (Admin)
+  async getPoolFish(): Promise<PoolFish[]> {
+    return await db.select().from(poolFish).orderBy(asc(poolFish.rarity), asc(poolFish.name));
+  }
+
+  async getPoolFishItem(id: number): Promise<PoolFish | undefined> {
+    const [fish] = await db.select().from(poolFish).where(eq(poolFish.id, id));
+    return fish;
+  }
+
+  async createPoolFish(fish: InsertPoolFish): Promise<PoolFish> {
+    const [newFish] = await db.insert(poolFish).values(fish).returning();
+    return newFish;
+  }
+
+  async updatePoolFish(id: number, fish: Partial<InsertPoolFish>): Promise<PoolFish | undefined> {
+    const [updated] = await db.update(poolFish).set(fish).where(eq(poolFish.id, id)).returning();
+    return updated;
+  }
+
+  async deletePoolFish(id: number): Promise<boolean> {
+    const result = await db.delete(poolFish).where(eq(poolFish.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Pool Quest Templates methods (Admin)
+  async getPoolQuestTemplates(): Promise<PoolQuestTemplate[]> {
+    return await db.select().from(poolQuestTemplates).orderBy(asc(poolQuestTemplates.questType));
+  }
+
+  async getPoolQuestTemplate(id: number): Promise<PoolQuestTemplate | undefined> {
+    const [template] = await db.select().from(poolQuestTemplates).where(eq(poolQuestTemplates.id, id));
+    return template;
+  }
+
+  async createPoolQuestTemplate(template: InsertPoolQuestTemplate): Promise<PoolQuestTemplate> {
+    const [newTemplate] = await db.insert(poolQuestTemplates).values(template).returning();
+    return newTemplate;
+  }
+
+  async updatePoolQuestTemplate(id: number, template: Partial<InsertPoolQuestTemplate>): Promise<PoolQuestTemplate | undefined> {
+    const [updated] = await db.update(poolQuestTemplates).set(template).where(eq(poolQuestTemplates.id, id)).returning();
+    return updated;
+  }
+
+  async deletePoolQuestTemplate(id: number): Promise<boolean> {
+    const result = await db.delete(poolQuestTemplates).where(eq(poolQuestTemplates.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Pool Player Rods methods
+  async getPlayerRods(playerId: number): Promise<PoolPlayerRod[]> {
+    return await db.select().from(poolPlayerRods).where(eq(poolPlayerRods.playerId, playerId));
+  }
+
+  async getPlayerRod(id: number): Promise<PoolPlayerRod | undefined> {
+    const [rod] = await db.select().from(poolPlayerRods).where(eq(poolPlayerRods.id, id));
+    return rod;
+  }
+
+  async addPlayerRod(data: InsertPoolPlayerRod): Promise<PoolPlayerRod> {
+    const [rod] = await db.insert(poolPlayerRods).values(data).returning();
+    return rod;
+  }
+
+  async equipPlayerRod(playerId: number, rodId: number): Promise<void> {
+    await db.update(poolPlayerRods)
+      .set({ isEquipped: false })
+      .where(eq(poolPlayerRods.playerId, playerId));
+    await db.update(poolPlayerRods)
+      .set({ isEquipped: true })
+      .where(and(eq(poolPlayerRods.playerId, playerId), eq(poolPlayerRods.rodId, rodId)));
+  }
+
+  async upgradePlayerRod(id: number): Promise<PoolPlayerRod | undefined> {
+    const rod = await this.getPlayerRod(id);
+    if (!rod) return undefined;
+    const [updated] = await db.update(poolPlayerRods)
+      .set({ upgradeLevel: rod.upgradeLevel + 1 })
+      .where(eq(poolPlayerRods.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Pool Player Baits methods
+  async getPlayerBaits(playerId: number): Promise<PoolPlayerBait[]> {
+    return await db.select().from(poolPlayerBaits).where(eq(poolPlayerBaits.playerId, playerId));
+  }
+
+  async getPlayerBait(id: number): Promise<PoolPlayerBait | undefined> {
+    const [bait] = await db.select().from(poolPlayerBaits).where(eq(poolPlayerBaits.id, id));
+    return bait;
+  }
+
+  async addPlayerBait(data: InsertPoolPlayerBait): Promise<PoolPlayerBait> {
+    const [bait] = await db.insert(poolPlayerBaits).values(data).returning();
+    return bait;
+  }
+
+  async equipPlayerBait(playerId: number, baitId: number): Promise<void> {
+    await db.update(poolPlayerBaits)
+      .set({ isEquipped: false })
+      .where(eq(poolPlayerBaits.playerId, playerId));
+    await db.update(poolPlayerBaits)
+      .set({ isEquipped: true })
+      .where(and(eq(poolPlayerBaits.playerId, playerId), eq(poolPlayerBaits.baitId, baitId)));
+  }
+
+  async upgradePlayerBait(id: number): Promise<PoolPlayerBait | undefined> {
+    const bait = await this.getPlayerBait(id);
+    if (!bait) return undefined;
+    const [updated] = await db.update(poolPlayerBaits)
+      .set({ upgradeLevel: bait.upgradeLevel + 1 })
+      .where(eq(poolPlayerBaits.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Pool Player Gear methods
+  async getPlayerPoolGear(playerId: number): Promise<PoolPlayerGear[]> {
+    return await db.select().from(poolPlayerGear).where(eq(poolPlayerGear.playerId, playerId));
+  }
+
+  async getPlayerPoolGearItem(id: number): Promise<PoolPlayerGear | undefined> {
+    const [gear] = await db.select().from(poolPlayerGear).where(eq(poolPlayerGear.id, id));
+    return gear;
+  }
+
+  async addPlayerPoolGear(data: InsertPoolPlayerGear): Promise<PoolPlayerGear> {
+    const [gear] = await db.insert(poolPlayerGear).values(data).returning();
+    return gear;
+  }
+
+  async equipPlayerPoolGear(playerId: number, gearId: number, slot: number): Promise<void> {
+    await db.update(poolPlayerGear)
+      .set({ isEquipped: false, equipSlot: null })
+      .where(and(eq(poolPlayerGear.playerId, playerId), eq(poolPlayerGear.equipSlot, slot)));
+    await db.update(poolPlayerGear)
+      .set({ isEquipped: true, equipSlot: slot })
+      .where(and(eq(poolPlayerGear.playerId, playerId), eq(poolPlayerGear.gearId, gearId)));
+  }
+
+  async unequipPlayerPoolGear(playerId: number, slot: number): Promise<void> {
+    await db.update(poolPlayerGear)
+      .set({ isEquipped: false, equipSlot: null })
+      .where(and(eq(poolPlayerGear.playerId, playerId), eq(poolPlayerGear.equipSlot, slot)));
+  }
+
+  async upgradePlayerPoolGear(id: number): Promise<PoolPlayerGear | undefined> {
+    const gear = await this.getPlayerPoolGearItem(id);
+    if (!gear) return undefined;
+    const [updated] = await db.update(poolPlayerGear)
+      .set({ upgradeLevel: gear.upgradeLevel + 1 })
+      .where(eq(poolPlayerGear.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Pool Catches methods
+  async getPoolCatches(playerId: number, limit: number = 20): Promise<PoolCatch[]> {
+    return await db.select()
+      .from(poolCatches)
+      .where(eq(poolCatches.playerId, playerId))
+      .orderBy(desc(poolCatches.createdAt))
+      .limit(limit);
+  }
+
+  async createPoolCatch(data: InsertPoolCatch): Promise<PoolCatch> {
+    const [capture] = await db.insert(poolCatches).values(data).returning();
+    return capture;
+  }
+
+  // Pool Daily Quests methods
+  async getPlayerDailyQuests(playerId: number): Promise<PoolDailyQuest[]> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return await db.select()
+      .from(poolDailyQuests)
+      .where(and(
+        eq(poolDailyQuests.playerId, playerId),
+        sql`${poolDailyQuests.questDate} >= ${today}`
+      ));
+  }
+
+  async createPlayerDailyQuest(data: InsertPoolDailyQuest): Promise<PoolDailyQuest> {
+    const [quest] = await db.insert(poolDailyQuests).values(data).returning();
+    return quest;
+  }
+
+  async updateDailyQuestProgress(id: number, progress: number): Promise<PoolDailyQuest | undefined> {
+    const quest = await db.select().from(poolDailyQuests).where(eq(poolDailyQuests.id, id));
+    if (!quest.length) return undefined;
+    
+    const template = await this.getPoolQuestTemplate(quest[0].templateId);
+    const isCompleted = progress >= (template?.targetAmount || 0);
+    
+    const [updated] = await db.update(poolDailyQuests)
+      .set({ currentProgress: progress, isCompleted })
+      .where(eq(poolDailyQuests.id, id))
+      .returning();
+    return updated;
+  }
+
+  async claimDailyQuest(id: number): Promise<PoolDailyQuest | undefined> {
+    const [updated] = await db.update(poolDailyQuests)
+      .set({ isClaimed: true })
+      .where(eq(poolDailyQuests.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Pool Player Fish Collection methods
+  async getPlayerFishCollection(playerId: number): Promise<PoolPlayerFish[]> {
+    return await db.select().from(poolPlayerFish).where(eq(poolPlayerFish.playerId, playerId));
+  }
+
+  async addOrUpdatePlayerFish(playerId: number, fishId: number): Promise<PoolPlayerFish> {
+    const existing = await db.select()
+      .from(poolPlayerFish)
+      .where(and(eq(poolPlayerFish.playerId, playerId), eq(poolPlayerFish.fishId, fishId)));
+    
+    if (existing.length > 0) {
+      const [updated] = await db.update(poolPlayerFish)
+        .set({ timesCaught: existing[0].timesCaught + 1 })
+        .where(eq(poolPlayerFish.id, existing[0].id))
+        .returning();
+      return updated;
+    } else {
+      const [newEntry] = await db.insert(poolPlayerFish)
+        .values({ playerId, fishId, timesCaught: 1 })
+        .returning();
+      return newEntry;
+    }
+  }
+
+  // Pool Leaderboard methods
+  async getPoolLeaderboard(sortBy: 'xp' | 'gold', limit: number = 10): Promise<AuthUser[]> {
+    const orderColumn = sortBy === 'xp' ? authUsers.totalXpEarned : authUsers.totalGoldEarned;
+    return await db.select()
+      .from(authUsers)
+      .orderBy(desc(orderColumn))
+      .limit(limit);
   }
 }
 
