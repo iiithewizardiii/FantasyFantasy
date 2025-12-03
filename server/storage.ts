@@ -1,5 +1,4 @@
 import { 
-  users, type User, type InsertUser,
   authUsers, type AuthUser, type InsertAuthUser,
   characters, type Character, type InsertCharacter,
   npcs, type Npc, type InsertNpc,
@@ -72,13 +71,6 @@ export interface IStorage {
   updateUserGold(userId: number, amount: number): Promise<AuthUser | undefined>;
   updateUserElement(userId: number, amount: number): Promise<AuthUser | undefined>;
   awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }>;
-  
-  // User methods (tavern games users)
-  getUsers(): Promise<User[]>;
-  getUser(id: number): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
-  updateUser(id: number, updates: Partial<User>): Promise<User | undefined>;
   
   // Character methods
   getCharacters(): Promise<Character[]>;
@@ -534,38 +526,6 @@ export class DatabaseStorage implements IStorage {
       oldLevel,
       newLevel,
     };
-  }
-
-  // User methods (tavern games users)
-  async getUser(id: number): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.id, id));
-    return user;
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.username, username));
-    return user;
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db
-      .insert(users)
-      .values(insertUser)
-      .returning();
-    return user;
-  }
-
-  async getUsers(): Promise<User[]> {
-    return await db.select().from(users);
-  }
-
-  async updateUser(id: number, updates: Partial<User>): Promise<User | undefined> {
-    const [user] = await db
-      .update(users)
-      .set(updates)
-      .where(eq(users.id, id))
-      .returning();
-    return user;
   }
 
   // Character methods

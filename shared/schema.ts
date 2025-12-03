@@ -181,22 +181,6 @@ export type Npc = typeof npcs.$inferSelect;
 export type InsertNpc = z.infer<typeof insertNpcSchema>;
 export type NpcFormValues = z.infer<typeof npcSchema>;
 
-// Keep the users table as it's likely needed for other functionality
-export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
-  gold: integer("gold").notNull().default(500),
-});
-
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
-
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
-
 // Enums for ability type and effect types
 export const abilityTypeEnum = pgEnum('ability_type', ['melee', 'ranged']);
 export const effectTypeEnum = pgEnum('effect_type', [
