@@ -61,6 +61,26 @@ export function registerPoolRoutes(app: Express) {
     }
   });
 
+  app.put("/api/pool/config", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const updates = req.body;
+      const config = await storage.getPoolConfig();
+      if (!config) {
+        return res.status(404).json({ message: "Config not found" });
+      }
+      for (const [key, value] of Object.entries(updates)) {
+        if (key !== 'id') {
+          await storage.updatePoolConfig(key, value);
+        }
+      }
+      const updatedConfig = await storage.getPoolConfig();
+      res.json(updatedConfig);
+    } catch (error) {
+      console.error("Error updating pool config:", error);
+      res.status(500).json({ message: "Failed to update pool config" });
+    }
+  });
+
   // ============================================
   // SHOP DATA ROUTES - Rods (Require Authentication)
   // ============================================

@@ -1,27 +1,838 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Waves } from "lucide-react";
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Separator } from "@/components/ui/separator";
+import { Input } from "@/components/ui/input";
+import {
+  Fish,
+  Anchor,
+  Coins,
+  Sparkles,
+  Trophy,
+  ShoppingBag,
+  Target,
+  Zap,
+  Star,
+  Package,
+  Waves,
+  Crown
+} from "lucide-react";
+import type { PoolRod, PoolBait, PoolGear, PoolFish } from "@shared/schema";
+
+const RARITY_COLORS: Record<string, string> = {
+  common: "bg-gray-500",
+  uncommon: "bg-green-500",
+  rare: "bg-blue-500",
+  epic: "bg-purple-500",
+  legendary: "bg-orange-500",
+  radiant: "bg-pink-500 animate-pulse",
+};
+
+const RARITY_TEXT_COLORS: Record<string, string> = {
+  common: "text-gray-400",
+  uncommon: "text-green-400",
+  rare: "text-blue-400",
+  epic: "text-purple-400",
+  legendary: "text-orange-400",
+  radiant: "text-pink-400",
+};
+
+interface PlayerState {
+  player: {
+    id: number;
+    username: string;
+    level: number;
+    xp: number;
+    gold: number;
+    bait: number;
+    upgradePoints: number;
+    pityCounter: number;
+    totalGoldEarned: number;
+    totalXpEarned: number;
+    totalCasts: number;
+  };
+  equipment: {
+    rods: Array<{ id: number; rodId: number; isEquipped: boolean; upgradeLevel: number }>;
+    baits: Array<{ id: number; baitId: number; isEquipped: boolean; upgradeLevel: number }>;
+    gear: Array<{ id: number; gearId: number; isEquipped: boolean; upgradeLevel: number; equipSlot: number | null }>;
+  };
+  recentCatches: Array<{
+    id: number;
+    catchType: string;
+    itemId: number | null;
+    amount: number;
+    createdAt: string;
+  }>;
+  fishCollection: Array<{ fishId: number; timesCaught: number }>;
+}
+
+interface CastResult {
+  catchType: 'fish' | 'gold' | 'xp' | 'gear';
+  result: any;
+  castXp: number;
+  leveledUp: boolean;
+  newLevel: number;
+  player: any;
+  probabilities: any;
+}
+
+interface Probabilities {
+  base: { fish: number; gold: number; xp: number; gear: number };
+  bonuses: { fish: number; gold: number; xp: number; gear: number; pity: number };
+  final: { fish: number; gold: number; xp: number; gear: number };
+  percentages: { fish: number; gold: number; xp: number; gear: number };
+  pityCounter: number;
+  pityThreshold: number;
+}
+
+interface LeaderboardEntry {
+  id: number;
+  username: string;
+  level: number;
+  totalXpEarned: number;
+  totalGoldEarned: number;
+  totalCasts: number;
+}
 
 export default function PoolPage() {
-  return (
-    <div className="container mx-auto py-8">
-      <h1 className="text-4xl font-bold mb-6 flex items-center gap-3">
-        <Waves className="h-10 w-10 text-blue-500" />
-        The Pool
-      </h1>
+  const { toast } = useToast();
+  const [isCasting, setIsCasting] = useState(false);
+  const [lastCatch, setLastCatch] = useState<CastResult | null>(null);
+  const [baitQuantity, setBaitQuantity] = useState(10);
+  const [shopTab, setShopTab] = useState("rods");
 
-      <Card>
-        <CardContent className="py-12 text-center">
-          <div className="space-y-4">
-            <Waves className="h-24 w-24 mx-auto text-blue-500/20" />
-            <h2 className="text-2xl font-bold text-muted-foreground">
-              Coming Soon
-            </h2>
-            <p className="text-muted-foreground">
-              The Pool feature is currently under development.
-            </p>
+  const { data: playerState, isLoading: playerLoading } = useQuery<PlayerState>({
+    queryKey: ["/api/pool/player"],
+  });
+
+  const { data: rods, isLoading: rodsLoading } = useQuery<PoolRod[]>({
+    queryKey: ["/api/pool/rods"],
+  });
+
+  const { data: baits, isLoading: baitsLoading } = useQuery<PoolBait[]>({
+    queryKey: ["/api/pool/baits"],
+  });
+
+  const { data: gear } = useQuery<PoolGear[]>({
+    queryKey: ["/api/pool/gear"],
+  });
+
+  const { data: fish } = useQuery<PoolFish[]>({
+    queryKey: ["/api/pool/fish"],
+  });
+
+  const { data: probabilities } = useQuery<Probabilities>({
+    queryKey: ["/api/pool/probabilities"],
+  });
+
+  const { data: leaderboard } = useQuery<LeaderboardEntry[]>({
+    queryKey: ["/api/pool/leaderboard"],
+  });
+
+  const castMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/pool/cast");
+    },
+    onSuccess: (data: CastResult) => {
+      setLastCatch(data);
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/player"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/probabilities"] });
+      
+      const catchMessages: Record<string, string> = {
+        fish: `Caught a ${data.result.fish?.name || 'fish'}! +${data.result.goldEarned || 0} gold`,
+        gold: `Found ${data.result.goldAmount} gold!`,
+        xp: `Gained ${data.result.xpAmount} XP!`,
+        gear: `Found ${data.result.gear?.name || 'gear'}!`,
+      };
+      
+      toast({
+        title: data.leveledUp ? "Level Up! 🎉" : "Success!",
+        description: catchMessages[data.catchType],
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to cast",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const equipRodMutation = useMutation({
+    mutationFn: async (rodId: number) => {
+      return await apiRequest("POST", `/api/pool/equip/rod/${rodId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/player"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/probabilities"] });
+      toast({ title: "Rod equipped!" });
+    },
+  });
+
+  const equipBaitMutation = useMutation({
+    mutationFn: async (baitId: number) => {
+      return await apiRequest("POST", `/api/pool/equip/bait/${baitId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/player"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/probabilities"] });
+      toast({ title: "Bait equipped!" });
+    },
+  });
+
+  const buyRodMutation = useMutation({
+    mutationFn: async (rodId: number) => {
+      return await apiRequest("POST", `/api/pool/shop/buy/rod/${rodId}`);
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/player"] });
+      toast({ title: "Rod purchased!", description: `You bought ${data.rod.name}` });
+    },
+    onError: (error: any) => {
+      toast({ title: "Purchase failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const buyBaitMutation = useMutation({
+    mutationFn: async ({ baitId, quantity }: { baitId: number; quantity: number }) => {
+      return await apiRequest("POST", `/api/pool/shop/buy/bait/${baitId}`, { quantity });
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/player"] });
+      toast({ title: "Bait purchased!", description: `You bought ${data.quantity}x ${data.bait.name}` });
+    },
+    onError: (error: any) => {
+      toast({ title: "Purchase failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleCast = async () => {
+    if (!playerState?.player.bait || playerState.player.bait < 1) {
+      toast({ title: "No bait!", description: "Buy some bait from the shop", variant: "destructive" });
+      return;
+    }
+    setIsCasting(true);
+    try {
+      await castMutation.mutateAsync();
+    } finally {
+      setTimeout(() => setIsCasting(false), 1000);
+    }
+  };
+
+  const getEquippedRod = () => {
+    const equipped = playerState?.equipment.rods.find(r => r.isEquipped);
+    if (!equipped) return null;
+    return rods?.find(r => r.id === equipped.rodId);
+  };
+
+  const getEquippedBait = () => {
+    const equipped = playerState?.equipment.baits.find(b => b.isEquipped);
+    if (!equipped) return null;
+    return baits?.find(b => b.id === equipped.baitId);
+  };
+
+  const ownsRod = (rodId: number) => {
+    return playerState?.equipment.rods.some(r => r.rodId === rodId);
+  };
+
+  const ownsBait = (baitId: number) => {
+    return playerState?.equipment.baits.some(b => b.baitId === baitId);
+  };
+
+  if (playerLoading) {
+    return (
+      <div className="container mx-auto p-6 space-y-6">
+        <Skeleton className="h-12 w-48" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Skeleton className="h-96" />
+          <Skeleton className="h-96 lg:col-span-2" />
+        </div>
+      </div>
+    );
+  }
+
+  const player = playerState?.player;
+  const equippedRod = getEquippedRod();
+  const equippedBait = getEquippedBait();
+
+  return (
+    <div className="container mx-auto p-6 space-y-6" data-testid="page-pool">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-4xl font-medieval text-primary flex items-center gap-3" data-testid="heading-pool">
+            <Waves className="h-10 w-10" />
+            The Pool
+          </h1>
+          <p className="text-muted-foreground mt-1">Cast your line and see what treasures await...</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 bg-yellow-500/20 px-4 py-2 rounded-lg">
+            <Coins className="h-5 w-5 text-yellow-500" />
+            <span className="font-bold text-lg" data-testid="text-gold">{player?.gold || 0}</span>
           </div>
-        </CardContent>
-      </Card>
+          <div className="flex items-center gap-2 bg-blue-500/20 px-4 py-2 rounded-lg">
+            <Target className="h-5 w-5 text-blue-500" />
+            <span className="font-bold text-lg" data-testid="text-bait">{player?.bait || 0}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-6">
+          <Card data-testid="card-player-stats">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Crown className="h-5 w-5 text-primary" />
+                {player?.username || "Angler"}
+              </CardTitle>
+              <CardDescription>Level {player?.level || 1}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <div className="flex justify-between text-sm mb-1">
+                  <span>Experience</span>
+                  <span data-testid="text-xp">{player?.xp || 0} XP</span>
+                </div>
+                <Progress value={(player?.xp || 0) % 100} />
+              </div>
+              <Separator />
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-muted-foreground">Total Casts</p>
+                  <p className="text-xl font-bold" data-testid="text-total-casts">{player?.totalCasts || 0}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Total Gold</p>
+                  <p className="text-xl font-bold" data-testid="text-total-gold">{player?.totalGoldEarned || 0}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card data-testid="card-equipment">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Package className="h-5 w-5" />
+                Equipment
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="p-3 bg-muted rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Anchor className="h-5 w-5" />
+                    <span className="font-medium">Rod</span>
+                  </div>
+                  <Badge className={equippedRod ? RARITY_COLORS[equippedRod.rarity] : ""} data-testid="badge-equipped-rod">
+                    {equippedRod?.name || "None"}
+                  </Badge>
+                </div>
+              </div>
+              <div className="p-3 bg-muted rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Target className="h-5 w-5" />
+                    <span className="font-medium">Bait Type</span>
+                  </div>
+                  <Badge className={equippedBait ? RARITY_COLORS[equippedBait.rarity] : ""} data-testid="badge-equipped-bait">
+                    {equippedBait?.name || "None"}
+                  </Badge>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {probabilities && (
+            <Card data-testid="card-probabilities">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Sparkles className="h-5 w-5" />
+                  Catch Odds
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Fish className="h-4 w-4 text-blue-400" />
+                    <span>Fish</span>
+                  </div>
+                  <span className="font-medium">{probabilities.percentages.fish}%</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Coins className="h-4 w-4 text-yellow-400" />
+                    <span>Gold</span>
+                  </div>
+                  <span className="font-medium">{probabilities.percentages.gold}%</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Zap className="h-4 w-4 text-green-400" />
+                    <span>XP</span>
+                  </div>
+                  <span className="font-medium">{probabilities.percentages.xp}%</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <Star className="h-4 w-4 text-purple-400" />
+                    <span>Gear</span>
+                  </div>
+                  <span className="font-medium">{probabilities.percentages.gear}%</span>
+                </div>
+                <Separator />
+                <div className="text-sm text-muted-foreground">
+                  <div className="flex justify-between">
+                    <span>Pity Counter</span>
+                    <span>{probabilities.pityCounter} / {probabilities.pityThreshold}</span>
+                  </div>
+                  {probabilities.bonuses.pity > 0 && (
+                    <p className="text-purple-400 mt-1">+{probabilities.bonuses.pity}% gear bonus active!</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        <div className="lg:col-span-2 space-y-6">
+          <Card className="overflow-hidden" data-testid="card-fishing">
+            <div className="relative bg-gradient-to-b from-blue-900/50 to-blue-950/50 p-8">
+              <div className="absolute inset-0 bg-[url('/water-pattern.png')] opacity-10" />
+              <div className="relative z-10 flex flex-col items-center justify-center space-y-6">
+                <div className={`transition-all duration-500 ${isCasting ? 'animate-bounce' : ''}`}>
+                  <Waves className="h-24 w-24 text-blue-400" />
+                </div>
+                
+                {lastCatch && (
+                  <div className="text-center animate-fadeIn">
+                    <Badge className={`text-lg px-4 py-2 ${
+                      lastCatch.catchType === 'fish' ? 'bg-blue-500' :
+                      lastCatch.catchType === 'gold' ? 'bg-yellow-500' :
+                      lastCatch.catchType === 'xp' ? 'bg-green-500' :
+                      'bg-purple-500'
+                    }`}>
+                      {lastCatch.catchType === 'fish' && `🐟 ${lastCatch.result.fish?.name} (+${lastCatch.result.goldEarned}g)`}
+                      {lastCatch.catchType === 'gold' && `💰 ${lastCatch.result.goldAmount} Gold`}
+                      {lastCatch.catchType === 'xp' && `⚡ ${lastCatch.result.xpAmount} XP`}
+                      {lastCatch.catchType === 'gear' && `✨ ${lastCatch.result.gear?.name}`}
+                    </Badge>
+                  </div>
+                )}
+
+                <Button
+                  size="lg"
+                  className="text-xl px-8 py-6"
+                  onClick={handleCast}
+                  disabled={isCasting || castMutation.isPending || !player?.bait}
+                  data-testid="button-cast"
+                >
+                  <Anchor className="h-6 w-6 mr-2" />
+                  {isCasting ? "Fishing..." : "Cast Line"}
+                </Button>
+
+                <p className="text-muted-foreground">
+                  {player?.bait ? `${player.bait} bait remaining` : "Buy bait from the shop!"}
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          <Tabs defaultValue="shop" className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="shop" data-testid="tab-shop">
+                <ShoppingBag className="h-4 w-4 mr-2" />
+                Shop
+              </TabsTrigger>
+              <TabsTrigger value="inventory" data-testid="tab-inventory">
+                <Package className="h-4 w-4 mr-2" />
+                Inventory
+              </TabsTrigger>
+              <TabsTrigger value="collection" data-testid="tab-collection">
+                <Fish className="h-4 w-4 mr-2" />
+                Collection
+              </TabsTrigger>
+              <TabsTrigger value="leaderboard" data-testid="tab-leaderboard">
+                <Trophy className="h-4 w-4 mr-2" />
+                Leaderboard
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="shop" className="mt-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Shop</CardTitle>
+                  <CardDescription>Upgrade your fishing equipment</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Tabs value={shopTab} onValueChange={setShopTab}>
+                    <TabsList className="mb-4">
+                      <TabsTrigger value="rods">Rods</TabsTrigger>
+                      <TabsTrigger value="baits">Baits</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="rods">
+                      <ScrollArea className="h-[300px]">
+                        <div className="space-y-3">
+                          {rodsLoading ? (
+                            <Skeleton className="h-20 w-full" />
+                          ) : (
+                            rods?.map((rod) => (
+                              <div
+                                key={rod.id}
+                                className="flex items-center justify-between p-4 bg-muted rounded-lg"
+                                data-testid={`shop-rod-${rod.id}`}
+                              >
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <Anchor className="h-5 w-5" />
+                                    <span className="font-medium">{rod.name}</span>
+                                    <Badge className={RARITY_COLORS[rod.rarity]}>{rod.rarity}</Badge>
+                                  </div>
+                                  <p className="text-sm text-muted-foreground mt-1">{rod.description}</p>
+                                  <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+                                    {rod.fishBonus > 0 && <span>🐟 +{rod.fishBonus}%</span>}
+                                    {rod.goldBonus > 0 && <span>💰 +{rod.goldBonus}%</span>}
+                                    {rod.xpBonus > 0 && <span>⚡ +{rod.xpBonus}%</span>}
+                                    {rod.gearBonus > 0 && <span>✨ +{rod.gearBonus}%</span>}
+                                  </div>
+                                </div>
+                                <div className="text-right">
+                                  {ownsRod(rod.id) ? (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => equipRodMutation.mutate(rod.id)}
+                                      disabled={equippedRod?.id === rod.id}
+                                      data-testid={`button-equip-rod-${rod.id}`}
+                                    >
+                                      {equippedRod?.id === rod.id ? "Equipped" : "Equip"}
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      size="sm"
+                                      onClick={() => buyRodMutation.mutate(rod.id)}
+                                      disabled={(player?.gold || 0) < rod.price || buyRodMutation.isPending}
+                                      data-testid={`button-buy-rod-${rod.id}`}
+                                    >
+                                      <Coins className="h-4 w-4 mr-1" />
+                                      {rod.price}
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </ScrollArea>
+                    </TabsContent>
+
+                    <TabsContent value="baits">
+                      <ScrollArea className="h-[300px]">
+                        <div className="space-y-3">
+                          {baitsLoading ? (
+                            <Skeleton className="h-20 w-full" />
+                          ) : (
+                            baits?.map((bait) => (
+                              <div
+                                key={bait.id}
+                                className="flex items-center justify-between p-4 bg-muted rounded-lg"
+                                data-testid={`shop-bait-${bait.id}`}
+                              >
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <Target className="h-5 w-5" />
+                                    <span className="font-medium">{bait.name}</span>
+                                    <Badge className={RARITY_COLORS[bait.rarity]}>{bait.rarity}</Badge>
+                                  </div>
+                                  <p className="text-sm text-muted-foreground mt-1">{bait.description}</p>
+                                  <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+                                    {bait.fishBonus > 0 && <span>🐟 +{bait.fishBonus}%</span>}
+                                    {bait.goldBonus > 0 && <span>💰 +{bait.goldBonus}%</span>}
+                                    {bait.xpBonus > 0 && <span>⚡ +{bait.xpBonus}%</span>}
+                                    {bait.gearBonus > 0 && <span>✨ +{bait.gearBonus}%</span>}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  {ownsBait(bait.id) && (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => equipBaitMutation.mutate(bait.id)}
+                                      disabled={equippedBait?.id === bait.id}
+                                      data-testid={`button-equip-bait-${bait.id}`}
+                                    >
+                                      {equippedBait?.id === bait.id ? "Active" : "Use"}
+                                    </Button>
+                                  )}
+                                  <div className="flex items-center gap-1">
+                                    <Input
+                                      type="number"
+                                      min={1}
+                                      max={100}
+                                      value={baitQuantity}
+                                      onChange={(e) => setBaitQuantity(parseInt(e.target.value) || 1)}
+                                      className="w-16 h-8"
+                                      data-testid={`input-bait-qty-${bait.id}`}
+                                    />
+                                    <Button
+                                      size="sm"
+                                      onClick={() => buyBaitMutation.mutate({ baitId: bait.id, quantity: baitQuantity })}
+                                      disabled={(player?.gold || 0) < bait.price * baitQuantity || buyBaitMutation.isPending}
+                                      data-testid={`button-buy-bait-${bait.id}`}
+                                    >
+                                      <Coins className="h-4 w-4 mr-1" />
+                                      {bait.price * baitQuantity}
+                                    </Button>
+                                  </div>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </ScrollArea>
+                    </TabsContent>
+                  </Tabs>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="inventory" className="mt-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Your Equipment</CardTitle>
+                  <CardDescription>Manage your rods, baits, and gear</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-6">
+                    <div>
+                      <h3 className="font-medium mb-3 flex items-center gap-2">
+                        <Anchor className="h-4 w-4" /> Rods
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {playerState?.equipment.rods.map((playerRod) => {
+                          const rod = rods?.find(r => r.id === playerRod.rodId);
+                          if (!rod) return null;
+                          return (
+                            <div
+                              key={playerRod.id}
+                              className={`p-3 rounded-lg border ${playerRod.isEquipped ? 'border-primary bg-primary/10' : 'bg-muted'}`}
+                              data-testid={`inventory-rod-${playerRod.id}`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <span className="font-medium">{rod.name}</span>
+                                  <Badge className={`ml-2 ${RARITY_COLORS[rod.rarity]}`} variant="secondary">
+                                    +{playerRod.upgradeLevel}
+                                  </Badge>
+                                </div>
+                                {!playerRod.isEquipped && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => equipRodMutation.mutate(rod.id)}
+                                    data-testid={`button-inventory-equip-rod-${playerRod.id}`}
+                                  >
+                                    Equip
+                                  </Button>
+                                )}
+                                {playerRod.isEquipped && (
+                                  <Badge variant="default">Equipped</Badge>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {(!playerState?.equipment.rods || playerState.equipment.rods.length === 0) && (
+                          <p className="text-muted-foreground text-sm">No rods owned. Visit the shop!</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    <div>
+                      <h3 className="font-medium mb-3 flex items-center gap-2">
+                        <Target className="h-4 w-4" /> Baits
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {playerState?.equipment.baits.map((playerBait) => {
+                          const bait = baits?.find(b => b.id === playerBait.baitId);
+                          if (!bait) return null;
+                          return (
+                            <div
+                              key={playerBait.id}
+                              className={`p-3 rounded-lg border ${playerBait.isEquipped ? 'border-primary bg-primary/10' : 'bg-muted'}`}
+                              data-testid={`inventory-bait-${playerBait.id}`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <span className="font-medium">{bait.name}</span>
+                                  <Badge className={`ml-2 ${RARITY_COLORS[bait.rarity]}`} variant="secondary">
+                                    +{playerBait.upgradeLevel}
+                                  </Badge>
+                                </div>
+                                {!playerBait.isEquipped && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => equipBaitMutation.mutate(bait.id)}
+                                    data-testid={`button-inventory-equip-bait-${playerBait.id}`}
+                                  >
+                                    Use
+                                  </Button>
+                                )}
+                                {playerBait.isEquipped && (
+                                  <Badge variant="default">Active</Badge>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {(!playerState?.equipment.baits || playerState.equipment.baits.length === 0) && (
+                          <p className="text-muted-foreground text-sm">No bait types owned. Buy some from the shop!</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <Separator />
+
+                    <div>
+                      <h3 className="font-medium mb-3 flex items-center gap-2">
+                        <Star className="h-4 w-4" /> Gear
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        {playerState?.equipment.gear.map((playerGear) => {
+                          const g = gear?.find(item => item.id === playerGear.gearId);
+                          if (!g) return null;
+                          return (
+                            <div
+                              key={playerGear.id}
+                              className={`p-3 rounded-lg border ${playerGear.isEquipped ? 'border-primary bg-primary/10' : 'bg-muted'}`}
+                              data-testid={`inventory-gear-${playerGear.id}`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <span className="font-medium">{g.name}</span>
+                                  <Badge className={`ml-2 ${RARITY_COLORS[g.rarity]}`} variant="secondary">
+                                    +{playerGear.upgradeLevel}
+                                  </Badge>
+                                </div>
+                                {playerGear.isEquipped && (
+                                  <Badge variant="default">Slot {playerGear.equipSlot}</Badge>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground mt-1">{g.description}</p>
+                            </div>
+                          );
+                        })}
+                        {(!playerState?.equipment.gear || playerState.equipment.gear.length === 0) && (
+                          <p className="text-muted-foreground text-sm">No gear found yet. Keep fishing!</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="collection" className="mt-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Fish Collection</CardTitle>
+                  <CardDescription>
+                    {playerState?.fishCollection.length || 0} / {fish?.length || 0} species discovered
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {fish?.map((f) => {
+                      const caught = playerState?.fishCollection.find(fc => fc.fishId === f.id);
+                      return (
+                        <div
+                          key={f.id}
+                          className={`p-4 rounded-lg border text-center ${caught ? 'bg-muted' : 'bg-muted/30 opacity-50'}`}
+                          data-testid={`collection-fish-${f.id}`}
+                        >
+                          <Fish className={`h-8 w-8 mx-auto mb-2 ${caught ? RARITY_TEXT_COLORS[f.rarity] : 'text-muted-foreground'}`} />
+                          <p className="font-medium text-sm">{caught ? f.name : "???"}</p>
+                          <Badge className={`mt-1 ${RARITY_COLORS[f.rarity]}`} variant="secondary">
+                            {f.rarity}
+                          </Badge>
+                          {caught && (
+                            <p className="text-xs text-muted-foreground mt-1">Caught {caught.timesCaught}x</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="leaderboard" className="mt-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Trophy className="h-5 w-5 text-yellow-500" />
+                    Top Anglers
+                  </CardTitle>
+                  <CardDescription>The best fishers in the realm</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3">
+                    {leaderboard?.map((entry, index) => (
+                      <div
+                        key={entry.id}
+                        className={`flex items-center justify-between p-3 rounded-lg ${
+                          index === 0 ? 'bg-yellow-500/20' :
+                          index === 1 ? 'bg-gray-400/20' :
+                          index === 2 ? 'bg-orange-700/20' :
+                          'bg-muted'
+                        }`}
+                        data-testid={`leaderboard-entry-${index}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${
+                            index === 0 ? 'bg-yellow-500 text-yellow-950' :
+                            index === 1 ? 'bg-gray-400 text-gray-950' :
+                            index === 2 ? 'bg-orange-700 text-white' :
+                            'bg-muted-foreground/20'
+                          }`}>
+                            {index + 1}
+                          </div>
+                          <div>
+                            <p className="font-medium">{entry.username}</p>
+                            <p className="text-xs text-muted-foreground">Level {entry.level}</p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="flex items-center gap-2 text-sm">
+                            <span className="text-muted-foreground">{entry.totalCasts} casts</span>
+                            <span>•</span>
+                            <span className="text-yellow-500">{entry.totalGoldEarned}g</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {(!leaderboard || leaderboard.length === 0) && (
+                      <p className="text-muted-foreground text-center py-4">No entries yet. Be the first!</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
     </div>
   );
 }

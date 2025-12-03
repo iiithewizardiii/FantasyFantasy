@@ -22,7 +22,11 @@ import {
   Image,
   Users,
   Target,
-  History
+  History,
+  Waves,
+  Fish,
+  Anchor,
+  Star
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -78,6 +82,7 @@ import RewardsPage from "@/pages/rewards";
 import ScoringPage from "@/pages/scoring";
 import ScenariosPage from "@/pages/scenarios";
 import { AdminExecutionHistory } from "@/pages/admin/execution-history";
+import { AdminPoolConfig, AdminPoolFish, AdminPoolRods, AdminPoolBaits, AdminPoolGear, AdminPoolQuests } from "@/pages/admin/pool";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -428,6 +433,62 @@ function AdminSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-lg font-medieval">The Pool</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/pool/config'}>
+                  <Link href="/admin/pool/config" data-testid="nav-pool-config">
+                    <Settings className="h-4 w-4" />
+                    <span>Configuration</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/pool/fish'}>
+                  <Link href="/admin/pool/fish" data-testid="nav-pool-fish">
+                    <Fish className="h-4 w-4" />
+                    <span>Fish</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/pool/rods'}>
+                  <Link href="/admin/pool/rods" data-testid="nav-pool-rods">
+                    <Anchor className="h-4 w-4" />
+                    <span>Rods</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/pool/baits'}>
+                  <Link href="/admin/pool/baits" data-testid="nav-pool-baits">
+                    <Target className="h-4 w-4" />
+                    <span>Baits</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/pool/gear'}>
+                  <Link href="/admin/pool/gear" data-testid="nav-pool-gear">
+                    <Star className="h-4 w-4" />
+                    <span>Gear</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/pool/quests'}>
+                  <Link href="/admin/pool/quests" data-testid="nav-pool-quests">
+                    <ScrollText className="h-4 w-4" />
+                    <span>Quests</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
     </Sidebar>
   );
@@ -632,7 +693,12 @@ export default function AdminPage() {
         <AdminSidebar />
         <main className="flex-1 overflow-auto">
           <Switch>
-            <Route path="/admin" component={AdminDashboard} />
+            <Route path="/admin/pool/config" component={AdminPoolConfig} />
+            <Route path="/admin/pool/fish" component={AdminPoolFish} />
+            <Route path="/admin/pool/rods" component={AdminPoolRods} />
+            <Route path="/admin/pool/baits" component={AdminPoolBaits} />
+            <Route path="/admin/pool/gear" component={AdminPoolGear} />
+            <Route path="/admin/pool/quests" component={AdminPoolQuests} />
             <Route path="/admin/levels" component={AdminLevels} />
             <Route path="/admin/gear" component={AdminGear} />
             <Route path="/admin/recipes" component={AdminRecipes} />
@@ -666,6 +732,7 @@ export default function AdminPage() {
             <Route path="/admin/battles" component={AdminBattles} />
             <Route path="/admin/battle-tester" component={BattleTester} />
             <Route path="/admin/mission-config" component={AdminMissionConfig} />
+            <Route path="/admin" component={AdminDashboard} />
           </Switch>
         </main>
       </div>
