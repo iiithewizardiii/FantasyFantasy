@@ -428,7 +428,7 @@ export default function PoolPage() {
                   </div>
                 )}
                 
-                {lastCatch && (
+                {lastCatch && lastCatch.result && (
                   <div className="text-center animate-fadeIn mt-4">
                     <Badge className={`text-lg px-4 py-2 ${
                       lastCatch.catchType === 'fish' ? 'bg-blue-500' :
@@ -436,10 +436,10 @@ export default function PoolPage() {
                       lastCatch.catchType === 'xp' ? 'bg-green-500' :
                       'bg-purple-500'
                     }`}>
-                      {lastCatch.catchType === 'fish' && `🐟 ${lastCatch.result.fish?.name} (+${lastCatch.result.goldEarned}g)`}
-                      {lastCatch.catchType === 'gold' && `💰 ${lastCatch.result.goldAmount} Gold`}
-                      {lastCatch.catchType === 'xp' && `⚡ ${lastCatch.result.xpAmount} XP`}
-                      {lastCatch.catchType === 'gear' && `✨ ${lastCatch.result.gear?.name}`}
+                      {lastCatch.catchType === 'fish' && lastCatch.result.fish && `🐟 ${lastCatch.result.fish.name} (+${lastCatch.result.goldEarned || 0}g)`}
+                      {lastCatch.catchType === 'gold' && `💰 ${lastCatch.result.goldAmount || 0} Gold`}
+                      {lastCatch.catchType === 'xp' && `⚡ ${lastCatch.result.xpAmount || 0} XP`}
+                      {lastCatch.catchType === 'gear' && lastCatch.result.gear && `✨ ${lastCatch.result.gear.name}`}
                     </Badge>
                   </div>
                 )}
