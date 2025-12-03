@@ -409,16 +409,16 @@ export default function PoolPage() {
 
         <div className="lg:col-span-2 space-y-6">
           <Card className="overflow-hidden" data-testid="card-fishing">
-            <div className="relative min-h-[400px]">
-              {displayConfig?.poolBackgroundUrl ? (
-                <img 
-                  src={displayConfig.poolBackgroundUrl} 
-                  alt="The Pool" 
-                  className="absolute inset-0 w-full h-full object-cover"
-                  data-testid="img-pool-background"
-                />
-              ) : (
-                <div className="absolute inset-0 bg-gradient-to-b from-blue-900/50 to-blue-950/50" />
+            <div className="relative min-h-[400px] bg-gradient-to-b from-blue-900/50 to-blue-950/50">
+              {displayConfig?.poolBackgroundUrl && (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <img 
+                    src={displayConfig.poolBackgroundUrl} 
+                    alt="The Pool" 
+                    className="max-w-full max-h-full object-contain"
+                    data-testid="img-pool-background"
+                  />
+                </div>
               )}
               <div className="absolute inset-0 bg-black/30" />
               <div className="relative z-10 flex flex-col items-center justify-center min-h-[400px] p-8 space-y-6">
