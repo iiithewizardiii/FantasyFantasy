@@ -98,6 +98,8 @@ export default function WorldMapPage() {
   const [imagePreview, setImagePreview] = useState<string>('');
   const [placementMode, setPlacementMode] = useState(false);
   const [hoveredLocation, setHoveredLocation] = useState<Location | null>(null);
+  const [draggingLocation, setDraggingLocation] = useState<Location | null>(null);
+  const [dragPosition, setDragPosition] = useState<{ x: number; y: number } | null>(null);
 
   // Fetch map settings to get the current configured map
   const { data: mapSettings, isLoading: mapSettingsLoading } = useQuery<MapSettings | null>({
@@ -112,18 +114,71 @@ export default function WorldMapPage() {
   const currentMapImageUrl = mapSettings?.mapImage || null;
   const mapsLoading = mapSettingsLoading;
 
-  // Handle ESC key to cancel placement mode
+  // Handle ESC key to cancel placement mode or drag
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && placementMode) {
-        setPlacementMode(false);
-        toast({ title: "Location placement cancelled" });
+      if (e.key === 'Escape') {
+        if (draggingLocation) {
+          setDraggingLocation(null);
+          setDragPosition(null);
+          toast({ title: "Location drag cancelled" });
+        } else if (placementMode) {
+          setPlacementMode(false);
+          toast({ title: "Location placement cancelled" });
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [placementMode, toast]);
+  }, [placementMode, draggingLocation, toast]);
+
+  // Handle drag events for location repositioning
+  useEffect(() => {
+    if (!draggingLocation) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!mapRef.current || !draggingLocation) return;
+      
+      const rect = mapRef.current.getBoundingClientRect();
+      const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+      
+      setDragPosition({ x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 });
+    };
+
+    const handleMouseUp = () => {
+      if (draggingLocation && dragPosition) {
+        // Save the new position
+        updateLocationMutation.mutate({
+          id: draggingLocation.id,
+          data: { x: dragPosition.x, y: dragPosition.y }
+        });
+        toast({ 
+          title: "Location moved", 
+          description: `${draggingLocation.name} moved to (${dragPosition.x.toFixed(1)}%, ${dragPosition.y.toFixed(1)}%)` 
+        });
+      }
+      setDraggingLocation(null);
+      setDragPosition(null);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [draggingLocation, dragPosition, toast]);
+
+  // Handle starting a drag on a location pin
+  const handleLocationDragStart = (e: React.MouseEvent, location: Location) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDraggingLocation(location);
+    setDragPosition({ x: location.x, y: location.y });
+  };
 
   const mapImageForm = useForm<InsertImage>({
     resolver: zodResolver(insertImageSchema),
@@ -310,6 +365,9 @@ export default function WorldMapPage() {
   };
 
   const getCursorStyle = () => {
+    if (draggingLocation) {
+      return 'grabbing';
+    }
     if (placementMode) {
       return 'crosshair';
     }
@@ -385,19 +443,25 @@ export default function WorldMapPage() {
                   
                   {/* Render location pins */}
                   <TooltipProvider>
-                    {locations.map((location: Location) => (
-                      <Popover key={location.id}>
-                        <Tooltip>
+                    {locations.map((location: Location) => {
+                      const isDragging = draggingLocation?.id === location.id;
+                      const pinX = isDragging && dragPosition ? dragPosition.x : location.x;
+                      const pinY = isDragging && dragPosition ? dragPosition.y : location.y;
+                      
+                      return (
+                      <Popover key={location.id} open={isDragging ? false : undefined}>
+                        <Tooltip open={isDragging ? false : undefined}>
                           <TooltipTrigger asChild>
                             <PopoverTrigger asChild>
                               <div
-                                className="absolute transform -translate-x-1/2 -translate-y-full cursor-pointer group"
-                                style={{ left: `${location.x}%`, top: `${location.y}%` }}
+                                className={`absolute transform -translate-x-1/2 -translate-y-full group ${isDragging ? 'cursor-grabbing z-50' : 'cursor-grab'}`}
+                                style={{ left: `${pinX}%`, top: `${pinY}%` }}
                                 data-testid={`location-pin-${location.id}`}
+                                onMouseDown={(e) => handleLocationDragStart(e, location)}
                               >
                                 <div className="flex flex-col items-center">
-                                  <MapPinIcon className="h-8 w-8 text-green-500 drop-shadow-[0_2px_8px_rgba(34,197,94,0.6)] group-hover:scale-110 transition-transform" />
-                                  <div className="mt-1 bg-green-500 text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap">
+                                  <MapPinIcon className={`h-8 w-8 drop-shadow-[0_2px_8px_rgba(34,197,94,0.6)] group-hover:scale-110 transition-transform ${isDragging ? 'text-amber-500 scale-125' : 'text-green-500'}`} />
+                                  <div className={`mt-1 text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap ${isDragging ? 'bg-amber-500' : 'bg-green-500'}`}>
                                     {location.name}
                                   </div>
                                 </div>
@@ -484,7 +548,8 @@ export default function WorldMapPage() {
                           </div>
                         </PopoverContent>
                       </Popover>
-                    ))}
+                      );
+                    })}
                   </TooltipProvider>
                 </div>
               </CardContent>
