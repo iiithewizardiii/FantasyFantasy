@@ -169,6 +169,23 @@ export function registerLoreEngineRoutes(app: Express) {
     try {
       const validatedData = insertEventSchema.parse(req.body);
       
+      // If imageUrl is a new base64 upload (not from existing image library), save it to Image Management
+      if (validatedData.imageUrl && validatedData.imageUrl.startsWith('data:')) {
+        try {
+          const imageName = `Event: ${validatedData.title}`;
+          await storage.createImage({
+            name: imageName.substring(0, 100), // Respect max length
+            description: `Image for event "${validatedData.title}"`.substring(0, 200),
+            imageData: validatedData.imageUrl,
+            category: 'event'
+          });
+          console.log(`[WorldEvents] Saved uploaded image to Image Management: ${imageName}`);
+        } catch (imageError) {
+          console.error("[WorldEvents] Failed to save image to Image Management:", imageError);
+          // Continue with event creation even if image save fails
+        }
+      }
+      
       // Add createdBy from authenticated user
       const event = await storage.createEvent({
         ...validatedData,
@@ -210,6 +227,24 @@ export function registerLoreEngineRoutes(app: Express) {
       }
 
       const updates = req.body;
+      
+      // If imageUrl is a new base64 upload (different from existing), save it to Image Management
+      if (updates.imageUrl && updates.imageUrl.startsWith('data:') && updates.imageUrl !== existingEvent.imageUrl) {
+        try {
+          const eventTitle = updates.title || existingEvent.title;
+          const imageName = `Event: ${eventTitle}`;
+          await storage.createImage({
+            name: imageName.substring(0, 100),
+            description: `Image for event "${eventTitle}"`.substring(0, 200),
+            imageData: updates.imageUrl,
+            category: 'event'
+          });
+          console.log(`[WorldEvents] Saved uploaded image to Image Management: ${imageName}`);
+        } catch (imageError) {
+          console.error("[WorldEvents] Failed to save image to Image Management:", imageError);
+        }
+      }
+      
       const event = await storage.updateEvent(id, updates);
 
       if (!event) {
