@@ -8095,6 +8095,257 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // ========================
+  // SEASONS ROUTES
+  // ========================
+
+  // GET /api/seasons - Get all seasons (admin)
+  app.get("/api/seasons", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const seasons = await storage.getSeasons();
+      res.json(seasons);
+    } catch (error) {
+      console.error("Error fetching seasons:", error);
+      res.status(500).json({ message: "Failed to fetch seasons" });
+    }
+  });
+
+  // GET /api/seasons/active - Get the current active season (public)
+  app.get("/api/seasons/active", async (req: Request, res: Response) => {
+    try {
+      const season = await storage.getActiveSeason();
+      res.json(season || null);
+    } catch (error) {
+      console.error("Error fetching active season:", error);
+      res.status(500).json({ message: "Failed to fetch active season" });
+    }
+  });
+
+  // GET /api/seasons/:id - Get a single season
+  app.get("/api/seasons/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const season = await storage.getSeason(id);
+      if (!season) {
+        return res.status(404).json({ message: "Season not found" });
+      }
+      res.json(season);
+    } catch (error) {
+      console.error("Error fetching season:", error);
+      res.status(500).json({ message: "Failed to fetch season" });
+    }
+  });
+
+  // POST /api/seasons - Create a new season
+  app.post("/api/seasons", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const season = await storage.createSeason(req.body);
+      res.status(201).json(season);
+    } catch (error) {
+      console.error("Error creating season:", error);
+      res.status(500).json({ message: "Failed to create season" });
+    }
+  });
+
+  // PATCH /api/seasons/:id - Update a season
+  app.patch("/api/seasons/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const season = await storage.updateSeason(id, req.body);
+      if (!season) {
+        return res.status(404).json({ message: "Season not found" });
+      }
+      res.json(season);
+    } catch (error) {
+      console.error("Error updating season:", error);
+      res.status(500).json({ message: "Failed to update season" });
+    }
+  });
+
+  // DELETE /api/seasons/:id - Delete a season
+  app.delete("/api/seasons/:id", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteSeason(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Season not found" });
+      }
+      res.json({ message: "Season deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting season:", error);
+      res.status(500).json({ message: "Failed to delete season" });
+    }
+  });
+
+  // POST /api/seasons/:id/activate - Activate a season (resets scores)
+  app.post("/api/seasons/:id/activate", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const season = await storage.activateSeason(id);
+      if (!season) {
+        return res.status(404).json({ message: "Season not found" });
+      }
+      res.json(season);
+    } catch (error) {
+      console.error("Error activating season:", error);
+      res.status(500).json({ message: "Failed to activate season" });
+    }
+  });
+
+  // POST /api/seasons/:id/deactivate - Deactivate a season
+  app.post("/api/seasons/:id/deactivate", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const season = await storage.deactivateSeason(id);
+      if (!season) {
+        return res.status(404).json({ message: "Season not found" });
+      }
+      res.json(season);
+    } catch (error) {
+      console.error("Error deactivating season:", error);
+      res.status(500).json({ message: "Failed to deactivate season" });
+    }
+  });
+
+  // ========================
+  // SEASON LEADERBOARD ROUTES
+  // ========================
+
+  // GET /api/seasons/:id/leaderboard/players - Get player leaderboard for a season
+  app.get("/api/seasons/:id/leaderboard/players", async (req: Request, res: Response) => {
+    try {
+      const seasonId = parseInt(req.params.id);
+      const scores = await storage.getSeasonPlayerScores(seasonId);
+      
+      // Enrich with player data
+      const enrichedScores = await Promise.all(scores.map(async (score) => {
+        const player = await storage.getAuthUser(score.playerId);
+        return {
+          ...score,
+          username: player?.username || 'Unknown',
+          factionId: player?.factionId
+        };
+      }));
+      
+      res.json(enrichedScores);
+    } catch (error) {
+      console.error("Error fetching player leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch player leaderboard" });
+    }
+  });
+
+  // GET /api/seasons/:id/leaderboard/factions - Get faction leaderboard for a season
+  app.get("/api/seasons/:id/leaderboard/factions", async (req: Request, res: Response) => {
+    try {
+      const seasonId = parseInt(req.params.id);
+      const scores = await storage.getSeasonFactionScores(seasonId);
+      
+      // Enrich with faction data
+      const enrichedScores = await Promise.all(scores.map(async (score) => {
+        const faction = await storage.getFaction(score.factionId);
+        return {
+          ...score,
+          name: faction?.name || 'Unknown',
+          description: faction?.description || ''
+        };
+      }));
+      
+      res.json(enrichedScores);
+    } catch (error) {
+      console.error("Error fetching faction leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch faction leaderboard" });
+    }
+  });
+
+  // GET /api/seasons/:id/leaderboard/characters - Get character leaderboard for a season
+  app.get("/api/seasons/:id/leaderboard/characters", async (req: Request, res: Response) => {
+    try {
+      const seasonId = parseInt(req.params.id);
+      const scores = await storage.getSeasonCharacterScores(seasonId);
+      
+      // Enrich with character data
+      const enrichedScores = await Promise.all(scores.map(async (score) => {
+        const character = await storage.getCharacter(score.characterId);
+        return {
+          ...score,
+          name: character?.name || 'Unknown',
+          portrait: character?.portrait || '',
+          class: character?.class || '',
+          faction: character?.faction || ''
+        };
+      }));
+      
+      res.json(enrichedScores);
+    } catch (error) {
+      console.error("Error fetching character leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch character leaderboard" });
+    }
+  });
+
+  // ========================
+  // PLAYER SEASON SCORE ROUTES
+  // ========================
+
+  // GET /api/seasons/:id/players/:playerId/score - Get a player's score details for a season
+  app.get("/api/seasons/:id/players/:playerId/score", async (req: Request, res: Response) => {
+    try {
+      const seasonId = parseInt(req.params.id);
+      const playerId = parseInt(req.params.playerId);
+      
+      // Get the player's total score
+      const playerScore = await storage.getSeasonPlayerScore(seasonId, playerId);
+      
+      // Get all score events for this player
+      const scoreEvents = await storage.getPlayerSeasonScoreEvents(seasonId, playerId);
+      
+      // Group score events by character and scenario
+      const characterBreakdown: Record<number, { 
+        characterId: number; 
+        name: string; 
+        totalPoints: number;
+        scenarioBreakdown: Array<{ scenarioExecutionId: number; points: number; createdAt: Date }>;
+      }> = {};
+      
+      for (const event of scoreEvents) {
+        if (!characterBreakdown[event.characterId]) {
+          const character = await storage.getCharacter(event.characterId);
+          characterBreakdown[event.characterId] = {
+            characterId: event.characterId,
+            name: character?.name || 'Unknown',
+            totalPoints: 0,
+            scenarioBreakdown: []
+          };
+        }
+        characterBreakdown[event.characterId].totalPoints += event.points;
+        characterBreakdown[event.characterId].scenarioBreakdown.push({
+          scenarioExecutionId: event.scenarioExecutionId,
+          points: event.points,
+          createdAt: event.createdAt
+        });
+      }
+      
+      res.json({
+        totalPoints: playerScore?.totalPoints || 0,
+        characterBreakdown: Object.values(characterBreakdown)
+      });
+    } catch (error) {
+      console.error("Error fetching player season score:", error);
+      res.status(500).json({ message: "Failed to fetch player season score" });
+    }
+  });
+
+  // GET /api/seasons/:id/score-events - Get all score events for a season (admin)
+  app.get("/api/seasons/:id/score-events", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const seasonId = parseInt(req.params.id);
+      const events = await storage.getSeasonScoreEvents(seasonId);
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching score events:", error);
+      res.status(500).json({ message: "Failed to fetch score events" });
+    }
+  });
+
   // Register AI RPG routes
   const { registerAiRpgRoutes } = await import("./ai-rpg-routes");
   registerAiRpgRoutes(app);
