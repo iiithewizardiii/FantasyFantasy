@@ -1,8 +1,8 @@
 import { db } from "./db";
-import { characters, npcs, scenarios, factions, scoringEntries } from "@shared/schema";
+import { characters, npcs, scenarios, factions, scoringEntries, events } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
-import type { Scenario, Character, Npc, BattleConfig, ScoringEntry, ScenarioExecution } from "@shared/schema";
+import type { Scenario, Character, Npc, BattleConfig, ScoringEntry, ScenarioExecution, Event } from "@shared/schema";
 import { RPGBattleService, type BattleParticipant, type RPGBattleState } from "./rpg-battle-service";
 
 export interface ScenarioCombatant {
@@ -155,7 +155,108 @@ export class ScenarioExecutionService {
       executedById: options.executedById ?? null,
     });
     
+    // Handle season scoring for event executions
+    if (options.executionType === 'event' && options.eventId) {
+      await this.processSeasonScoring(execution.id, options.eventId, result);
+    }
+    
     return { execution, result };
+  }
+  
+  /**
+   * Process season scoring for a scenario execution
+   * Only creates score events if:
+   * 1. The event has scenarioIsScored = true
+   * 2. There is an active season
+   * 3. The combatant is a character (not an NPC)
+   */
+  private static async processSeasonScoring(
+    executionId: number,
+    eventId: number,
+    result: ScenarioExecutionResult
+  ): Promise<void> {
+    try {
+      // Get the event to check if scoring is enabled
+      const event = await storage.getEvent(eventId);
+      if (!event || !event.scenarioIsScored) {
+        console.log(`[SeasonScoring] Skipping - event ${eventId} is not scored`);
+        return;
+      }
+      
+      // Check for active season
+      const activeSeason = await storage.getActiveSeason();
+      if (!activeSeason) {
+        console.log(`[SeasonScoring] Skipping - no active season`);
+        return;
+      }
+      
+      console.log(`[SeasonScoring] Processing scores for execution ${executionId} in season "${activeSeason.name}"`);
+      
+      // Get all characters to find their owners and faction IDs
+      const allCharacters = await db.query.characters.findMany();
+      const allFactions = await db.query.factions.findMany();
+      
+      // Create a set of character IDs for quick lookup
+      const characterIds = new Set(allCharacters.map(c => c.id));
+      
+      // Filter combatant scores to only include characters (not NPCs)
+      // We do this by checking if the combatantId exists in the characters table
+      const characterScores = result.scoringSummary.combatantScores.filter(
+        score => characterIds.has(score.combatantId)
+      );
+      
+      for (const combatantScore of characterScores) {
+        // Find the character
+        const character = allCharacters.find(c => c.id === combatantScore.combatantId);
+        if (!character) {
+          console.log(`[SeasonScoring] Character ${combatantScore.combatantId} not found, skipping`);
+          continue;
+        }
+        
+        // Skip if character has no owner
+        if (!character.createdBy) {
+          console.log(`[SeasonScoring] Character ${character.name} has no owner, skipping`);
+          continue;
+        }
+        
+        const points = combatantScore.totalPoints;
+        if (points <= 0) {
+          console.log(`[SeasonScoring] Character ${character.name} has 0 points, skipping`);
+          continue;
+        }
+        
+        // Find faction ID from faction name
+        const faction = character.faction ? allFactions.find(f => f.name === character.faction) : null;
+        
+        // Create score event
+        await storage.createSeasonScoreEvent({
+          seasonId: activeSeason.id,
+          playerId: character.createdBy,
+          characterId: character.id,
+          factionId: faction?.id ?? null,
+          points,
+          sourceScenarioExecutionId: executionId,
+        });
+        
+        // Update player score ledger
+        await storage.updateSeasonPlayerScore(activeSeason.id, character.createdBy, points);
+        
+        // Update character score ledger
+        await storage.updateSeasonCharacterScore(activeSeason.id, character.id, points);
+        
+        // Update faction score ledger if applicable
+        if (faction) {
+          await storage.updateSeasonFactionScore(activeSeason.id, faction.id, points);
+        }
+        
+        console.log(`[SeasonScoring] Awarded ${points} points to ${character.name} (player ${character.createdBy}${faction ? `, faction ${faction.name}` : ''})`);
+      }
+      
+      console.log(`[SeasonScoring] Completed processing for execution ${executionId}`);
+    } catch (error) {
+      console.error(`[SeasonScoring] Error processing season scoring:`, error);
+      // Don't throw - scoring errors shouldn't break scenario execution
+    }
   }
   
   /**

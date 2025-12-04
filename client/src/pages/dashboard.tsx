@@ -182,7 +182,7 @@ export default function DashboardPage() {
   });
 
   // Fetch player score for active season
-  const { data: playerSeasonScore } = useQuery<{
+  const { data: playerSeasonScore, isLoading: playerScoreLoading } = useQuery<{
     totalPoints: number;
     characterBreakdown: Array<{
       characterId: number;
@@ -192,29 +192,29 @@ export default function DashboardPage() {
     }>;
   }>({
     queryKey: ["/api/seasons", activeSeason?.id, "players", user?.id, "score"],
-    enabled: !!activeSeason?.id && !!user?.id,
+    enabled: !!activeSeason?.id && !!user?.id && !!user,
   });
 
   // Fetch player leaderboard for active season
-  const { data: playerLeaderboard = [] } = useQuery<Array<{
+  const { data: playerLeaderboard = [], isLoading: playerLeaderboardLoading } = useQuery<Array<{
     playerId: number;
     totalPoints: number;
     username: string;
     factionId?: number;
   }>>({
     queryKey: ["/api/seasons", activeSeason?.id, "leaderboard", "players"],
-    enabled: !!activeSeason?.id,
+    enabled: !!activeSeason?.id && !!user,
   });
 
   // Fetch faction leaderboard for active season
-  const { data: factionLeaderboard = [] } = useQuery<Array<{
+  const { data: factionLeaderboard = [], isLoading: factionLeaderboardLoading } = useQuery<Array<{
     factionId: number;
     totalPoints: number;
     name: string;
     description: string;
   }>>({
     queryKey: ["/api/seasons", activeSeason?.id, "leaderboard", "factions"],
-    enabled: !!activeSeason?.id,
+    enabled: !!activeSeason?.id && !!user,
   });
 
   // Mutation to update user's faction
@@ -956,7 +956,13 @@ export default function DashboardPage() {
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      {playerLeaderboard.length === 0 ? (
+                      {playerLeaderboardLoading ? (
+                        <div className="space-y-2">
+                          {[1, 2, 3].map(i => (
+                            <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
+                          ))}
+                        </div>
+                      ) : playerLeaderboard.length === 0 ? (
                         <p className="text-sm text-muted-foreground text-center py-4">No scores yet</p>
                       ) : (
                         <div className="space-y-2">
@@ -993,7 +999,13 @@ export default function DashboardPage() {
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      {factionLeaderboard.length === 0 ? (
+                      {factionLeaderboardLoading ? (
+                        <div className="space-y-2">
+                          {[1, 2, 3].map(i => (
+                            <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
+                          ))}
+                        </div>
+                      ) : factionLeaderboard.length === 0 ? (
                         <p className="text-sm text-muted-foreground text-center py-4">No faction scores yet</p>
                       ) : (
                         <div className="space-y-2">
