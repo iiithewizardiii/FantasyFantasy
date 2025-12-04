@@ -69,6 +69,21 @@ import { openai, AI_MODEL } from "./openai";
 import { getUncachableGoogleSheetClient } from "./googleSheets";
 import "./types";
 
+// Cache control middleware for different cache durations
+function cacheFor(seconds: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    res.set('Cache-Control', `private, max-age=${seconds}`);
+    next();
+  };
+}
+
+// Short cache for frequently changing data (1 minute)
+const cacheShort = cacheFor(60);
+// Medium cache for moderately static data (5 minutes)
+const cacheMedium = cacheFor(300);
+// Long cache for rarely changing data (15 minutes)
+const cacheLong = cacheFor(900);
+
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "Authentication required" });
@@ -1466,7 +1481,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Class routes
   
   // Get all classes
-  app.get("/api/classes", async (_req: Request, res: Response) => {
+  app.get("/api/classes", cacheLong, async (_req: Request, res: Response) => {
     try {
       const classes = await storage.getClasses();
       res.json(classes);
@@ -1585,7 +1600,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Position routes
   
   // Get all positions
-  app.get("/api/positions", async (_req: Request, res: Response) => {
+  app.get("/api/positions", cacheLong, async (_req: Request, res: Response) => {
     try {
       const positions = await storage.getPositions();
       res.json(positions);
@@ -1852,7 +1867,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Faction routes
 
   // Get all factions
-  app.get("/api/factions", async (_req: Request, res: Response) => {
+  app.get("/api/factions", cacheMedium, async (_req: Request, res: Response) => {
     try {
       const factions = await storage.getFactions();
       res.json(factions);
@@ -1964,7 +1979,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
   // Get lightweight image list (metadata only, no base64 data) - FAST
   // Supports optional category query parameter: /api/images/list?category=map
-  app.get("/api/images/list", requireAuth, async (req: Request, res: Response) => {
+  app.get("/api/images/list", requireAuth, cacheLong, async (req: Request, res: Response) => {
     try {
       const category = req.query.category as string | undefined;
       const images = category
@@ -4612,7 +4627,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Map Settings routes
 
   // Get current map settings
-  app.get("/api/map-settings", async (_req: Request, res: Response) => {
+  app.get("/api/map-settings", cacheMedium, async (_req: Request, res: Response) => {
     try {
       let settings = await storage.getMapSettings();
 
@@ -6047,7 +6062,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // ========================================
 
   // GET /api/crafting-materials - Get all crafting materials (Public read for players)
-  app.get("/api/crafting-materials", requireAuth, async (_req: Request, res: Response) => {
+  app.get("/api/crafting-materials", requireAuth, cacheMedium, async (_req: Request, res: Response) => {
     try {
       const materials = await storage.getAllCraftingMaterials();
       res.json(materials);
@@ -6232,7 +6247,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // ========================================
 
   // GET /api/treasure - Get all treasure items (Public read for players)
-  app.get("/api/treasure", requireAuth, async (_req: Request, res: Response) => {
+  app.get("/api/treasure", requireAuth, cacheMedium, async (_req: Request, res: Response) => {
     try {
       const treasureItems = await storage.getAllTreasure();
       res.json(treasureItems);
