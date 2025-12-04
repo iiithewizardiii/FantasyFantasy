@@ -59,9 +59,10 @@ export default function DashboardPage() {
   const [isClaimDialogOpen, setIsClaimDialogOpen] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
 
-  // Fetch characters
+  // Fetch characters with 30-second stale time to reduce refetches
   const { data: characters = [] } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
+    staleTime: 30000, // Consider data fresh for 30 seconds
   });
 
   // Get primary character (first one for now)
@@ -71,6 +72,7 @@ export default function DashboardPage() {
   // Fetch map settings for world map display (lightweight - no full image fetch needed)
   const { data: mapSettings } = useQuery<{ id: number; mapImage: string }>({
     queryKey: ["/api/map-settings"],
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes - rarely changes
   });
 
   // Fetch character images ONLY when portrait dialog is open (lazy loading)
@@ -85,9 +87,10 @@ export default function DashboardPage() {
     staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
-  // Fetch locations
+  // Fetch locations with caching
   const { data: locations = [], isLoading: locationsLoading } = useQuery<Location[]>({
     queryKey: ["/api/locations"],
+    staleTime: 1000 * 60 * 2, // Cache for 2 minutes
   });
 
   // Fetch active keepers count
@@ -101,6 +104,7 @@ export default function DashboardPage() {
   // Fetch active missions for current user
   const { data: activeMissions = [] } = useQuery<ActiveMission[]>({
     queryKey: ["/api/missions"],
+    staleTime: 10000, // Consider fresh for 10 seconds
   });
 
   // Filter to only active missions
@@ -109,16 +113,19 @@ export default function DashboardPage() {
   // Fetch inventory for Collection card
   const { data: inventory = [] } = useQuery<InventoryItem[]>({
     queryKey: ["/api/inventory"],
+    staleTime: 30000, // Consider fresh for 30 seconds
   });
 
-  // Fetch treasure for name lookup
+  // Fetch treasure for name lookup (rarely changes - admin managed)
   const { data: allTreasure = [] } = useQuery<Treasure[]>({
     queryKey: ["/api/treasure"],
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
-  // Fetch crafting materials for name lookup
+  // Fetch crafting materials for name lookup (rarely changes - admin managed)
   const { data: allMaterials = [] } = useQuery<CraftingMaterial[]>({
     queryKey: ["/api/crafting-materials"],
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
   // Get most recent inventory item
@@ -176,14 +183,16 @@ export default function DashboardPage() {
     },
   });
 
-  // Fetch factions with their images
+  // Fetch factions with their images (rarely changes - admin managed)
   const { data: factions = [] } = useQuery<Faction[]>({
     queryKey: ["/api/factions"],
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
-  // Fetch active season
+  // Fetch active season (rarely changes)
   const { data: activeSeason } = useQuery<Season | null>({
     queryKey: ["/api/seasons/active"],
+    staleTime: 1000 * 60 * 2, // Cache for 2 minutes
   });
 
   // Fetch player score for active season
@@ -201,6 +210,7 @@ export default function DashboardPage() {
   }>({
     queryKey: [playerScoreUrl],
     enabled: !!playerScoreUrl,
+    staleTime: 30000, // Consider fresh for 30 seconds
   });
 
   // Fetch player leaderboard for active season
@@ -215,6 +225,7 @@ export default function DashboardPage() {
   }>>({
     queryKey: [playerLeaderboardUrl],
     enabled: !!playerLeaderboardUrl,
+    staleTime: 1000 * 60, // Consider fresh for 1 minute
   });
 
   // Fetch faction leaderboard for active season
@@ -229,6 +240,7 @@ export default function DashboardPage() {
   }>>({
     queryKey: [factionLeaderboardUrl],
     enabled: !!factionLeaderboardUrl,
+    staleTime: 1000 * 60, // Consider fresh for 1 minute
   });
 
   // Mutation to update user's faction
