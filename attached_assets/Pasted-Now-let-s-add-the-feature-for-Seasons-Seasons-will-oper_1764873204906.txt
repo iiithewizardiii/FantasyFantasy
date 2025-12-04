@@ -1,0 +1,15 @@
+Now let’s add the feature for Seasons. Seasons will operate as designated amounts of time (or a designated number of Events or Scenarios) that separate a Season from another. Over the course of the Season, Characters will score points in Scenarios. Those points will accrue to a Player’s Team if that Player has the Character active in a slot on their Roster (benched Characters might be on a Player’s team, but they are not eligible to add to the Player’s score. 
+
+In The CMS Admin, allow the creation and editing of Seasons, with the following options:
+
+Name - this can be a word and numbers
+Active/Inactive - this activates or de-activates a Season manually.
+Date/Time begin - this schedules a Season to begin at a date and time
+Date/Time end - this schedules a Season to end at a date and time
+Canon - this gives the option of designating the Season as Canon, Alpha, or Beta. We will use this designation later.  
+
+On the Fantasy tab of the Dashboard, above the Roster, display “Username’s Score” as well as the active Season name (if no Season is active, display No Current Season). Include the total points accrued by that Player’s Characters over the course of the current Season. Add a Detail button next to the score. When clicked, open an overlay on the screen that includes all of the scoring detail for that Player’s Team by Character and by Scenario (show a total for the Character for the season and then a breakdown of score by that Character by Scenario). 
+
+When a Season is activated, whether manually or scheduled, current scores for all Characters and Players for that Season begin at 0, and that Season is what all Players see on their Dashboard Fantasy tab.
+
+Add an option with World Events creation/editing for when a Scenario is integrated into the Event, designate that Scenario as Scored or Not Scored. This designation determines if a Scenario’s scoring results become part of the Characters’ (and Players’ and Factions’) scores. If it is Scored, the points accrued by the Characters involved are added to the score totals. If it is Not Scored, it doesn’t count officially and the scores exist historically but are not added. Testing Scenarios in the CMS Admin does not count as a Scored Scenario, even though the amount of points scored in the test by the Characters is reported.

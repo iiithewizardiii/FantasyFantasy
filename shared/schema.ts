@@ -1882,6 +1882,7 @@ export const events = pgTable("events", {
   scenarioExecutedAt: timestamp("scenario_executed_at"),
   scenarioResults: jsonb("scenario_results").$type<Record<string, any>>(),
   scenarioExecutionId: integer("scenario_execution_id"),
+  scenarioIsScored: boolean("scenario_is_scored").default(true).notNull(),
   createdBy: integer("created_by").references(() => authUsers.id).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -2342,7 +2343,9 @@ export const scenarioExecutions = pgTable("scenario_executions", {
   id: serial("id").primaryKey(),
   scenarioId: integer("scenario_id").references(() => scenarios.id).notNull(),
   eventId: integer("event_id").references(() => events.id), // null for test executions
+  seasonId: integer("season_id").references(() => seasons.id), // null for test executions or unscored
   executionType: scenarioExecutionTypeEnum("execution_type").notNull(),
+  isScored: boolean("is_scored").notNull().default(false), // whether this execution counts for scoring
   results: jsonb("results").notNull().default({}),
   executedAt: timestamp("executed_at").defaultNow().notNull(),
   executedById: integer("executed_by_id").references(() => authUsers.id), // who triggered it
@@ -2580,3 +2583,109 @@ export const poolPlayerFish = pgTable("pool_player_fish", {
 export const insertPoolPlayerFishSchema = createInsertSchema(poolPlayerFish).omit({ id: true, firstCaughtAt: true });
 export type PoolPlayerFish = typeof poolPlayerFish.$inferSelect;
 export type InsertPoolPlayerFish = z.infer<typeof insertPoolPlayerFishSchema>;
+
+// =============================================================================
+// SEASONS SYSTEM
+// =============================================================================
+
+// Season Status Enum - designates the type/importance of the season
+export const seasonStatusEnum = pgEnum('season_status', ['canon', 'alpha', 'beta']);
+
+// Seasons - time periods during which Characters score points in Scenarios
+export const seasons = pgTable("seasons", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  isActive: boolean("is_active").notNull().default(false),
+  startDateTime: timestamp("start_datetime"),
+  endDateTime: timestamp("end_datetime"),
+  status: seasonStatusEnum("status").notNull().default('beta'),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSeasonSchema = createInsertSchema(seasons).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Season = typeof seasons.$inferSelect;
+export type InsertSeason = z.infer<typeof insertSeasonSchema>;
+
+// Season Player Scores - tracks total score for each player per season
+export const seasonPlayerScores = pgTable("season_player_scores", {
+  id: serial("id").primaryKey(),
+  seasonId: integer("season_id").references(() => seasons.id, { onDelete: 'cascade' }).notNull(),
+  playerId: integer("player_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  totalPoints: integer("total_points").notNull().default(0),
+  lastUpdatedAt: timestamp("last_updated_at").defaultNow().notNull(),
+}, (table) => ({
+  uniqueSeasonPlayer: unique().on(table.seasonId, table.playerId),
+}));
+
+export const insertSeasonPlayerScoreSchema = createInsertSchema(seasonPlayerScores).omit({
+  id: true,
+  lastUpdatedAt: true,
+});
+
+export type SeasonPlayerScore = typeof seasonPlayerScores.$inferSelect;
+export type InsertSeasonPlayerScore = z.infer<typeof insertSeasonPlayerScoreSchema>;
+
+// Season Character Scores - tracks total score for each character per season
+export const seasonCharacterScores = pgTable("season_character_scores", {
+  id: serial("id").primaryKey(),
+  seasonId: integer("season_id").references(() => seasons.id, { onDelete: 'cascade' }).notNull(),
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  totalPoints: integer("total_points").notNull().default(0),
+  lastUpdatedAt: timestamp("last_updated_at").defaultNow().notNull(),
+}, (table) => ({
+  uniqueSeasonCharacter: unique().on(table.seasonId, table.characterId),
+}));
+
+export const insertSeasonCharacterScoreSchema = createInsertSchema(seasonCharacterScores).omit({
+  id: true,
+  lastUpdatedAt: true,
+});
+
+export type SeasonCharacterScore = typeof seasonCharacterScores.$inferSelect;
+export type InsertSeasonCharacterScore = z.infer<typeof insertSeasonCharacterScoreSchema>;
+
+// Season Faction Scores - tracks total score for each faction per season
+export const seasonFactionScores = pgTable("season_faction_scores", {
+  id: serial("id").primaryKey(),
+  seasonId: integer("season_id").references(() => seasons.id, { onDelete: 'cascade' }).notNull(),
+  factionId: integer("faction_id").references(() => factions.id, { onDelete: 'cascade' }).notNull(),
+  totalPoints: integer("total_points").notNull().default(0),
+  lastUpdatedAt: timestamp("last_updated_at").defaultNow().notNull(),
+}, (table) => ({
+  uniqueSeasonFaction: unique().on(table.seasonId, table.factionId),
+}));
+
+export const insertSeasonFactionScoreSchema = createInsertSchema(seasonFactionScores).omit({
+  id: true,
+  lastUpdatedAt: true,
+});
+
+export type SeasonFactionScore = typeof seasonFactionScores.$inferSelect;
+export type InsertSeasonFactionScore = z.infer<typeof insertSeasonFactionScoreSchema>;
+
+// Season Score Events - atomic log of every score change for audit and recomputation
+export const seasonScoreEvents = pgTable("season_score_events", {
+  id: serial("id").primaryKey(),
+  seasonId: integer("season_id").references(() => seasons.id, { onDelete: 'cascade' }).notNull(),
+  scenarioExecutionId: integer("scenario_execution_id").references(() => scenarioExecutions.id, { onDelete: 'cascade' }).notNull(),
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  playerId: integer("player_id").references(() => authUsers.id, { onDelete: 'cascade' }),
+  factionId: integer("faction_id").references(() => factions.id, { onDelete: 'cascade' }),
+  points: integer("points").notNull(),
+  metadata: jsonb("metadata").$type<Record<string, any>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSeasonScoreEventSchema = createInsertSchema(seasonScoreEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type SeasonScoreEvent = typeof seasonScoreEvents.$inferSelect;
+export type InsertSeasonScoreEvent = z.infer<typeof insertSeasonScoreEventSchema>;
