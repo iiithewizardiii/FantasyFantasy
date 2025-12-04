@@ -1962,7 +1962,22 @@ Roleplay as this character. Stay in character, respond based on your personality
 
   // Image routes
 
-  // Get all images (all authenticated users can view)
+  // Get lightweight image list (metadata only, no base64 data) - FAST
+  // Supports optional category query parameter: /api/images/list?category=map
+  app.get("/api/images/list", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const category = req.query.category as string | undefined;
+      const images = category
+        ? await storage.getImagesMetadataByCategory(category)
+        : await storage.getImagesMetadata();
+      res.json(images);
+    } catch (error) {
+      console.error("Error fetching images metadata:", error);
+      res.status(500).json({ message: "Failed to fetch images metadata" });
+    }
+  });
+
+  // Get all images with full data (all authenticated users can view) - SLOW, use /api/images/list when possible
   // Supports optional category query parameter: /api/images?category=map
   app.get("/api/images", requireAuth, async (req: Request, res: Response) => {
     try {
@@ -1977,7 +1992,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Get images by category (all authenticated users can view)
+  // Get images by category with full data (all authenticated users can view)
   app.get("/api/images/category/:category", requireAuth, async (req: Request, res: Response) => {
     try {
       const category = req.params.category;

@@ -68,22 +68,27 @@ export default function DashboardPage() {
   const primaryCharacter = characters.find((c) => c.createdBy === user?.id) || characters[0];
   
 
-  // Fetch all images once and cache them
-  const { data: cachedImages = [] } = useQuery<Image[]>({
-    queryKey: ["/api/images"],
+  // Fetch map settings for world map display (lightweight - no full image fetch needed)
+  const { data: mapSettings } = useQuery<{ id: number; mapImage: string }>({
+    queryKey: ["/api/map-settings"],
   });
 
-  // Filter map images from cache
-  const mapImages = cachedImages.filter((img) => img.category === "map");
-  const mapsLoading = false;
+  // Fetch character images ONLY when portrait dialog is open (lazy loading)
+  const { data: characterImages = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images", { category: "Character" }],
+    queryFn: async () => {
+      const res = await fetch("/api/images/category/Character", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch character images");
+      return res.json();
+    },
+    enabled: isPortraitDialogOpen, // Only fetch when dialog opens
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
+  });
 
   // Fetch locations
   const { data: locations = [], isLoading: locationsLoading } = useQuery<Location[]>({
     queryKey: ["/api/locations"],
   });
-
-  // Filter Character images from cache
-  const characterImages = cachedImages.filter((img) => img.category === "Character");
 
   // Fetch active keepers count
   const { data: activeKeepersData } = useQuery<{ count: number }>({
@@ -376,7 +381,6 @@ export default function DashboardPage() {
     return `${diffInDays} day${diffInDays !== 1 ? 's' : ''} ago`;
   };
 
-  const currentMap = mapImages[0];
   const defaultPortrait = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
 
   return (
@@ -893,13 +897,13 @@ export default function DashboardPage() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  {mapsLoading || locationsLoading ? (
+                  {locationsLoading ? (
                     <div className="h-96 flex items-center justify-center">
                       <p className="text-muted-foreground">Loading map...</p>
                     </div>
-                  ) : currentMap ? (
+                  ) : mapSettings?.mapImage ? (
                     <WorldMapViewer 
-                      map={currentMap} 
+                      map={{ id: mapSettings.id, imageData: mapSettings.mapImage, name: "World Map", description: "", category: "map" }} 
                       locations={locations.filter((loc) => loc.visible !== false)}
                     />
                   ) : (

@@ -205,6 +205,8 @@ export interface IStorage {
   
   // Image methods
   getImages(): Promise<Image[]>;
+  getImagesMetadata(): Promise<Omit<Image, 'imageData'>[]>;
+  getImagesMetadataByCategory(category: string): Promise<Omit<Image, 'imageData'>[]>;
   getImage(id: number): Promise<Image | undefined>;
   getImagesByCategory(category: string): Promise<Image[]>;
   createImage(image: InsertImage): Promise<Image>;
@@ -1847,6 +1849,31 @@ export class DatabaseStorage implements IStorage {
   // Image methods
   async getImages(): Promise<Image[]> {
     return await db.select().from(images).orderBy(desc(images.id));
+  }
+
+  async getImagesMetadata(): Promise<Omit<Image, 'imageData'>[]> {
+    return await db
+      .select({
+        id: images.id,
+        name: images.name,
+        description: images.description,
+        category: images.category,
+      })
+      .from(images)
+      .orderBy(desc(images.id));
+  }
+
+  async getImagesMetadataByCategory(category: string): Promise<Omit<Image, 'imageData'>[]> {
+    return await db
+      .select({
+        id: images.id,
+        name: images.name,
+        description: images.description,
+        category: images.category,
+      })
+      .from(images)
+      .where(eq(images.category, category))
+      .orderBy(desc(images.id));
   }
 
   async getImage(id: number): Promise<Image | undefined> {
