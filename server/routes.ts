@@ -310,6 +310,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dashboard summary - consolidated endpoint to reduce request count
+  app.get("/api/dashboard/summary", requireAuth, cacheShort, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      
+      // Parallel fetch of dashboard data
+      const [
+        activeKeepers,
+        activeSeason,
+        userLocations,
+        inventoryCount,
+        missions
+      ] = await Promise.all([
+        // Active keepers count
+        db.select({ count: sql<number>`count(*)` })
+          .from(authUsers)
+          .where(sql`${authUsers.lastActiveAt} >= ${new Date(Date.now() - 30 * 60 * 1000)}`)
+          .then(result => Number(result[0]?.count || 0)),
+        // Active season
+        storage.getActiveSeason(),
+        // Locations
+        storage.getLocations(),
+        // User inventory count
+        storage.getInventoryByUser(user.id).then(items => items.length),
+        // User's active missions
+        storage.getActiveMissionsByUser(user.id),
+      ]);
+      
+      res.json({
+        activeKeepersCount: activeKeepers,
+        activeSeason: activeSeason ? { id: activeSeason.id, name: activeSeason.name } : null,
+        locationsCount: userLocations.filter(l => l.visible).length,
+        inventoryCount: inventoryCount,
+        activeMissionsCount: missions.filter(m => m.status === 'active').length,
+      });
+    } catch (error) {
+      console.error("Error fetching dashboard summary:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard summary" });
+    }
+  });
+
   // Get detailed list of active users (admin only)
   app.get("/api/auth/active-keepers/details", requireRole("admin"), async (_req: Request, res: Response) => {
     try {
