@@ -2543,6 +2543,13 @@ export class DatabaseStorage implements IStorage {
   }
   
   async deleteEvent(id: number): Promise<boolean> {
+    // First, nullify any scenario execution references to preserve history
+    await db
+      .update(scenarioExecutions)
+      .set({ eventId: null })
+      .where(eq(scenarioExecutions.eventId, id));
+    
+    // Now delete the event
     const result = await db.delete(events).where(eq(events.id, id));
     return result.rowCount !== null && result.rowCount > 0;
   }
