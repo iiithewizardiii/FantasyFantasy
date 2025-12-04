@@ -82,6 +82,7 @@ import RewardsPage from "@/pages/rewards";
 import ScoringPage from "@/pages/scoring";
 import ScenariosPage from "@/pages/scenarios";
 import { AdminExecutionHistory } from "@/pages/admin/execution-history";
+import { AdminSeasons } from "@/pages/admin/seasons";
 import { AdminPoolConfig, AdminPoolFish, AdminPoolRods, AdminPoolBaits, AdminPoolGear, AdminPoolQuests } from "@/pages/admin/pool";
 
 const adminSections = [
@@ -257,6 +258,14 @@ function AdminSidebar() {
                   <Link href="/admin/scenarios" data-testid="nav-scenarios">
                     <Swords className="h-4 w-4" />
                     <span>Scenarios</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/seasons'}>
+                  <Link href="/admin/seasons" data-testid="nav-seasons">
+                    <Trophy className="h-4 w-4" />
+                    <span>Seasons</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -712,6 +721,7 @@ export default function AdminPage() {
             <Route path="/admin/images" component={ImagesPage} />
             <Route path="/admin/scoring" component={ScoringPage} />
             <Route path="/admin/scenarios" component={ScenariosPage} />
+            <Route path="/admin/seasons" component={AdminSeasons} />
             <Route path="/admin/execution-history" component={AdminExecutionHistory} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />
             <Route path="/admin/locations" component={AdminLocations} />
