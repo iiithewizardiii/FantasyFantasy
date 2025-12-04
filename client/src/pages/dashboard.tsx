@@ -87,6 +87,18 @@ export default function DashboardPage() {
     staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
 
+  // Fetch faction images ONLY when faction dialog is open (lazy loading)
+  const { data: factionImages = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images", { category: "Faction" }],
+    queryFn: async () => {
+      const res = await fetch("/api/images/category/Faction", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch faction images");
+      return res.json();
+    },
+    enabled: isFactionPortraitDialogOpen, // Only fetch when dialog opens
+    staleTime: 1000 * 60 * 5, // Cache for 5 minutes
+  });
+
   // Fetch locations with caching
   const { data: locations = [], isLoading: locationsLoading } = useQuery<Location[]>({
     queryKey: ["/api/locations"],
@@ -534,7 +546,7 @@ export default function DashboardPage() {
                         const isSelected = user?.factionId === faction.id;
                         // Fetch thumbnail if faction has one
                         const thumbnail = faction.thumbnailId 
-                          ? cachedImages.find(img => img.id === faction.thumbnailId)
+                          ? factionImages.find(img => img.id === faction.thumbnailId)
                           : null;
                         
                         return (
