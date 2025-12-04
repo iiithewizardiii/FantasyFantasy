@@ -410,31 +410,42 @@ export default function WorldEventsPage() {
                         </TableCell>
                         <TableCell>
                           {event.scenarioId ? (
-                            <div className="flex items-center gap-1">
-                              {event.scenarioExecutedAt ? (
-                                <Badge 
-                                  variant="default" 
-                                  className="bg-green-600 cursor-pointer hover:bg-green-700"
-                                  onClick={() => {
-                                    setSelectedEventForResults(event);
-                                    setScenarioResultsDialogOpen(true);
-                                  }}
-                                  data-testid={`badge-scenario-executed-${event.id}`}
-                                >
-                                  <Check className="h-3 w-3 mr-1" />
-                                  Executed
-                                </Badge>
-                              ) : event.scenarioExecuteAt ? (
-                                <Badge variant="outline" className="text-amber-600 border-amber-600" data-testid={`badge-scenario-scheduled-${event.id}`}>
-                                  <Clock className="h-3 w-3 mr-1" />
-                                  Scheduled
-                                </Badge>
-                              ) : (
-                                <Badge variant="secondary" data-testid={`badge-scenario-pending-${event.id}`}>
-                                  <Swords className="h-3 w-3 mr-1" />
-                                  Pending
-                                </Badge>
-                              )}
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center gap-1">
+                                {event.scenarioExecutedAt ? (
+                                  <Badge 
+                                    variant="default" 
+                                    className="bg-green-600 cursor-pointer hover:bg-green-700"
+                                    onClick={() => {
+                                      setSelectedEventForResults(event);
+                                      setScenarioResultsDialogOpen(true);
+                                    }}
+                                    data-testid={`badge-scenario-executed-${event.id}`}
+                                  >
+                                    <Check className="h-3 w-3 mr-1" />
+                                    Executed
+                                  </Badge>
+                                ) : event.scenarioExecuteAt ? (
+                                  <Badge variant="outline" className="text-amber-600 border-amber-600" data-testid={`badge-scenario-scheduled-${event.id}`}>
+                                    <Clock className="h-3 w-3 mr-1" />
+                                    Scheduled
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="secondary" data-testid={`badge-scenario-pending-${event.id}`}>
+                                    <Swords className="h-3 w-3 mr-1" />
+                                    Pending
+                                  </Badge>
+                                )}
+                                {event.scenarioIsScored ? (
+                                  <Badge variant="outline" className="text-yellow-600 border-yellow-600" data-testid={`badge-scenario-scored-${event.id}`}>
+                                    Scored
+                                  </Badge>
+                                ) : (
+                                  <Badge variant="outline" className="text-muted-foreground border-muted" data-testid={`badge-scenario-unscored-${event.id}`}>
+                                    Unscored
+                                  </Badge>
+                                )}
+                              </div>
                             </div>
                           ) : (
                             <span className="text-muted-foreground text-sm">None</span>
@@ -852,6 +863,28 @@ export default function WorldEventsPage() {
                               checked={field.value ?? true}
                               onCheckedChange={field.onChange}
                               data-testid="switch-execute-with-publish"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={eventForm.control}
+                      name="scenarioIsScored"
+                      render={({ field }) => (
+                        <FormItem className="flex items-center justify-between rounded-lg border p-3">
+                          <div className="space-y-0.5">
+                            <FormLabel>Season Scored</FormLabel>
+                            <FormDescription>
+                              Points count toward active Season leaderboards
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value ?? true}
+                              onCheckedChange={field.onChange}
+                              data-testid="switch-scenario-is-scored"
                             />
                           </FormControl>
                         </FormItem>
