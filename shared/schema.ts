@@ -400,6 +400,8 @@ export const teamRoster = pgTable("team_roster", {
 }, (table) => ({
   // Unique constraint: one character per position slot per user
   uniqueSlot: unique().on(table.userId, table.positionSlug, table.slotIndex),
+  // Index on userId for faster roster queries
+  userIdIdx: index('team_roster_user_id_idx').on(table.userId),
 }));
 
 export const insertTeamRosterSchema = createInsertSchema(teamRoster).omit({
@@ -1739,6 +1741,8 @@ export const inventory = pgTable("inventory", {
   uniqueUserItem: unique().on(table.userId, table.itemType, table.itemId, table.gearPayload),
   // Index on gearKey for performant analytics queries
   gearKeyIdx: index('inventory_gear_key_idx').on(table.gearKey),
+  // Index on userId for faster user inventory queries
+  userIdIdx: index('inventory_user_id_idx').on(table.userId),
 }));
 
 export const insertInventorySchema = createInsertSchema(inventory).omit({
@@ -1924,7 +1928,9 @@ export const locations = pgTable("locations", {
   createdBy: integer("created_by").references(() => authUsers.id).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  visibleIdx: index('locations_visible_idx').on(table.visible),
+}));
 
 // Relations for Lore Engine tables
 export const eventsRelations = relations(events, ({ one }) => ({
@@ -2191,7 +2197,10 @@ export const activeMissions = pgTable("active_missions", {
     items: Array<{ type: string; name: string; itemId?: number }>;
   }>().notNull().default({ gold: 0, element: 0, xp: 0, items: [] }),
   status: text("status").$type<'active' | 'completed' | 'failed'>().notNull().default('active'),
-});
+}, (table) => ({
+  userIdIdx: index('active_missions_user_id_idx').on(table.userId),
+  userStatusIdx: index('active_missions_user_status_idx').on(table.userId, table.status),
+}));
 
 // Mission Events - log of all mission checks and results
 export const missionEvents = pgTable("mission_events", {
@@ -2201,7 +2210,9 @@ export const missionEvents = pgTable("mission_events", {
   message: text("message").notNull(),
   details: jsonb("details").$type<Record<string, unknown>>().default({}),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  missionIdIdx: index('mission_events_mission_id_idx').on(table.missionId),
+}));
 
 export const insertActiveMissionSchema = createInsertSchema(activeMissions).omit({
   id: true,
@@ -2349,7 +2360,11 @@ export const scenarioExecutions = pgTable("scenario_executions", {
   results: jsonb("results").notNull().default({}),
   executedAt: timestamp("executed_at").defaultNow().notNull(),
   executedById: integer("executed_by_id").references(() => authUsers.id), // who triggered it
-});
+}, (table) => ({
+  seasonIdIdx: index('scenario_executions_season_id_idx').on(table.seasonId),
+  executionTypeIdx: index('scenario_executions_execution_type_idx').on(table.executionType),
+  scenarioIdIdx: index('scenario_executions_scenario_id_idx').on(table.scenarioId),
+}));
 
 export const scenarioExecutionsRelations = relations(scenarioExecutions, ({ one }) => ({
   scenario: one(scenarios, {
