@@ -149,14 +149,17 @@ export default function WorldMapPage() {
 
     const handleMouseUp = () => {
       if (draggingLocation && dragPosition) {
+        // Round coordinates to integers as the database expects integer values
+        const roundedX = Math.round(dragPosition.x);
+        const roundedY = Math.round(dragPosition.y);
         // Save the new position
         updateLocationMutation.mutate({
           id: draggingLocation.id,
-          data: { x: dragPosition.x, y: dragPosition.y }
+          data: { x: roundedX, y: roundedY }
         });
         toast({ 
           title: "Location moved", 
-          description: `${draggingLocation.name} moved to (${dragPosition.x.toFixed(1)}%, ${dragPosition.y.toFixed(1)}%)` 
+          description: `${draggingLocation.name} moved to (${roundedX}%, ${roundedY}%)` 
         });
       }
       setDraggingLocation(null);
