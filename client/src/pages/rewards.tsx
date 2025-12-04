@@ -11,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Search, Plus, Edit, Trash2, Coins, Sword, Gem, Hammer, Zap } from "lucide-react";
+import { Search, Plus, Edit, Trash2, Coins, Sword, Gem, Hammer, Zap, Fish } from "lucide-react";
 import { 
   Reward, 
   rewardSchema, 
@@ -21,9 +21,13 @@ import {
   type TreasureConfig,
   type CraftingMaterialConfig,
   type XpConfig,
+  type FishingConfig,
   type InventoryItem,
   type Treasure,
-  type CraftingMaterial
+  type CraftingMaterial,
+  type PoolFish,
+  type PoolRod,
+  type PoolBait
 } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -34,7 +38,8 @@ const REWARD_TYPES = [
   { value: 'gear', label: 'Gear', icon: Sword },
   { value: 'treasure', label: 'Treasure', icon: Gem },
   { value: 'crafting_material', label: 'Crafting Material', icon: Hammer },
-  { value: 'xp', label: 'Experience', icon: Zap }
+  { value: 'xp', label: 'Experience', icon: Zap },
+  { value: 'fishing', label: 'Fishing', icon: Fish }
 ];
 
 export default function RewardsPage() {
@@ -65,6 +70,21 @@ export default function RewardsPage() {
   // Fetch crafting materials for dropdown
   const { data: craftingMaterials = [] } = useQuery<CraftingMaterial[]>({
     queryKey: ["/api/crafting-materials"],
+  });
+
+  // Fetch pool fish for dropdown
+  const { data: poolFish = [] } = useQuery<PoolFish[]>({
+    queryKey: ["/api/pool/fish"],
+  });
+
+  // Fetch pool rods for dropdown
+  const { data: poolRods = [] } = useQuery<PoolRod[]>({
+    queryKey: ["/api/pool/rods"],
+  });
+
+  // Fetch pool baits for dropdown
+  const { data: poolBaits = [] } = useQuery<PoolBait[]>({
+    queryKey: ["/api/pool/baits"],
   });
 
   // Reward form
@@ -117,6 +137,9 @@ export default function RewardsPage() {
         break;
       case 'xp':
         defaultConfig = { amount: 1 };
+        break;
+      case 'fishing':
+        defaultConfig = { mode: "random", fishingSection: "fish" };
         break;
     }
     
@@ -232,6 +255,12 @@ export default function RewardsPage() {
         gearSection: normalizedConfig.gearSection || 'weapon',
         inventoryId: normalizedConfig.inventoryId,
       };
+    } else if (reward.type === 'fishing') {
+      normalizedConfig = {
+        mode: normalizedConfig.mode || 'random',
+        fishingSection: normalizedConfig.fishingSection || 'fish',
+        itemId: normalizedConfig.itemId,
+      };
     }
     
     rewardForm.reset({
@@ -296,6 +325,14 @@ export default function RewardsPage() {
       } else if ((config as any)?.inventoryId) {
         finalConfig.inventoryId = (config as any).inventoryId;
       }
+    } else if (data.type === 'fishing') {
+      finalConfig = {
+        mode: (config as any)?.mode || 'random',
+        fishingSection: (config as any)?.fishingSection || 'fish',
+      };
+      if ((config as any)?.mode === 'specific' && (config as any)?.itemId) {
+        finalConfig.itemId = (config as any).itemId;
+      }
     } else {
       finalConfig = config;
     }
@@ -325,6 +362,7 @@ export default function RewardsPage() {
       case 'treasure': return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-100';
       case 'crafting_material': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
       case 'xp': return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100';
+      case 'fishing': return 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-100';
       default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
   };
@@ -368,6 +406,27 @@ export default function RewardsPage() {
       case 'xp': {
         const xpConfig = config as XpConfig;
         return `${xpConfig.amount ?? 1} XP`;
+      }
+      case 'fishing': {
+        const fishingConfig = config as FishingConfig;
+        const sectionLabel = fishingConfig.fishingSection === 'fish' ? 'Fish' : 
+                            fishingConfig.fishingSection === 'rods' ? 'Rod' : 'Bait';
+        if (fishingConfig.mode === 'random') {
+          return `Random ${sectionLabel}`;
+        } else {
+          let itemName = 'Unknown';
+          if (fishingConfig.fishingSection === 'fish') {
+            const item = poolFish.find(f => f.id === fishingConfig.itemId);
+            itemName = item?.name || 'Fish';
+          } else if (fishingConfig.fishingSection === 'rods') {
+            const item = poolRods.find(r => r.id === fishingConfig.itemId);
+            itemName = item?.name || 'Rod';
+          } else if (fishingConfig.fishingSection === 'baits') {
+            const item = poolBaits.find(b => b.id === fishingConfig.itemId);
+            itemName = item?.name || 'Bait';
+          }
+          return `Specific: ${itemName}`;
+        }
       }
       default:
         return 'Unknown';
@@ -672,6 +731,98 @@ export default function RewardsPage() {
           />
         );
       
+      case 'fishing':
+        const fishingMode = rewardForm.watch("config.mode");
+        const fishingSection = rewardForm.watch("config.fishingSection");
+        return (
+          <>
+            <FormField
+              control={rewardForm.control}
+              name="config.mode"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Mode</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value as string}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-fishing-mode">
+                        <SelectValue placeholder="Select mode" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="specific">Specific</SelectItem>
+                      <SelectItem value="random">Random</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={rewardForm.control}
+              name="config.fishingSection"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Fishing Section</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value as string}>
+                    <FormControl>
+                      <SelectTrigger data-testid="select-fishing-section">
+                        <SelectValue placeholder="Select section" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="fish">Fish</SelectItem>
+                      <SelectItem value="rods">Rods</SelectItem>
+                      <SelectItem value="baits">Baits</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {fishingMode === 'specific' && (
+              <FormField
+                control={rewardForm.control}
+                name="config.itemId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Select {fishingSection === 'fish' ? 'Fish' : fishingSection === 'rods' ? 'Rod' : 'Bait'}
+                    </FormLabel>
+                    <Select 
+                      onValueChange={(v) => field.onChange(parseInt(v))} 
+                      value={field.value?.toString() || ""}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-fishing-item">
+                          <SelectValue placeholder="Select item" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {fishingSection === 'fish' && poolFish.map((item) => (
+                          <SelectItem key={item.id} value={item.id.toString()}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                        {fishingSection === 'rods' && poolRods.map((item) => (
+                          <SelectItem key={item.id} value={item.id.toString()}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                        {fishingSection === 'baits' && poolBaits.map((item) => (
+                          <SelectItem key={item.id} value={item.id.toString()}>
+                            {item.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+          </>
+        );
+      
       default:
         return null;
     }
@@ -736,6 +887,7 @@ export default function RewardsPage() {
                     <SelectItem value="treasure">Treasure</SelectItem>
                     <SelectItem value="crafting_material">Crafting Material</SelectItem>
                     <SelectItem value="xp">Experience Points</SelectItem>
+                    <SelectItem value="fishing">Fishing</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />

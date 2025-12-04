@@ -4,7 +4,8 @@ import {
   GearConfig,
   TreasureConfig,
   CraftingMaterialConfig,
-  XpConfig
+  XpConfig,
+  FishingConfig
 } from "@shared/schema";
 import { IStorage } from "./storage";
 import { generateWeapon, generateArmor, generateItem } from "./gear-generation";
@@ -14,7 +15,7 @@ export interface RewardDistributionResult {
   message: string;
   rewardDescription: string;
   itemsGranted?: {
-    type: 'currency' | 'gear' | 'treasure' | 'material' | 'xp';
+    type: 'currency' | 'gear' | 'treasure' | 'material' | 'xp' | 'fishing';
     details: any;
   }[];
 }
@@ -48,6 +49,8 @@ export class RewardDistributionService {
           return await this.distributeCraftingMaterial(userId, reward, quantity);
         case 'xp':
           return await this.distributeXp(userId, reward, quantity);
+        case 'fishing':
+          return await this.distributeFishing(userId, reward, quantity);
         default:
           return {
             success: false,
@@ -414,6 +417,150 @@ export class RewardDistributionService {
         type: 'xp',
         details: { amount: totalXp }
       }]
+    };
+  }
+
+  /**
+   * Distribute fishing rewards (fish, rods, or baits)
+   */
+  private async distributeFishing(
+    userId: number,
+    reward: Reward,
+    quantity: number
+  ): Promise<RewardDistributionResult> {
+    const config = reward.config as FishingConfig;
+    const grantedItems: any[] = [];
+
+    for (let i = 0; i < quantity; i++) {
+      const section = config.fishingSection;
+      let itemId: number;
+      let itemName: string;
+
+      if (config.mode === 'random') {
+        // Get all items in the section and select one randomly
+        if (section === 'fish') {
+          const allFish = await this.storage.getPoolFish();
+          if (allFish.length === 0) {
+            return {
+              success: false,
+              message: 'No fish available in database',
+              rewardDescription: 'No fish found'
+            };
+          }
+          const randomFish = allFish[Math.floor(Math.random() * allFish.length)];
+          itemId = randomFish.id;
+          itemName = randomFish.name;
+        } else if (section === 'rods') {
+          const allRods = await this.storage.getPoolRods();
+          if (allRods.length === 0) {
+            return {
+              success: false,
+              message: 'No rods available in database',
+              rewardDescription: 'No rods found'
+            };
+          }
+          const randomRod = allRods[Math.floor(Math.random() * allRods.length)];
+          itemId = randomRod.id;
+          itemName = randomRod.name;
+        } else if (section === 'baits') {
+          const allBaits = await this.storage.getPoolBaits();
+          if (allBaits.length === 0) {
+            return {
+              success: false,
+              message: 'No baits available in database',
+              rewardDescription: 'No baits found'
+            };
+          }
+          const randomBait = allBaits[Math.floor(Math.random() * allBaits.length)];
+          itemId = randomBait.id;
+          itemName = randomBait.name;
+        } else {
+          return {
+            success: false,
+            message: `Invalid fishing section: ${section}`,
+            rewardDescription: 'Invalid fishing section'
+          };
+        }
+      } else if (config.mode === 'specific') {
+        if (!config.itemId) {
+          return {
+            success: false,
+            message: 'No specific fishing item ID provided',
+            rewardDescription: 'Failed to grant fishing item'
+          };
+        }
+        itemId = config.itemId;
+
+        // Get the item name
+        if (section === 'fish') {
+          const fish = await this.storage.getPoolFishItem(itemId);
+          if (!fish) {
+            return {
+              success: false,
+              message: `Fish ${itemId} not found`,
+              rewardDescription: 'Fish not found'
+            };
+          }
+          itemName = fish.name;
+        } else if (section === 'rods') {
+          const rod = await this.storage.getPoolRod(itemId);
+          if (!rod) {
+            return {
+              success: false,
+              message: `Rod ${itemId} not found`,
+              rewardDescription: 'Rod not found'
+            };
+          }
+          itemName = rod.name;
+        } else if (section === 'baits') {
+          const bait = await this.storage.getPoolBait(itemId);
+          if (!bait) {
+            return {
+              success: false,
+              message: `Bait ${itemId} not found`,
+              rewardDescription: 'Bait not found'
+            };
+          }
+          itemName = bait.name;
+        } else {
+          return {
+            success: false,
+            message: `Invalid fishing section: ${section}`,
+            rewardDescription: 'Invalid fishing section'
+          };
+        }
+      } else {
+        return {
+          success: false,
+          message: 'Invalid fishing mode',
+          rewardDescription: 'Failed to grant fishing item'
+        };
+      }
+
+      // Grant the fishing item to the user
+      await this.storage.grantFishingItemToPlayer(userId, section, itemId);
+
+      grantedItems.push({
+        type: 'fishing',
+        details: {
+          section,
+          itemId,
+          name: itemName
+        }
+      });
+    }
+
+    const itemNames = grantedItems.map(item => item.details.name).join(', ');
+    const sectionLabel = config.fishingSection === 'fish' ? 'fish' : 
+                        config.fishingSection === 'rods' ? 'rod(s)' : 'bait(s)';
+    
+    return {
+      success: true,
+      message: `Awarded ${quantity} fishing ${sectionLabel}`,
+      rewardDescription: quantity === 1
+        ? `You received: ${itemNames}!`
+        : `You received ${quantity} items: ${itemNames}!`,
+      itemsGranted: grantedItems
     };
   }
 

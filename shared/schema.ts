@@ -427,7 +427,7 @@ export type NpcTrait = typeof npcTraits.$inferSelect;
 export type InsertNpcTrait = z.infer<typeof insertNpcTraitSchema>;
 
 // Reward Type Enum
-export const rewardTypeEnum = pgEnum('reward_type', ['currency', 'gear', 'treasure', 'crafting_material', 'xp']);
+export const rewardTypeEnum = pgEnum('reward_type', ['currency', 'gear', 'treasure', 'crafting_material', 'xp', 'fishing']);
 
 // Rewards table - Reconfigured to integrate with existing systems
 export const rewards = pgTable("rewards", {
@@ -524,18 +524,25 @@ export const xpConfigSchema = z.object({
   amount: z.number().int().min(1),
 });
 
+export const fishingConfigSchema = z.object({
+  mode: z.enum(['specific', 'random']),
+  fishingSection: z.enum(['fish', 'rods', 'baits']),
+  itemId: z.number().int().optional(), // For specific fish/rod/bait
+});
+
 // Main reward schema with discriminated union for config
 export const rewardSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
-  type: z.enum(['currency', 'gear', 'treasure', 'crafting_material', 'xp']),
+  type: z.enum(['currency', 'gear', 'treasure', 'crafting_material', 'xp', 'fishing']),
   config: z.union([
     currencyConfigSchema,
     gearConfigSchema,
     treasureConfigSchema,
     craftingMaterialConfigSchema,
     xpConfigSchema,
+    fishingConfigSchema,
   ]),
   thumbnailId: z.number().int().optional(),
 });
@@ -566,6 +573,7 @@ export type GearConfig = z.infer<typeof gearConfigSchema>;
 export type TreasureConfig = z.infer<typeof treasureConfigSchema>;
 export type CraftingMaterialConfig = z.infer<typeof craftingMaterialConfigSchema>;
 export type XpConfig = z.infer<typeof xpConfigSchema>;
+export type FishingConfig = z.infer<typeof fishingConfigSchema>;
 
 export type LootTable = typeof lootTables.$inferSelect;
 export type InsertLootTable = z.infer<typeof insertLootTableSchema>;

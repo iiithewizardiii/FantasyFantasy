@@ -530,6 +530,9 @@ export interface IStorage {
   getPlayerFishCollection(playerId: number): Promise<PoolPlayerFish[]>;
   addOrUpdatePlayerFish(playerId: number, fishId: number): Promise<PoolPlayerFish>;
   
+  // Pool Reward Distribution method
+  grantFishingItemToPlayer(playerId: number, section: 'fish' | 'rods' | 'baits', itemId: number): Promise<void>;
+  
   // Pool Leaderboard methods
   getPoolLeaderboard(sortBy: 'xp' | 'gold', limit?: number): Promise<AuthUser[]>;
 }
@@ -4125,6 +4128,32 @@ export class DatabaseStorage implements IStorage {
       .from(authUsers)
       .orderBy(desc(orderColumn))
       .limit(limit);
+  }
+
+  // Pool Reward Distribution method - grants fishing items to players
+  async grantFishingItemToPlayer(playerId: number, section: 'fish' | 'rods' | 'baits', itemId: number): Promise<void> {
+    switch (section) {
+      case 'fish':
+        // Add to player's fish collection
+        await this.addOrUpdatePlayerFish(playerId, itemId);
+        break;
+      case 'rods':
+        // Check if player already has this rod
+        const existingRods = await this.getPlayerRods(playerId);
+        const hasRod = existingRods.some(r => r.rodId === itemId);
+        if (!hasRod) {
+          await this.addPlayerRod({ playerId, rodId: itemId, isEquipped: false, upgradeLevel: 0 });
+        }
+        break;
+      case 'baits':
+        // Check if player already has this bait
+        const existingBaits = await this.getPlayerBaits(playerId);
+        const hasBait = existingBaits.some(b => b.baitId === itemId);
+        if (!hasBait) {
+          await this.addPlayerBait({ playerId, baitId: itemId, isEquipped: false, upgradeLevel: 0 });
+        }
+        break;
+    }
   }
 }
 
