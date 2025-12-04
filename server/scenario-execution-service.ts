@@ -165,6 +165,9 @@ export class ScenarioExecutionService {
   
   /**
    * Process season scoring for a scenario execution
+   * Fantasy Sports Model: Points are awarded to ALL players who have the character
+   * on their active roster (any position except 'bench')
+   * 
    * Only creates score events if:
    * 1. The event has scenarioIsScored = true
    * 2. There is an active season
@@ -192,7 +195,7 @@ export class ScenarioExecutionService {
       
       console.log(`[SeasonScoring] Processing scores for execution ${executionId} in season "${activeSeason.name}"`);
       
-      // Get all characters to find their owners and faction IDs
+      // Get all characters and factions for lookups
       const allCharacters = await db.query.characters.findMany();
       const allFactions = await db.query.factions.findMany();
       
@@ -200,22 +203,18 @@ export class ScenarioExecutionService {
       const characterIds = new Set(allCharacters.map(c => c.id));
       
       // Filter combatant scores to only include characters (not NPCs)
-      // We do this by checking if the combatantId exists in the characters table
       const characterScores = result.scoringSummary.combatantScores.filter(
         score => characterIds.has(score.combatantId)
       );
       
+      // Track players who already received points for a character in this execution
+      // to avoid duplicates if a player has the same character in multiple active slots
+      const playerCharacterScored = new Set<string>();
+      
       for (const combatantScore of characterScores) {
-        // Find the character
         const character = allCharacters.find(c => c.id === combatantScore.combatantId);
         if (!character) {
           console.log(`[SeasonScoring] Character ${combatantScore.combatantId} not found, skipping`);
-          continue;
-        }
-        
-        // Skip if character has no owner
-        if (!character.createdBy) {
-          console.log(`[SeasonScoring] Character ${character.name} has no owner, skipping`);
           continue;
         }
         
@@ -228,28 +227,50 @@ export class ScenarioExecutionService {
         // Find faction ID from faction name
         const faction = character.faction ? allFactions.find(f => f.name === character.faction) : null;
         
-        // Create score event
-        await storage.createSeasonScoreEvent({
-          seasonId: activeSeason.id,
-          playerId: character.createdBy,
-          characterId: character.id,
-          factionId: faction?.id ?? null,
-          points,
-          sourceScenarioExecutionId: executionId,
-        });
-        
-        // Update player score ledger
-        await storage.updateSeasonPlayerScore(activeSeason.id, character.createdBy, points);
-        
-        // Update character score ledger
+        // Always update character score ledger (character earns points regardless of roster)
         await storage.updateSeasonCharacterScore(activeSeason.id, character.id, points);
+        console.log(`[SeasonScoring] Character ${character.name} earned ${points} points`);
         
-        // Update faction score ledger if applicable
+        // Always update faction score ledger if applicable (faction earns points regardless of roster)
         if (faction) {
           await storage.updateSeasonFactionScore(activeSeason.id, faction.id, points);
+          console.log(`[SeasonScoring] Faction ${faction.name} earned ${points} points from ${character.name}`);
         }
         
-        console.log(`[SeasonScoring] Awarded ${points} points to ${character.name} (player ${character.createdBy}${faction ? `, faction ${faction.name}` : ''})`);
+        // Get all players who have this character on their ACTIVE roster (not bench)
+        const rosterEntries = await storage.getActiveRosterEntriesForCharacter(character.id);
+        
+        if (rosterEntries.length === 0) {
+          console.log(`[SeasonScoring] Character ${character.name} is not on any active roster, no player points awarded`);
+          continue;
+        }
+        
+        // Award points to each player with this character on their active roster
+        for (const entry of rosterEntries) {
+          const playerCharacterKey = `${entry.userId}-${character.id}`;
+          
+          // Skip if this player already received points for this character in this execution
+          if (playerCharacterScored.has(playerCharacterKey)) {
+            console.log(`[SeasonScoring] Player ${entry.userId} already scored for ${character.name}, skipping duplicate`);
+            continue;
+          }
+          playerCharacterScored.add(playerCharacterKey);
+          
+          // Create score event
+          await storage.createSeasonScoreEvent({
+            seasonId: activeSeason.id,
+            playerId: entry.userId,
+            characterId: character.id,
+            factionId: faction?.id ?? null,
+            points,
+            scenarioExecutionId: executionId,
+          });
+          
+          // Update player score ledger
+          await storage.updateSeasonPlayerScore(activeSeason.id, entry.userId, points);
+          
+          console.log(`[SeasonScoring] Player ${entry.userId} earned ${points} points for ${character.name} (position: ${entry.positionSlug})`);
+        }
       }
       
       console.log(`[SeasonScoring] Completed processing for execution ${executionId}`);
