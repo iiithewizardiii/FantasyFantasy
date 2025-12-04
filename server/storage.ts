@@ -4234,9 +4234,18 @@ export class DatabaseStorage implements IStorage {
     // First deactivate all other seasons
     await db.update(seasons).set({ isActive: false, updatedAt: new Date() });
     
-    // Then activate the specified season
+    // Get the current season to check if startDateTime is already set
+    const currentSeason = await this.getSeason(id);
+    
+    // Then activate the specified season, setting startDateTime if not already set
+    const now = new Date();
     const [season] = await db.update(seasons)
-      .set({ isActive: true, updatedAt: new Date() })
+      .set({ 
+        isActive: true, 
+        updatedAt: now,
+        // Only set startDateTime if it wasn't already set (first activation)
+        startDateTime: currentSeason?.startDateTime ?? now,
+      })
       .where(eq(seasons.id, id))
       .returning();
     
@@ -4249,8 +4258,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deactivateSeason(id: number): Promise<Season | undefined> {
+    const now = new Date();
     const [season] = await db.update(seasons)
-      .set({ isActive: false, updatedAt: new Date() })
+      .set({ 
+        isActive: false, 
+        updatedAt: now,
+        // Record the deactivation time as the end date
+        endDateTime: now,
+      })
       .where(eq(seasons.id, id))
       .returning();
     return season;

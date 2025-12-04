@@ -38,8 +38,8 @@ const seasonFormSchema = z.object({
     .regex(/^[a-zA-Z0-9\s]+$/, "Name can only contain letters, numbers, and spaces"),
   description: z.string().optional(),
   status: z.enum(["canon", "alpha", "beta"]),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  startDateTime: z.string().optional(),
+  endDateTime: z.string().optional(),
 });
 
 type SeasonFormValues = z.infer<typeof seasonFormSchema>;
@@ -59,8 +59,8 @@ export function AdminSeasons() {
       name: "",
       description: "",
       status: "alpha",
-      startDate: "",
-      endDate: "",
+      startDateTime: "",
+      endDateTime: "",
     },
   });
 
@@ -72,8 +72,8 @@ export function AdminSeasons() {
     mutationFn: async (data: SeasonFormValues) => {
       const payload = {
         ...data,
-        startDate: data.startDate ? new Date(data.startDate) : null,
-        endDate: data.endDate ? new Date(data.endDate) : null,
+        startDateTime: data.startDateTime ? new Date(data.startDateTime) : null,
+        endDateTime: data.endDateTime ? new Date(data.endDateTime) : null,
       };
       return apiRequest("POST", "/api/seasons", payload);
     },
@@ -91,8 +91,8 @@ export function AdminSeasons() {
     mutationFn: async (data: SeasonFormValues) => {
       const payload = {
         ...data,
-        startDate: data.startDate ? new Date(data.startDate) : null,
-        endDate: data.endDate ? new Date(data.endDate) : null,
+        startDateTime: data.startDateTime ? new Date(data.startDateTime) : null,
+        endDateTime: data.endDateTime ? new Date(data.endDateTime) : null,
       };
       return apiRequest("PATCH", `/api/seasons/${editingSeason!.id}`, payload);
     },
@@ -152,8 +152,8 @@ export function AdminSeasons() {
       name: "",
       description: "",
       status: "alpha",
-      startDate: "",
-      endDate: "",
+      startDateTime: "",
+      endDateTime: "",
     });
   };
 
@@ -163,8 +163,8 @@ export function AdminSeasons() {
       name: season.name,
       description: season.description || "",
       status: season.status,
-      startDate: season.startDate ? new Date(season.startDate).toISOString().slice(0, 16) : "",
-      endDate: season.endDate ? new Date(season.endDate).toISOString().slice(0, 16) : "",
+      startDateTime: season.startDateTime ? new Date(season.startDateTime).toISOString().slice(0, 16) : "",
+      endDateTime: season.endDateTime ? new Date(season.endDateTime).toISOString().slice(0, 16) : "",
     });
     setDialogOpen(true);
   };
@@ -175,8 +175,8 @@ export function AdminSeasons() {
       name: "",
       description: "",
       status: "alpha",
-      startDate: "",
-      endDate: "",
+      startDateTime: "",
+      endDateTime: "",
     });
     setDialogOpen(true);
   };
@@ -319,11 +319,11 @@ export function AdminSeasons() {
                 <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
                   <div className="flex items-center gap-1">
                     <Calendar className="h-4 w-4" />
-                    <span>Start: {formatDate(season.startDate)}</span>
+                    <span>Start: {formatDate(season.startDateTime)}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Calendar className="h-4 w-4" />
-                    <span>End: {formatDate(season.endDate)}</span>
+                    <span>End: {formatDate(season.endDateTime)}</span>
                   </div>
                   <div className="flex items-center gap-1">
                     <Trophy className="h-4 w-4" />
@@ -418,7 +418,7 @@ export function AdminSeasons() {
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
-                  name="startDate"
+                  name="startDateTime"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Start Date</FormLabel>
@@ -429,6 +429,9 @@ export function AdminSeasons() {
                           data-testid="input-season-start-date"
                         />
                       </FormControl>
+                      <FormDescription className="text-xs">
+                        Auto-set when activated
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -436,7 +439,7 @@ export function AdminSeasons() {
 
                 <FormField
                   control={form.control}
-                  name="endDate"
+                  name="endDateTime"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>End Date</FormLabel>
@@ -447,6 +450,9 @@ export function AdminSeasons() {
                           data-testid="input-season-end-date"
                         />
                       </FormControl>
+                      <FormDescription className="text-xs">
+                        Auto-set when deactivated
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
