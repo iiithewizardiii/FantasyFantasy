@@ -202,6 +202,22 @@ export function registerLoreEngineRoutes(app: Express) {
         });
       }
       
+      // If created with "published" status and execute-on-publish is enabled, trigger scenario execution
+      if (event.status === 'published' && event.scenarioId && event.scenarioExecuteWithPublish && !event.scenarioExecutedAt) {
+        console.log(`[WorldEvents] Event ${event.id} created as published with execute-on-publish enabled, triggering scenario execution`);
+        try {
+          const success = await scheduledScenarioService.executeOnPublish(event.id);
+          if (success) {
+            console.log(`[WorldEvents] Scenario executed successfully for event ${event.id}`);
+            // Re-fetch the event to get updated scenarioExecutedAt
+            const updatedEvent = await storage.getEvent(event.id);
+            return res.status(201).json(updatedEvent);
+          }
+        } catch (error) {
+          console.error(`[WorldEvents] Failed to execute scenario for event ${event.id}:`, error);
+        }
+      }
+      
       res.status(201).json(event);
     } catch (error) {
       if (error instanceof ZodError) {
