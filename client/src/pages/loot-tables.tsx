@@ -226,7 +226,41 @@ export default function LootTablesPage() {
                             <p className="text-green-700">
                               {rollResult.result.quantity}x {rollResult.result.reward.name}
                             </p>
-                            <p className="text-sm text-green-600">
+                            {/* Display actual items received from distribution */}
+                            {rollResult.result.distribution?.itemsGranted && rollResult.result.distribution.itemsGranted.length > 0 && (
+                              <div className="mt-2 p-2 bg-green-100 rounded border border-green-300">
+                                <p className="text-sm font-medium text-green-800">Received:</p>
+                                <ul className="text-sm text-green-700">
+                                  {rollResult.result.distribution.itemsGranted.map((item: any, idx: number) => (
+                                    <li key={idx} className="flex items-center gap-1">
+                                      <span>•</span>
+                                      {item.type === 'fishing' && item.details?.name && (
+                                        <span>{item.details.name} ({item.details.section})</span>
+                                      )}
+                                      {item.type === 'gear' && item.details?.name && (
+                                        <span>{item.details.name}</span>
+                                      )}
+                                      {item.type === 'treasure' && item.details?.name && (
+                                        <span>{item.details.name}</span>
+                                      )}
+                                      {item.type === 'crafting_material' && item.details?.name && (
+                                        <span>{item.details.name}</span>
+                                      )}
+                                      {item.type === 'currency' && (
+                                        <span>
+                                          {item.details.currencyType === 'gold' && `${item.details.amount} Gold`}
+                                          {item.details.currencyType === 'element' && `${item.details.amount} Element`}
+                                        </span>
+                                      )}
+                                      {item.type === 'xp' && (
+                                        <span>{item.details.amount} XP</span>
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+                            <p className="text-sm text-green-600 mt-1">
                               Range: {rollResult.result.range.start} - {rollResult.result.range.end}
                             </p>
                           </div>
