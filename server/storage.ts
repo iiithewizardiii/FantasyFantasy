@@ -75,7 +75,7 @@ import {
   seasonScoreEvents, type SeasonScoreEvent, type InsertSeasonScoreEvent
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
+import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne } from "drizzle-orm";
 import { getGearKey, getGearName, getGearSection } from "@shared/gearUtils";
 
 // modify the interface with any CRUD methods
@@ -163,6 +163,7 @@ export interface IStorage {
   getTeamRoster(userId: number): Promise<TeamRoster[]>;
   setTeamRosterSlot(userId: number, positionSlug: string, slotIndex: number, characterId: number | null): Promise<TeamRoster | undefined>;
   clearTeamRoster(userId: number): Promise<boolean>;
+  getActiveRosterEntriesForCharacter(characterId: number): Promise<{ userId: number; positionSlug: string }[]>;
   
   // Reward methods
   getRewards(): Promise<Reward[]>;
@@ -1475,6 +1476,24 @@ export class DatabaseStorage implements IStorage {
       .returning({ id: teamRoster.id });
     
     return result.length > 0;
+  }
+  
+  async getActiveRosterEntriesForCharacter(characterId: number): Promise<{ userId: number; positionSlug: string }[]> {
+    // Get all roster entries where the character is in an ACTIVE position (not 'bench')
+    const entries = await db
+      .select({
+        userId: teamRoster.userId,
+        positionSlug: teamRoster.positionSlug
+      })
+      .from(teamRoster)
+      .where(
+        and(
+          eq(teamRoster.characterId, characterId),
+          ne(teamRoster.positionSlug, 'bench') // Exclude bench positions
+        )
+      );
+    
+    return entries;
   }
   
   // Reward methods
