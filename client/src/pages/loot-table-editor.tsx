@@ -41,6 +41,9 @@ export default function LootTableEditor() {
   const [editingRewardId, setEditingRewardId] = useState<number | null>(null);
   const [editingQuantity, setEditingQuantity] = useState<number>(1);
   const [editingDropChance, setEditingDropChance] = useState<number>(10);
+  const [inlineEditDropChanceId, setInlineEditDropChanceId] = useState<number | null>(null);
+  const [inlineDropChanceValue, setInlineDropChanceValue] = useState<number>(0);
+  const [isInlineSaving, setIsInlineSaving] = useState(false);
   const [isEditRewardOpen, setIsEditRewardOpen] = useState(false);
   const [currentReward, setCurrentReward] = useState<Reward | null>(null);
   const { toast } = useToast();
@@ -300,6 +303,46 @@ export default function LootTableEditor() {
       quantity: editingQuantity,
       dropChance: editingDropChance
     });
+  };
+
+  const handleInlineDropChanceClick = (rewardEntry: any) => {
+    if (editingRewardId !== null) return; // Don't allow if already in full edit mode
+    setInlineEditDropChanceId(rewardEntry.id);
+    setInlineDropChanceValue(parseFloat(rewardEntry.dropChance.toString()));
+  };
+
+  const handleInlineDropChanceSave = (rewardEntryId: number, currentQuantity: number) => {
+    if (isInlineSaving) return; // Prevent double-submit
+    setIsInlineSaving(true);
+    
+    updateRewardMutation.mutate({
+      rewardEntryId,
+      quantity: currentQuantity,
+      dropChance: inlineDropChanceValue
+    }, {
+      onSuccess: () => {
+        setInlineEditDropChanceId(null);
+        setIsInlineSaving(false);
+      },
+      onError: () => {
+        setIsInlineSaving(false);
+      }
+    });
+  };
+
+  const handleInlineDropChanceCancel = () => {
+    setInlineEditDropChanceId(null);
+    setInlineDropChanceValue(0);
+    setIsInlineSaving(false);
+  };
+
+  const handleInlineDropChanceKeyDown = (e: React.KeyboardEvent, rewardEntryId: number, currentQuantity: number) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleInlineDropChanceSave(rewardEntryId, currentQuantity);
+    } else if (e.key === 'Escape') {
+      handleInlineDropChanceCancel();
+    }
   };
 
   const handleOpenRewardEditor = (reward: Reward) => {
@@ -636,8 +679,32 @@ export default function LootTableEditor() {
                               />
                               <span className="text-sm">%</span>
                             </div>
+                          ) : inlineEditDropChanceId === rewardEntry.id ? (
+                            <div className="flex items-center gap-1">
+                              <Input
+                                type="number"
+                                value={inlineDropChanceValue}
+                                onChange={(e) => setInlineDropChanceValue(parseFloat(e.target.value) || 0)}
+                                onKeyDown={(e) => handleInlineDropChanceKeyDown(e, rewardEntry.id, rewardEntry.quantity)}
+                                onBlur={() => handleInlineDropChanceSave(rewardEntry.id, rewardEntry.quantity)}
+                                autoFocus
+                                min="0"
+                                max="100"
+                                step="0.1"
+                                className="w-20"
+                                data-testid={`input-drop-chance-${rewardEntry.id}`}
+                              />
+                              <span className="text-sm">%</span>
+                            </div>
                           ) : (
-                            <span>{parseFloat(rewardEntry.dropChance.toString()).toFixed(1)}%</span>
+                            <span 
+                              onClick={() => handleInlineDropChanceClick(rewardEntry)}
+                              className="cursor-pointer hover:bg-muted px-2 py-1 rounded transition-colors"
+                              title="Click to edit drop chance"
+                              data-testid={`text-drop-chance-${rewardEntry.id}`}
+                            >
+                              {parseFloat(rewardEntry.dropChance.toString()).toFixed(1)}%
+                            </span>
                           )}
                         </TableCell>
                         <TableCell>
