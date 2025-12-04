@@ -66,7 +66,13 @@ import {
   poolQuestTemplates, type PoolQuestTemplate, type InsertPoolQuestTemplate,
   poolDailyQuests, type PoolDailyQuest, type InsertPoolDailyQuest,
   poolCatchThumbnails, type PoolCatchThumbnail, type InsertPoolCatchThumbnail,
-  poolPlayerFish, type PoolPlayerFish, type InsertPoolPlayerFish
+  poolPlayerFish, type PoolPlayerFish, type InsertPoolPlayerFish,
+  // Seasons imports
+  seasons, type Season, type InsertSeason,
+  seasonPlayerScores, type SeasonPlayerScore, type InsertSeasonPlayerScore,
+  seasonCharacterScores, type SeasonCharacterScore, type InsertSeasonCharacterScore,
+  seasonFactionScores, type SeasonFactionScore, type InsertSeasonFactionScore,
+  seasonScoreEvents, type SeasonScoreEvent, type InsertSeasonScoreEvent
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists } from "drizzle-orm";
@@ -535,6 +541,38 @@ export interface IStorage {
   
   // Pool Leaderboard methods
   getPoolLeaderboard(sortBy: 'xp' | 'gold', limit?: number): Promise<AuthUser[]>;
+  
+  // Season methods
+  getSeasons(): Promise<Season[]>;
+  getSeason(id: number): Promise<Season | undefined>;
+  getActiveSeason(): Promise<Season | undefined>;
+  createSeason(data: InsertSeason): Promise<Season>;
+  updateSeason(id: number, data: Partial<InsertSeason>): Promise<Season | undefined>;
+  deleteSeason(id: number): Promise<boolean>;
+  activateSeason(id: number): Promise<Season | undefined>;
+  deactivateSeason(id: number): Promise<Season | undefined>;
+  
+  // Season Score methods
+  getSeasonPlayerScores(seasonId: number): Promise<SeasonPlayerScore[]>;
+  getSeasonPlayerScore(seasonId: number, playerId: number): Promise<SeasonPlayerScore | undefined>;
+  getSeasonCharacterScores(seasonId: number): Promise<SeasonCharacterScore[]>;
+  getSeasonCharacterScore(seasonId: number, characterId: number): Promise<SeasonCharacterScore | undefined>;
+  getSeasonFactionScores(seasonId: number): Promise<SeasonFactionScore[]>;
+  getSeasonFactionScore(seasonId: number, factionId: number): Promise<SeasonFactionScore | undefined>;
+  
+  // Season Score Event methods
+  getSeasonScoreEvents(seasonId: number): Promise<SeasonScoreEvent[]>;
+  getPlayerSeasonScoreEvents(seasonId: number, playerId: number): Promise<SeasonScoreEvent[]>;
+  createSeasonScoreEvent(data: InsertSeasonScoreEvent): Promise<SeasonScoreEvent>;
+  
+  // Season Score Update methods
+  updateSeasonPlayerScore(seasonId: number, playerId: number, points: number): Promise<SeasonPlayerScore>;
+  updateSeasonCharacterScore(seasonId: number, characterId: number, points: number): Promise<SeasonCharacterScore>;
+  updateSeasonFactionScore(seasonId: number, factionId: number, points: number): Promise<SeasonFactionScore>;
+  resetSeasonScores(seasonId: number): Promise<void>;
+  
+  // Roster helper for scoring
+  getActiveRosterCharacterIds(playerId: number): Promise<number[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4154,6 +4192,242 @@ export class DatabaseStorage implements IStorage {
         }
         break;
     }
+  }
+
+  // =============================================================================
+  // SEASON METHODS
+  // =============================================================================
+
+  async getSeasons(): Promise<Season[]> {
+    return await db.select().from(seasons).orderBy(desc(seasons.createdAt));
+  }
+
+  async getSeason(id: number): Promise<Season | undefined> {
+    const [season] = await db.select().from(seasons).where(eq(seasons.id, id));
+    return season;
+  }
+
+  async getActiveSeason(): Promise<Season | undefined> {
+    const [season] = await db.select().from(seasons).where(eq(seasons.isActive, true));
+    return season;
+  }
+
+  async createSeason(data: InsertSeason): Promise<Season> {
+    const [season] = await db.insert(seasons).values(data).returning();
+    return season;
+  }
+
+  async updateSeason(id: number, data: Partial<InsertSeason>): Promise<Season | undefined> {
+    const [season] = await db.update(seasons)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(seasons.id, id))
+      .returning();
+    return season;
+  }
+
+  async deleteSeason(id: number): Promise<boolean> {
+    const result = await db.delete(seasons).where(eq(seasons.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async activateSeason(id: number): Promise<Season | undefined> {
+    // First deactivate all other seasons
+    await db.update(seasons).set({ isActive: false, updatedAt: new Date() });
+    
+    // Then activate the specified season
+    const [season] = await db.update(seasons)
+      .set({ isActive: true, updatedAt: new Date() })
+      .where(eq(seasons.id, id))
+      .returning();
+    
+    // Reset all scores for this season
+    if (season) {
+      await this.resetSeasonScores(id);
+    }
+    
+    return season;
+  }
+
+  async deactivateSeason(id: number): Promise<Season | undefined> {
+    const [season] = await db.update(seasons)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(eq(seasons.id, id))
+      .returning();
+    return season;
+  }
+
+  // =============================================================================
+  // SEASON SCORE METHODS
+  // =============================================================================
+
+  async getSeasonPlayerScores(seasonId: number): Promise<SeasonPlayerScore[]> {
+    return await db.select().from(seasonPlayerScores)
+      .where(eq(seasonPlayerScores.seasonId, seasonId))
+      .orderBy(desc(seasonPlayerScores.totalPoints));
+  }
+
+  async getSeasonPlayerScore(seasonId: number, playerId: number): Promise<SeasonPlayerScore | undefined> {
+    const [score] = await db.select().from(seasonPlayerScores)
+      .where(and(
+        eq(seasonPlayerScores.seasonId, seasonId),
+        eq(seasonPlayerScores.playerId, playerId)
+      ));
+    return score;
+  }
+
+  async getSeasonCharacterScores(seasonId: number): Promise<SeasonCharacterScore[]> {
+    return await db.select().from(seasonCharacterScores)
+      .where(eq(seasonCharacterScores.seasonId, seasonId))
+      .orderBy(desc(seasonCharacterScores.totalPoints));
+  }
+
+  async getSeasonCharacterScore(seasonId: number, characterId: number): Promise<SeasonCharacterScore | undefined> {
+    const [score] = await db.select().from(seasonCharacterScores)
+      .where(and(
+        eq(seasonCharacterScores.seasonId, seasonId),
+        eq(seasonCharacterScores.characterId, characterId)
+      ));
+    return score;
+  }
+
+  async getSeasonFactionScores(seasonId: number): Promise<SeasonFactionScore[]> {
+    return await db.select().from(seasonFactionScores)
+      .where(eq(seasonFactionScores.seasonId, seasonId))
+      .orderBy(desc(seasonFactionScores.totalPoints));
+  }
+
+  async getSeasonFactionScore(seasonId: number, factionId: number): Promise<SeasonFactionScore | undefined> {
+    const [score] = await db.select().from(seasonFactionScores)
+      .where(and(
+        eq(seasonFactionScores.seasonId, seasonId),
+        eq(seasonFactionScores.factionId, factionId)
+      ));
+    return score;
+  }
+
+  // =============================================================================
+  // SEASON SCORE EVENT METHODS
+  // =============================================================================
+
+  async getSeasonScoreEvents(seasonId: number): Promise<SeasonScoreEvent[]> {
+    return await db.select().from(seasonScoreEvents)
+      .where(eq(seasonScoreEvents.seasonId, seasonId))
+      .orderBy(desc(seasonScoreEvents.createdAt));
+  }
+
+  async getPlayerSeasonScoreEvents(seasonId: number, playerId: number): Promise<SeasonScoreEvent[]> {
+    return await db.select().from(seasonScoreEvents)
+      .where(and(
+        eq(seasonScoreEvents.seasonId, seasonId),
+        eq(seasonScoreEvents.playerId, playerId)
+      ))
+      .orderBy(desc(seasonScoreEvents.createdAt));
+  }
+
+  async createSeasonScoreEvent(data: InsertSeasonScoreEvent): Promise<SeasonScoreEvent> {
+    const [event] = await db.insert(seasonScoreEvents).values(data).returning();
+    return event;
+  }
+
+  // =============================================================================
+  // SEASON SCORE UPDATE METHODS
+  // =============================================================================
+
+  async updateSeasonPlayerScore(seasonId: number, playerId: number, points: number): Promise<SeasonPlayerScore> {
+    // Try to update existing score
+    const existing = await this.getSeasonPlayerScore(seasonId, playerId);
+    
+    if (existing) {
+      const [updated] = await db.update(seasonPlayerScores)
+        .set({ 
+          totalPoints: existing.totalPoints + points,
+          lastUpdatedAt: new Date()
+        })
+        .where(and(
+          eq(seasonPlayerScores.seasonId, seasonId),
+          eq(seasonPlayerScores.playerId, playerId)
+        ))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(seasonPlayerScores)
+        .values({ seasonId, playerId, totalPoints: points })
+        .returning();
+      return created;
+    }
+  }
+
+  async updateSeasonCharacterScore(seasonId: number, characterId: number, points: number): Promise<SeasonCharacterScore> {
+    const existing = await this.getSeasonCharacterScore(seasonId, characterId);
+    
+    if (existing) {
+      const [updated] = await db.update(seasonCharacterScores)
+        .set({ 
+          totalPoints: existing.totalPoints + points,
+          lastUpdatedAt: new Date()
+        })
+        .where(and(
+          eq(seasonCharacterScores.seasonId, seasonId),
+          eq(seasonCharacterScores.characterId, characterId)
+        ))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(seasonCharacterScores)
+        .values({ seasonId, characterId, totalPoints: points })
+        .returning();
+      return created;
+    }
+  }
+
+  async updateSeasonFactionScore(seasonId: number, factionId: number, points: number): Promise<SeasonFactionScore> {
+    const existing = await this.getSeasonFactionScore(seasonId, factionId);
+    
+    if (existing) {
+      const [updated] = await db.update(seasonFactionScores)
+        .set({ 
+          totalPoints: existing.totalPoints + points,
+          lastUpdatedAt: new Date()
+        })
+        .where(and(
+          eq(seasonFactionScores.seasonId, seasonId),
+          eq(seasonFactionScores.factionId, factionId)
+        ))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(seasonFactionScores)
+        .values({ seasonId, factionId, totalPoints: points })
+        .returning();
+      return created;
+    }
+  }
+
+  async resetSeasonScores(seasonId: number): Promise<void> {
+    // Delete all existing scores for this season (they start fresh)
+    await db.delete(seasonPlayerScores).where(eq(seasonPlayerScores.seasonId, seasonId));
+    await db.delete(seasonCharacterScores).where(eq(seasonCharacterScores.seasonId, seasonId));
+    await db.delete(seasonFactionScores).where(eq(seasonFactionScores.seasonId, seasonId));
+    await db.delete(seasonScoreEvents).where(eq(seasonScoreEvents.seasonId, seasonId));
+  }
+
+  // =============================================================================
+  // ROSTER HELPER FOR SCORING
+  // =============================================================================
+
+  async getActiveRosterCharacterIds(playerId: number): Promise<number[]> {
+    // Get all roster entries for this player that have a character assigned
+    // Only slot 0 (primary slot) counts as "active" - slot 1 would be "bench"
+    const rosterEntries = await db.select()
+      .from(teamRoster)
+      .where(and(
+        eq(teamRoster.userId, playerId),
+        eq(teamRoster.slotIndex, 0) // Only primary slots, not benched
+      ));
+    
+    return rosterEntries
+      .filter(entry => entry.characterId !== null)
+      .map(entry => entry.characterId as number);
   }
 }
 
