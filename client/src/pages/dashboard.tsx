@@ -182,6 +182,9 @@ export default function DashboardPage() {
   });
 
   // Fetch player score for active season
+  const playerScoreUrl = activeSeason?.id && user?.id 
+    ? `/api/seasons/${activeSeason.id}/players/${user.id}/score` 
+    : null;
   const { data: playerSeasonScore, isLoading: playerScoreLoading } = useQuery<{
     totalPoints: number;
     characterBreakdown: Array<{
@@ -191,30 +194,36 @@ export default function DashboardPage() {
       scenarioBreakdown: Array<{ scenarioExecutionId: number; points: number; createdAt: Date }>;
     }>;
   }>({
-    queryKey: ["/api/seasons", activeSeason?.id, "players", user?.id, "score"],
-    enabled: !!activeSeason?.id && !!user?.id && !!user,
+    queryKey: [playerScoreUrl],
+    enabled: !!playerScoreUrl,
   });
 
   // Fetch player leaderboard for active season
+  const playerLeaderboardUrl = activeSeason?.id 
+    ? `/api/seasons/${activeSeason.id}/leaderboard/players` 
+    : null;
   const { data: playerLeaderboard = [], isLoading: playerLeaderboardLoading } = useQuery<Array<{
     playerId: number;
     totalPoints: number;
     username: string;
     factionId?: number;
   }>>({
-    queryKey: ["/api/seasons", activeSeason?.id, "leaderboard", "players"],
-    enabled: !!activeSeason?.id && !!user,
+    queryKey: [playerLeaderboardUrl],
+    enabled: !!playerLeaderboardUrl,
   });
 
   // Fetch faction leaderboard for active season
+  const factionLeaderboardUrl = activeSeason?.id 
+    ? `/api/seasons/${activeSeason.id}/leaderboard/factions` 
+    : null;
   const { data: factionLeaderboard = [], isLoading: factionLeaderboardLoading } = useQuery<Array<{
     factionId: number;
     totalPoints: number;
     name: string;
     description: string;
   }>>({
-    queryKey: ["/api/seasons", activeSeason?.id, "leaderboard", "factions"],
-    enabled: !!activeSeason?.id && !!user,
+    queryKey: [factionLeaderboardUrl],
+    enabled: !!factionLeaderboardUrl,
   });
 
   // Mutation to update user's faction
