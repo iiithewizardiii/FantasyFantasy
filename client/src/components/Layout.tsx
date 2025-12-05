@@ -56,13 +56,6 @@ export function Layout({ children }: LayoutProps) {
               </li>
               {isAdmin && (
                 <li>
-                  <Link href="/admin-dashboard" className={`text-foreground hover:text-secondary transition ${location === '/admin-dashboard' ? 'text-primary font-bold' : ''}`} data-testid="link-admin-dashboard">
-                    AdminDash
-                  </Link>
-                </li>
-              )}
-              {isAdmin && (
-                <li>
                   <DropdownMenu>
                     <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters') || location.startsWith('/abilities') || location.startsWith('/traits') || location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
                       Characters <ChevronDown className="h-4 w-4" />
@@ -103,18 +96,8 @@ export function Layout({ children }: LayoutProps) {
                 </Link>
               </li>
               <li>
-                <Link href="/breeding" className={`text-foreground hover:text-secondary transition ${location.startsWith('/breeding') ? 'text-primary font-bold' : ''}`}>
-                  Breeding
-                </Link>
-              </li>
-              <li>
                 <Link href="/rules" className={`text-foreground hover:text-secondary transition ${location.startsWith('/rules') ? 'text-primary font-bold' : ''}`}>
                   Rules
-                </Link>
-              </li>
-              <li>
-                <Link href="/games" className={`text-foreground hover:text-secondary transition ${location.startsWith('/games') ? 'text-primary font-bold' : ''}`} data-testid="link-games">
-                  Games
                 </Link>
               </li>
               <li>
