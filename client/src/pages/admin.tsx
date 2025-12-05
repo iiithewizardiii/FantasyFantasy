@@ -26,7 +26,10 @@ import {
   Waves,
   Fish,
   Anchor,
-  Star
+  Star,
+  Dna,
+  Gamepad2,
+  Archive
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -119,6 +122,14 @@ function AdminSidebar() {
                   <Link href="/admin" data-testid="nav-cms-dashboard">
                     <BarChart3 className="h-4 w-4" />
                     <span>CMS Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/admin-dashboard'}>
+                  <Link href="/admin/admin-dashboard" data-testid="nav-admin-dashboard">
+                    <LayoutDashboard className="h-4 w-4" />
+                    <span>Admin Dashboard</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
