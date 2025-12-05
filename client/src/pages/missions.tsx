@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { 
   Target, 
   Play, 
@@ -304,9 +305,35 @@ export default function MissionsPage() {
                           </div>
                           {(activeMission.accumulatedRewards?.items?.length ?? 0) > 0 && (
                             <div className="col-span-2">
-                              <span className="text-muted-foreground">
-                                {activeMission.accumulatedRewards?.items?.length ?? 0} items collected
-                              </span>
+                              <HoverCard>
+                                <HoverCardTrigger asChild>
+                                  <span 
+                                    className="text-muted-foreground cursor-pointer hover:text-foreground transition-colors underline decoration-dotted"
+                                    data-testid="text-items-collected"
+                                  >
+                                    {activeMission.accumulatedRewards?.items?.length ?? 0} items collected
+                                  </span>
+                                </HoverCardTrigger>
+                                <HoverCardContent className="w-64" align="start">
+                                  <div className="space-y-2">
+                                    <h4 className="font-semibold text-sm flex items-center gap-2">
+                                      <Package className="h-4 w-4 text-blue-500" />
+                                      Collected Items
+                                    </h4>
+                                    <ul className="text-sm space-y-1">
+                                      {activeMission.accumulatedRewards?.items?.map((item: { name: string; type: string }, index: number) => (
+                                        <li key={index} className="flex items-center gap-2">
+                                          <span className="w-2 h-2 rounded-full bg-primary" />
+                                          <span>{item.name}</span>
+                                          <Badge variant="outline" className="text-xs ml-auto">
+                                            {item.type}
+                                          </Badge>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                </HoverCardContent>
+                              </HoverCard>
                             </div>
                           )}
                         </div>
