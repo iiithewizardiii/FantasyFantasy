@@ -31,15 +31,29 @@ import type { Character, ActiveMission, MissionEvent, MissionConfig, User as Use
 import { getGearColorClass } from "@shared/gearUtils";
 import rewardChestIcon from "@assets/ChestAnim_1764108632989.gif";
 
+// Map treasure/standard rarity to colors
+const rarityColorMap: Record<string, string> = {
+  common: 'bg-gray-400',
+  uncommon: 'bg-green-600',
+  rare: 'bg-blue-500',
+  epic: 'bg-purple-500',
+  legendary: 'bg-yellow-500',
+  radiant: 'bg-red-500',
+};
+
 // Get rarity dot color based on item type and payload
-function getItemRarityColor(item: { type: string; gearPayload?: any }): string {
+function getItemRarityColor(item: { type: string; gearPayload?: any; rarity?: string }): string {
   if (item.type === 'gear' && item.gearPayload) {
     // Use gear rarity color based on affixes
     const colorClass = getGearColorClass(item.gearPayload);
     // Convert text color class to background color class
     return colorClass.replace('text-', 'bg-');
   }
-  // Default purple for other item types (treasure, materials, etc.)
+  if (item.rarity && rarityColorMap[item.rarity]) {
+    // Use treasure/standard rarity color
+    return rarityColorMap[item.rarity];
+  }
+  // Default purple for other item types (materials without rarity, etc.)
   return 'bg-primary';
 }
 
@@ -334,7 +348,7 @@ export default function MissionsPage() {
                                       Collected Items
                                     </h4>
                                     <ul className="text-sm space-y-1">
-                                      {activeMission.accumulatedRewards?.items?.map((item: { name: string; type: string; gearPayload?: any }, index: number) => (
+                                      {activeMission.accumulatedRewards?.items?.map((item: { name: string; type: string; gearPayload?: any; rarity?: string }, index: number) => (
                                         <li key={index} className="flex items-center gap-2">
                                           <span className={`w-2 h-2 rounded-full ${getItemRarityColor(item)}`} />
                                           <span>{item.name}</span>

@@ -7253,6 +7253,7 @@ Roleplay as this character. Stay in character, respond based on your personality
                       // If specific treasure, use that; if random, pick one
                       let treasureId = treasureConfig.treasureId;
                       let treasureName = reward.name;
+                      let treasureRarity: string = 'common';
                       
                       if (treasureConfig.mode === 'random' || !treasureId) {
                         // Get all treasures and pick random
@@ -7261,12 +7262,14 @@ Roleplay as this character. Stay in character, respond based on your personality
                           const randomTreasure = allTreasures[Math.floor(Math.random() * allTreasures.length)];
                           treasureId = randomTreasure.id;
                           treasureName = randomTreasure.name;
+                          treasureRarity = randomTreasure.rarity;
                         }
                       } else if (treasureId) {
-                        // Get the specific treasure name
+                        // Get the specific treasure name and rarity
                         const treasure = await storage.getTreasureById(treasureId);
                         if (treasure) {
                           treasureName = treasure.name;
+                          treasureRarity = treasure.rarity;
                         }
                       }
                       
@@ -7275,6 +7278,7 @@ Roleplay as this character. Stay in character, respond based on your personality
                           type: 'treasure',
                           name: treasureName,
                           treasureId: treasureId,
+                          rarity: treasureRarity,
                         });
                       }
                     }
