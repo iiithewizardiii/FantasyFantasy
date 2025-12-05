@@ -42,6 +42,7 @@ import PoolPage from "@/pages/pool";
 import CollectionPage from "@/pages/collection";
 import ForgePage from "@/pages/forge";
 import MissionsPage from "@/pages/missions";
+import LeaderboardsPage from "@/pages/leaderboards";
 
 function ProtectedRoute({ component: Component, requireAdmin = false }: { component: any; requireAdmin?: boolean }) {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
@@ -92,6 +93,9 @@ function Router() {
         </Route>
         <Route path="/dashboard">
           {() => <ProtectedRoute component={DashboardPage} />}
+        </Route>
+        <Route path="/leaderboards">
+          {() => <ProtectedRoute component={LeaderboardsPage} />}
         </Route>
         <Route path="/admin-dashboard">
           {() => <ProtectedRoute component={AdminDashboardPage} requireAdmin />}
