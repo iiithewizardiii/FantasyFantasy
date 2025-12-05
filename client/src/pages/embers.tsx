@@ -9,7 +9,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { Flame, ArrowLeft, Shield, Swords, Eye, Coins, Settings } from "lucide-react";
-import { Link, useLocation } from "wouter";
+import { Link } from "wouter";
+import { motion, AnimatePresence } from "framer-motion";
 import type { User } from "@shared/schema";
 
 type CardType = {
@@ -20,6 +21,168 @@ type CardType = {
 };
 
 type GameState = 'betting' | 'player-turn' | 'black-dragon-discard' | 'blue-dragon-peek' | 'resolved';
+
+function getSuitColor(suit: string): string {
+  if (suit.toLowerCase().includes('fire') || suit.toLowerCase().includes('red')) return 'text-red-500';
+  if (suit.toLowerCase().includes('ice') || suit.toLowerCase().includes('blue')) return 'text-blue-400';
+  if (suit.toLowerCase().includes('shadow') || suit.toLowerCase().includes('black')) return 'text-gray-700';
+  if (suit.toLowerCase().includes('nature') || suit.toLowerCase().includes('green')) return 'text-green-500';
+  if (suit.toLowerCase().includes('light') || suit.toLowerCase().includes('orange')) return 'text-orange-400';
+  return 'text-amber-600';
+}
+
+function getSuitSymbol(suit: string): string {
+  if (suit.toLowerCase().includes('fire') || suit.toLowerCase().includes('red')) return '🔥';
+  if (suit.toLowerCase().includes('ice') || suit.toLowerCase().includes('blue')) return '❄️';
+  if (suit.toLowerCase().includes('shadow') || suit.toLowerCase().includes('black')) return '🌑';
+  if (suit.toLowerCase().includes('nature') || suit.toLowerCase().includes('green')) return '🌿';
+  if (suit.toLowerCase().includes('light') || suit.toLowerCase().includes('orange')) return '☀️';
+  return '⚔️';
+}
+
+function getCardBorderColor(name: string): string {
+  if (name.includes('Dragon')) {
+    if (name.includes('Red')) return 'border-red-500 shadow-red-500/30';
+    if (name.includes('Blue')) return 'border-blue-500 shadow-blue-500/30';
+    if (name.includes('Black')) return 'border-gray-600 shadow-gray-600/30';
+    if (name.includes('Green')) return 'border-green-500 shadow-green-500/30';
+    if (name.includes('Orange')) return 'border-orange-500 shadow-orange-500/30';
+    return 'border-purple-500 shadow-purple-500/30';
+  }
+  return 'border-amber-700/50';
+}
+
+function PlayingCard({ 
+  card, 
+  index, 
+  isRevealed = true, 
+  isSelectable = false,
+  isSelected = false,
+  onClick,
+  dealDelay = 0,
+  testId
+}: { 
+  card: CardType; 
+  index: number;
+  isRevealed?: boolean;
+  isSelectable?: boolean;
+  isSelected?: boolean;
+  onClick?: () => void;
+  dealDelay?: number;
+  testId?: string;
+}) {
+  const suitColor = getSuitColor(card.suit);
+  const suitSymbol = getSuitSymbol(card.suit);
+  const borderColor = getCardBorderColor(card.name);
+  const isDragon = card.name.includes('Dragon');
+  
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: -50, rotateY: 180, scale: 0.8 }}
+      animate={{ 
+        opacity: 1, 
+        y: 0, 
+        rotateY: isRevealed ? 0 : 180,
+        scale: 1 
+      }}
+      transition={{ 
+        duration: 0.5, 
+        delay: dealDelay,
+        type: "spring",
+        stiffness: 100
+      }}
+      whileHover={isSelectable ? { scale: 1.05, y: -5 } : {}}
+      onClick={onClick}
+      className={`
+        relative w-[110px] h-[160px] rounded-lg cursor-${isSelectable ? 'pointer' : 'default'}
+        ${isRevealed 
+          ? `bg-gradient-to-br from-amber-50 to-amber-100 border-2 ${borderColor} shadow-lg` 
+          : 'bg-gradient-to-br from-red-900 to-red-950 border-2 border-amber-600'
+        }
+        ${isSelected ? 'ring-4 ring-yellow-400 ring-offset-2 ring-offset-transparent' : ''}
+        ${isDragon && isRevealed ? 'shadow-xl' : ''}
+        transition-shadow
+      `}
+      style={{ perspective: '1000px' }}
+      data-testid={testId}
+    >
+      {isRevealed ? (
+        <div className="absolute inset-0 p-2 flex flex-col">
+          {/* Top left corner */}
+          <div className="flex justify-between items-start">
+            <div className="flex flex-col items-center">
+              <span className={`text-lg font-bold ${suitColor}`}>{card.value}</span>
+              <span className="text-sm">{suitSymbol}</span>
+            </div>
+          </div>
+          
+          {/* Center - Card Name */}
+          <div className="flex-1 flex flex-col items-center justify-center px-1">
+            <div className={`text-center font-bold text-sm leading-tight ${isDragon ? suitColor : 'text-gray-800'}`}>
+              {card.name}
+            </div>
+            <div className="text-[10px] text-gray-500 mt-1">{card.suit}</div>
+          </div>
+          
+          {/* Bottom section - Value and Ability */}
+          <div className="text-center">
+            <div className="text-[10px] text-gray-600">
+              Value: {card.name === 'Orange Dragon' ? '1/11' : card.value}
+            </div>
+            {card.ability && (
+              <div className={`text-[8px] mt-0.5 font-medium ${suitColor}`}>
+                {card.ability}
+              </div>
+            )}
+          </div>
+          
+          {/* Bottom right corner (inverted) */}
+          <div className="absolute bottom-2 right-2 rotate-180">
+            <div className="flex flex-col items-center">
+              <span className="text-sm">{suitSymbol}</span>
+              <span className={`text-sm font-bold ${suitColor}`}>{card.value}</span>
+            </div>
+          </div>
+          
+          {/* Dragon glow effect */}
+          {isDragon && (
+            <div className={`absolute inset-0 rounded-lg opacity-20 pointer-events-none bg-gradient-to-t ${
+              card.name.includes('Red') ? 'from-red-500' :
+              card.name.includes('Blue') ? 'from-blue-500' :
+              card.name.includes('Black') ? 'from-gray-600' :
+              card.name.includes('Green') ? 'from-green-500' :
+              card.name.includes('Orange') ? 'from-orange-500' :
+              'from-purple-500'
+            } to-transparent`} />
+          )}
+        </div>
+      ) : (
+        // Card back design
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="w-[90px] h-[140px] rounded border-2 border-amber-600/50 bg-gradient-to-br from-red-800 to-red-900 flex items-center justify-center">
+            <div className="text-4xl opacity-60">🐉</div>
+          </div>
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+function CardBack() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.8 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="relative w-[110px] h-[160px] rounded-lg bg-gradient-to-br from-red-900 to-red-950 border-2 border-amber-600 shadow-lg"
+    >
+      <div className="absolute inset-0 flex items-center justify-center">
+        <div className="w-[90px] h-[140px] rounded border-2 border-amber-600/50 bg-gradient-to-br from-red-800 to-red-900 flex items-center justify-center">
+          <div className="text-4xl opacity-60">🐉</div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
 
 export default function EmbersPage() {
   const { toast } = useToast();
@@ -44,6 +207,9 @@ export default function EmbersPage() {
   const [isDealerRevealing, setIsDealerRevealing] = useState<boolean>(false);
   const [finalOutcome, setFinalOutcome] = useState<string>('');
   const [finalPayout, setFinalPayout] = useState<number>(0);
+  const [playerCardsDealt, setPlayerCardsDealt] = useState<number>(0);
+  const [houseCardsDealt, setHouseCardsDealt] = useState<number>(0);
+  const [isDealing, setIsDealing] = useState<boolean>(false);
 
   const { data: user, isLoading: loadingUser } = useQuery<User>({
     queryKey: ['/api/auth/session'],
@@ -55,6 +221,9 @@ export default function EmbersPage() {
       return await res.json();
     },
     onSuccess: (data: any) => {
+      setIsDealing(true);
+      setPlayerCardsDealt(0);
+      setHouseCardsDealt(0);
       setPlayerHand(data.playerHand);
       setHouseHand(data.houseHand);
       setPlayerTotal(data.playerTotal);
@@ -62,7 +231,6 @@ export default function EmbersPage() {
       setDeck(data.deck);
       setRedDragonBonus(data.redDragonBonus);
       setGreenDragonProtection(data.greenDragonProtection);
-      setGameState('player-turn');
       setHouseCardRevealed(false);
       setOutcome('');
       setPayout(0);
@@ -71,6 +239,16 @@ export default function EmbersPage() {
       setIsDealerRevealing(false);
       setFinalOutcome('');
       setFinalPayout(0);
+      
+      // Animate dealing cards
+      setTimeout(() => setHouseCardsDealt(1), 200);
+      setTimeout(() => setPlayerCardsDealt(1), 500);
+      setTimeout(() => setPlayerCardsDealt(2), 800);
+      setTimeout(() => {
+        setIsDealing(false);
+        setGameState('player-turn');
+      }, 1200);
+      
       queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
     },
     onError: (error: any) => {
@@ -97,6 +275,7 @@ export default function EmbersPage() {
       setPlayerHand(newHand);
       setPlayerTotal(data.playerTotal);
       setDeck(data.deck);
+      setPlayerCardsDealt(prev => prev + 1);
       
       let message = `Recruited ${data.card.name}!`;
       
@@ -182,18 +361,16 @@ export default function EmbersPage() {
       return await res.json();
     },
     onSuccess: (data: any) => {
-      // Store the final dealer hand and outcome, but don't reveal yet
       setHouseHand(data.houseHand);
       setHouseTotal(data.houseTotal);
       setFinalOutcome(data.outcome);
       setFinalPayout(data.payout);
       setDeck(data.deck);
       
-      // Start the dealer card reveal animation
-      setDealerRevealIndex(1); // First card is already shown
+      setDealerRevealIndex(1);
       setIsDealerRevealing(true);
       setHouseCardRevealed(false);
-      setGameState('resolved'); // Immediately hide player action buttons
+      setGameState('resolved');
       queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
     }
   });
@@ -202,22 +379,21 @@ export default function EmbersPage() {
   useEffect(() => {
     if (!isDealerRevealing || houseHand.length === 0) return;
 
-    // If we still have cards to reveal
     if (dealerRevealIndex < houseHand.length) {
       const timer = setTimeout(() => {
         setDealerRevealIndex(prev => prev + 1);
-      }, 800); // 800ms delay between each card
+        setHouseCardsDealt(prev => prev + 1);
+      }, 800);
 
       return () => clearTimeout(timer);
     } else {
-      // All cards revealed, show final outcome
       const finalTimer = setTimeout(() => {
         setHouseCardRevealed(true);
         setOutcome(finalOutcome);
         setPayout(finalPayout);
         setGameState('resolved');
         setIsDealerRevealing(false);
-      }, 600); // Small delay before showing outcome
+      }, 600);
 
       return () => clearTimeout(finalTimer);
     }
@@ -292,6 +468,9 @@ export default function EmbersPage() {
     setIsDealerRevealing(false);
     setFinalOutcome('');
     setFinalPayout(0);
+    setPlayerCardsDealt(0);
+    setHouseCardsDealt(0);
+    setIsDealing(false);
   };
 
   const nonDragonCards = playerHand
@@ -408,68 +587,127 @@ export default function EmbersPage() {
             </div>
           )}
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <span>House's Party</span>
+          {/* Tavern Table - Game Area */}
+          <div 
+            className="relative rounded-2xl p-8 min-h-[500px] overflow-hidden"
+            style={{
+              background: `
+                radial-gradient(ellipse at center, rgba(139, 90, 43, 0.9) 0%, rgba(101, 67, 33, 0.95) 50%, rgba(62, 39, 18, 1) 100%),
+                url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E")
+              `,
+              boxShadow: 'inset 0 0 100px rgba(0,0,0,0.5), 0 10px 40px rgba(0,0,0,0.3)'
+            }}
+          >
+            {/* Wood grain texture overlay */}
+            <div 
+              className="absolute inset-0 opacity-30 pointer-events-none"
+              style={{
+                backgroundImage: `repeating-linear-gradient(
+                  90deg,
+                  transparent,
+                  transparent 2px,
+                  rgba(0,0,0,0.1) 2px,
+                  rgba(0,0,0,0.1) 4px
+                )`
+              }}
+            />
+            
+            {/* Decorative edge */}
+            <div className="absolute inset-2 border-4 border-amber-900/40 rounded-xl pointer-events-none" />
+            
+            {/* House Hand Section */}
+            <div className="relative mb-8">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-bold text-amber-100 drop-shadow-lg">House's Party</h2>
                 <Badge 
                   variant="secondary" 
-                  className={houseCardRevealed && houseTotal === 21 ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
+                  className={`text-lg px-4 py-1 ${houseCardRevealed && houseTotal === 21 ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-amber-900/80 text-amber-100'}`}
                   data-testid="text-house-total"
                 >
                   Total: {houseCardRevealed ? houseTotal : '?'}
                 </Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-2 flex-wrap">
-                {houseHand.slice(0, houseCardRevealed ? houseHand.length : (isDealerRevealing ? dealerRevealIndex : 1)).map((card, idx) => (
-                  <div key={idx} className="border rounded p-3 min-w-[120px]" data-testid={`card-house-${idx}`}>
-                    <div className="font-bold text-lg">{card.name}</div>
-                    <div className="text-sm text-muted-foreground">{card.suit}</div>
-                    <div className="text-sm mt-1">Value: {card.name === 'Orange Dragon' ? '1 or 11' : card.value}</div>
-                  </div>
-                ))}
               </div>
-            </CardContent>
-          </Card>
+              
+              <div className="flex gap-4 flex-wrap min-h-[170px] items-center">
+                <AnimatePresence>
+                  {houseHand.slice(0, houseCardRevealed ? houseHand.length : (isDealerRevealing ? dealerRevealIndex : 1)).map((card, idx) => (
+                    <PlayingCard 
+                      key={`house-${idx}`}
+                      card={card} 
+                      index={idx}
+                      isRevealed={true}
+                      dealDelay={idx * 0.3}
+                      testId={`card-house-${idx}`}
+                    />
+                  ))}
+                  {!houseCardRevealed && !isDealerRevealing && houseHand.length > 1 && (
+                    <CardBack />
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <span>Your Party</span>
+            {/* Divider */}
+            <div className="relative my-6">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t-2 border-amber-700/50" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="px-4 text-amber-200/60 text-sm bg-amber-800/50 rounded-full">VS</span>
+              </div>
+            </div>
+
+            {/* Player Hand Section */}
+            <div className="relative">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-bold text-amber-100 drop-shadow-lg">Your Party</h2>
                 <Badge 
-                  className={playerTotal === 21 ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
+                  className={`text-lg px-4 py-1 ${playerTotal === 21 ? 'bg-green-600 hover:bg-green-700 text-white' : 'bg-amber-900/80 text-amber-100'}`}
                   data-testid="text-player-total"
                 >
                   Total: {playerTotal}
                 </Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex gap-2 flex-wrap">
-                {playerHand.map((card, idx) => (
-                  <div key={idx} className="border rounded p-3 min-w-[120px]" data-testid={`card-player-${idx}`}>
-                    <div className="font-bold text-lg">{card.name}</div>
-                    <div className="text-sm text-muted-foreground">{card.suit}</div>
-                    <div className="text-sm mt-1">Value: {card.name === 'Orange Dragon' ? '1 or 11' : card.value}</div>
-                    {card.ability && (
-                      <div className="text-xs text-primary mt-1">{card.ability}</div>
-                    )}
-                  </div>
-                ))}
               </div>
-            </CardContent>
-          </Card>
+              
+              <div className="flex gap-4 flex-wrap min-h-[170px] items-center">
+                <AnimatePresence>
+                  {playerHand.map((card, idx) => (
+                    <PlayingCard 
+                      key={`player-${idx}`}
+                      card={card} 
+                      index={idx}
+                      isRevealed={true}
+                      dealDelay={idx * 0.2}
+                      testId={`card-player-${idx}`}
+                    />
+                  ))}
+                </AnimatePresence>
+              </div>
+            </div>
+          </div>
 
-          {gameState === 'player-turn' && (
-            <Card>
+          {/* Game Actions */}
+          {gameState === 'player-turn' && !isDealing && (
+            <Card className="bg-gradient-to-r from-amber-900/20 to-orange-900/20 border-amber-700/50">
               <CardContent className="pt-6">
-                <div className="flex gap-4">
-                  <Button onClick={handleRecruit} data-testid="button-recruit">
+                <div className="flex gap-4 justify-center">
+                  <Button 
+                    onClick={handleRecruit} 
+                    size="lg"
+                    className="bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-500 hover:to-red-500"
+                    data-testid="button-recruit"
+                  >
+                    <Swords className="h-5 w-5 mr-2" />
                     Recruit (Hit)
                   </Button>
-                  <Button onClick={handleHold} variant="outline" data-testid="button-hold">
+                  <Button 
+                    onClick={handleHold} 
+                    variant="outline" 
+                    size="lg"
+                    className="border-amber-600 text-amber-100 hover:bg-amber-900/50"
+                    data-testid="button-hold"
+                  >
+                    <Shield className="h-5 w-5 mr-2" />
                     Hold (Stand)
                   </Button>
                 </div>
@@ -478,27 +716,28 @@ export default function EmbersPage() {
           )}
 
           {gameState === 'black-dragon-discard' && (
-            <Card>
+            <Card className="border-gray-600 bg-gradient-to-r from-gray-900/50 to-gray-800/50">
               <CardHeader>
-                <CardTitle>Black Dragon: Cull the Weak</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  🌑 Black Dragon: Cull the Weak
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">
                   Choose one non-Dragon card to discard from your party:
                 </p>
-                <div className="flex gap-2 flex-wrap">
+                <div className="flex gap-4 flex-wrap">
                   {nonDragonCards.map(({ card, idx }) => (
-                    <Button
+                    <PlayingCard
                       key={idx}
-                      variant={selectedDiscardIndex === idx ? "default" : "outline"}
+                      card={card}
+                      index={idx}
+                      isRevealed={true}
+                      isSelectable={true}
+                      isSelected={selectedDiscardIndex === idx}
                       onClick={() => handleSelectDiscard(idx)}
-                      data-testid={`button-select-${idx}`}
-                      className="min-w-[120px] h-auto py-3 flex flex-col items-start"
-                    >
-                      <div className="font-bold">{card.name}</div>
-                      <div className="text-xs text-muted-foreground">{card.suit}</div>
-                      <div className="text-xs">Value: {card.name === 'Orange Dragon' ? '1 or 11' : card.value}</div>
-                    </Button>
+                      testId={`button-select-${idx}`}
+                    />
                   ))}
                 </div>
                 {selectedDiscardIndex !== null && (
@@ -506,7 +745,7 @@ export default function EmbersPage() {
                     onClick={handleConfirmDiscard}
                     disabled={discardMutation.isPending}
                     data-testid="button-confirm-discard"
-                    className="w-full"
+                    className="w-full bg-gray-700 hover:bg-gray-600"
                   >
                     {discardMutation.isPending ? "Discarding..." : "Discard Selected Card"}
                   </Button>
@@ -516,27 +755,39 @@ export default function EmbersPage() {
           )}
 
           {gameState === 'blue-dragon-peek' && topCard && (
-            <Card>
+            <Card className="border-blue-500 bg-gradient-to-r from-blue-900/50 to-blue-800/50">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Eye className="h-5 w-5" />
-                  Blue Dragon: Foresight
+                  <Eye className="h-5 w-5 text-blue-400" />
+                  ❄️ Blue Dragon: Foresight
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-muted-foreground">
                   The top card of the deck is:
                 </p>
-                <div className="border rounded p-4 max-w-[200px]" data-testid="card-peek">
-                  <div className="font-bold text-lg">{topCard.name}</div>
-                  <div className="text-sm text-muted-foreground">{topCard.suit}</div>
-                  <div className="text-sm mt-1">Value: {topCard.name === 'Orange Dragon' ? '1 or 11' : topCard.value}</div>
+                <div className="flex justify-center">
+                  <PlayingCard 
+                    card={topCard} 
+                    index={0}
+                    isRevealed={true}
+                    testId="card-peek"
+                  />
                 </div>
-                <div className="flex gap-4">
-                  <Button onClick={() => handleBlueDragonDecision(false)} data-testid="button-keep-top">
+                <div className="flex gap-4 justify-center">
+                  <Button 
+                    onClick={() => handleBlueDragonDecision(false)} 
+                    className="bg-blue-600 hover:bg-blue-500"
+                    data-testid="button-keep-top"
+                  >
                     Keep on Top
                   </Button>
-                  <Button onClick={() => handleBlueDragonDecision(true)} variant="outline" data-testid="button-move-bottom">
+                  <Button 
+                    onClick={() => handleBlueDragonDecision(true)} 
+                    variant="outline"
+                    className="border-blue-500 text-blue-100 hover:bg-blue-900/50"
+                    data-testid="button-move-bottom"
+                  >
                     Move to Bottom
                   </Button>
                 </div>
@@ -545,19 +796,44 @@ export default function EmbersPage() {
           )}
 
           {gameState === 'resolved' && !isDealerRevealing && (
-            <Card className={payout > 0 ? 'border-green-500' : payout < 0 ? 'border-red-500' : 'border-yellow-500'}>
-              <CardHeader>
-                <CardTitle data-testid="text-outcome">{outcome}</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="text-lg" data-testid="text-payout">
-                  {payout > 0 ? `You won ${payout} coins!` : payout < 0 ? `You lost ${Math.abs(payout)} coins` : 'Push - Bet returned'}
-                </div>
-                <Button onClick={handleNewGame} data-testid="button-new-game">
-                  New Game
-                </Button>
-              </CardContent>
-            </Card>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+            >
+              <Card className={`${
+                payout > 0 ? 'border-green-500 bg-gradient-to-r from-green-900/30 to-green-800/30' : 
+                payout < 0 ? 'border-red-500 bg-gradient-to-r from-red-900/30 to-red-800/30' : 
+                'border-yellow-500 bg-gradient-to-r from-yellow-900/30 to-yellow-800/30'
+              }`}>
+                <CardHeader>
+                  <CardTitle className="text-2xl" data-testid="text-outcome">
+                    {payout > 0 ? '🎉 ' : payout < 0 ? '💀 ' : '🤝 '}
+                    {outcome}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="text-xl font-bold" data-testid="text-payout">
+                    {payout > 0 ? (
+                      <span className="text-green-400">You won {payout} coins!</span>
+                    ) : payout < 0 ? (
+                      <span className="text-red-400">You lost {Math.abs(payout)} coins</span>
+                    ) : (
+                      <span className="text-yellow-400">Push - Bet returned</span>
+                    )}
+                  </div>
+                  <Button 
+                    onClick={handleNewGame} 
+                    size="lg"
+                    className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500"
+                    data-testid="button-new-game"
+                  >
+                    <Flame className="h-5 w-5 mr-2" />
+                    New Game
+                  </Button>
+                </CardContent>
+              </Card>
+            </motion.div>
           )}
         </div>
       )}
