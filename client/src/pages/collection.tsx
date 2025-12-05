@@ -18,7 +18,15 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown } from "lucide-react";
+import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown, LayoutGrid, List, ChevronUp, ChevronDown } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { InventoryItem, CraftingMaterial, Treasure, TreasureSet, Image } from "@shared/schema";
 import { getGearName, getGearColorClass, getGearRarity } from "@shared/gearUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -63,6 +71,7 @@ export default function CollectionPage() {
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low'>('newest');
   const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low'>('newest');
   const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
+  const [treasureViewMode, setTreasureViewMode] = useState<'card' | 'list'>('card');
 
   // Fetch inventory
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
@@ -485,51 +494,74 @@ export default function CollectionPage() {
 
         {/* Treasure Tab */}
         <TabsContent value="treasure" className="space-y-4" data-testid="content-treasure">
-          {/* Sort Section */}
+          {/* Sort and View Toggle Section */}
           <Card>
             <CardContent className="pt-6">
-              <div className="flex items-center gap-2 flex-wrap">
-                <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-                <span className="font-semibold mr-2">Sort by:</span>
-                <ToggleGroup 
-                  type="single" 
-                  value={treasureSortOrder} 
-                  onValueChange={(value: 'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low') => {
-                    if (value) setTreasureSortOrder(value);
-                  }}
-                >
-                  <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-treasure">
-                    Newest
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-treasure">
-                    Oldest
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="set" aria-label="Sort by set" data-testid="sort-set-treasure">
-                    By Set
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="amount-high" aria-label="Sort by amount (high to low)" data-testid="sort-amount-high-treasure">
-                    Amount (High)
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low-treasure">
-                    Amount (Low)
-                  </ToggleGroupItem>
-                  <ToggleGroupItem 
-                    value={treasureSortOrder === 'name-asc' ? 'name-desc' : 'name-asc'}
-                    aria-label="Sort by name" 
-                    data-testid="sort-name-treasure"
-                    data-state={treasureSortOrder === 'name-asc' || treasureSortOrder === 'name-desc' ? 'on' : 'off'}
+              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                  <span className="font-semibold mr-2">Sort by:</span>
+                  {treasureViewMode === 'card' ? (
+                    <ToggleGroup 
+                      type="single" 
+                      value={treasureSortOrder} 
+                      onValueChange={(value: 'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low') => {
+                        if (value) setTreasureSortOrder(value);
+                      }}
+                    >
+                      <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-treasure">
+                        Newest
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-treasure">
+                        Oldest
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="set" aria-label="Sort by set" data-testid="sort-set-treasure">
+                        By Set
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="amount-high" aria-label="Sort by amount (high to low)" data-testid="sort-amount-high-treasure">
+                        Amount (High)
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low-treasure">
+                        Amount (Low)
+                      </ToggleGroupItem>
+                      <ToggleGroupItem 
+                        value={treasureSortOrder === 'name-asc' ? 'name-desc' : 'name-asc'}
+                        aria-label="Sort by name" 
+                        data-testid="sort-name-treasure"
+                        data-state={treasureSortOrder === 'name-asc' || treasureSortOrder === 'name-desc' ? 'on' : 'off'}
+                      >
+                        Name {treasureSortOrder === 'name-asc' ? '(A-Z)' : treasureSortOrder === 'name-desc' ? '(Z-A)' : '(A-Z)'}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem 
+                        value={treasureSortOrder === 'rarity-high' ? 'rarity-low' : 'rarity-high'}
+                        aria-label="Sort by rarity" 
+                        data-testid="sort-rarity-treasure"
+                        data-state={treasureSortOrder === 'rarity-high' || treasureSortOrder === 'rarity-low' ? 'on' : 'off'}
+                      >
+                        Rarity {treasureSortOrder === 'rarity-high' ? '(High)' : treasureSortOrder === 'rarity-low' ? '(Low)' : '(High)'}
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Click column headers to sort</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">View:</span>
+                  <ToggleGroup 
+                    type="single" 
+                    value={treasureViewMode} 
+                    onValueChange={(value: 'card' | 'list') => {
+                      if (value) setTreasureViewMode(value);
+                    }}
                   >
-                    Name {treasureSortOrder === 'name-asc' ? '(A-Z)' : treasureSortOrder === 'name-desc' ? '(Z-A)' : '(A-Z)'}
-                  </ToggleGroupItem>
-                  <ToggleGroupItem 
-                    value={treasureSortOrder === 'rarity-high' ? 'rarity-low' : 'rarity-high'}
-                    aria-label="Sort by rarity" 
-                    data-testid="sort-rarity-treasure"
-                    data-state={treasureSortOrder === 'rarity-high' || treasureSortOrder === 'rarity-low' ? 'on' : 'off'}
-                  >
-                    Rarity {treasureSortOrder === 'rarity-high' ? '(High)' : treasureSortOrder === 'rarity-low' ? '(Low)' : '(High)'}
-                  </ToggleGroupItem>
-                </ToggleGroup>
+                    <ToggleGroupItem value="card" aria-label="Card view" data-testid="view-card-treasure">
+                      <LayoutGrid className="h-4 w-4" />
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="list" aria-label="List view" data-testid="view-list-treasure">
+                      <List className="h-4 w-4" />
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -549,7 +581,7 @@ export default function CollectionPage() {
                 </p>
               </CardContent>
             </Card>
-          ) : (
+          ) : treasureViewMode === 'card' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {sortedTreasureItems.map((item, index) => {
                 const treasureDetails = treasureMap.get(item.itemId);
@@ -604,6 +636,132 @@ export default function CollectionPage() {
                 );
               })}
             </div>
+          ) : (
+            /* List View */
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12"></TableHead>
+                    <TableHead 
+                      className="cursor-pointer hover:bg-muted/50 select-none"
+                      onClick={() => setTreasureSortOrder(treasureSortOrder === 'name-asc' ? 'name-desc' : 'name-asc')}
+                      data-testid="header-name"
+                    >
+                      <div className="flex items-center gap-1">
+                        Name
+                        {treasureSortOrder === 'name-asc' ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : treasureSortOrder === 'name-desc' ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </div>
+                    </TableHead>
+                    <TableHead 
+                      className="cursor-pointer hover:bg-muted/50 select-none"
+                      onClick={() => setTreasureSortOrder(treasureSortOrder === 'rarity-high' ? 'rarity-low' : 'rarity-high')}
+                      data-testid="header-rarity"
+                    >
+                      <div className="flex items-center gap-1">
+                        Rarity
+                        {treasureSortOrder === 'rarity-high' ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : treasureSortOrder === 'rarity-low' ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </div>
+                    </TableHead>
+                    <TableHead 
+                      className="cursor-pointer hover:bg-muted/50 select-none"
+                      onClick={() => setTreasureSortOrder('set')}
+                      data-testid="header-set"
+                    >
+                      <div className="flex items-center gap-1">
+                        Set
+                        {treasureSortOrder === 'set' ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </div>
+                    </TableHead>
+                    <TableHead 
+                      className="cursor-pointer hover:bg-muted/50 select-none text-right"
+                      onClick={() => setTreasureSortOrder(treasureSortOrder === 'amount-high' ? 'amount-low' : 'amount-high')}
+                      data-testid="header-amount"
+                    >
+                      <div className="flex items-center gap-1 justify-end">
+                        Amount
+                        {treasureSortOrder === 'amount-high' ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : treasureSortOrder === 'amount-low' ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </div>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedTreasureItems.map((item, index) => {
+                    const treasureDetails = treasureMap.get(item.itemId);
+                    const thumbnail = treasureDetails?.thumbnailId
+                      ? imageMap.get(treasureDetails.thumbnailId)
+                      : null;
+                    const treasureSet = treasureDetails?.setId
+                      ? treasureSetMap.get(treasureDetails.setId)
+                      : null;
+                    const rawRarity = treasureDetails?.rarity ?? null;
+                    const treasureRarity: RarityType = (rawRarity !== null && typeof rawRarity === 'string' && rawRarity in RARITY_CONFIG) ? rawRarity as RarityType : 'common';
+                    const rarityConfig = RARITY_CONFIG[treasureRarity];
+
+                    return (
+                      <TableRow key={`${item.id}-${index}`} data-testid={`treasure-row-${item.itemId}`}>
+                        <TableCell className="w-12">
+                          {thumbnail ? (
+                            <img
+                              src={thumbnail.imageData}
+                              alt={treasureDetails?.name || 'Treasure'}
+                              className={`w-8 h-8 object-cover rounded border-2 ${rarityConfig.borderColor}`}
+                            />
+                          ) : (
+                            <div className={`w-8 h-8 rounded border-2 ${rarityConfig.borderColor} bg-muted flex items-center justify-center`}>
+                              <Gem className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className={`font-medium ${rarityConfig.textColor}`}>
+                          {treasureDetails?.name || `Treasure #${item.itemId}`}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={`${rarityConfig.textColor}`}>
+                            {rarityConfig.label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {treasureSet ? (
+                            <Badge variant="outline">
+                              <Boxes className="h-3 w-3 mr-1" />
+                              {treasureSet.name}
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Badge variant="secondary">×{item.quantity}</Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Card>
           )}
         </TabsContent>
 
