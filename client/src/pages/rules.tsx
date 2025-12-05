@@ -299,7 +299,7 @@ const defaultSections: Section[] = [
     color: "bg-violet-100 text-violet-800",
     content: {
       overview: "Rune-based dice game. Click 'Refresh Rules' to regenerate documentation from current codebase.",
-      mechanics: ["Rune rolling", "Trail tracking", "Focus bet"],
+      mechanics: ["Two 20-sided dice (d20) - each die corresponds to one of 20 magical runes", "Rune rolling", "Trail tracking", "Focus bet"],
       formulas: ["Trail odds", "Payout formulas"],
       dataFlow: "Ante → Casting → Chase → Resolution"
     }
