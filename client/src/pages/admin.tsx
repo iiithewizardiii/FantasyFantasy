@@ -288,6 +288,14 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/breeding'}>
+                  <Link href="/admin/breeding" data-testid="nav-breeding">
+                    <Dna className="h-4 w-4" />
+                    <span>Breeding</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
