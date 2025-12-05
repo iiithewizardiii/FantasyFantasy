@@ -28,7 +28,20 @@ import {
   Shield
 } from "lucide-react";
 import type { Character, ActiveMission, MissionEvent, MissionConfig, User as UserType } from "@shared/schema";
+import { getGearColorClass } from "@shared/gearUtils";
 import rewardChestIcon from "@assets/ChestAnim_1764108632989.gif";
+
+// Get rarity dot color based on item type and payload
+function getItemRarityColor(item: { type: string; gearPayload?: any }): string {
+  if (item.type === 'gear' && item.gearPayload) {
+    // Use gear rarity color based on affixes
+    const colorClass = getGearColorClass(item.gearPayload);
+    // Convert text color class to background color class
+    return colorClass.replace('text-', 'bg-');
+  }
+  // Default purple for other item types (treasure, materials, etc.)
+  return 'bg-primary';
+}
 
 interface MissionWithEvents {
   mission: ActiveMission;
@@ -321,9 +334,9 @@ export default function MissionsPage() {
                                       Collected Items
                                     </h4>
                                     <ul className="text-sm space-y-1">
-                                      {activeMission.accumulatedRewards?.items?.map((item: { name: string; type: string }, index: number) => (
+                                      {activeMission.accumulatedRewards?.items?.map((item: { name: string; type: string; gearPayload?: any }, index: number) => (
                                         <li key={index} className="flex items-center gap-2">
-                                          <span className="w-2 h-2 rounded-full bg-primary" />
+                                          <span className={`w-2 h-2 rounded-full ${getItemRarityColor(item)}`} />
                                           <span>{item.name}</span>
                                           <Badge variant="outline" className="text-xs ml-auto">
                                             {item.type}
