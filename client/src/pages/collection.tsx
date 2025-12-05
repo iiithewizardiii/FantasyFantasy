@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown, LayoutGrid, List, ChevronUp, ChevronDown } from "lucide-react";
+import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown, LayoutGrid, List, ChevronUp, ChevronDown, BookOpen } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -821,53 +821,125 @@ export default function CollectionPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {sortedMaterialItems.map((item, index) => {
-                const materialDetails = materialMap.get(item.itemId);
-                const thumbnail = materialDetails?.thumbnailId
-                  ? imageMap.get(materialDetails.thumbnailId)
-                  : null;
-                const isItemTome = isTome(item.itemId);
-
+            <div className="space-y-6">
+              {/* Tomes Section */}
+              {(() => {
+                const tomeItems = sortedMaterialItems.filter(item => isTome(item.itemId));
+                if (tomeItems.length === 0) return null;
+                
                 return (
-                  <Card
-                    key={`${item.id}-${index}`}
-                    className={isItemTome ? "border-purple-500 bg-purple-50 dark:bg-purple-950/20" : ""}
-                    data-testid={`material-item-${item.itemId}`}
-                  >
-                    <CardHeader>
-                      <div className="flex items-start gap-3">
-                        {thumbnail && (
-                          <img
-                            src={thumbnail.imageData}
-                            alt={materialDetails?.name || 'Material'}
-                            className="w-8 h-8 object-cover rounded border flex-shrink-0"
-                          />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <CardTitle className={`flex items-center gap-2 text-lg ${isItemTome ? 'text-purple-900 dark:text-purple-100' : ''}`}>
-                              {materialDetails?.name || `Material #${item.itemId}`}
-                              {isItemTome && (
-                                <Badge variant="default" className="bg-purple-600">
-                                  <Scroll className="h-3 w-3 mr-1" />
-                                  Tome
-                                </Badge>
-                              )}
-                            </CardTitle>
-                            <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
-                          </div>
-                          {materialDetails?.description && (
-                            <CardDescription className={`mt-2 ${isItemTome ? 'text-purple-700 dark:text-purple-300' : ''}`}>
-                              {materialDetails.description}
-                            </CardDescription>
-                          )}
-                        </div>
-                      </div>
-                    </CardHeader>
-                  </Card>
+                  <div className="space-y-4" data-testid="section-tomes">
+                    <div className="flex items-center gap-2">
+                      <BookOpen className="h-5 w-5 text-purple-500" />
+                      <h3 className="text-lg font-semibold text-purple-600 dark:text-purple-400">
+                        Tomes ({tomeItems.length})
+                      </h3>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {tomeItems.map((item, index) => {
+                        const materialDetails = materialMap.get(item.itemId);
+                        const thumbnail = materialDetails?.thumbnailId
+                          ? imageMap.get(materialDetails.thumbnailId)
+                          : null;
+
+                        return (
+                          <Card
+                            key={`tome-${item.id}-${index}`}
+                            className="border-purple-500 bg-purple-50 dark:bg-purple-950/20"
+                            data-testid={`tome-item-${item.itemId}`}
+                          >
+                            <CardHeader>
+                              <div className="flex items-start gap-3">
+                                {thumbnail && (
+                                  <img
+                                    src={thumbnail.imageData}
+                                    alt={materialDetails?.name || 'Tome'}
+                                    className="w-8 h-8 object-cover rounded border border-purple-500 flex-shrink-0"
+                                  />
+                                )}
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <CardTitle className="flex items-center gap-2 text-lg text-purple-900 dark:text-purple-100">
+                                      {materialDetails?.name || `Tome #${item.itemId}`}
+                                      <Badge variant="default" className="bg-purple-600">
+                                        <BookOpen className="h-3 w-3 mr-1" />
+                                        Tome
+                                      </Badge>
+                                    </CardTitle>
+                                    <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
+                                  </div>
+                                  {materialDetails?.description && (
+                                    <CardDescription className="mt-2 text-purple-700 dark:text-purple-300">
+                                      {materialDetails.description}
+                                    </CardDescription>
+                                  )}
+                                </div>
+                              </div>
+                            </CardHeader>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
-              })}
+              })()}
+
+              {/* Crafting Materials Section */}
+              {(() => {
+                const regularItems = sortedMaterialItems.filter(item => !isTome(item.itemId));
+                if (regularItems.length === 0) return null;
+                
+                return (
+                  <div className="space-y-4" data-testid="section-materials">
+                    <div className="flex items-center gap-2">
+                      <Scroll className="h-5 w-5 text-muted-foreground" />
+                      <h3 className="text-lg font-semibold">
+                        Crafting Materials ({regularItems.length})
+                      </h3>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {regularItems.map((item, index) => {
+                        const materialDetails = materialMap.get(item.itemId);
+                        const thumbnail = materialDetails?.thumbnailId
+                          ? imageMap.get(materialDetails.thumbnailId)
+                          : null;
+
+                        return (
+                          <Card
+                            key={`material-${item.id}-${index}`}
+                            data-testid={`material-item-${item.itemId}`}
+                          >
+                            <CardHeader>
+                              <div className="flex items-start gap-3">
+                                {thumbnail && (
+                                  <img
+                                    src={thumbnail.imageData}
+                                    alt={materialDetails?.name || 'Material'}
+                                    className="w-8 h-8 object-cover rounded border flex-shrink-0"
+                                  />
+                                )}
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <CardTitle className="text-lg">
+                                      {materialDetails?.name || `Material #${item.itemId}`}
+                                    </CardTitle>
+                                    <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
+                                  </div>
+                                  {materialDetails?.description && (
+                                    <CardDescription className="mt-2">
+                                      {materialDetails.description}
+                                    </CardDescription>
+                                  )}
+                                </div>
+                              </div>
+                            </CardHeader>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </TabsContent>
