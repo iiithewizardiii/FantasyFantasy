@@ -982,92 +982,96 @@ export default function DashboardPage() {
 
               <div className="grid md:grid-cols-2 gap-6">
                 {activeSeason && (
-                  <Card data-testid="card-player-leaderboard">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center gap-2">
-                        <Crown className="h-5 w-5 text-yellow-600" />
-                        <CardTitle className="text-lg">Player Leaderboard</CardTitle>
-                      </div>
-                      <CardDescription>
-                        Top players this season
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      {playerLeaderboardLoading ? (
-                        <div className="space-y-2">
-                          {[1, 2, 3].map(i => (
-                            <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
-                          ))}
+                  <Link href="/leaderboards">
+                    <Card className="cursor-pointer hover:bg-accent/50 transition-colors" data-testid="card-player-leaderboard">
+                      <CardHeader className="pb-2">
+                        <div className="flex items-center gap-2">
+                          <Crown className="h-5 w-5 text-yellow-600" />
+                          <CardTitle className="text-lg">Player Leaderboard</CardTitle>
                         </div>
-                      ) : playerLeaderboard.length === 0 ? (
-                        <p className="text-sm text-muted-foreground text-center py-4">No scores yet</p>
-                      ) : (
-                        <div className="space-y-2">
-                          {playerLeaderboard.slice(0, 10).map((player, index) => (
-                            <div 
-                              key={player.playerId} 
-                              className={`flex items-center justify-between text-sm px-3 py-2 rounded ${player.playerId === user?.id ? 'bg-yellow-600/20 border border-yellow-600/40' : 'bg-muted/50'}`}
-                              data-testid={`row-player-rank-${index + 1}`}
-                            >
-                              <div className="flex items-center gap-2">
-                                <span className={`w-6 text-center font-bold ${index < 3 ? 'text-yellow-600' : 'text-muted-foreground'}`}>
-                                  {index + 1}
-                                </span>
-                                <span>{player.username}</span>
+                        <CardDescription>
+                          Top players this season
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        {playerLeaderboardLoading ? (
+                          <div className="space-y-2">
+                            {[1, 2, 3].map(i => (
+                              <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
+                            ))}
+                          </div>
+                        ) : playerLeaderboard.length === 0 ? (
+                          <p className="text-sm text-muted-foreground text-center py-4">No scores yet</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {playerLeaderboard.slice(0, 10).map((player, index) => (
+                              <div 
+                                key={player.playerId} 
+                                className={`flex items-center justify-between text-sm px-3 py-2 rounded ${player.playerId === user?.id ? 'bg-yellow-600/20 border border-yellow-600/40' : 'bg-muted/50'}`}
+                                data-testid={`row-player-rank-${index + 1}`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className={`w-6 text-center font-bold ${index < 3 ? 'text-yellow-600' : 'text-muted-foreground'}`}>
+                                    {index + 1}
+                                  </span>
+                                  <span>{player.username}</span>
+                                </div>
+                                <span className="font-medium">{player.totalPoints} pts</span>
                               </div>
-                              <span className="font-medium">{player.totalPoints} pts</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
+                            ))}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </Link>
                 )}
 
                 {activeSeason && (
-                  <Card data-testid="card-faction-leaderboard">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center gap-2">
-                        <Users className="h-5 w-5 text-blue-600" />
-                        <CardTitle className="text-lg">Faction Leaderboard</CardTitle>
-                      </div>
-                      <CardDescription>
-                        Top factions this season
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      {factionLeaderboardLoading ? (
-                        <div className="space-y-2">
-                          {[1, 2, 3].map(i => (
-                            <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
-                          ))}
+                  <Link href="/leaderboards">
+                    <Card className="cursor-pointer hover:bg-accent/50 transition-colors" data-testid="card-faction-leaderboard">
+                      <CardHeader className="pb-2">
+                        <div className="flex items-center gap-2">
+                          <Users className="h-5 w-5 text-blue-600" />
+                          <CardTitle className="text-lg">Faction Leaderboard</CardTitle>
                         </div>
-                      ) : factionLeaderboard.length === 0 ? (
-                        <p className="text-sm text-muted-foreground text-center py-4">No faction scores yet</p>
-                      ) : (
-                        <div className="space-y-2">
-                          {factionLeaderboard.slice(0, 10).map((faction, index) => {
-                            const userFaction = user?.factionId === faction.factionId;
-                            return (
-                              <div 
-                                key={faction.factionId} 
-                                className={`flex items-center justify-between text-sm px-3 py-2 rounded ${userFaction ? 'bg-blue-600/20 border border-blue-600/40' : 'bg-muted/50'}`}
-                                data-testid={`row-faction-rank-${index + 1}`}
-                              >
-                                <div className="flex items-center gap-2">
-                                  <span className={`w-6 text-center font-bold ${index < 3 ? 'text-blue-600' : 'text-muted-foreground'}`}>
-                                    {index + 1}
-                                  </span>
-                                  <span>{faction.name}</span>
+                        <CardDescription>
+                          Top factions this season
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        {factionLeaderboardLoading ? (
+                          <div className="space-y-2">
+                            {[1, 2, 3].map(i => (
+                              <div key={i} className="h-8 bg-muted/50 rounded animate-pulse" />
+                            ))}
+                          </div>
+                        ) : factionLeaderboard.length === 0 ? (
+                          <p className="text-sm text-muted-foreground text-center py-4">No faction scores yet</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {factionLeaderboard.slice(0, 10).map((faction, index) => {
+                              const userFaction = user?.factionId === faction.factionId;
+                              return (
+                                <div 
+                                  key={faction.factionId} 
+                                  className={`flex items-center justify-between text-sm px-3 py-2 rounded ${userFaction ? 'bg-blue-600/20 border border-blue-600/40' : 'bg-muted/50'}`}
+                                  data-testid={`row-faction-rank-${index + 1}`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className={`w-6 text-center font-bold ${index < 3 ? 'text-blue-600' : 'text-muted-foreground'}`}>
+                                      {index + 1}
+                                    </span>
+                                    <span>{faction.name}</span>
+                                  </div>
+                                  <span className="font-medium">{faction.totalPoints} pts</span>
                                 </div>
-                                <span className="font-medium">{faction.totalPoints} pts</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </Link>
                 )}
               </div>
 
