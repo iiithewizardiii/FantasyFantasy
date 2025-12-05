@@ -29,7 +29,9 @@ import {
   Star,
   Dna,
   Gamepad2,
-  Archive
+  Archive,
+  Flame,
+  Sparkles
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -90,6 +92,8 @@ import { AdminPoolConfig, AdminPoolFish, AdminPoolRods, AdminPoolBaits, AdminPoo
 import AdminDashboardPage from "@/pages/admin-dashboard";
 import BreedingPage from "@/pages/breeding";
 import GamesPage from "@/pages/games";
+import { AdminEmbersConfig } from "@/pages/admin/embers-config";
+import { AdminChaseConfig } from "@/pages/admin/chase-config";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -418,6 +422,22 @@ function AdminSidebar() {
                   <Link href="/admin/tavern-analytics" data-testid="nav-tavern-analytics">
                     <BarChart3 className="h-4 w-4" />
                     <span>Tavern Analytics</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/embers-config'}>
+                  <Link href="/admin/embers-config" data-testid="nav-embers-config">
+                    <Flame className="h-4 w-4" />
+                    <span>Embers Config</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/chase-config'}>
+                  <Link href="/admin/chase-config" data-testid="nav-chase-config">
+                    <Sparkles className="h-4 w-4" />
+                    <span>Chase Config</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -773,6 +793,8 @@ export default function AdminPage() {
             <Route path="/admin/explore-branches" component={AdminExploreBranches} />
             <Route path="/admin/rpg-images" component={AdminRpgImages} />
             <Route path="/admin/tavern-analytics" component={AdminTavernAnalytics} />
+            <Route path="/admin/embers-config" component={AdminEmbersConfig} />
+            <Route path="/admin/chase-config" component={AdminChaseConfig} />
             <Route path="/admin/all-gear" component={AdminAllGear} />
             <Route path="/admin/stronghold-config" component={StrongholdConfigPage} />
             <Route path="/admin/world-events" component={WorldEventsPage} />

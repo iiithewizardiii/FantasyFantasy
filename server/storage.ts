@@ -72,7 +72,10 @@ import {
   seasonPlayerScores, type SeasonPlayerScore, type InsertSeasonPlayerScore,
   seasonCharacterScores, type SeasonCharacterScore, type InsertSeasonCharacterScore,
   seasonFactionScores, type SeasonFactionScore, type InsertSeasonFactionScore,
-  seasonScoreEvents, type SeasonScoreEvent, type InsertSeasonScoreEvent
+  seasonScoreEvents, type SeasonScoreEvent, type InsertSeasonScoreEvent,
+  // Tavern Games Configuration imports
+  embersConfig, type EmbersConfig, type InsertEmbersConfig,
+  chaseConfig, type ChaseConfig, type InsertChaseConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne } from "drizzle-orm";
@@ -576,6 +579,14 @@ export interface IStorage {
   
   // Roster helper for scoring
   getActiveRosterCharacterIds(playerId: number): Promise<number[]>;
+  
+  // Embers Configuration methods
+  getEmbersConfig(): Promise<EmbersConfig | undefined>;
+  updateEmbersConfig(data: Partial<InsertEmbersConfig>): Promise<EmbersConfig>;
+  
+  // Chase Configuration methods
+  getChaseConfig(): Promise<ChaseConfig | undefined>;
+  updateChaseConfig(data: Partial<InsertChaseConfig>): Promise<ChaseConfig>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4496,6 +4507,58 @@ export class DatabaseStorage implements IStorage {
     return rosterEntries
       .filter(entry => entry.characterId !== null)
       .map(entry => entry.characterId as number);
+  }
+
+  // =============================================================================
+  // EMBERS CONFIGURATION
+  // =============================================================================
+
+  async getEmbersConfig(): Promise<EmbersConfig | undefined> {
+    const [config] = await db.select().from(embersConfig).limit(1);
+    return config;
+  }
+
+  async updateEmbersConfig(data: Partial<InsertEmbersConfig>): Promise<EmbersConfig> {
+    const existing = await this.getEmbersConfig();
+    
+    if (existing) {
+      const [updated] = await db.update(embersConfig)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(embersConfig.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(embersConfig)
+        .values({ ...data })
+        .returning();
+      return created;
+    }
+  }
+
+  // =============================================================================
+  // CHASE CONFIGURATION
+  // =============================================================================
+
+  async getChaseConfig(): Promise<ChaseConfig | undefined> {
+    const [config] = await db.select().from(chaseConfig).limit(1);
+    return config;
+  }
+
+  async updateChaseConfig(data: Partial<InsertChaseConfig>): Promise<ChaseConfig> {
+    const existing = await this.getChaseConfig();
+    
+    if (existing) {
+      const [updated] = await db.update(chaseConfig)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(chaseConfig.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(chaseConfig)
+        .values({ ...data })
+        .returning();
+      return created;
+    }
   }
 }
 

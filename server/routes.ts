@@ -8417,6 +8417,89 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // =============================================================================
+  // TAVERN GAMES CONFIGURATION ROUTES
+  // =============================================================================
+
+  // GET /api/embers/config - Get Embers game configuration
+  app.get("/api/embers/config", async (req: Request, res: Response) => {
+    try {
+      const config = await storage.getEmbersConfig();
+      res.json(config || { tableImageId: null, cards: [] });
+    } catch (error) {
+      console.error("Error fetching Embers config:", error);
+      res.status(500).json({ message: "Failed to fetch Embers configuration" });
+    }
+  });
+
+  // PUT /api/embers/config - Update Embers game configuration (admin only)
+  app.put("/api/embers/config", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { tableImageId, cards } = req.body;
+      
+      // Validate the input
+      if (tableImageId !== null && tableImageId !== undefined && typeof tableImageId !== 'number') {
+        return res.status(400).json({ message: "Invalid tableImageId - must be a number or null" });
+      }
+      if (cards !== undefined && !Array.isArray(cards)) {
+        return res.status(400).json({ message: "Invalid cards - must be an array" });
+      }
+      if (cards) {
+        for (const card of cards) {
+          if (typeof card.name !== 'string' || typeof card.value !== 'number' || typeof card.suit !== 'string') {
+            return res.status(400).json({ message: "Invalid card configuration" });
+          }
+        }
+      }
+      
+      const config = await storage.updateEmbersConfig({ tableImageId, cards });
+      res.json(config);
+    } catch (error) {
+      console.error("Error updating Embers config:", error);
+      res.status(500).json({ message: "Failed to update Embers configuration" });
+    }
+  });
+
+  // GET /api/chase/config - Get Chase game configuration
+  app.get("/api/chase/config", async (req: Request, res: Response) => {
+    try {
+      const config = await storage.getChaseConfig();
+      res.json(config || { tableImageId: null, runes: [] });
+    } catch (error) {
+      console.error("Error fetching Chase config:", error);
+      res.status(500).json({ message: "Failed to fetch Chase configuration" });
+    }
+  });
+
+  // PUT /api/chase/config - Update Chase game configuration (admin only)
+  app.put("/api/chase/config", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { tableImageId, runes } = req.body;
+      
+      // Validate the input
+      if (tableImageId !== null && tableImageId !== undefined && typeof tableImageId !== 'number') {
+        return res.status(400).json({ message: "Invalid tableImageId - must be a number or null" });
+      }
+      if (runes !== undefined && !Array.isArray(runes)) {
+        return res.status(400).json({ message: "Invalid runes - must be an array" });
+      }
+      const validCategories = ['pursuit', 'evasion', 'elemental', 'agent'];
+      if (runes) {
+        for (const rune of runes) {
+          if (typeof rune.name !== 'string' || typeof rune.symbol !== 'string' || !validCategories.includes(rune.category)) {
+            return res.status(400).json({ message: "Invalid rune configuration" });
+          }
+        }
+      }
+      
+      const config = await storage.updateChaseConfig({ tableImageId, runes });
+      res.json(config);
+    } catch (error) {
+      console.error("Error updating Chase config:", error);
+      res.status(500).json({ message: "Failed to update Chase configuration" });
+    }
+  });
+
   // Register AI RPG routes
   const { registerAiRpgRoutes } = await import("./ai-rpg-routes");
   registerAiRpgRoutes(app);

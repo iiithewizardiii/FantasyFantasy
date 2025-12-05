@@ -2704,3 +2704,56 @@ export const insertSeasonScoreEventSchema = createInsertSchema(seasonScoreEvents
 
 export type SeasonScoreEvent = typeof seasonScoreEvents.$inferSelect;
 export type InsertSeasonScoreEvent = z.infer<typeof insertSeasonScoreEventSchema>;
+
+// =============================================================================
+// TAVERN GAMES CONFIGURATION
+// =============================================================================
+
+// Embers Card Configuration - individual card settings
+export interface EmbersCardConfig {
+  name: string;
+  value: number;
+  suit: string;
+  rulesDescription: string;
+}
+
+// Embers Game Configuration
+export const embersConfig = pgTable("embers_config", {
+  id: serial("id").primaryKey(),
+  tableImageId: integer("table_image_id").references(() => images.id),
+  cards: jsonb("cards").$type<EmbersCardConfig[]>().default([]),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertEmbersConfigSchema = createInsertSchema(embersConfig).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type EmbersConfig = typeof embersConfig.$inferSelect;
+export type InsertEmbersConfig = z.infer<typeof insertEmbersConfigSchema>;
+
+// Chase Rune Configuration - individual rune settings
+export interface ChaseRuneConfig {
+  name: string;
+  symbol: string;
+  category: 'pursuit' | 'evasion' | 'elemental' | 'agent';
+  description: string;
+  rulesDescription: string;
+}
+
+// Chase Game Configuration
+export const chaseConfig = pgTable("chase_config", {
+  id: serial("id").primaryKey(),
+  tableImageId: integer("table_image_id").references(() => images.id),
+  runes: jsonb("runes").$type<ChaseRuneConfig[]>().default([]),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertChaseConfigSchema = createInsertSchema(chaseConfig).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type ChaseConfig = typeof chaseConfig.$inferSelect;
+export type InsertChaseConfig = z.infer<typeof insertChaseConfigSchema>;
