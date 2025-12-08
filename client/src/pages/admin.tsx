@@ -31,7 +31,8 @@ import {
   Gamepad2,
   Archive,
   Flame,
-  Sparkles
+  Sparkles,
+  Award
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -94,6 +95,7 @@ import BreedingPage from "@/pages/breeding";
 import GamesPage from "@/pages/games";
 import { AdminEmbersConfig } from "@/pages/admin/embers-config";
 import { AdminChaseConfig } from "@/pages/admin/chase-config";
+import { AdminPlatformAchievements } from "@/pages/admin/platform-achievements";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -300,6 +302,14 @@ function AdminSidebar() {
                   <Link href="/admin/breeding" data-testid="nav-breeding">
                     <Dna className="h-4 w-4" />
                     <span>Breeding</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/platform-achievements'}>
+                  <Link href="/admin/platform-achievements" data-testid="nav-platform-achievements">
+                    <Award className="h-4 w-4" />
+                    <span>Achievements</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -805,6 +815,7 @@ export default function AdminPage() {
             <Route path="/admin/admin-dashboard" component={AdminDashboardPage} />
             <Route path="/admin/breeding" component={BreedingPage} />
             <Route path="/admin/games" component={GamesPage} />
+            <Route path="/admin/platform-achievements" component={AdminPlatformAchievements} />
             <Route path="/admin" component={AdminDashboard} />
           </Switch>
         </main>
