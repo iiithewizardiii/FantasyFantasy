@@ -1,0 +1,247 @@
+import { useQuery } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Trophy, Award, FolderOpen, Lock, CheckCircle2, Gift, Package } from "lucide-react";
+import type { AchievementCategory, Achievement, UserAchievement, LootTable, Reward, Image } from "@shared/schema";
+
+interface UserAchievementsResponse {
+  userAchievements: UserAchievement[];
+  achievements: Achievement[];
+  categories: AchievementCategory[];
+}
+
+export default function AchievementsPage() {
+  const { data, isLoading } = useQuery<UserAchievementsResponse>({
+    queryKey: ['/api/user/achievements'],
+  });
+
+  const { data: lootTables = [] } = useQuery<LootTable[]>({
+    queryKey: ['/api/loot-tables'],
+  });
+
+  const { data: rewards = [] } = useQuery<Reward[]>({
+    queryKey: ['/api/rewards'],
+  });
+
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ['/api/images'],
+  });
+
+  const userAchievements = data?.userAchievements || [];
+  const achievements = data?.achievements || [];
+  const categories = data?.categories || [];
+
+  const earnedAchievementIds = new Set(userAchievements.map(ua => ua.achievementId));
+  const earnedCount = earnedAchievementIds.size;
+  const activeAchievements = achievements.filter(a => a.isActive);
+  const totalCount = activeAchievements.length;
+  const progressPercent = totalCount > 0 ? Math.round((earnedCount / totalCount) * 100) : 0;
+
+  const sortedCategories = [...categories].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+  
+  const uncategorizedAchievements = activeAchievements.filter(a => !a.categoryId);
+
+  const getLootTableName = (id: number | null) => {
+    if (!id) return null;
+    const table = lootTables.find(t => t.id === id);
+    return table?.name;
+  };
+
+  const getRewardName = (id: number | null) => {
+    if (!id) return null;
+    const reward = rewards.find(r => r.id === id);
+    return reward?.name;
+  };
+
+  const getThumbnail = (thumbnailId: number | null) => {
+    if (!thumbnailId) return null;
+    const image = images.find(i => i.id === thumbnailId);
+    return image?.imageData;
+  };
+
+  const renderAchievementCard = (achievement: Achievement) => {
+    const isEarned = earnedAchievementIds.has(achievement.id);
+    const userAchievement = userAchievements.find(ua => ua.achievementId === achievement.id);
+    const thumbnail = getThumbnail(achievement.thumbnailId);
+
+    return (
+      <Card 
+        key={achievement.id} 
+        className={`transition-all ${isEarned ? 'border-yellow-500/50 bg-yellow-500/5' : 'opacity-70'}`}
+        data-testid={`achievement-${achievement.id}`}
+      >
+        <CardHeader className="pb-2">
+          <div className="flex items-start gap-3">
+            {thumbnail ? (
+              <div className="w-12 h-12 rounded-lg overflow-hidden flex-shrink-0">
+                <img src={thumbnail} alt={achievement.name} className="w-full h-full object-cover" />
+              </div>
+            ) : (
+              <div className={`w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                isEarned ? 'bg-yellow-500/20' : 'bg-muted'
+              }`}>
+                {isEarned ? (
+                  <Trophy className="h-6 w-6 text-yellow-500" />
+                ) : (
+                  <Lock className="h-6 w-6 text-muted-foreground" />
+                )}
+              </div>
+            )}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-base truncate">{achievement.name}</CardTitle>
+                {isEarned && (
+                  <CheckCircle2 className="h-4 w-4 text-green-500 flex-shrink-0" />
+                )}
+              </div>
+              {achievement.description && (
+                <CardDescription className="text-sm mt-1 line-clamp-2">
+                  {achievement.description}
+                </CardDescription>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="flex flex-wrap gap-2 items-center">
+            {isEarned && userAchievement && (
+              <Badge variant="secondary" className="text-xs">
+                Earned {new Date(userAchievement.earnedAt!).toLocaleDateString()}
+              </Badge>
+            )}
+            {(getLootTableName(achievement.lootTableId) || getRewardName(achievement.rewardId)) && (
+              <Badge variant="outline" className="text-xs">
+                {getLootTableName(achievement.lootTableId) ? (
+                  <>
+                    <Package className="h-3 w-3 mr-1" />
+                    Reward: {getLootTableName(achievement.lootTableId)}
+                  </>
+                ) : (
+                  <>
+                    <Gift className="h-3 w-3 mr-1" />
+                    Reward: {getRewardName(achievement.rewardId)}
+                  </>
+                )}
+              </Badge>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto py-8 space-y-6" data-testid="page-achievements">
+        <div className="flex items-center gap-3">
+          <Trophy className="h-8 w-8 text-primary" />
+          <div>
+            <h1 className="text-3xl font-bold">Achievements</h1>
+            <p className="text-muted-foreground">Loading your achievements...</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3, 4, 5, 6].map(i => (
+            <Skeleton key={i} className="h-32" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto py-8 space-y-6" data-testid="page-achievements">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Trophy className="h-8 w-8 text-yellow-500" />
+          <div>
+            <h1 className="text-3xl font-bold">Achievements</h1>
+            <p className="text-muted-foreground">Track your progress and earn rewards</p>
+          </div>
+        </div>
+        <Card className="w-full md:w-auto">
+          <CardContent className="py-4 px-6">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <Award className="h-5 w-5 text-yellow-500" />
+                <span className="font-semibold" data-testid="text-achievement-count">
+                  {earnedCount} / {totalCount}
+                </span>
+              </div>
+              <div className="w-32">
+                <Progress value={progressPercent} className="h-2" />
+              </div>
+              <span className="text-sm text-muted-foreground">{progressPercent}%</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {totalCount === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <Trophy className="h-16 w-16 text-muted-foreground mb-4" />
+            <h2 className="text-xl font-semibold mb-2">No Achievements Yet</h2>
+            <p className="text-muted-foreground text-center max-w-md">
+              Achievements haven't been set up yet. Check back later for challenges to complete and rewards to earn!
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-8">
+          {sortedCategories.map(category => {
+            const categoryAchievements = activeAchievements.filter(a => a.categoryId === category.id);
+            if (categoryAchievements.length === 0) return null;
+
+            const earnedInCategory = categoryAchievements.filter(a => earnedAchievementIds.has(a.id)).length;
+            const categoryProgress = Math.round((earnedInCategory / categoryAchievements.length) * 100);
+
+            return (
+              <div key={category.id} className="space-y-4" data-testid={`category-${category.id}`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FolderOpen className="h-5 w-5 text-primary" />
+                    <h2 className="text-xl font-semibold">{category.name}</h2>
+                    <Badge variant="secondary" className="ml-2">
+                      {earnedInCategory} / {categoryAchievements.length}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Progress value={categoryProgress} className="w-24 h-2" />
+                    <span className="text-sm text-muted-foreground">{categoryProgress}%</span>
+                  </div>
+                </div>
+                {category.description && (
+                  <p className="text-sm text-muted-foreground">{category.description}</p>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {categoryAchievements.map(renderAchievementCard)}
+                </div>
+              </div>
+            );
+          })}
+
+          {uncategorizedAchievements.length > 0 && (
+            <div className="space-y-4" data-testid="category-uncategorized">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Award className="h-5 w-5 text-primary" />
+                  <h2 className="text-xl font-semibold">Other Achievements</h2>
+                  <Badge variant="secondary" className="ml-2">
+                    {uncategorizedAchievements.filter(a => earnedAchievementIds.has(a.id)).length} / {uncategorizedAchievements.length}
+                  </Badge>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {uncategorizedAchievements.map(renderAchievementCard)}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

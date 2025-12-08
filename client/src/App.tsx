@@ -43,6 +43,7 @@ import CollectionPage from "@/pages/collection";
 import ForgePage from "@/pages/forge";
 import MissionsPage from "@/pages/missions";
 import LeaderboardsPage from "@/pages/leaderboards";
+import AchievementsPage from "@/pages/achievements";
 
 function ProtectedRoute({ component: Component, requireAdmin = false }: { component: any; requireAdmin?: boolean }) {
   const { isAuthenticated, isAdmin, isLoading } = useAuth();
@@ -188,6 +189,9 @@ function Router() {
         </Route>
         <Route path="/forge">
           {() => <ProtectedRoute component={ForgePage} />}
+        </Route>
+        <Route path="/achievements">
+          {() => <ProtectedRoute component={AchievementsPage} />}
         </Route>
         <Route component={NotFound} />
       </Switch>
