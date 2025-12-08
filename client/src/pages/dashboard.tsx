@@ -44,7 +44,7 @@ import {
   Crown,
   Users
 } from "lucide-react";
-import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season } from "@shared/schema";
+import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season, type AchievementCategory, type Achievement, type UserAchievement } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -139,6 +139,26 @@ export default function DashboardPage() {
     queryKey: ["/api/crafting-materials"],
     staleTime: 1000 * 60 * 5, // Cache for 5 minutes
   });
+
+  // Fetch user achievements for dashboard card
+  const { data: achievementsData } = useQuery<{
+    userAchievements: UserAchievement[];
+    achievements: Achievement[];
+    categories: AchievementCategory[];
+    stats: {
+      earnedCount: number;
+      totalActiveCount: number;
+      progressPercent: number;
+    };
+  }>({
+    queryKey: ["/api/user/achievements"],
+    staleTime: 1000 * 60 * 2, // Cache for 2 minutes
+  });
+
+  // Use server-computed stats for consistency
+  const earnedAchievementCount = achievementsData?.stats?.earnedCount || 0;
+  const totalAchievementCount = achievementsData?.stats?.totalActiveCount || 0;
+  const achievementProgress = achievementsData?.stats?.progressPercent || 0;
 
   // Get most recent inventory item
   const mostRecentItem = inventory.length > 0 
@@ -843,6 +863,39 @@ export default function DashboardPage() {
                   <p className="text-sm text-muted-foreground">
                     Craft and upgrade your gear
                   </p>
+                </CardContent>
+              </Card>
+            </Link>
+
+            <Link href="/achievements">
+              <Card data-testid="card-achievements" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Trophy className="h-4 w-4 text-yellow-500" />
+                    Achievements
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {totalAchievementCount > 0 ? (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Progress:</span>
+                        <span className="font-medium" data-testid="text-achievement-progress">
+                          {earnedAchievementCount}/{totalAchievementCount}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-yellow-500 transition-all"
+                          style={{ width: `${achievementProgress}%` }}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Track your accomplishments
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </Link>

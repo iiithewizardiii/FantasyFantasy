@@ -8682,10 +8682,23 @@ Return ONLY valid JSON, no markdown formatting.`;
       const allAchievements = await storage.getAchievements();
       const categories = await storage.getAchievementCategories();
       
+      // Filter to only active achievements for progress calculation
+      const activeAchievements = allAchievements.filter(a => a.isActive);
+      const earnedAchievementIds = new Set(userAchievements.map(ua => ua.achievementId));
+      const earnedActiveCount = activeAchievements.filter(a => earnedAchievementIds.has(a.id)).length;
+      
       res.json({
         userAchievements,
         achievements: allAchievements,
-        categories
+        categories,
+        // Include computed progress stats for consistency across surfaces
+        stats: {
+          earnedCount: earnedActiveCount,
+          totalActiveCount: activeAchievements.length,
+          progressPercent: activeAchievements.length > 0 
+            ? Math.round((earnedActiveCount / activeAchievements.length) * 100) 
+            : 0
+        }
       });
     } catch (error) {
       console.error("Error fetching user achievements:", error);

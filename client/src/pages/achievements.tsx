@@ -11,6 +11,11 @@ interface UserAchievementsResponse {
   userAchievements: UserAchievement[];
   achievements: Achievement[];
   categories: AchievementCategory[];
+  stats: {
+    earnedCount: number;
+    totalActiveCount: number;
+    progressPercent: number;
+  };
 }
 
 export default function AchievementsPage() {
@@ -35,10 +40,12 @@ export default function AchievementsPage() {
   const categories = data?.categories || [];
 
   const earnedAchievementIds = new Set(userAchievements.map(ua => ua.achievementId));
-  const earnedCount = earnedAchievementIds.size;
   const activeAchievements = achievements.filter(a => a.isActive);
-  const totalCount = activeAchievements.length;
-  const progressPercent = totalCount > 0 ? Math.round((earnedCount / totalCount) * 100) : 0;
+  
+  // Use server-computed stats for consistency across surfaces
+  const earnedCount = data?.stats?.earnedCount || 0;
+  const totalCount = data?.stats?.totalActiveCount || 0;
+  const progressPercent = data?.stats?.progressPercent || 0;
 
   const sortedCategories = [...categories].sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   
