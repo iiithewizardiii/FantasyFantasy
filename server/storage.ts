@@ -75,7 +75,11 @@ import {
   seasonScoreEvents, type SeasonScoreEvent, type InsertSeasonScoreEvent,
   // Tavern Games Configuration imports
   embersConfig, type EmbersConfig, type InsertEmbersConfig,
-  chaseConfig, type ChaseConfig, type InsertChaseConfig
+  chaseConfig, type ChaseConfig, type InsertChaseConfig,
+  // Achievements System imports
+  achievementCategories, type AchievementCategory, type InsertAchievementCategory, type UpdateAchievementCategory,
+  achievements, type Achievement, type InsertAchievement, type UpdateAchievement,
+  userAchievements, type UserAchievement, type InsertUserAchievement
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne } from "drizzle-orm";
@@ -587,6 +591,26 @@ export interface IStorage {
   // Chase Configuration methods
   getChaseConfig(): Promise<ChaseConfig | undefined>;
   updateChaseConfig(data: Partial<InsertChaseConfig>): Promise<ChaseConfig>;
+  
+  // Achievement Categories methods
+  getAchievementCategories(): Promise<AchievementCategory[]>;
+  getAchievementCategory(id: number): Promise<AchievementCategory | undefined>;
+  createAchievementCategory(data: InsertAchievementCategory): Promise<AchievementCategory>;
+  updateAchievementCategory(id: number, data: UpdateAchievementCategory): Promise<AchievementCategory | undefined>;
+  deleteAchievementCategory(id: number): Promise<boolean>;
+  
+  // Achievements methods
+  getAchievements(): Promise<Achievement[]>;
+  getAchievement(id: number): Promise<Achievement | undefined>;
+  createAchievement(data: InsertAchievement): Promise<Achievement>;
+  updateAchievement(id: number, data: UpdateAchievement): Promise<Achievement | undefined>;
+  deleteAchievement(id: number): Promise<boolean>;
+  
+  // User Achievements methods
+  getUserAchievements(userId: number): Promise<UserAchievement[]>;
+  getUserAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
+  awardAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
+  markAchievementRewardsClaimed(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4559,6 +4583,113 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return created;
     }
+  }
+
+  // =============================================================================
+  // ACHIEVEMENT CATEGORIES
+  // =============================================================================
+
+  async getAchievementCategories(): Promise<AchievementCategory[]> {
+    return await db.select().from(achievementCategories).orderBy(asc(achievementCategories.sortOrder), asc(achievementCategories.name));
+  }
+
+  async getAchievementCategory(id: number): Promise<AchievementCategory | undefined> {
+    const [category] = await db.select().from(achievementCategories).where(eq(achievementCategories.id, id));
+    return category;
+  }
+
+  async createAchievementCategory(data: InsertAchievementCategory): Promise<AchievementCategory> {
+    const [category] = await db.insert(achievementCategories).values(data).returning();
+    return category;
+  }
+
+  async updateAchievementCategory(id: number, data: UpdateAchievementCategory): Promise<AchievementCategory | undefined> {
+    const [category] = await db.update(achievementCategories)
+      .set(data)
+      .where(eq(achievementCategories.id, id))
+      .returning();
+    return category;
+  }
+
+  async deleteAchievementCategory(id: number): Promise<boolean> {
+    const result = await db.delete(achievementCategories).where(eq(achievementCategories.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // =============================================================================
+  // ACHIEVEMENTS
+  // =============================================================================
+
+  async getAchievements(): Promise<Achievement[]> {
+    return await db.select().from(achievements).orderBy(asc(achievements.name));
+  }
+
+  async getAchievement(id: number): Promise<Achievement | undefined> {
+    const [achievement] = await db.select().from(achievements).where(eq(achievements.id, id));
+    return achievement;
+  }
+
+  async createAchievement(data: InsertAchievement): Promise<Achievement> {
+    const [achievement] = await db.insert(achievements).values(data).returning();
+    return achievement;
+  }
+
+  async updateAchievement(id: number, data: UpdateAchievement): Promise<Achievement | undefined> {
+    const [achievement] = await db.update(achievements)
+      .set(data)
+      .where(eq(achievements.id, id))
+      .returning();
+    return achievement;
+  }
+
+  async deleteAchievement(id: number): Promise<boolean> {
+    const result = await db.delete(achievements).where(eq(achievements.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // =============================================================================
+  // USER ACHIEVEMENTS
+  // =============================================================================
+
+  async getUserAchievements(userId: number): Promise<UserAchievement[]> {
+    return await db.select().from(userAchievements)
+      .where(eq(userAchievements.userId, userId))
+      .orderBy(desc(userAchievements.earnedAt));
+  }
+
+  async getUserAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined> {
+    const [userAchievement] = await db.select().from(userAchievements)
+      .where(and(
+        eq(userAchievements.userId, userId),
+        eq(userAchievements.achievementId, achievementId)
+      ));
+    return userAchievement;
+  }
+
+  async awardAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined> {
+    // Check if user already has this achievement
+    const existing = await this.getUserAchievement(userId, achievementId);
+    if (existing) return existing;
+
+    // Check if achievement exists
+    const achievement = await this.getAchievement(achievementId);
+    if (!achievement) return undefined;
+
+    const [userAchievement] = await db.insert(userAchievements)
+      .values({ userId, achievementId })
+      .returning();
+    return userAchievement;
+  }
+
+  async markAchievementRewardsClaimed(userId: number, achievementId: number): Promise<UserAchievement | undefined> {
+    const [userAchievement] = await db.update(userAchievements)
+      .set({ rewardsClaimed: true })
+      .where(and(
+        eq(userAchievements.userId, userId),
+        eq(userAchievements.achievementId, achievementId)
+      ))
+      .returning();
+    return userAchievement;
   }
 }
 
