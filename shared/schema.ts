@@ -2757,3 +2757,71 @@ export const insertChaseConfigSchema = createInsertSchema(chaseConfig).omit({
 
 export type ChaseConfig = typeof chaseConfig.$inferSelect;
 export type InsertChaseConfig = z.infer<typeof insertChaseConfigSchema>;
+
+// =============================================================================
+// ACHIEVEMENTS SYSTEM
+// =============================================================================
+
+// Achievement Categories - groups achievements by theme/activity type
+export const achievementCategories = pgTable("achievement_categories", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  iconName: varchar("icon_name", { length: 50 }), // Lucide icon name
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAchievementCategorySchema = createInsertSchema(achievementCategories).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const updateAchievementCategorySchema = insertAchievementCategorySchema.partial();
+
+export type AchievementCategory = typeof achievementCategories.$inferSelect;
+export type InsertAchievementCategory = z.infer<typeof insertAchievementCategorySchema>;
+export type UpdateAchievementCategory = z.infer<typeof updateAchievementCategorySchema>;
+
+// Achievements - individual achievement definitions
+export const achievements = pgTable("achievements", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  categoryId: integer("category_id").references(() => achievementCategories.id, { onDelete: 'set null' }),
+  thumbnailId: integer("thumbnail_id").references(() => images.id),
+  lootTableId: integer("loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'set null' }),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAchievementSchema = createInsertSchema(achievements).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const updateAchievementSchema = insertAchievementSchema.partial();
+
+export type Achievement = typeof achievements.$inferSelect;
+export type InsertAchievement = z.infer<typeof insertAchievementSchema>;
+export type UpdateAchievement = z.infer<typeof updateAchievementSchema>;
+
+// User Achievements - tracks which achievements users have earned
+export const userAchievements = pgTable("user_achievements", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  achievementId: integer("achievement_id").references(() => achievements.id, { onDelete: 'cascade' }).notNull(),
+  earnedAt: timestamp("earned_at").defaultNow().notNull(),
+  rewardsClaimed: boolean("rewards_claimed").default(false),
+}, (table) => ({
+  uniqueUserAchievement: unique("unique_user_achievement").on(table.userId, table.achievementId),
+}));
+
+export const insertUserAchievementSchema = createInsertSchema(userAchievements).omit({
+  id: true,
+  earnedAt: true,
+});
+
+export type UserAchievement = typeof userAchievements.$inferSelect;
+export type InsertUserAchievement = z.infer<typeof insertUserAchievementSchema>;
