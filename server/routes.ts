@@ -61,7 +61,11 @@ import {
   scenarioSchema,
   insertScenarioSchema,
   type Stronghold,
-  type StrongholdConfig
+  type StrongholdConfig,
+  insertAchievementCategorySchema,
+  updateAchievementCategorySchema,
+  insertAchievementSchema,
+  updateAchievementSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -8501,6 +8505,212 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error updating Chase config:", error);
       res.status(500).json({ message: "Failed to update Chase configuration" });
+    }
+  });
+
+  // =============================================================================
+  // ACHIEVEMENTS SYSTEM
+  // =============================================================================
+
+  // Achievement Categories - Admin CRUD
+  app.get("/api/achievement-categories", async (req, res) => {
+    try {
+      const categories = await storage.getAchievementCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error("Error fetching achievement categories:", error);
+      res.status(500).json({ message: "Failed to fetch achievement categories" });
+    }
+  });
+
+  app.get("/api/achievement-categories/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid category ID" });
+      }
+      const category = await storage.getAchievementCategory(id);
+      if (!category) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      console.error("Error fetching achievement category:", error);
+      res.status(500).json({ message: "Failed to fetch achievement category" });
+    }
+  });
+
+  app.post("/api/achievement-categories", requireRole("admin"), async (req, res) => {
+    try {
+      const { success, data, error } = insertAchievementCategorySchema.safeParse(req.body);
+      if (!success) {
+        return res.status(400).json({ message: "Invalid data", errors: error.errors });
+      }
+      const category = await storage.createAchievementCategory(data);
+      res.status(201).json(category);
+    } catch (error) {
+      console.error("Error creating achievement category:", error);
+      res.status(500).json({ message: "Failed to create achievement category" });
+    }
+  });
+
+  app.patch("/api/achievement-categories/:id", requireRole("admin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid category ID" });
+      }
+      const { success, data, error } = updateAchievementCategorySchema.safeParse(req.body);
+      if (!success) {
+        return res.status(400).json({ message: "Invalid data", errors: error.errors });
+      }
+      const category = await storage.updateAchievementCategory(id, data);
+      if (!category) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+      res.json(category);
+    } catch (error) {
+      console.error("Error updating achievement category:", error);
+      res.status(500).json({ message: "Failed to update achievement category" });
+    }
+  });
+
+  app.delete("/api/achievement-categories/:id", requireRole("admin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid category ID" });
+      }
+      const deleted = await storage.deleteAchievementCategory(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Category not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting achievement category:", error);
+      res.status(500).json({ message: "Failed to delete achievement category" });
+    }
+  });
+
+  // Achievements - Admin CRUD
+  app.get("/api/achievements", async (req, res) => {
+    try {
+      const achievements = await storage.getAchievements();
+      res.json(achievements);
+    } catch (error) {
+      console.error("Error fetching achievements:", error);
+      res.status(500).json({ message: "Failed to fetch achievements" });
+    }
+  });
+
+  app.get("/api/achievements/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid achievement ID" });
+      }
+      const achievement = await storage.getAchievement(id);
+      if (!achievement) {
+        return res.status(404).json({ message: "Achievement not found" });
+      }
+      res.json(achievement);
+    } catch (error) {
+      console.error("Error fetching achievement:", error);
+      res.status(500).json({ message: "Failed to fetch achievement" });
+    }
+  });
+
+  app.post("/api/achievements", requireRole("admin"), async (req, res) => {
+    try {
+      const { success, data, error } = insertAchievementSchema.safeParse(req.body);
+      if (!success) {
+        return res.status(400).json({ message: "Invalid data", errors: error.errors });
+      }
+      const achievement = await storage.createAchievement(data);
+      res.status(201).json(achievement);
+    } catch (error) {
+      console.error("Error creating achievement:", error);
+      res.status(500).json({ message: "Failed to create achievement" });
+    }
+  });
+
+  app.patch("/api/achievements/:id", requireRole("admin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid achievement ID" });
+      }
+      const { success, data, error } = updateAchievementSchema.safeParse(req.body);
+      if (!success) {
+        return res.status(400).json({ message: "Invalid data", errors: error.errors });
+      }
+      const achievement = await storage.updateAchievement(id, data);
+      if (!achievement) {
+        return res.status(404).json({ message: "Achievement not found" });
+      }
+      res.json(achievement);
+    } catch (error) {
+      console.error("Error updating achievement:", error);
+      res.status(500).json({ message: "Failed to update achievement" });
+    }
+  });
+
+  app.delete("/api/achievements/:id", requireRole("admin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid achievement ID" });
+      }
+      const deleted = await storage.deleteAchievement(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Achievement not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting achievement:", error);
+      res.status(500).json({ message: "Failed to delete achievement" });
+    }
+  });
+
+  // User Achievements - Player routes
+  app.get("/api/user/achievements", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as AuthUser;
+      const userAchievements = await storage.getUserAchievements(user.id);
+      
+      // Also fetch all achievements and categories for full data
+      const allAchievements = await storage.getAchievements();
+      const categories = await storage.getAchievementCategories();
+      
+      res.json({
+        userAchievements,
+        achievements: allAchievements,
+        categories
+      });
+    } catch (error) {
+      console.error("Error fetching user achievements:", error);
+      res.status(500).json({ message: "Failed to fetch user achievements" });
+    }
+  });
+
+  // Award achievement to user (admin only for now - trigger-based awarding can be added later)
+  app.post("/api/user/:userId/achievements/:achievementId", requireRole("admin"), async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      const achievementId = parseInt(req.params.achievementId);
+      
+      if (isNaN(userId) || isNaN(achievementId)) {
+        return res.status(400).json({ message: "Invalid user or achievement ID" });
+      }
+      
+      const userAchievement = await storage.awardAchievement(userId, achievementId);
+      if (!userAchievement) {
+        return res.status(404).json({ message: "Achievement not found" });
+      }
+      res.json(userAchievement);
+    } catch (error) {
+      console.error("Error awarding achievement:", error);
+      res.status(500).json({ message: "Failed to award achievement" });
     }
   });
 
