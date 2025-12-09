@@ -67,6 +67,114 @@ export interface RoundResult {
   winnerId?: string;
 }
 
+// ============================================
+// TEAM BATTLE SYSTEM - Multi-combatant battles
+// ============================================
+
+// Team Battle Participant - extends BattleParticipant with team info
+export interface TeamBattleParticipant {
+  id: string; // unique identifier for this combatant
+  sourceId: number; // original character/npc ID
+  sourceType: 'character' | 'npc';
+  side: 1 | 2;
+  name: string;
+  portrait: string | null;
+  currentHp: number;
+  maxHp: number;
+  stats: {
+    strength: number;
+    intelligence: number;
+    awareness: number;
+    speed: number;
+    charisma: number;
+    accuracy: number;
+    xFactor: number;
+    constitution: number;
+  };
+  abilities: number[];
+  activeEffects: ActiveEffect[];
+  isAlive: boolean;
+  matchedWith: string | null; // ID of opponent they're locked in combat with
+}
+
+// Match lock - tracks who is fighting who
+export interface MatchLock {
+  combatant1Id: string;
+  combatant2Id: string;
+  createdInRound: number;
+}
+
+// Initiative entry for turn order
+export interface InitiativeEntry {
+  participantId: string;
+  initiativeRoll: number;
+  speedBonus: number;
+  totalInitiative: number;
+}
+
+// Team Battle Round Log
+export interface TeamBattleRoundLog {
+  roundNumber: number;
+  initiativeOrder: InitiativeEntry[];
+  matchesFormed: MatchLock[];
+  actions: TeamBattleAction[];
+  deaths: string[]; // IDs of combatants who died this round
+  endOfRoundState: {
+    side1Alive: number;
+    side2Alive: number;
+  };
+}
+
+// Individual action in team battle
+export interface TeamBattleAction {
+  attackerId: string;
+  attackerName: string;
+  defenderId: string;
+  defenderName: string;
+  abilityUsed: string | null;
+  damage: number;
+  hit: boolean;
+  defenderHpAfter: number;
+  defenderDied: boolean;
+  debugLog: string[];
+}
+
+// Team Battle State
+export interface TeamBattleState {
+  battleId: string;
+  side1: TeamBattleParticipant[];
+  side2: TeamBattleParticipant[];
+  allParticipants: Map<string, TeamBattleParticipant>;
+  activeMatches: MatchLock[];
+  currentRound: number;
+  maxRounds: number;
+  isComplete: boolean;
+  winningSide: 1 | 2 | null; // null if tie/max rounds
+  roundLogs: TeamBattleRoundLog[];
+  config: BattleConfig;
+}
+
+// Team Battle Result
+export interface TeamBattleResult {
+  battleId: string;
+  side1Participants: TeamBattleParticipant[];
+  side2Participants: TeamBattleParticipant[];
+  winningSide: 1 | 2 | null;
+  totalRounds: number;
+  roundLogs: TeamBattleRoundLog[];
+  side1Stats: {
+    totalDamageDealt: number;
+    totalKills: number;
+    survivors: number;
+  };
+  side2Stats: {
+    totalDamageDealt: number;
+    totalKills: number;
+    survivors: number;
+  };
+  summary: string[];
+}
+
 export class RPGBattleService {
   /**
    * Initialize a battle between player character and NPC
@@ -883,4 +991,491 @@ export class RPGBattleService {
   }
 
   constructor(private storage: any) {}
+}
+
+// ============================================
+// TEAM BATTLE RUNNER - Executes multi-combatant battles
+// ============================================
+
+export class TeamBattleRunner {
+  private state: TeamBattleState;
+  private config: BattleConfig;
+
+  constructor(
+    side1Participants: TeamBattleParticipant[],
+    side2Participants: TeamBattleParticipant[],
+    config: BattleConfig,
+    maxRounds: number = 50
+  ) {
+    this.config = config;
+    
+    // Build participants map
+    const allParticipants = new Map<string, TeamBattleParticipant>();
+    for (const p of [...side1Participants, ...side2Participants]) {
+      allParticipants.set(p.id, p);
+    }
+
+    this.state = {
+      battleId: `team-battle-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      side1: side1Participants,
+      side2: side2Participants,
+      allParticipants,
+      activeMatches: [],
+      currentRound: 0,
+      maxRounds,
+      isComplete: false,
+      winningSide: null,
+      roundLogs: [],
+      config,
+    };
+  }
+
+  /**
+   * Run the entire team battle to completion
+   */
+  async execute(): Promise<TeamBattleResult> {
+    const summary: string[] = [];
+    summary.push(`=== TEAM BATTLE START ===`);
+    summary.push(`Side 1: ${this.state.side1.map(p => p.name).join(', ')}`);
+    summary.push(`Side 2: ${this.state.side2.map(p => p.name).join(', ')}`);
+
+    while (!this.state.isComplete && this.state.currentRound < this.state.maxRounds) {
+      this.state.currentRound++;
+      await this.executeRound();
+      
+      // Check for battle end
+      const side1Alive = this.state.side1.filter(p => p.isAlive).length;
+      const side2Alive = this.state.side2.filter(p => p.isAlive).length;
+
+      if (side1Alive === 0 || side2Alive === 0) {
+        this.state.isComplete = true;
+        if (side1Alive > 0) {
+          this.state.winningSide = 1;
+        } else if (side2Alive > 0) {
+          this.state.winningSide = 2;
+        } else {
+          this.state.winningSide = null; // Both sides eliminated - tie
+        }
+      }
+    }
+
+    // Calculate stats
+    const side1Stats = this.calculateSideStats(1);
+    const side2Stats = this.calculateSideStats(2);
+
+    summary.push(`=== BATTLE COMPLETE ===`);
+    summary.push(`Total Rounds: ${this.state.currentRound}`);
+    summary.push(`Winner: ${this.state.winningSide ? `Side ${this.state.winningSide}` : 'Tie/Max Rounds'}`);
+    summary.push(`Side 1 - Damage: ${side1Stats.totalDamageDealt}, Kills: ${side1Stats.totalKills}, Survivors: ${side1Stats.survivors}`);
+    summary.push(`Side 2 - Damage: ${side2Stats.totalDamageDealt}, Kills: ${side2Stats.totalKills}, Survivors: ${side2Stats.survivors}`);
+
+    return {
+      battleId: this.state.battleId,
+      side1Participants: this.state.side1,
+      side2Participants: this.state.side2,
+      winningSide: this.state.winningSide,
+      totalRounds: this.state.currentRound,
+      roundLogs: this.state.roundLogs,
+      side1Stats,
+      side2Stats,
+      summary,
+    };
+  }
+
+  /**
+   * Execute a single round of team battle
+   */
+  private async executeRound(): Promise<void> {
+    const roundLog: TeamBattleRoundLog = {
+      roundNumber: this.state.currentRound,
+      initiativeOrder: [],
+      matchesFormed: [],
+      actions: [],
+      deaths: [],
+      endOfRoundState: { side1Alive: 0, side2Alive: 0 },
+    };
+
+    // Step 1: Roll initiative for all alive combatants
+    const initiativeOrder = this.rollGlobalInitiative();
+    roundLog.initiativeOrder = initiativeOrder;
+
+    // Step 2: Process target selection in initiative order
+    // Clear old matches where one combatant died
+    this.cleanupDeadMatches();
+    
+    // In initiative order, unmatched combatants select targets
+    for (const entry of initiativeOrder) {
+      const combatant = this.state.allParticipants.get(entry.participantId);
+      if (!combatant || !combatant.isAlive) continue;
+      
+      // If already matched, skip target selection
+      if (combatant.matchedWith) continue;
+      
+      // Find available target on opposing side
+      const target = this.findAvailableTarget(combatant);
+      if (target) {
+        // Create match lock
+        combatant.matchedWith = target.id;
+        target.matchedWith = combatant.id;
+        
+        const matchLock: MatchLock = {
+          combatant1Id: combatant.id,
+          combatant2Id: target.id,
+          createdInRound: this.state.currentRound,
+        };
+        this.state.activeMatches.push(matchLock);
+        roundLog.matchesFormed.push(matchLock);
+      }
+    }
+
+    // Step 3: Execute actions for all matches
+    // Process in initiative order - each combatant gets one action
+    for (const entry of initiativeOrder) {
+      const attacker = this.state.allParticipants.get(entry.participantId);
+      if (!attacker || !attacker.isAlive) continue;
+      
+      // Get their matched opponent
+      if (!attacker.matchedWith) continue;
+      
+      const defender = this.state.allParticipants.get(attacker.matchedWith);
+      if (!defender || !defender.isAlive) {
+        // Opponent died, clear match
+        attacker.matchedWith = null;
+        continue;
+      }
+
+      // Execute the action
+      const action = await this.executeAction(attacker, defender);
+      roundLog.actions.push(action);
+
+      // Check if defender died
+      if (action.defenderDied) {
+        defender.isAlive = false;
+        roundLog.deaths.push(defender.id);
+        
+        // Clear match locks
+        attacker.matchedWith = null;
+        defender.matchedWith = null;
+        
+        // Remove from active matches
+        this.state.activeMatches = this.state.activeMatches.filter(
+          m => m.combatant1Id !== attacker.id && m.combatant2Id !== attacker.id
+        );
+      }
+    }
+
+    // Step 4: Process end-of-round effects for all alive combatants
+    for (const [, participant] of this.state.allParticipants) {
+      if (participant.isAlive) {
+        this.processEndOfRoundEffects(participant);
+        
+        // Check if effects killed them
+        if (participant.currentHp <= 0) {
+          participant.isAlive = false;
+          roundLog.deaths.push(participant.id);
+          
+          // Clear their match
+          if (participant.matchedWith) {
+            const partner = this.state.allParticipants.get(participant.matchedWith);
+            if (partner) partner.matchedWith = null;
+            participant.matchedWith = null;
+          }
+        }
+      }
+    }
+
+    // Update end of round state
+    roundLog.endOfRoundState = {
+      side1Alive: this.state.side1.filter(p => p.isAlive).length,
+      side2Alive: this.state.side2.filter(p => p.isAlive).length,
+    };
+
+    this.state.roundLogs.push(roundLog);
+  }
+
+  /**
+   * Roll initiative for all alive combatants
+   */
+  private rollGlobalInitiative(): InitiativeEntry[] {
+    const entries: InitiativeEntry[] = [];
+
+    for (const [id, participant] of this.state.allParticipants) {
+      if (!participant.isAlive) continue;
+
+      const speedBuff = this.getEffectiveStatBuff(participant, 'speed');
+      const roll = Math.floor(Math.random() * this.config.initiativeDiceSize) + 1;
+      const totalInitiative = roll + participant.stats.speed + speedBuff;
+
+      entries.push({
+        participantId: id,
+        initiativeRoll: roll,
+        speedBonus: participant.stats.speed + speedBuff,
+        totalInitiative,
+      });
+    }
+
+    // Sort by initiative (highest first), with random tiebreaker
+    entries.sort((a, b) => {
+      if (b.totalInitiative !== a.totalInitiative) {
+        return b.totalInitiative - a.totalInitiative;
+      }
+      return Math.random() - 0.5;
+    });
+
+    return entries;
+  }
+
+  /**
+   * Find an available target for a combatant
+   */
+  private findAvailableTarget(combatant: TeamBattleParticipant): TeamBattleParticipant | null {
+    const opposingSide = combatant.side === 1 ? this.state.side2 : this.state.side1;
+    
+    // Find alive, unmatched opponents
+    const availableTargets = opposingSide.filter(p => p.isAlive && !p.matchedWith);
+    
+    if (availableTargets.length === 0) return null;
+    
+    // Select random target from available
+    return availableTargets[Math.floor(Math.random() * availableTargets.length)];
+  }
+
+  /**
+   * Clean up matches where one combatant has died
+   */
+  private cleanupDeadMatches(): void {
+    for (const [, participant] of this.state.allParticipants) {
+      if (participant.matchedWith) {
+        const partner = this.state.allParticipants.get(participant.matchedWith);
+        if (!partner || !partner.isAlive) {
+          participant.matchedWith = null;
+        }
+      }
+    }
+    
+    // Clean active matches list
+    this.state.activeMatches = this.state.activeMatches.filter(match => {
+      const c1 = this.state.allParticipants.get(match.combatant1Id);
+      const c2 = this.state.allParticipants.get(match.combatant2Id);
+      return c1?.isAlive && c2?.isAlive;
+    });
+  }
+
+  /**
+   * Execute an action between attacker and defender
+   */
+  private async executeAction(
+    attacker: TeamBattleParticipant,
+    defender: TeamBattleParticipant
+  ): Promise<TeamBattleAction> {
+    const debugLog: string[] = [];
+    let damage = 0;
+    let hit = false;
+    let abilityUsed: string | null = null;
+
+    // Skip if either is dead
+    if (!attacker.isAlive || !defender.isAlive) {
+      return {
+        attackerId: attacker.id,
+        attackerName: attacker.name,
+        defenderId: defender.id,
+        defenderName: defender.name,
+        abilityUsed: null,
+        damage: 0,
+        hit: false,
+        defenderHpAfter: defender.currentHp,
+        defenderDied: false,
+        debugLog: [`${attacker.name} or ${defender.name} is already defeated.`],
+      };
+    }
+
+    debugLog.push(`${attacker.name} attacks ${defender.name}`);
+
+    // Select ability (random from available, or basic attack)
+    const abilityId = attacker.abilities.length > 0 
+      ? attacker.abilities[Math.floor(Math.random() * attacker.abilities.length)]
+      : null;
+
+    if (abilityId === null) {
+      // Basic attack
+      abilityUsed = 'Basic Attack';
+      const { hitResult, attackRoll, defenseRoll } = this.rollAttack(attacker, defender, debugLog);
+      hit = hitResult;
+
+      if (hit) {
+        const baseDamage = Math.floor(Math.random() * this.config.basicAttackDiceSize) + 1;
+        const strengthBuff = this.getEffectiveStatBuff(attacker, 'strength');
+        const strModifier = Math.floor((attacker.stats.strength + strengthBuff) * Number(this.config.basicAttackStrengthMultiplier));
+        damage = baseDamage + strModifier;
+        debugLog.push(`  Damage: d${this.config.basicAttackDiceSize}(${baseDamage}) + Str×${this.config.basicAttackStrengthMultiplier}(${strModifier}) = ${damage}`);
+      }
+    } else {
+      // Use ability - fetch from database
+      const ability = await db.query.abilities.findFirst({
+        where: eq(abilities.id, abilityId),
+      });
+
+      if (ability) {
+        abilityUsed = ability.name;
+        debugLog.push(`  Using ability: ${ability.name}`);
+        
+        // For now, treat abilities like enhanced basic attacks
+        // Full ability effect processing would require more complex logic
+        const { hitResult } = this.rollAttack(attacker, defender, debugLog);
+        hit = hitResult;
+
+        if (hit) {
+          const baseDamage = Math.floor(Math.random() * this.config.basicAttackDiceSize) + 1;
+          const intBuff = this.getEffectiveStatBuff(attacker, 'intelligence');
+          const modifier = Math.floor((attacker.stats.intelligence + intBuff) * 0.5);
+          damage = baseDamage + modifier + 5; // Abilities do extra base damage
+          debugLog.push(`  Ability damage: ${damage}`);
+        }
+      } else {
+        // Fallback to basic attack
+        abilityUsed = 'Basic Attack';
+        const { hitResult } = this.rollAttack(attacker, defender, debugLog);
+        hit = hitResult;
+        if (hit) {
+          damage = Math.floor(Math.random() * this.config.basicAttackDiceSize) + 1;
+        }
+      }
+    }
+
+    // Apply damage
+    if (hit && damage > 0) {
+      defender.currentHp = Math.max(0, defender.currentHp - damage);
+      debugLog.push(`  ${defender.name} takes ${damage} damage (HP: ${defender.currentHp}/${defender.maxHp})`);
+    } else if (!hit) {
+      debugLog.push(`  Attack missed!`);
+    }
+
+    const defenderDied = defender.currentHp <= 0;
+    if (defenderDied) {
+      debugLog.push(`  ${defender.name} has been defeated!`);
+    }
+
+    return {
+      attackerId: attacker.id,
+      attackerName: attacker.name,
+      defenderId: defender.id,
+      defenderName: defender.name,
+      abilityUsed,
+      damage,
+      hit,
+      defenderHpAfter: defender.currentHp,
+      defenderDied,
+      debugLog,
+    };
+  }
+
+  /**
+   * Roll attack vs defense
+   */
+  private rollAttack(
+    attacker: TeamBattleParticipant,
+    defender: TeamBattleParticipant,
+    debugLog: string[]
+  ): { hitResult: boolean; attackRoll: number; defenseRoll: number } {
+    const accuracyBuff = this.getEffectiveStatBuff(attacker, 'accuracy');
+    const awarenessBuff = this.getEffectiveStatBuff(defender, 'awareness');
+
+    const attackRoll = Math.floor(Math.random() * this.config.attackDiceSize) + 1;
+    const defenseRoll = Math.floor(Math.random() * this.config.defenseDiceSize) + 1;
+
+    const totalAttack = attackRoll + attacker.stats.accuracy + accuracyBuff;
+    const totalDefense = defenseRoll + defender.stats.awareness + awarenessBuff;
+
+    debugLog.push(`  Attack: d${this.config.attackDiceSize}(${attackRoll}) + Acc(${attacker.stats.accuracy + accuracyBuff}) = ${totalAttack}`);
+    debugLog.push(`  Defense: d${this.config.defenseDiceSize}(${defenseRoll}) + Awr(${defender.stats.awareness + awarenessBuff}) = ${totalDefense}`);
+
+    const hitResult = totalAttack >= totalDefense;
+    debugLog.push(`  Result: ${hitResult ? 'HIT' : 'MISS'}`);
+
+    return { hitResult, attackRoll, defenseRoll };
+  }
+
+  /**
+   * Get effective stat buff from active effects
+   */
+  private getEffectiveStatBuff(participant: TeamBattleParticipant, stat: string): number {
+    return participant.activeEffects
+      .filter(e => e.effectType === stat)
+      .reduce((sum, e) => sum + e.value, 0);
+  }
+
+  /**
+   * Process end of round effects (duration decrement)
+   */
+  private processEndOfRoundEffects(participant: TeamBattleParticipant): void {
+    participant.activeEffects = participant.activeEffects.filter(effect => {
+      effect.remainingDuration--;
+      return effect.remainingDuration > 0;
+    });
+  }
+
+  /**
+   * Calculate stats for a side
+   */
+  private calculateSideStats(side: 1 | 2): { totalDamageDealt: number; totalKills: number; survivors: number } {
+    let totalDamageDealt = 0;
+    let totalKills = 0;
+    let survivors = 0;
+
+    const sideParticipants = side === 1 ? this.state.side1 : this.state.side2;
+    
+    for (const p of sideParticipants) {
+      if (p.isAlive) survivors++;
+    }
+
+    // Calculate from round logs
+    for (const roundLog of this.state.roundLogs) {
+      for (const action of roundLog.actions) {
+        const attacker = this.state.allParticipants.get(action.attackerId);
+        if (attacker && attacker.side === side) {
+          totalDamageDealt += action.damage;
+          if (action.defenderDied) totalKills++;
+        }
+      }
+    }
+
+    return { totalDamageDealt, totalKills, survivors };
+  }
+
+  /**
+   * Create a TeamBattleParticipant from a character or NPC
+   */
+  static createParticipant(
+    source: { id: number; name: string; portrait?: string | null; maxHp: number; strength: number; intelligence: number; awareness: number; speed: number; charisma: number; accuracy: number; xFactor: number; constitution: number; abilities?: any },
+    sourceType: 'character' | 'npc',
+    side: 1 | 2,
+    index: number
+  ): TeamBattleParticipant {
+    return {
+      id: `${sourceType}-${source.id}-${side}-${index}`,
+      sourceId: source.id,
+      sourceType,
+      side,
+      name: source.name,
+      portrait: source.portrait || null,
+      currentHp: source.maxHp,
+      maxHp: source.maxHp,
+      stats: {
+        strength: source.strength,
+        intelligence: source.intelligence,
+        awareness: source.awareness,
+        speed: source.speed,
+        charisma: source.charisma,
+        accuracy: source.accuracy,
+        xFactor: source.xFactor,
+        constitution: source.constitution,
+      },
+      abilities: Array.isArray(source.abilities)
+        ? (source.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
+        : [],
+      activeEffects: [],
+      isAlive: true,
+      matchedWith: null,
+    };
+  }
 }

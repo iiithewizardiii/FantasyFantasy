@@ -3,7 +3,7 @@ import { characters, npcs, scenarios, factions, scoringEntries, events } from "@
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
 import type { Scenario, Character, Npc, BattleConfig, ScoringEntry, ScenarioExecution, Event } from "@shared/schema";
-import { RPGBattleService, type BattleParticipant, type RPGBattleState } from "./rpg-battle-service";
+import { RPGBattleService, TeamBattleRunner, type BattleParticipant, type RPGBattleState, type TeamBattleParticipant, type TeamBattleResult, type TeamBattleRoundLog, type TeamBattleAction } from "./rpg-battle-service";
 
 export interface ScenarioCombatant {
   id: number;
@@ -81,13 +81,18 @@ export interface ScenarioExecutionResult {
   scenarioType: string;
   side1: ScenarioCombatant[];
   side2: ScenarioCombatant[];
-  matches: BattleMatch[];
-  side1Wins: number;
-  side2Wins: number;
+  matches: BattleMatch[]; // Legacy - will be empty for team battles
+  side1Wins: number; // For team battles: side1 kills
+  side2Wins: number; // For team battles: side2 kills
   overallWinner: 'side1' | 'side2' | 'tie';
   executionTime: number;
   summary: string[];
   scoringSummary: ScenarioScoreSummary;
+  // New team battle fields
+  teamBattleResult?: TeamBattleResult;
+  totalRounds?: number;
+  side1Survivors?: number;
+  side2Survivors?: number;
 }
 
 interface PvpConfig {
@@ -390,12 +395,32 @@ export class ScenarioExecutionService {
     const side1Combatants = side1Characters.map(c => this.characterToCombatant(c, 1));
     const side2Combatants = side2Characters.map(c => this.characterToCombatant(c, 2));
 
-    const matches = await this.runMatches(side1Combatants, side2Combatants, config, allScoringEntries);
+    // Use new team battle system
+    const teamBattleResult = await this.runTeamBattle(
+      side1Characters, 
+      side2Characters, 
+      [], // No NPCs in PVP
+      [],
+      config
+    );
     
-    const side1Wins = matches.filter(m => m.winner?.side === 1).length;
-    const side2Wins = matches.filter(m => m.winner?.side === 2).length;
+    const side1Kills = teamBattleResult.side1Stats.totalKills;
+    const side2Kills = teamBattleResult.side2Stats.totalKills;
     
-    const scoringSummary = this.aggregateScoringSummary(matches, allScoringEntries);
+    // Build scoring summary from team battle results
+    const scoringSummary = this.buildTeamBattleScoringSummary(teamBattleResult, allScoringEntries);
+    
+    // Determine winner based on survivors (not kills)
+    const side1Survivors = teamBattleResult.side1Stats.survivors;
+    const side2Survivors = teamBattleResult.side2Stats.survivors;
+    let overallWinner: 'side1' | 'side2' | 'tie';
+    if (teamBattleResult.winningSide === 1) {
+      overallWinner = 'side1';
+    } else if (teamBattleResult.winningSide === 2) {
+      overallWinner = 'side2';
+    } else {
+      overallWinner = 'tie';
+    }
     
     return {
       scenarioId: scenario.id,
@@ -403,13 +428,17 @@ export class ScenarioExecutionService {
       scenarioType: scenario.type,
       side1: side1Combatants,
       side2: side2Combatants,
-      matches,
-      side1Wins,
-      side2Wins,
-      overallWinner: side1Wins > side2Wins ? 'side1' : side2Wins > side1Wins ? 'side2' : 'tie',
+      matches: [], // Legacy - empty for team battles
+      side1Wins: side1Kills,
+      side2Wins: side2Kills,
+      overallWinner,
       executionTime: 0,
-      summary: this.generateSummary(scenario.name, side1Combatants, side2Combatants, matches, side1Wins, side2Wins),
+      summary: this.generateTeamBattleSummary(scenario.name, teamBattleResult),
       scoringSummary,
+      teamBattleResult,
+      totalRounds: teamBattleResult.totalRounds,
+      side1Survivors,
+      side2Survivors,
     };
   }
 
@@ -485,12 +514,32 @@ export class ScenarioExecutionService {
     const side1Combatants = playerCharacters.map(c => this.characterToCombatant(c, 1));
     const side2Combatants = selectedNpcs.map((n, i) => this.npcToCombatant(n, 2, i));
 
-    const matches = await this.runMatches(side1Combatants, side2Combatants, config, allScoringEntries);
+    // Use new team battle system
+    const teamBattleResult = await this.runTeamBattle(
+      playerCharacters,
+      [], // No side2 characters in PVE
+      [], // No side1 NPCs in PVE
+      selectedNpcs,
+      config
+    );
     
-    const side1Wins = matches.filter(m => m.winner?.side === 1).length;
-    const side2Wins = matches.filter(m => m.winner?.side === 2).length;
+    const side1Kills = teamBattleResult.side1Stats.totalKills;
+    const side2Kills = teamBattleResult.side2Stats.totalKills;
     
-    const scoringSummary = this.aggregateScoringSummary(matches, allScoringEntries);
+    // Build scoring summary from team battle results
+    const scoringSummary = this.buildTeamBattleScoringSummary(teamBattleResult, allScoringEntries);
+    
+    // Determine winner based on survivors
+    const side1Survivors = teamBattleResult.side1Stats.survivors;
+    const side2Survivors = teamBattleResult.side2Stats.survivors;
+    let overallWinner: 'side1' | 'side2' | 'tie';
+    if (teamBattleResult.winningSide === 1) {
+      overallWinner = 'side1';
+    } else if (teamBattleResult.winningSide === 2) {
+      overallWinner = 'side2';
+    } else {
+      overallWinner = 'tie';
+    }
     
     return {
       scenarioId: scenario.id,
@@ -498,13 +547,17 @@ export class ScenarioExecutionService {
       scenarioType: scenario.type,
       side1: side1Combatants,
       side2: side2Combatants,
-      matches,
-      side1Wins,
-      side2Wins,
-      overallWinner: side1Wins > side2Wins ? 'side1' : side2Wins > side1Wins ? 'side2' : 'tie',
+      matches: [], // Legacy - empty for team battles
+      side1Wins: side1Kills,
+      side2Wins: side2Kills,
+      overallWinner,
       executionTime: 0,
-      summary: this.generateSummary(scenario.name, side1Combatants, side2Combatants, matches, side1Wins, side2Wins),
+      summary: this.generateTeamBattleSummary(scenario.name, teamBattleResult),
       scoringSummary,
+      teamBattleResult,
+      totalRounds: teamBattleResult.totalRounds,
+      side1Survivors,
+      side2Survivors,
     };
   }
 
@@ -556,6 +609,159 @@ export class ScenarioExecutionService {
         ? (npc.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
         : [],
     };
+  }
+
+  /**
+   * Run a team battle using the new TeamBattleRunner
+   * Supports mixed teams of characters and NPCs on each side
+   */
+  private static async runTeamBattle(
+    side1Characters: Character[],
+    side2Characters: Character[],
+    side1Npcs: Npc[],
+    side2Npcs: Npc[],
+    config: BattleConfig
+  ): Promise<TeamBattleResult> {
+    // Create team battle participants for side 1
+    const side1Participants: TeamBattleParticipant[] = [];
+    side1Characters.forEach((char, index) => {
+      side1Participants.push(TeamBattleRunner.createParticipant(char, 'character', 1, index));
+    });
+    side1Npcs.forEach((npc, index) => {
+      side1Participants.push(TeamBattleRunner.createParticipant(npc, 'npc', 1, index));
+    });
+
+    // Create team battle participants for side 2
+    const side2Participants: TeamBattleParticipant[] = [];
+    side2Characters.forEach((char, index) => {
+      side2Participants.push(TeamBattleRunner.createParticipant(char, 'character', 2, index));
+    });
+    side2Npcs.forEach((npc, index) => {
+      side2Participants.push(TeamBattleRunner.createParticipant(npc, 'npc', 2, index));
+    });
+
+    // Create and run the team battle
+    const runner = new TeamBattleRunner(side1Participants, side2Participants, config, 50);
+    return await runner.execute();
+  }
+
+  /**
+   * Build scoring summary from team battle results
+   */
+  private static buildTeamBattleScoringSummary(
+    result: TeamBattleResult,
+    scoringEntries: ScoringEntry[]
+  ): ScenarioScoreSummary {
+    const combatantScores: CombatantScore[] = [];
+    
+    // Calculate scores for each participant
+    const participantDamage = new Map<string, { damage: number; kills: number; name: string; sourceId: number; side: 1 | 2 }>();
+    
+    // Initialize all participants
+    for (const p of result.side1Participants) {
+      participantDamage.set(p.id, { damage: 0, kills: 0, name: p.name, sourceId: p.sourceId, side: 1 });
+    }
+    for (const p of result.side2Participants) {
+      participantDamage.set(p.id, { damage: 0, kills: 0, name: p.name, sourceId: p.sourceId, side: 2 });
+    }
+    
+    // Aggregate damage and kills from round logs
+    for (const roundLog of result.roundLogs) {
+      for (const action of roundLog.actions) {
+        const stats = participantDamage.get(action.attackerId);
+        if (stats) {
+          stats.damage += action.damage;
+          if (action.defenderDied) {
+            stats.kills += 1;
+          }
+        }
+      }
+    }
+    
+    // Build combatant scores
+    let side1TotalPoints = 0;
+    let side2TotalPoints = 0;
+    
+    for (const [id, stats] of participantDamage) {
+      const score = this.calculateCombatantScore(
+        stats.sourceId,
+        stats.name,
+        stats.side,
+        stats.damage,
+        stats.kills,
+        scoringEntries
+      );
+      combatantScores.push(score);
+      
+      if (stats.side === 1) {
+        side1TotalPoints += score.totalPoints;
+      } else {
+        side2TotalPoints += score.totalPoints;
+      }
+    }
+    
+    return {
+      side1TotalPoints,
+      side2TotalPoints,
+      combatantScores,
+      scoringEntriesUsed: scoringEntries,
+    };
+  }
+
+  /**
+   * Generate summary text for team battle
+   */
+  private static generateTeamBattleSummary(
+    scenarioName: string,
+    result: TeamBattleResult
+  ): string[] {
+    const summary: string[] = [];
+    
+    summary.push(`=== ${scenarioName} - Team Battle Results ===`);
+    summary.push('');
+    summary.push(`Side 1: ${result.side1Participants.map(p => p.name).join(', ')}`);
+    summary.push(`Side 2: ${result.side2Participants.map(p => p.name).join(', ')}`);
+    summary.push('');
+    summary.push(`Total Rounds: ${result.totalRounds}`);
+    summary.push('');
+    
+    // Battle outcome
+    if (result.winningSide === 1) {
+      summary.push('WINNER: Side 1');
+    } else if (result.winningSide === 2) {
+      summary.push('WINNER: Side 2');
+    } else {
+      summary.push('RESULT: Draw (max rounds reached or mutual elimination)');
+    }
+    summary.push('');
+    
+    // Stats
+    summary.push('=== Side 1 Stats ===');
+    summary.push(`  Total Damage: ${result.side1Stats.totalDamageDealt}`);
+    summary.push(`  Total Kills: ${result.side1Stats.totalKills}`);
+    summary.push(`  Survivors: ${result.side1Stats.survivors}`);
+    summary.push('');
+    summary.push('=== Side 2 Stats ===');
+    summary.push(`  Total Damage: ${result.side2Stats.totalDamageDealt}`);
+    summary.push(`  Total Kills: ${result.side2Stats.totalKills}`);
+    summary.push(`  Survivors: ${result.side2Stats.survivors}`);
+    summary.push('');
+    
+    // Casualty report
+    const side1Dead = result.side1Participants.filter(p => !p.isAlive);
+    const side2Dead = result.side2Participants.filter(p => !p.isAlive);
+    
+    if (side1Dead.length > 0 || side2Dead.length > 0) {
+      summary.push('=== Casualties ===');
+      if (side1Dead.length > 0) {
+        summary.push(`  Side 1 fallen: ${side1Dead.map(p => p.name).join(', ')}`);
+      }
+      if (side2Dead.length > 0) {
+        summary.push(`  Side 2 fallen: ${side2Dead.map(p => p.name).join(', ')}`);
+      }
+    }
+    
+    return summary;
   }
 
   private static createFreshBattleParticipant(combatant: ScenarioCombatant, id: string): BattleParticipant {
