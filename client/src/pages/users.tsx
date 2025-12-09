@@ -31,7 +31,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Trash2, Shield, User as UserIcon, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
+import { Trash2, Shield, User as UserIcon, ArrowUpDown, ArrowUp, ArrowDown, BarChart3 } from "lucide-react";
+import { Link } from "wouter";
 
 type AuthUser = {
   id: number;
@@ -320,20 +321,32 @@ export default function UsersPage() {
                     {user.characterCount}
                   </TableCell>
                   <TableCell>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDeleteUser(user)}
-                      disabled={currentUser?.id === user.id || deleteUserMutation.isPending}
-                      data-testid={`button-delete-${user.id}`}
-                      title={
-                        currentUser?.id === user.id
-                          ? "Cannot delete your own account"
-                          : "Delete user"
-                      }
-                    >
-                      <Trash2 className="w-4 h-4 text-red-500" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Link href={`/users/${user.id}/analytics`}>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          data-testid={`button-analytics-${user.id}`}
+                          title="View user analytics"
+                        >
+                          <BarChart3 className="w-4 h-4 text-blue-500" />
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDeleteUser(user)}
+                        disabled={currentUser?.id === user.id || deleteUserMutation.isPending}
+                        data-testid={`button-delete-${user.id}`}
+                        title={
+                          currentUser?.id === user.id
+                            ? "Cannot delete your own account"
+                            : "Delete user"
+                        }
+                      >
+                        <Trash2 className="w-4 h-4 text-red-500" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

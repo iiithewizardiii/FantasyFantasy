@@ -26,6 +26,7 @@ import RulesPage from "@/pages/rules";
 import SettingsPage from "@/pages/settings";
 import ImagesPage from "@/pages/images";
 import UsersPage from "@/pages/users";
+import UserAnalyticsPage from "@/pages/user-analytics";
 import GamesPage from "@/pages/games";
 import RpgPage from "@/pages/rpg-page";
 import AiRpgPage from "@/pages/ai-rpg";
@@ -180,6 +181,9 @@ function Router() {
         </Route>
         <Route path="/users">
           {() => <ProtectedRoute component={UsersPage} requireAdmin />}
+        </Route>
+        <Route path="/users/:userId/analytics">
+          {() => <ProtectedRoute component={UserAnalyticsPage} requireAdmin />}
         </Route>
         <Route path="/chronicles">
           {() => <ProtectedRoute component={ChroniclesPage} />}
