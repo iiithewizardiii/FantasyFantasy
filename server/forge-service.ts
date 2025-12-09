@@ -157,6 +157,15 @@ export async function forgeItems(
     };
   }
 
+  // Track stats for achievements
+  const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+  await incrementStatAndCheckAchievements(user.id, 'items_crafted');
+  if (recipe.resultType === 'gear') {
+    await incrementStatAndCheckAchievements(user.id, 'gear_collected');
+  } else if (recipe.resultType === 'treasure') {
+    await incrementStatAndCheckAchievements(user.id, 'treasures_found');
+  }
+
   return {
     success: true,
     resultItem,

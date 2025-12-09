@@ -369,6 +369,19 @@ export function registerEmbersRoutes(app: Express) {
         netProfit: payout - bet
       });
       
+      // Track stats for achievements
+      const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+      await incrementStatAndCheckAchievements(user.id, 'embers_games_played');
+      
+      // Check if player won (any outcome with payout > bet)
+      const playerWon = payout > bet;
+      if (playerWon) {
+        await incrementStatAndCheckAchievements(user.id, 'embers_games_won');
+        await incrementStatAndCheckAchievements(user.id, 'gold_earned', payout - bet);
+      } else if (payout < bet) {
+        await incrementStatAndCheckAchievements(user.id, 'gold_spent', bet - payout);
+      }
+      
       res.json({
         houseHand: currentHouseHand,
         houseTotal,

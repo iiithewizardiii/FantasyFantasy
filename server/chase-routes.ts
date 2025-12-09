@@ -190,6 +190,12 @@ export function registerChaseRoutes(app: Express) {
           netProfit: payout - anteBet
         });
         
+        // Track stats for achievements
+        const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+        await incrementStatAndCheckAchievements(user.id, 'chase_games_played');
+        await incrementStatAndCheckAchievements(user.id, 'chase_games_won');
+        await incrementStatAndCheckAchievements(user.id, 'gold_earned', payout - anteBet);
+        
         // Clear session
         gameSessions.delete(user.id);
         
@@ -214,6 +220,11 @@ export function registerChaseRoutes(app: Express) {
           payout: 0,
           netProfit: -anteBet
         });
+        
+        // Track stats for achievements
+        const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+        await incrementStatAndCheckAchievements(user.id, 'chase_games_played');
+        await incrementStatAndCheckAchievements(user.id, 'gold_spent', anteBet);
         
         // Clear session
         gameSessions.delete(user.id);
@@ -329,6 +340,15 @@ export function registerChaseRoutes(app: Express) {
           netProfit: totalPayout - anteBet - focusBet
         });
         
+        // Track stats for achievements
+        const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+        await incrementStatAndCheckAchievements(user.id, 'chase_games_played');
+        await incrementStatAndCheckAchievements(user.id, 'chase_games_won');
+        const netWin = totalPayout - anteBet - focusBet;
+        if (netWin > 0) {
+          await incrementStatAndCheckAchievements(user.id, 'gold_earned', netWin);
+        }
+        
         // Clear session on game end
         gameSessions.delete(user.id);
         
@@ -354,6 +374,11 @@ export function registerChaseRoutes(app: Express) {
           payout: 0,
           netProfit: -(anteBet + focusBet)
         });
+        
+        // Track stats for achievements
+        const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+        await incrementStatAndCheckAchievements(user.id, 'chase_games_played');
+        await incrementStatAndCheckAchievements(user.id, 'gold_spent', anteBet + focusBet);
         
         // Clear session on game end
         gameSessions.delete(user.id);

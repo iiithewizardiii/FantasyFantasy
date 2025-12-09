@@ -671,6 +671,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         questsCompleted: 0
       });
 
+      // Track stats for achievements
+      const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+      await incrementStatAndCheckAchievements(user.id, 'characters_created');
+
       res.status(201).json({ ...character, progress });
     } catch (error) {
       if (error instanceof ZodError) {
@@ -7002,6 +7006,27 @@ Roleplay as this character. Stay in character, respond based on your personality
           }
         }
       }
+      
+      // Track stats for achievements
+      const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+      await incrementStatAndCheckAchievements(user.id, 'missions_completed');
+      if (rewards.gold && rewards.gold > 0) {
+        await incrementStatAndCheckAchievements(user.id, 'gold_earned', rewards.gold);
+      }
+      // Track items collected
+      let gearCount = 0;
+      let treasureCount = 0;
+      let materialCount = 0;
+      if (rewards.items && Array.isArray(rewards.items)) {
+        for (const item of rewards.items) {
+          if (item.type === 'gear') gearCount++;
+          else if (item.type === 'treasure') treasureCount++;
+          else if (item.type === 'material') materialCount += (item.amount || 1);
+        }
+      }
+      if (gearCount > 0) await incrementStatAndCheckAchievements(user.id, 'gear_collected', gearCount);
+      if (treasureCount > 0) await incrementStatAndCheckAchievements(user.id, 'treasures_found', treasureCount);
+      if (materialCount > 0) await incrementStatAndCheckAchievements(user.id, 'crafting_materials_gathered', materialCount);
       
       res.json({ 
         success: true, 
