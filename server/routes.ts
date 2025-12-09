@@ -8676,11 +8676,14 @@ Return ONLY valid JSON, no markdown formatting.`;
   app.get("/api/user/achievements", requireAuth, async (req, res) => {
     try {
       const user = req.user as AuthUser;
-      const userAchievements = await storage.getUserAchievements(user.id);
+      const { getAchievementProgress } = await import("./achievement-service");
       
-      // Also fetch all achievements and categories for full data
-      const allAchievements = await storage.getAchievements();
-      const categories = await storage.getAchievementCategories();
+      const [userAchievements, allAchievements, categories, achievementProgress] = await Promise.all([
+        storage.getUserAchievements(user.id),
+        storage.getAchievements(),
+        storage.getAchievementCategories(),
+        getAchievementProgress(user.id),
+      ]);
       
       // Filter to only active achievements for progress calculation
       const activeAchievements = allAchievements.filter(a => a.isActive);
@@ -8691,6 +8694,8 @@ Return ONLY valid JSON, no markdown formatting.`;
         userAchievements,
         achievements: allAchievements,
         categories,
+        // Per-achievement progress for showing current/target values
+        achievementProgress,
         // Include computed progress stats for consistency across surfaces
         stats: {
           earnedCount: earnedActiveCount,
@@ -8724,6 +8729,18 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error awarding achievement:", error);
       res.status(500).json({ message: "Failed to award achievement" });
+    }
+  });
+
+  // Player Stats routes
+  app.get("/api/user/stats", requireAuth, async (req, res) => {
+    try {
+      const user = req.user as AuthUser;
+      const stats = await storage.getOrCreatePlayerStats(user.id);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching player stats:", error);
+      res.status(500).json({ message: "Failed to fetch player stats" });
     }
   });
 
