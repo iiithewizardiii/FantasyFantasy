@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Plus, Edit, Trash2, Award, FolderOpen, Trophy, Gift, Package } from "lucide-react";
 import type { AchievementCategory, Achievement, LootTable, Reward, Image } from "@shared/schema";
+import { STAT_TYPES } from "@shared/schema";
 
 const categoryFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -36,6 +37,8 @@ const achievementFormSchema = z.object({
   thumbnailId: z.number().nullable(),
   lootTableId: z.number().nullable(),
   rewardId: z.number().nullable(),
+  statType: z.string().nullable(),
+  targetValue: z.number().nullable(),
   isActive: z.boolean().default(true),
 });
 
@@ -88,6 +91,8 @@ export function AdminPlatformAchievements() {
       thumbnailId: null,
       lootTableId: null,
       rewardId: null,
+      statType: null,
+      targetValue: null,
       isActive: true,
     },
   });
@@ -201,6 +206,8 @@ export function AdminPlatformAchievements() {
       thumbnailId: achievement.thumbnailId,
       lootTableId: achievement.lootTableId,
       rewardId: achievement.rewardId,
+      statType: achievement.statType || null,
+      targetValue: achievement.targetValue || null,
       isActive: achievement.isActive ?? true,
     });
     setIsAchievementFormOpen(true);
@@ -363,6 +370,11 @@ export function AdminPlatformAchievements() {
                       </p>
                     )}
                     <div className="flex flex-wrap gap-2">
+                      {achievement.statType && achievement.targetValue && (
+                        <Badge variant="outline" className="text-xs bg-blue-500/10 border-blue-500/50">
+                          {achievement.statType.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')} ≥ {achievement.targetValue}
+                        </Badge>
+                      )}
                       {getLootTableName(achievement.lootTableId) && (
                         <Badge variant="secondary" className="text-xs">
                           <Package className="h-3 w-3 mr-1" />
@@ -711,6 +723,61 @@ export function AdminPlatformAchievements() {
                   </FormItem>
                 )}
               />
+              <div className="space-y-4 rounded-lg border p-4">
+                <h4 className="font-medium text-sm">Achievement Criteria (Optional)</h4>
+                <p className="text-xs text-muted-foreground">
+                  Set what stat and target value a player must reach to earn this achievement
+                </p>
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={achievementForm.control}
+                    name="statType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Stat Type</FormLabel>
+                        <Select
+                          value={field.value || "none"}
+                          onValueChange={val => field.onChange(val === "none" ? null : val)}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-achievement-stat-type">
+                              <SelectValue placeholder="Select stat" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">No Stat (Manual Award)</SelectItem>
+                            {STAT_TYPES.map(stat => (
+                              <SelectItem key={stat} value={stat}>
+                                {stat.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={achievementForm.control}
+                    name="targetValue"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Target Value</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            placeholder="e.g., 10"
+                            value={field.value ?? ""}
+                            onChange={e => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
+                            data-testid="input-achievement-target-value"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
               <FormField
                 control={achievementForm.control}
                 name="isActive"
