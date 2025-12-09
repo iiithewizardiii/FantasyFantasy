@@ -201,10 +201,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return res.status(401).json({ message: info?.message || "Invalid credentials" });
         }
 
-        req.logIn(user, (err) => {
+        req.logIn(user, async (err) => {
           if (err) {
             return res.status(500).json({ message: "Login failed" });
           }
+          
+          // Track login for days logged in and login streak
+          try {
+            await storage.recordUserLogin(user.id);
+          } catch (loginTrackError) {
+            console.error("Error tracking login:", loginTrackError);
+            // Don't fail login if tracking fails
+          }
+          
           const { passwordHash, ...userWithoutPassword } = user;
           res.json(userWithoutPassword);
         });

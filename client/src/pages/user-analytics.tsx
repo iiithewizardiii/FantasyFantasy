@@ -216,12 +216,25 @@ export default function UserAnalyticsPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Calendar className="h-4 w-4 text-green-500" />
+              Days Logged In
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold" data-testid="text-days-logged-in">{stats.daysLoggedIn}</p>
+            <p className="text-sm text-muted-foreground">Total calendar days</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-orange-500" />
               Login Streak
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold" data-testid="text-login-streak">{stats.loginStreak}</p>
-            <p className="text-sm text-muted-foreground">{stats.daysLoggedIn} total days</p>
+            <p className="text-sm text-muted-foreground">Consecutive days</p>
           </CardContent>
         </Card>
       </div>

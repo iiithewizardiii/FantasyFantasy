@@ -617,6 +617,7 @@ export interface IStorage {
   getPlayerStats(userId: number): Promise<PlayerStats | undefined>;
   getOrCreatePlayerStats(userId: number): Promise<PlayerStats>;
   incrementPlayerStat(userId: number, statName: string, amount?: number): Promise<PlayerStats>;
+  recordUserLogin(userId: number): Promise<{ daysLoggedIn: number; loginStreak: number; isNewDay: boolean }>;
   updatePlayerStats(userId: number, updates: Partial<PlayerStats>): Promise<PlayerStats | undefined>;
 }
 
@@ -4773,6 +4774,60 @@ export class DatabaseStorage implements IStorage {
       .where(eq(playerStats.userId, userId))
       .returning();
     return stats;
+  }
+
+  async recordUserLogin(userId: number): Promise<{ daysLoggedIn: number; loginStreak: number; isNewDay: boolean }> {
+    const stats = await this.getOrCreatePlayerStats(userId);
+    const now = new Date();
+    
+    // Get UTC date strings for comparison (YYYY-MM-DD format)
+    const todayUTC = now.toISOString().split('T')[0];
+    const lastLoginUTC = stats.lastLoginDate 
+      ? new Date(stats.lastLoginDate).toISOString().split('T')[0] 
+      : null;
+    
+    // If already logged in today, don't increment
+    if (lastLoginUTC === todayUTC) {
+      return { 
+        daysLoggedIn: stats.daysLoggedIn, 
+        loginStreak: stats.loginStreak, 
+        isNewDay: false 
+      };
+    }
+    
+    // Calculate new values
+    let newDaysLoggedIn = stats.daysLoggedIn + 1;
+    let newLoginStreak = 1; // Default to 1 (new streak)
+    
+    if (lastLoginUTC) {
+      // Check if yesterday (consecutive day)
+      const lastDate = new Date(lastLoginUTC);
+      const yesterday = new Date(todayUTC);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayUTC = yesterday.toISOString().split('T')[0];
+      
+      if (lastLoginUTC === yesterdayUTC) {
+        // Consecutive day - increment streak
+        newLoginStreak = stats.loginStreak + 1;
+      }
+      // Otherwise streak resets to 1 (already set above)
+    }
+    
+    // Update stats
+    await db.update(playerStats)
+      .set({ 
+        daysLoggedIn: newDaysLoggedIn,
+        loginStreak: newLoginStreak,
+        lastLoginDate: now,
+        updatedAt: now
+      })
+      .where(eq(playerStats.userId, userId));
+    
+    return { 
+      daysLoggedIn: newDaysLoggedIn, 
+      loginStreak: newLoginStreak, 
+      isNewDay: true 
+    };
   }
 }
 
