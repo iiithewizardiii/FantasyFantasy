@@ -79,7 +79,8 @@ import {
   // Achievements System imports
   achievementCategories, type AchievementCategory, type InsertAchievementCategory, type UpdateAchievementCategory,
   achievements, type Achievement, type InsertAchievement, type UpdateAchievement,
-  userAchievements, type UserAchievement, type InsertUserAchievement
+  userAchievements, type UserAchievement, type InsertUserAchievement,
+  playerStats, type PlayerStats, type InsertPlayerStats
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne } from "drizzle-orm";
@@ -611,6 +612,12 @@ export interface IStorage {
   getUserAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
   awardAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
   markAchievementRewardsClaimed(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
+  
+  // Player Stats methods
+  getPlayerStats(userId: number): Promise<PlayerStats | undefined>;
+  getOrCreatePlayerStats(userId: number): Promise<PlayerStats>;
+  incrementPlayerStat(userId: number, statName: string, amount?: number): Promise<PlayerStats>;
+  updatePlayerStats(userId: number, updates: Partial<PlayerStats>): Promise<PlayerStats | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4690,6 +4697,82 @@ export class DatabaseStorage implements IStorage {
       ))
       .returning();
     return userAchievement;
+  }
+
+  // =============================================================================
+  // PLAYER STATS
+  // =============================================================================
+
+  async getPlayerStats(userId: number): Promise<PlayerStats | undefined> {
+    const [stats] = await db.select().from(playerStats)
+      .where(eq(playerStats.userId, userId));
+    return stats;
+  }
+
+  async getOrCreatePlayerStats(userId: number): Promise<PlayerStats> {
+    let stats = await this.getPlayerStats(userId);
+    if (!stats) {
+      const [newStats] = await db.insert(playerStats)
+        .values({ userId })
+        .returning();
+      stats = newStats;
+    }
+    return stats;
+  }
+
+  async incrementPlayerStat(userId: number, statName: string, amount: number = 1): Promise<PlayerStats> {
+    await this.getOrCreatePlayerStats(userId);
+    
+    // Map stat name to column name using snake_case to camelCase conversion
+    const columnMap: Record<string, keyof typeof playerStats.$inferSelect> = {
+      'battles_won': 'battlesWon',
+      'battles_lost': 'battlesLost',
+      'total_damage_dealt': 'totalDamageDealt',
+      'enemies_defeated': 'enemiesDefeated',
+      'gear_collected': 'gearCollected',
+      'treasures_found': 'treasuresFound',
+      'crafting_materials_gathered': 'craftingMaterialsGathered',
+      'recipes_unlocked': 'recipesUnlocked',
+      'gold_earned': 'goldEarned',
+      'gold_spent': 'goldSpent',
+      'missions_completed': 'missionsCompleted',
+      'items_crafted': 'itemsCrafted',
+      'nodes_explored': 'nodesExplored',
+      'quests_completed': 'questsCompleted',
+      'embers_games_played': 'embersGamesPlayed',
+      'embers_games_won': 'embersGamesWon',
+      'chase_games_played': 'chaseGamesPlayed',
+      'chase_games_won': 'chaseGamesWon',
+      'buildings_built': 'buildingsBuilt',
+      'buildings_upgraded': 'buildingsUpgraded',
+      'characters_created': 'charactersCreated',
+      'levels_gained': 'levelsGained',
+      'days_logged_in': 'daysLoggedIn',
+      'login_streak': 'loginStreak',
+    };
+
+    const columnName = columnMap[statName];
+    if (!columnName) {
+      throw new Error(`Unknown stat: ${statName}`);
+    }
+
+    const [stats] = await db.update(playerStats)
+      .set({ 
+        [columnName]: sql`${playerStats[columnName]} + ${amount}`,
+        updatedAt: new Date()
+      })
+      .where(eq(playerStats.userId, userId))
+      .returning();
+    
+    return stats;
+  }
+
+  async updatePlayerStats(userId: number, updates: Partial<PlayerStats>): Promise<PlayerStats | undefined> {
+    const [stats] = await db.update(playerStats)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(playerStats.userId, userId))
+      .returning();
+    return stats;
   }
 }
 
