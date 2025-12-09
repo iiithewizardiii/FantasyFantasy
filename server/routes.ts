@@ -8778,7 +8778,7 @@ Return ONLY valid JSON, no markdown formatting.`;
       }
       
       // Get user info
-      const user = await storage.getUser(userId);
+      const user = await storage.getAuthUser(userId);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
@@ -8794,8 +8794,9 @@ Return ONLY valid JSON, no markdown formatting.`;
         activeAchievements.some(a => a.id === ua.achievementId)
       ).length;
       
-      // Get character count
-      const characters = await storage.getCharactersByUserId(userId);
+      // Get character count by filtering all characters by createdBy
+      const allCharacters = await storage.getCharacters();
+      const userCharacters = allCharacters.filter(c => c.createdBy === userId);
       
       res.json({
         user: {
@@ -8811,7 +8812,7 @@ Return ONLY valid JSON, no markdown formatting.`;
           earned: earnedCount,
           total: activeAchievements.length,
         },
-        characterCount: characters.length,
+        characterCount: userCharacters.length,
       });
     } catch (error) {
       console.error("Error fetching user analytics:", error);

@@ -97,7 +97,7 @@ export default function UserAnalyticsPage() {
   const userId = params?.userId;
 
   const { data, isLoading, error } = useQuery<UserAnalyticsResponse>({
-    queryKey: ['/api/admin/users', userId, 'analytics'],
+    queryKey: [`/api/admin/users/${userId}/analytics`],
     enabled: !!userId,
   });
 
