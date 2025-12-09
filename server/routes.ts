@@ -8769,6 +8769,56 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // Admin endpoint to get any user's stats and analytics
+  app.get("/api/admin/users/:userId/analytics", requireRole("admin"), async (req, res) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: "Invalid user ID" });
+      }
+      
+      // Get user info
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Get or create player stats
+      const stats = await storage.getOrCreatePlayerStats(userId);
+      
+      // Get user achievements count
+      const userAchievements = await storage.getUserAchievements(userId);
+      const allAchievements = await storage.getAchievements();
+      const activeAchievements = allAchievements.filter(a => a.isActive);
+      const earnedCount = userAchievements.filter(ua => 
+        activeAchievements.some(a => a.id === ua.achievementId)
+      ).length;
+      
+      // Get character count
+      const characters = await storage.getCharactersByUserId(userId);
+      
+      res.json({
+        user: {
+          id: user.id,
+          email: user.email,
+          username: user.username,
+          role: user.role,
+          gold: user.gold,
+          level: user.level,
+        },
+        stats,
+        achievements: {
+          earned: earnedCount,
+          total: activeAchievements.length,
+        },
+        characterCount: characters.length,
+      });
+    } catch (error) {
+      console.error("Error fetching user analytics:", error);
+      res.status(500).json({ message: "Failed to fetch user analytics" });
+    }
+  });
+
   // Register AI RPG routes
   const { registerAiRpgRoutes } = await import("./ai-rpg-routes");
   registerAiRpgRoutes(app);
