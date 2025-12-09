@@ -2793,6 +2793,9 @@ export const achievements = pgTable("achievements", {
   lootTableId: integer("loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
   rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'set null' }),
   isActive: boolean("is_active").default(true),
+  // Achievement criteria - what stat to track and target value
+  statType: varchar("stat_type", { length: 50 }),
+  targetValue: integer("target_value"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -2825,3 +2828,81 @@ export const insertUserAchievementSchema = createInsertSchema(userAchievements).
 
 export type UserAchievement = typeof userAchievements.$inferSelect;
 export type InsertUserAchievement = z.infer<typeof insertUserAchievementSchema>;
+
+// Player Stats - tracks cumulative statistics for achievement progress
+export const playerStats = pgTable("player_stats", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull().unique(),
+  // Combat stats
+  battlesWon: integer("battles_won").default(0).notNull(),
+  battlesLost: integer("battles_lost").default(0).notNull(),
+  totalDamageDealt: integer("total_damage_dealt").default(0).notNull(),
+  enemiesDefeated: integer("enemies_defeated").default(0).notNull(),
+  // Collection stats
+  gearCollected: integer("gear_collected").default(0).notNull(),
+  treasuresFound: integer("treasures_found").default(0).notNull(),
+  craftingMaterialsGathered: integer("crafting_materials_gathered").default(0).notNull(),
+  recipesUnlocked: integer("recipes_unlocked").default(0).notNull(),
+  // Economy stats
+  goldEarned: integer("gold_earned").default(0).notNull(),
+  goldSpent: integer("gold_spent").default(0).notNull(),
+  // Activity stats
+  missionsCompleted: integer("missions_completed").default(0).notNull(),
+  itemsCrafted: integer("items_crafted").default(0).notNull(),
+  nodesExplored: integer("nodes_explored").default(0).notNull(),
+  questsCompleted: integer("quests_completed").default(0).notNull(),
+  // Tavern games stats
+  embersGamesPlayed: integer("embers_games_played").default(0).notNull(),
+  embersGamesWon: integer("embers_games_won").default(0).notNull(),
+  chaseGamesPlayed: integer("chase_games_played").default(0).notNull(),
+  chaseGamesWon: integer("chase_games_won").default(0).notNull(),
+  // Stronghold stats
+  buildingsBuilt: integer("buildings_built").default(0).notNull(),
+  buildingsUpgraded: integer("buildings_upgraded").default(0).notNull(),
+  // Character stats
+  charactersCreated: integer("characters_created").default(0).notNull(),
+  levelsGained: integer("levels_gained").default(0).notNull(),
+  // Login stats
+  daysLoggedIn: integer("days_logged_in").default(0).notNull(),
+  loginStreak: integer("login_streak").default(0).notNull(),
+  lastLoginDate: timestamp("last_login_date"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertPlayerStatsSchema = createInsertSchema(playerStats).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type PlayerStats = typeof playerStats.$inferSelect;
+export type InsertPlayerStats = z.infer<typeof insertPlayerStatsSchema>;
+
+// Define all trackable stat types for achievements
+export const STAT_TYPES = [
+  'battles_won',
+  'battles_lost',
+  'total_damage_dealt',
+  'enemies_defeated',
+  'gear_collected',
+  'treasures_found',
+  'crafting_materials_gathered',
+  'recipes_unlocked',
+  'gold_earned',
+  'gold_spent',
+  'missions_completed',
+  'items_crafted',
+  'nodes_explored',
+  'quests_completed',
+  'embers_games_played',
+  'embers_games_won',
+  'chase_games_played',
+  'chase_games_won',
+  'buildings_built',
+  'buildings_upgraded',
+  'characters_created',
+  'levels_gained',
+  'days_logged_in',
+  'login_streak',
+] as const;
+
+export type StatType = typeof STAT_TYPES[number];
