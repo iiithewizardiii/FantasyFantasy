@@ -330,6 +330,18 @@ export class RPGBattleService {
     events: CombatEvent[],
     debugMessages: string[]
   ): Promise<void> {
+    // Skip if attacker is dead
+    if (attacker.currentHp <= 0) {
+      debugMessages.push(`\n${attacker.name} is defeated and cannot act.`);
+      return;
+    }
+    
+    // Skip if defender is dead (can't attack a dead target)
+    if (defender.currentHp <= 0) {
+      debugMessages.push(`\n${attacker.name} cannot attack - ${defender.name} has already fallen.`);
+      return;
+    }
+    
     debugMessages.push(`\n${attacker.name}'s Turn:`);
     
     // If no ability (NPC with no abilities), use basic attack
@@ -723,16 +735,34 @@ export class RPGBattleService {
     const secondDefender = playerFirst ? leftParticipant : rightParticipant;
     const secondAbility = playerFirst ? rightAbility : leftAbility;
     
-    // First attacker's turn
-    debugMessages.push(`\n=== ${firstAttacker.name}'s Turn ===`);
-    await RPGBattleService.executeAction(
-      firstAttacker,
-      firstDefender,
-      firstAbility?.id ?? null,
-      config,
-      events,
-      debugMessages
-    );
+    // Check if either combatant is already dead (from previous round effects)
+    if (leftParticipant.currentHp <= 0 || rightParticipant.currentHp <= 0) {
+      debugMessages.push(`\n=== Battle already concluded - a combatant has fallen ===`);
+      return this.createRoundResult(
+        leftParticipant,
+        rightParticipant,
+        leftAbility,
+        rightAbility,
+        events,
+        debugMessages,
+        roundNumber
+      );
+    }
+    
+    // First attacker's turn (only if alive)
+    if (firstAttacker.currentHp > 0) {
+      debugMessages.push(`\n=== ${firstAttacker.name}'s Turn ===`);
+      await RPGBattleService.executeAction(
+        firstAttacker,
+        firstDefender,
+        firstAbility?.id ?? null,
+        config,
+        events,
+        debugMessages
+      );
+    } else {
+      debugMessages.push(`\n=== ${firstAttacker.name} is defeated and cannot act ===`);
+    }
     
     // Check if battle is over after first action
     if (firstDefender.currentHp <= 0 || secondDefender.currentHp <= 0) {
@@ -747,16 +777,20 @@ export class RPGBattleService {
       );
     }
     
-    // Second attacker's turn
-    debugMessages.push(`\n=== ${secondAttacker.name}'s Turn ===`);
-    await RPGBattleService.executeAction(
-      secondAttacker,
-      secondDefender,
-      secondAbility?.id ?? null,
-      config,
-      events,
-      debugMessages
-    );
+    // Second attacker's turn (only if alive)
+    if (secondAttacker.currentHp > 0) {
+      debugMessages.push(`\n=== ${secondAttacker.name}'s Turn ===`);
+      await RPGBattleService.executeAction(
+        secondAttacker,
+        secondDefender,
+        secondAbility?.id ?? null,
+        config,
+        events,
+        debugMessages
+      );
+    } else {
+      debugMessages.push(`\n=== ${secondAttacker.name} is defeated and cannot act ===`);
+    }
     
     // Process active effects at end of round
     debugMessages.push(`\n=== End of Round Effects ===`);
