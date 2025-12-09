@@ -7,10 +7,16 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Trophy, Award, FolderOpen, Lock, CheckCircle2, Gift, Package } from "lucide-react";
 import type { AchievementCategory, Achievement, UserAchievement, LootTable, Reward, Image } from "@shared/schema";
 
+interface AchievementProgress {
+  currentValue: number;
+  targetValue: number;
+}
+
 interface UserAchievementsResponse {
   userAchievements: UserAchievement[];
   achievements: Achievement[];
   categories: AchievementCategory[];
+  achievementProgress: Record<number, AchievementProgress>;
   stats: {
     earnedCount: number;
     totalActiveCount: number;
@@ -38,6 +44,7 @@ export default function AchievementsPage() {
   const userAchievements = data?.userAchievements || [];
   const achievements = data?.achievements || [];
   const categories = data?.categories || [];
+  const achievementProgress = data?.achievementProgress || {};
 
   const earnedAchievementIds = new Set(userAchievements.map(ua => ua.achievementId));
   const activeAchievements = achievements.filter(a => a.isActive);
@@ -73,6 +80,8 @@ export default function AchievementsPage() {
     const isEarned = earnedAchievementIds.has(achievement.id);
     const userAchievement = userAchievements.find(ua => ua.achievementId === achievement.id);
     const thumbnail = getThumbnail(achievement.thumbnailId);
+    const progress = achievementProgress[achievement.id];
+    const hasStatTracking = achievement.statType && achievement.targetValue;
 
     return (
       <Card 
@@ -112,7 +121,19 @@ export default function AchievementsPage() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="pt-0">
+        <CardContent className="pt-0 space-y-3">
+          {!isEarned && hasStatTracking && progress && (
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>{achievement.statType?.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}</span>
+                <span data-testid={`progress-${achievement.id}`}>{progress.currentValue} / {progress.targetValue}</span>
+              </div>
+              <Progress 
+                value={Math.min((progress.currentValue / progress.targetValue) * 100, 100)} 
+                className="h-2"
+              />
+            </div>
+          )}
           <div className="flex flex-wrap gap-2 items-center">
             {isEarned && userAchievement && (
               <Badge variant="secondary" className="text-xs">
