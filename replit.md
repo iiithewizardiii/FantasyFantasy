@@ -39,6 +39,7 @@ Testing Credentials (CRITICAL):
 - **Database Schema**: PostgreSQL with Drizzle ORM, covering all game entities including characters, abilities, classes, NPCs, loot, images, auth, progression, tavern games, stronghold, RPG battles, factions, levels, team roster, LoreEngine, crafting, rewards (with JSONB config), scoring, scenarios, and execution history.
 - **API Patterns**: Standard REST CRUD operations with Zod validation, role-based middleware, and consistent error handling.
 - **Performance Optimizations**: Database indexes, HTTP caching middleware (60s, 5min, 30min), React Query staleTime, lightweight image metadata endpoint, and consolidated dashboard data fetching endpoint.
+- **Auto-Save Image Library**: All uploaded images (character portraits, NPC portraits, ability thumbnails, gear effect thumbnails, map images) are automatically saved to the Manage Images library with appropriate categories (Character, NPC, Ability, Gear, Map). Prevents duplicates and handles errors gracefully.
 
 ## External Dependencies
 - **Database**: Neon (serverless PostgreSQL)
