@@ -1376,8 +1376,16 @@ export class TeamBattleRunner {
         damage = baseDamage + strModifier;
         debugLog.push(`  Damage: d${this.config.basicAttackDiceSize}(${baseDamage}) + Str×${this.config.basicAttackStrengthMultiplier}(${strModifier}) = ${damage}`);
       }
+      
+      // Apply basic attack damage
+      if (hit && damage > 0) {
+        defender.currentHp = Math.max(0, defender.currentHp - damage);
+        debugLog.push(`  ${defender.name} takes ${damage} damage (HP: ${defender.currentHp}/${defender.maxHp})`);
+      } else if (!hit) {
+        debugLog.push(`  Attack missed!`);
+      }
     } else {
-      // Use ability - fetch from database
+      // Use ability - fetch from database with effects
       const ability = await db.query.abilities.findFirst({
         where: eq(abilities.id, abilityId),
       });
@@ -1386,17 +1394,99 @@ export class TeamBattleRunner {
         abilityUsed = ability.name;
         debugLog.push(`  Using ability: ${ability.name}`);
         
-        // For now, treat abilities like enhanced basic attacks
-        // Full ability effect processing would require more complex logic
-        const { hitResult } = this.rollAttack(attacker, defender, debugLog);
-        hit = hitResult;
-
-        if (hit) {
-          const baseDamage = Math.floor(Math.random() * this.config.basicAttackDiceSize) + 1;
-          const intBuff = this.getEffectiveStatBuff(attacker, 'intelligence');
-          const modifier = Math.floor((attacker.stats.intelligence + intBuff) * 0.5);
-          damage = baseDamage + modifier + 5; // Abilities do extra base damage
-          debugLog.push(`  Ability damage: ${damage}`);
+        // Fetch ability effects
+        const effects = await db.query.abilityEffects.findMany({
+          where: eq(abilityEffects.abilityId, ability.id),
+        });
+        
+        if (effects.length === 0) {
+          debugLog.push(`  ERROR: No effects defined for ${ability.name}, using basic attack`);
+          const { hitResult } = this.rollAttack(attacker, defender, debugLog);
+          hit = hitResult;
+          if (hit) {
+            damage = Math.floor(Math.random() * this.config.basicAttackDiceSize) + 1;
+            defender.currentHp = Math.max(0, defender.currentHp - damage);
+            debugLog.push(`  ${defender.name} takes ${damage} damage (HP: ${defender.currentHp}/${defender.maxHp})`);
+          }
+        } else {
+          // Check if ability has damage effects (requires hit roll)
+          const hasDamageEffect = effects.some(e => e.effectAction === 'damage');
+          let abilityHit = true;
+          
+          if (hasDamageEffect) {
+            const { hitResult } = this.rollAttack(attacker, defender, debugLog);
+            abilityHit = hitResult;
+            hit = hitResult;
+            
+            if (!abilityHit) {
+              debugLog.push(`  ${ability.name} missed!`);
+            }
+          } else {
+            // Heals and buffs always succeed
+            hit = true;
+          }
+          
+          // Process each effect if ability hit (or doesn't need to hit)
+          if (abilityHit) {
+            for (const effect of effects) {
+              const target = effect.target === 'self' ? attacker : defender;
+              debugLog.push(`  Effect: ${effect.effectAction} ${effect.effectType} on ${target.name}`);
+              
+              if (effect.effectAction === 'damage') {
+                // DAMAGE EFFECT
+                if (effect.effectType === 'hp') {
+                  // Calculate damage
+                  const baseDamage = Math.floor(Math.random() * (effect.effectMax - effect.effectMin + 1)) + effect.effectMin;
+                  const statBuff = ability.type === 'physical' 
+                    ? this.getEffectiveStatBuff(attacker, 'strength')
+                    : this.getEffectiveStatBuff(attacker, 'intelligence');
+                  const statValue = ability.type === 'physical' ? attacker.stats.strength : attacker.stats.intelligence;
+                  const modifier = Math.floor((statValue + statBuff) * 0.5);
+                  const totalDamage = baseDamage + modifier;
+                  damage += totalDamage;
+                  
+                  target.currentHp = Math.max(0, target.currentHp - totalDamage);
+                  debugLog.push(`    HP Damage: ${effect.effectMin}-${effect.effectMax} rolled ${baseDamage} + mod ${modifier} = ${totalDamage}`);
+                  debugLog.push(`    ${target.name} HP: ${target.currentHp}/${target.maxHp}`);
+                } else {
+                  // Stat debuff (e.g., reduce enemy's strength)
+                  const debuffValue = -Math.floor((effect.effectMin + effect.effectMax) / 2);
+                  const buff: ActiveEffect = {
+                    abilityName: ability.name,
+                    effectType: effect.effectType,
+                    value: debuffValue,
+                    remainingDuration: effect.duration || 2,
+                  };
+                  target.activeEffects.push(buff);
+                  debugLog.push(`    Debuff: ${effect.effectType} ${debuffValue} for ${effect.duration || 2} rounds`);
+                }
+              } else if (effect.effectAction === 'heal') {
+                // HEAL EFFECT
+                if (effect.effectType === 'hp') {
+                  // HP healing
+                  const baseHeal = Math.floor(Math.random() * (effect.effectMax - effect.effectMin + 1)) + effect.effectMin;
+                  const intBuff = this.getEffectiveStatBuff(attacker, 'intelligence');
+                  const modifier = Math.floor((attacker.stats.intelligence + intBuff) * 0.3);
+                  const healing = baseHeal + modifier;
+                  const actualHealing = Math.min(healing, target.maxHp - target.currentHp);
+                  target.currentHp = Math.min(target.maxHp, target.currentHp + healing);
+                  debugLog.push(`    Heal: ${effect.effectMin}-${effect.effectMax} rolled ${baseHeal} + mod ${modifier} = ${actualHealing} HP`);
+                  debugLog.push(`    ${target.name} HP: ${target.currentHp}/${target.maxHp}`);
+                } else {
+                  // Stat buff (e.g., Roar buffing accuracy)
+                  const buffValue = Math.floor((effect.effectMin + effect.effectMax) / 2);
+                  const buff: ActiveEffect = {
+                    abilityName: ability.name,
+                    effectType: effect.effectType,
+                    value: buffValue,
+                    remainingDuration: effect.duration || 2,
+                  };
+                  target.activeEffects.push(buff);
+                  debugLog.push(`    Buff: ${effect.effectType} +${buffValue} for ${effect.duration || 2} rounds`);
+                }
+              }
+            }
+          }
         }
       } else {
         // Fallback to basic attack
@@ -1405,16 +1495,12 @@ export class TeamBattleRunner {
         hit = hitResult;
         if (hit) {
           damage = Math.floor(Math.random() * this.config.basicAttackDiceSize) + 1;
+          defender.currentHp = Math.max(0, defender.currentHp - damage);
+          debugLog.push(`  ${defender.name} takes ${damage} damage (HP: ${defender.currentHp}/${defender.maxHp})`);
+        } else {
+          debugLog.push(`  Attack missed!`);
         }
       }
-    }
-
-    // Apply damage
-    if (hit && damage > 0) {
-      defender.currentHp = Math.max(0, defender.currentHp - damage);
-      debugLog.push(`  ${defender.name} takes ${damage} damage (HP: ${defender.currentHp}/${defender.maxHp})`);
-    } else if (!hit) {
-      debugLog.push(`  Attack missed!`);
     }
 
     const defenderDied = defender.currentHp <= 0;
