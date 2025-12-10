@@ -143,6 +143,7 @@ export interface TeamBattleAction {
   abilityUsed: string | null;
   damage: number;
   hit: boolean;
+  defenderHpBefore: number;
   defenderHpAfter: number;
   defenderDied: boolean;
   debugLog: string[];
@@ -1350,6 +1351,7 @@ export class TeamBattleRunner {
     let damage = 0;
     let hit = false;
     let abilityUsed: string | null = null;
+    const defenderHpBefore = defender.currentHp;
 
     // Skip if either is dead
     if (!attacker.isAlive || !defender.isAlive) {
@@ -1361,6 +1363,7 @@ export class TeamBattleRunner {
         abilityUsed: null,
         damage: 0,
         hit: false,
+        defenderHpBefore,
         defenderHpAfter: defender.currentHp,
         defenderDied: false,
         debugLog: [`${attacker.name} or ${defender.name} is already defeated.`],
@@ -1572,6 +1575,7 @@ export class TeamBattleRunner {
       abilityUsed,
       damage,
       hit,
+      defenderHpBefore,
       defenderHpAfter: defender.currentHp,
       defenderDied,
       debugLog,

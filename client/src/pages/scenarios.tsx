@@ -1567,23 +1567,66 @@ export default function ScenariosPage() {
                             <CardHeader className="pb-2 cursor-pointer hover:bg-muted/50">
                               <div className="flex items-center justify-between">
                                 <CardTitle className="text-sm flex items-center gap-2">
+                                  <Shield className="h-4 w-4" />
                                   Round {roundLog.roundNumber}
-                                  {roundLog.deaths.length > 0 && (
+                                  {roundLog.deaths && roundLog.deaths.length > 0 && (
                                     <Badge variant="destructive" className="text-xs">
                                       <Skull className="h-3 w-3 mr-1" />
                                       {roundLog.deaths.length} fallen
                                     </Badge>
                                   )}
                                 </CardTitle>
-                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                  <span>{roundLog.actions.length} actions</span>
+                                <div className="flex items-center gap-2 text-xs flex-wrap">
+                                  <Badge variant="outline">
+                                    {roundLog.actions?.length || 0} actions
+                                  </Badge>
+                                  <Badge className="bg-green-600 text-white hover:bg-green-700">
+                                    Side 1: {roundLog.endOfRoundState?.side1Alive ?? '?'} alive
+                                  </Badge>
+                                  <Badge className="bg-red-600 text-white hover:bg-red-700">
+                                    Side 2: {roundLog.endOfRoundState?.side2Alive ?? '?'} alive
+                                  </Badge>
                                   <ChevronDown className="h-4 w-4" />
                                 </div>
                               </div>
                             </CardHeader>
                           </CollapsibleTrigger>
                           <CollapsibleContent>
-                            <CardContent className="pt-0">
+                            <CardContent className="pt-0 space-y-3">
+                              {/* Initiative Order */}
+                              {roundLog.initiativeOrder && roundLog.initiativeOrder.length > 0 && (
+                                <div className="text-xs text-muted-foreground">
+                                  <span className="font-semibold">Initiative Order: </span>
+                                  {roundLog.initiativeOrder.map((entry: any, i: number) => {
+                                    const allParticipants = [...(steppedExecution.teamBattleResult?.side1Participants ?? []), ...(steppedExecution.teamBattleResult?.side2Participants ?? [])];
+                                    const participant = allParticipants.find((p: any) => p.id === entry.participantId);
+                                    return (
+                                      <span key={entry.participantId}>
+                                        {participant?.name ?? entry.participantId} ({entry.totalInitiative}){i < roundLog.initiativeOrder.length - 1 ? ' → ' : ''}
+                                      </span>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {/* Match Locks */}
+                              {roundLog.matchesFormed && roundLog.matchesFormed.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {roundLog.matchesFormed.map((lock: any, i: number) => {
+                                    const allParticipants = [...(steppedExecution.teamBattleResult?.side1Participants ?? []), ...(steppedExecution.teamBattleResult?.side2Participants ?? [])];
+                                    const combatant1 = allParticipants.find((p: any) => p.id === lock.combatant1Id);
+                                    const combatant2 = allParticipants.find((p: any) => p.id === lock.combatant2Id);
+                                    return (
+                                      <Badge key={i} variant="outline" className="text-xs">
+                                        <Target className="h-3 w-3 mr-1" />
+                                        {combatant1?.name ?? lock.combatant1Id} ⚔ {combatant2?.name ?? lock.combatant2Id}
+                                      </Badge>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {/* Actions */}
                               <div className="space-y-2">
                                 {roundLog.actions.map((action, actionIdx) => {
                                   const effectResults = action.effectResults || [];
@@ -1645,30 +1688,38 @@ export default function ScenariosPage() {
                                                     {action.defenderName} KILLED
                                                   </span>
                                                 )}
+                                                <div className="text-muted-foreground">
+                                                  {action.defenderName}: {action.defenderHpBefore ?? '?'} → {action.defenderHpAfter ?? '?'} HP
+                                                </div>
                                               </div>
                                             ) : (
-                                              <>
-                                                <span className="font-medium text-blue-400">{action.attackerName}</span>
-                                                <span className="text-muted-foreground"> uses </span>
-                                                <span className="font-medium text-purple-400">{action.abilityUsed || 'Basic Attack'}</span>
-                                                <span className="text-muted-foreground"> on </span>
-                                                <span className="font-medium text-red-400">{action.defenderName}</span>
-                                                {action.hit ? (
-                                                  <>
-                                                    <span className="text-muted-foreground"> for </span>
-                                                    <span className="font-bold text-orange-400">{action.damage}</span>
-                                                    <span className="text-muted-foreground"> damage</span>
-                                                  </>
-                                                ) : (
-                                                  <span className="text-muted-foreground italic"> - MISSED</span>
-                                                )}
-                                                {action.defenderDied && (
-                                                  <span className="ml-2 text-red-400 font-semibold">
-                                                    <Skull className="h-3 w-3 inline mr-1" />
-                                                    KILLED
-                                                  </span>
-                                                )}
-                                              </>
+                                              <div className="space-y-1">
+                                                <div>
+                                                  <span className="font-medium text-blue-400">{action.attackerName}</span>
+                                                  <span className="text-muted-foreground"> uses </span>
+                                                  <span className="font-medium text-purple-400">{action.abilityUsed || 'Basic Attack'}</span>
+                                                  <span className="text-muted-foreground"> on </span>
+                                                  <span className="font-medium text-red-400">{action.defenderName}</span>
+                                                  {action.hit ? (
+                                                    <>
+                                                      <span className="text-muted-foreground"> for </span>
+                                                      <span className="font-bold text-orange-400">{action.damage}</span>
+                                                      <span className="text-muted-foreground"> damage</span>
+                                                    </>
+                                                  ) : (
+                                                    <span className="text-muted-foreground italic"> - MISSED</span>
+                                                  )}
+                                                  {action.defenderDied && (
+                                                    <Badge variant="destructive" className="ml-2 text-xs">
+                                                      <Skull className="h-3 w-3 mr-1" />
+                                                      DEFEATED
+                                                    </Badge>
+                                                  )}
+                                                </div>
+                                                <div className="text-muted-foreground">
+                                                  {action.defenderName}: {action.defenderHpBefore ?? '?'} → {action.defenderHpAfter ?? '?'} HP
+                                                </div>
+                                              </div>
                                             )}
                                           </div>
                                           {debugLog.length > 0 && (
