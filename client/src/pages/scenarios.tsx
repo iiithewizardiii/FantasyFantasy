@@ -106,12 +106,15 @@ interface TeamBattleAction {
 }
 
 interface TeamBattleRoundLog {
-  round: number;
-  initiativeOrder: { id: string; name: string; roll: number }[];
+  roundNumber: number;
+  initiativeOrder: { participantId: string; totalInitiative: number }[];
   actions: TeamBattleAction[];
-  matchLocks: { attackerId: string; attackerName: string; defenderId: string; defenderName: string }[];
-  side1Alive: number;
-  side2Alive: number;
+  matchesFormed: { combatant1Id: string; combatant2Id: string }[];
+  deaths: string[];
+  endOfRoundState?: {
+    side1Alive: number;
+    side2Alive: number;
+  };
 }
 
 interface TeamBattleParticipant {
@@ -1568,25 +1571,25 @@ export default function ScenariosPage() {
                       </Card>
 
                       {/* Round-by-Round Battle Log */}
-                      {executionResult.teamBattleResult.roundLogs.map((roundLog) => (
-                        <Collapsible key={roundLog.round} defaultOpen={roundLog.round <= 3}>
+                      {executionResult.teamBattleResult.roundLogs.map((roundLog, roundIndex) => (
+                        <Collapsible key={roundLog.roundNumber ?? roundIndex} defaultOpen={(roundLog.roundNumber ?? roundIndex + 1) <= 3}>
                           <Card>
                             <CollapsibleTrigger asChild>
                               <CardHeader className="cursor-pointer hover:bg-muted/50 py-3">
                                 <div className="flex items-center justify-between">
                                   <CardTitle className="text-base flex items-center gap-2">
                                     <Shield className="h-4 w-4" />
-                                    Round {roundLog.round}
+                                    Round {roundLog.roundNumber ?? roundIndex + 1}
                                   </CardTitle>
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-2 flex-wrap">
                                     <Badge variant="outline">
-                                      {roundLog.actions.length} actions
+                                      {(roundLog.actions ?? []).length} actions
                                     </Badge>
-                                    <Badge variant="secondary" className="bg-green-100 dark:bg-green-900/30">
-                                      Side 1: {roundLog.side1Alive} alive
+                                    <Badge className="bg-green-600 text-white hover:bg-green-700">
+                                      Side 1: {roundLog.endOfRoundState?.side1Alive ?? '?'} alive
                                     </Badge>
-                                    <Badge variant="secondary" className="bg-red-100 dark:bg-red-900/30">
-                                      Side 2: {roundLog.side2Alive} alive
+                                    <Badge className="bg-red-600 text-white hover:bg-red-700">
+                                      Side 2: {roundLog.endOfRoundState?.side2Alive ?? '?'} alive
                                     </Badge>
                                     <ChevronDown className="h-4 w-4" />
                                   </div>
@@ -1599,23 +1602,31 @@ export default function ScenariosPage() {
                                 {roundLog.initiativeOrder && roundLog.initiativeOrder.length > 0 && (
                                   <div className="text-xs text-muted-foreground">
                                     <span className="font-semibold">Initiative Order: </span>
-                                    {roundLog.initiativeOrder.map((entry, i) => (
-                                      <span key={entry.id}>
-                                        {entry.name} ({entry.roll}){i < roundLog.initiativeOrder.length - 1 ? ' → ' : ''}
-                                      </span>
-                                    ))}
+                                    {roundLog.initiativeOrder.map((entry, i) => {
+                                      const participant = [...(executionResult.teamBattleResult?.side1Participants ?? []), ...(executionResult.teamBattleResult?.side2Participants ?? [])].find(p => p.id === entry.participantId);
+                                      return (
+                                        <span key={entry.participantId}>
+                                          {participant?.name ?? entry.participantId} ({entry.totalInitiative}){i < roundLog.initiativeOrder.length - 1 ? ' → ' : ''}
+                                        </span>
+                                      );
+                                    })}
                                   </div>
                                 )}
 
                                 {/* Match Locks */}
-                                {roundLog.matchLocks && roundLog.matchLocks.length > 0 && (
+                                {roundLog.matchesFormed && roundLog.matchesFormed.length > 0 && (
                                   <div className="flex flex-wrap gap-2">
-                                    {roundLog.matchLocks.map((lock, i) => (
-                                      <Badge key={i} variant="outline" className="text-xs">
-                                        <Target className="h-3 w-3 mr-1" />
-                                        {lock.attackerName} → {lock.defenderName}
-                                      </Badge>
-                                    ))}
+                                    {roundLog.matchesFormed.map((lock, i) => {
+                                      const allParticipants = [...(executionResult.teamBattleResult?.side1Participants ?? []), ...(executionResult.teamBattleResult?.side2Participants ?? [])];
+                                      const combatant1 = allParticipants.find(p => p.id === lock.combatant1Id);
+                                      const combatant2 = allParticipants.find(p => p.id === lock.combatant2Id);
+                                      return (
+                                        <Badge key={i} variant="outline" className="text-xs">
+                                          <Target className="h-3 w-3 mr-1" />
+                                          {combatant1?.name ?? lock.combatant1Id} ⚔ {combatant2?.name ?? lock.combatant2Id}
+                                        </Badge>
+                                      );
+                                    })}
                                   </div>
                                 )}
 
