@@ -96,14 +96,23 @@ interface TeamBattleAction {
   defenderId: string;
   defenderName: string;
   abilityId: number | null;
-  abilityName: string;
+  abilityUsed: string | null;
   damage: number;
+  hit: boolean;
   attackerHpBefore: number;
   attackerHpAfter: number;
   defenderHpBefore: number;
   defenderHpAfter: number;
   defenderDied: boolean;
-  description: string;
+  debugLog: string[];
+  effectResults?: Array<{
+    targetId: string;
+    targetName: string;
+    effectType: 'damage' | 'heal' | 'buff' | 'debuff';
+    stat?: string;
+    value: number;
+    duration?: number;
+  }>;
 }
 
 interface TeamBattleRoundLog {
@@ -2280,32 +2289,48 @@ export default function ScenariosPage() {
                                 {/* Actions */}
                                 <div className="space-y-2">
                                   {(roundLog.actions ?? []).map((action, actionIndex) => (
-                                    <div 
-                                      key={actionIndex}
-                                      className={`p-2 rounded text-sm ${action.defenderDied ? 'bg-red-500/20 border border-red-400' : 'bg-muted/50'}`}
-                                    >
-                                      <div className="flex items-center justify-between">
-                                        <div>
-                                          <span className="font-semibold">{action.attackerName}</span>
-                                          <span className="text-muted-foreground"> uses </span>
-                                          <span className="text-purple-500 font-medium">{action.abilityName}</span>
-                                          <span className="text-muted-foreground"> on </span>
-                                          <span className="font-semibold">{action.defenderName}</span>
+                                    <Collapsible key={actionIndex}>
+                                      <CollapsibleTrigger className="w-full">
+                                        <div 
+                                          className={`p-2 rounded text-sm cursor-pointer hover:bg-muted/70 transition-colors ${action.defenderDied ? 'bg-red-500/20 border border-red-400' : 'bg-muted/50'}`}
+                                        >
+                                          <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                              <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                                              <div>
+                                                <span className="font-semibold">{action.attackerName}</span>
+                                                <span className="text-muted-foreground"> uses </span>
+                                                <span className="text-purple-500 font-medium">{action.abilityUsed || 'Basic Attack'}</span>
+                                                <span className="text-muted-foreground"> on </span>
+                                                <span className="font-semibold">{action.defenderName}</span>
+                                              </div>
+                                            </div>
+                                            <Badge variant={action.hit && action.damage > 0 ? 'destructive' : 'secondary'}>
+                                              {action.hit && action.damage > 0 ? `-${action.damage} HP` : 'Miss'}
+                                            </Badge>
+                                          </div>
+                                          <div className="text-xs text-muted-foreground mt-1 text-left ml-6">
+                                            {action.defenderName}: {action.defenderHpBefore ?? 0} → {action.defenderHpAfter} HP
+                                            {action.defenderDied && (
+                                              <Badge variant="destructive" className="ml-2 text-xs">
+                                                <Skull className="h-3 w-3 mr-1" />
+                                                DEFEATED
+                                              </Badge>
+                                            )}
+                                          </div>
                                         </div>
-                                        <Badge variant={action.damage > 0 ? 'destructive' : 'secondary'}>
-                                          {action.damage > 0 ? `-${action.damage} HP` : 'Miss'}
-                                        </Badge>
-                                      </div>
-                                      <div className="text-xs text-muted-foreground mt-1">
-                                        {action.defenderName}: {action.defenderHpBefore} → {action.defenderHpAfter} HP
-                                        {action.defenderDied && (
-                                          <Badge variant="destructive" className="ml-2 text-xs">
-                                            <Skull className="h-3 w-3 mr-1" />
-                                            DEFEATED
-                                          </Badge>
+                                      </CollapsibleTrigger>
+                                      <CollapsibleContent>
+                                        {action.debugLog && action.debugLog.length > 0 && (
+                                          <div className="ml-6 mt-2 p-2 bg-black/30 rounded border border-muted text-xs font-mono">
+                                            <div className="text-amber-400 font-semibold mb-1">Battle Math</div>
+                                            {action.debugLog.map((log, logIdx) => (
+                                              <div key={logIdx} className="text-muted-foreground">{log}</div>
+                                            ))}
+                                          </div>
                                         )}
-                                      </div>
-                                    </div>
+                                      </CollapsibleContent>
+                                    </Collapsible>
                                   ))}
                                 </div>
                               </CardContent>
