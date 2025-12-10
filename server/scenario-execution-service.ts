@@ -192,6 +192,15 @@ export class ScenarioExecutionService {
     // Execute the scenario
     const result = await this.executeScenario(scenarioId);
     
+    // Extract summary data for lightweight queries
+    const summaryWinner = result.overallWinner === 'side1' ? 'Side 1' : 
+                          result.overallWinner === 'side2' ? 'Side 2' : 'Tie';
+    const summaryTotalRounds = result.totalRounds || result.matches?.length || 0;
+    const summaryMatchCount = result.matches?.length || 
+                              Math.min(result.side1?.length || 0, result.side2?.length || 0);
+    const summarySide1Points = result.scoringSummary?.side1TotalPoints || 0;
+    const summarySide2Points = result.scoringSummary?.side2TotalPoints || 0;
+    
     // Create execution record
     const execution = await storage.createScenarioExecution({
       scenarioId,
@@ -199,6 +208,11 @@ export class ScenarioExecutionService {
       executionType: options.executionType,
       results: result as any,
       executedById: options.executedById ?? null,
+      summaryWinner,
+      summaryTotalRounds,
+      summaryMatchCount,
+      summarySide1Points,
+      summarySide2Points,
     });
     
     // Handle season scoring for event executions
