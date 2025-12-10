@@ -2127,7 +2127,7 @@ export default function ScenariosPage() {
                         </CardHeader>
                         <CardContent>
                           <div className="space-y-3">
-                            {executionResult.scoringSummary.combatantScores.map((score, index) => (
+                            {[...executionResult.scoringSummary.combatantScores].sort((a, b) => b.totalPoints - a.totalPoints).map((score, index) => (
                               <div 
                                 key={`${score.combatantId}-${score.side}`}
                                 className={`p-4 rounded-lg border-2 ${
