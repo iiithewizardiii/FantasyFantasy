@@ -10,14 +10,24 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChevronDown, ChevronUp, Play, Calendar, Trophy, Clock, Filter, History, Swords, Users, Target, AlertCircle } from "lucide-react";
 import type { Scenario, Event, Faction, RpgImage } from "@shared/schema";
 
-interface ScenarioExecution {
+interface ExecutionListItem {
   id: number;
   scenarioId: number;
   eventId: number | null;
+  seasonId: number | null;
   executionType: 'test' | 'event';
-  results: any;
+  isScored: boolean;
   executedAt: string;
   executedById: number | null;
+  summaryWinner: string | null;
+  summaryTotalRounds: number | null;
+  summaryMatchCount: number | null;
+  summarySide1Points: number | null;
+  summarySide2Points: number | null;
+}
+
+interface ScenarioExecution extends ExecutionListItem {
+  results: any;
 }
 
 interface ExecutionWithDetails extends ScenarioExecution {
@@ -28,12 +38,12 @@ interface ExecutionWithDetails extends ScenarioExecution {
 export function AdminExecutionHistory() {
   const [executionTypeFilter, setExecutionTypeFilter] = useState<'all' | 'test' | 'event'>('all');
   const [scenarioFilter, setScenarioFilter] = useState<string>('all');
-  const [selectedExecution, setSelectedExecution] = useState<ScenarioExecution | null>(null);
+  const [selectedExecutionId, setSelectedExecutionId] = useState<number | null>(null);
   const [showResultsDialog, setShowResultsDialog] = useState(false);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
 
-  const { data: executions, isLoading: executionsLoading } = useQuery<ScenarioExecution[]>({
-    queryKey: ['/api/scenario-executions', executionTypeFilter, scenarioFilter],
+  const { data: executions, isLoading: executionsLoading } = useQuery<ExecutionListItem[]>({
+    queryKey: ['/api/scenario-executions/list', executionTypeFilter, scenarioFilter],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (executionTypeFilter !== 'all') {
@@ -43,10 +53,20 @@ export function AdminExecutionHistory() {
         params.append('scenarioId', scenarioFilter);
       }
       params.append('limit', '50');
-      const response = await fetch(`/api/scenario-executions?${params.toString()}`);
+      const response = await fetch(`/api/scenario-executions/list?${params.toString()}`);
       if (!response.ok) throw new Error('Failed to fetch executions');
       return response.json();
     },
+  });
+
+  const { data: selectedExecution, isLoading: executionDetailsLoading } = useQuery<ScenarioExecution>({
+    queryKey: ['/api/scenario-executions', selectedExecutionId],
+    queryFn: async () => {
+      const response = await fetch(`/api/scenario-executions/${selectedExecutionId}`);
+      if (!response.ok) throw new Error('Failed to fetch execution details');
+      return response.json();
+    },
+    enabled: !!selectedExecutionId && showResultsDialog,
   });
 
   const { data: scenarios } = useQuery<Scenario[]>({
@@ -103,6 +123,16 @@ export function AdminExecutionHistory() {
     }
   };
 
+  const getResultsSummaryFromList = (execution: ExecutionListItem) => {
+    return {
+      winner: execution.summaryWinner || 'Unknown',
+      rounds: execution.summaryTotalRounds || 0,
+      matches: execution.summaryMatchCount || 0,
+      side1Points: execution.summarySide1Points || 0,
+      side2Points: execution.summarySide2Points || 0,
+    };
+  };
+
   const getResultsSummary = (results: any) => {
     if (!results) return { winner: 'Unknown', rounds: 0, matches: 0 };
     return {
@@ -136,8 +166,8 @@ export function AdminExecutionHistory() {
     return image?.url || null;
   };
 
-  const handleExecutionClick = (execution: ScenarioExecution) => {
-    setSelectedExecution(execution);
+  const handleExecutionClick = (executionId: number) => {
+    setSelectedExecutionId(executionId);
     setShowResultsDialog(true);
     setExpandedMatches(new Set());
   };
@@ -216,7 +246,7 @@ export function AdminExecutionHistory() {
       ) : (
         <div className="space-y-2">
           {executions?.map((execution) => {
-            const summary = getResultsSummary(execution.results);
+            const summary = getResultsSummaryFromList(execution);
             const eventName = getEventName(execution.eventId);
 
             return (
@@ -224,7 +254,7 @@ export function AdminExecutionHistory() {
                 key={execution.id} 
                 className="cursor-pointer hover:bg-muted/50 transition-colors" 
                 data-testid={`execution-card-${execution.id}`}
-                onClick={() => handleExecutionClick(execution)}
+                onClick={() => handleExecutionClick(execution.id)}
               >
                 <CardHeader className="py-4">
                   <div className="flex items-center justify-between">
@@ -276,7 +306,7 @@ export function AdminExecutionHistory() {
       <Dialog open={showResultsDialog} onOpenChange={(open) => {
         setShowResultsDialog(open);
         if (!open) {
-          setSelectedExecution(null);
+          setSelectedExecutionId(null);
           setExpandedMatches(new Set());
         }
       }}>
@@ -294,7 +324,12 @@ export function AdminExecutionHistory() {
             </DialogTitle>
           </DialogHeader>
           
-          {executionResult ? (
+          {executionDetailsLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              <span className="ml-3 text-muted-foreground">Loading execution details...</span>
+            </div>
+          ) : executionResult ? (
             <ScrollArea className="flex-1 pr-4">
               <Tabs defaultValue="summary" className="w-full">
                 <TabsList className="mb-4">
