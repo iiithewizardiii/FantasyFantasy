@@ -1643,38 +1643,35 @@ export default function ScenariosPage() {
                               
                               {p.stats && (
                                 <div className="grid grid-cols-4 gap-1 text-xs mb-2">
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">STR</div>
-                                    <div className="font-medium">{p.stats.strength}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">INT</div>
-                                    <div className="font-medium">{p.stats.intelligence}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">SPD</div>
-                                    <div className="font-medium">{p.stats.speed}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">CON</div>
-                                    <div className="font-medium">{p.stats.constitution}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">AWR</div>
-                                    <div className="font-medium">{p.stats.awareness}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">ACC</div>
-                                    <div className="font-medium">{p.stats.accuracy}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">CHA</div>
-                                    <div className="font-medium">{p.stats.charisma}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">X</div>
-                                    <div className="font-medium">{p.stats.xFactor}</div>
-                                  </div>
+                                  {(() => {
+                                    const getEffectiveStat = (baseStat: number, statType: string) => {
+                                      const buff = (p.activeEffects || [])
+                                        .filter((e: any) => e.effectType.toLowerCase() === statType.toLowerCase())
+                                        .reduce((sum: number, e: any) => sum + e.value, 0);
+                                      return { value: baseStat + buff, buff };
+                                    };
+                                    const stats = [
+                                      { label: 'STR', key: 'strength', value: p.stats.strength },
+                                      { label: 'INT', key: 'intelligence', value: p.stats.intelligence },
+                                      { label: 'SPD', key: 'speed', value: p.stats.speed },
+                                      { label: 'CON', key: 'constitution', value: p.stats.constitution },
+                                      { label: 'AWR', key: 'awareness', value: p.stats.awareness },
+                                      { label: 'ACC', key: 'accuracy', value: p.stats.accuracy },
+                                      { label: 'CHA', key: 'charisma', value: p.stats.charisma },
+                                      { label: 'X', key: 'xFactor', value: p.stats.xFactor },
+                                    ];
+                                    return stats.map(stat => {
+                                      const { value, buff } = getEffectiveStat(stat.value, stat.key);
+                                      return (
+                                        <div key={stat.key} className="text-center p-1 rounded bg-background/50">
+                                          <div className="text-muted-foreground">{stat.label}</div>
+                                          <div className={`font-medium ${buff > 0 ? 'text-green-400' : buff < 0 ? 'text-red-400' : ''}`}>
+                                            {value}
+                                          </div>
+                                        </div>
+                                      );
+                                    });
+                                  })()}
                                 </div>
                               )}
                               
@@ -1727,38 +1724,35 @@ export default function ScenariosPage() {
                               
                               {p.stats && (
                                 <div className="grid grid-cols-4 gap-1 text-xs mb-2">
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">STR</div>
-                                    <div className="font-medium">{p.stats.strength}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">INT</div>
-                                    <div className="font-medium">{p.stats.intelligence}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">SPD</div>
-                                    <div className="font-medium">{p.stats.speed}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">CON</div>
-                                    <div className="font-medium">{p.stats.constitution}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">AWR</div>
-                                    <div className="font-medium">{p.stats.awareness}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">ACC</div>
-                                    <div className="font-medium">{p.stats.accuracy}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">CHA</div>
-                                    <div className="font-medium">{p.stats.charisma}</div>
-                                  </div>
-                                  <div className="text-center p-1 rounded bg-background/50">
-                                    <div className="text-muted-foreground">X</div>
-                                    <div className="font-medium">{p.stats.xFactor}</div>
-                                  </div>
+                                  {(() => {
+                                    const getEffectiveStat = (baseStat: number, statType: string) => {
+                                      const buff = (p.activeEffects || [])
+                                        .filter((e: any) => e.effectType.toLowerCase() === statType.toLowerCase())
+                                        .reduce((sum: number, e: any) => sum + e.value, 0);
+                                      return { value: baseStat + buff, buff };
+                                    };
+                                    const stats = [
+                                      { label: 'STR', key: 'strength', value: p.stats.strength },
+                                      { label: 'INT', key: 'intelligence', value: p.stats.intelligence },
+                                      { label: 'SPD', key: 'speed', value: p.stats.speed },
+                                      { label: 'CON', key: 'constitution', value: p.stats.constitution },
+                                      { label: 'AWR', key: 'awareness', value: p.stats.awareness },
+                                      { label: 'ACC', key: 'accuracy', value: p.stats.accuracy },
+                                      { label: 'CHA', key: 'charisma', value: p.stats.charisma },
+                                      { label: 'X', key: 'xFactor', value: p.stats.xFactor },
+                                    ];
+                                    return stats.map(stat => {
+                                      const { value, buff } = getEffectiveStat(stat.value, stat.key);
+                                      return (
+                                        <div key={stat.key} className="text-center p-1 rounded bg-background/50">
+                                          <div className="text-muted-foreground">{stat.label}</div>
+                                          <div className={`font-medium ${buff > 0 ? 'text-green-400' : buff < 0 ? 'text-red-400' : ''}`}>
+                                            {value}
+                                          </div>
+                                        </div>
+                                      );
+                                    });
+                                  })()}
                                 </div>
                               )}
                               
