@@ -1592,7 +1592,7 @@ export default function ScenariosPage() {
                                   >
                                     <span className="font-medium text-blue-400">{action.attackerName}</span>
                                     <span className="text-muted-foreground"> uses </span>
-                                    <span className="font-medium text-purple-400">{action.abilityName}</span>
+                                    <span className="font-medium text-purple-400">{action.abilityUsed || 'Basic Attack'}</span>
                                     <span className="text-muted-foreground"> on </span>
                                     <span className="font-medium text-red-400">{action.defenderName}</span>
                                     <span className="text-muted-foreground"> for </span>
