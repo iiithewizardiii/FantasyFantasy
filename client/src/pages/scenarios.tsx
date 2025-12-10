@@ -1624,20 +1624,77 @@ export default function ScenariosPage() {
                             Side 1
                           </CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-2">
-                          {steppedExecution.teamBattleResult.side1Participants.map((p) => (
-                            <div key={p.id} className={`flex items-center justify-between p-2 rounded ${p.isAlive ? 'bg-muted/50' : 'bg-red-950/30 opacity-60'}`}>
-                              <div className="flex items-center gap-2">
-                                {p.isAlive ? (
-                                  <Heart className="h-4 w-4 text-green-500" />
-                                ) : (
-                                  <Skull className="h-4 w-4 text-red-500" />
-                                )}
-                                <span className="text-sm font-medium">{p.name}</span>
+                        <CardContent className="space-y-3">
+                          {steppedExecution.teamBattleResult.side1Participants.map((p: any) => (
+                            <div key={p.id} className={`p-3 rounded border ${p.isAlive ? 'bg-muted/50 border-border' : 'bg-red-950/30 border-red-900/50 opacity-60'}`}>
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  {p.isAlive ? (
+                                    <Heart className="h-4 w-4 text-green-500" />
+                                  ) : (
+                                    <Skull className="h-4 w-4 text-red-500" />
+                                  )}
+                                  <span className="text-sm font-semibold">{p.name}</span>
+                                </div>
+                                <span className="text-xs font-medium px-2 py-0.5 rounded bg-primary/10">
+                                  {p.currentHp}/{p.maxHp} HP
+                                </span>
                               </div>
-                              <span className="text-xs text-muted-foreground">
-                                {p.currentHp}/{p.maxHp} HP
-                              </span>
+                              
+                              {p.stats && (
+                                <div className="grid grid-cols-4 gap-1 text-xs mb-2">
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">STR</div>
+                                    <div className="font-medium">{p.stats.strength}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">INT</div>
+                                    <div className="font-medium">{p.stats.intelligence}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">SPD</div>
+                                    <div className="font-medium">{p.stats.speed}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">CON</div>
+                                    <div className="font-medium">{p.stats.constitution}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">AWR</div>
+                                    <div className="font-medium">{p.stats.awareness}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">ACC</div>
+                                    <div className="font-medium">{p.stats.accuracy}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">CHA</div>
+                                    <div className="font-medium">{p.stats.charisma}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">X</div>
+                                    <div className="font-medium">{p.stats.xFactor}</div>
+                                  </div>
+                                </div>
+                              )}
+                              
+                              {p.activeEffects && p.activeEffects.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-2">
+                                  {p.activeEffects.map((effect: any, idx: number) => (
+                                    <span 
+                                      key={idx}
+                                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                        effect.value > 0 
+                                          ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
+                                          : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                                      }`}
+                                      title={`${effect.abilityName}: ${effect.remainingDuration} rounds remaining`}
+                                    >
+                                      {effect.effectType.toUpperCase()} {effect.value > 0 ? '+' : ''}{effect.value} ({effect.remainingDuration}r)
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </CardContent>
@@ -1651,20 +1708,77 @@ export default function ScenariosPage() {
                             Side 2
                           </CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-2">
-                          {steppedExecution.teamBattleResult.side2Participants.map((p) => (
-                            <div key={p.id} className={`flex items-center justify-between p-2 rounded ${p.isAlive ? 'bg-muted/50' : 'bg-red-950/30 opacity-60'}`}>
-                              <div className="flex items-center gap-2">
-                                {p.isAlive ? (
-                                  <Heart className="h-4 w-4 text-green-500" />
-                                ) : (
-                                  <Skull className="h-4 w-4 text-red-500" />
-                                )}
-                                <span className="text-sm font-medium">{p.name}</span>
+                        <CardContent className="space-y-3">
+                          {steppedExecution.teamBattleResult.side2Participants.map((p: any) => (
+                            <div key={p.id} className={`p-3 rounded border ${p.isAlive ? 'bg-muted/50 border-border' : 'bg-red-950/30 border-red-900/50 opacity-60'}`}>
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center gap-2">
+                                  {p.isAlive ? (
+                                    <Heart className="h-4 w-4 text-green-500" />
+                                  ) : (
+                                    <Skull className="h-4 w-4 text-red-500" />
+                                  )}
+                                  <span className="text-sm font-semibold">{p.name}</span>
+                                </div>
+                                <span className="text-xs font-medium px-2 py-0.5 rounded bg-primary/10">
+                                  {p.currentHp}/{p.maxHp} HP
+                                </span>
                               </div>
-                              <span className="text-xs text-muted-foreground">
-                                {p.currentHp}/{p.maxHp} HP
-                              </span>
+                              
+                              {p.stats && (
+                                <div className="grid grid-cols-4 gap-1 text-xs mb-2">
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">STR</div>
+                                    <div className="font-medium">{p.stats.strength}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">INT</div>
+                                    <div className="font-medium">{p.stats.intelligence}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">SPD</div>
+                                    <div className="font-medium">{p.stats.speed}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">CON</div>
+                                    <div className="font-medium">{p.stats.constitution}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">AWR</div>
+                                    <div className="font-medium">{p.stats.awareness}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">ACC</div>
+                                    <div className="font-medium">{p.stats.accuracy}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">CHA</div>
+                                    <div className="font-medium">{p.stats.charisma}</div>
+                                  </div>
+                                  <div className="text-center p-1 rounded bg-background/50">
+                                    <div className="text-muted-foreground">X</div>
+                                    <div className="font-medium">{p.stats.xFactor}</div>
+                                  </div>
+                                </div>
+                              )}
+                              
+                              {p.activeEffects && p.activeEffects.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-2">
+                                  {p.activeEffects.map((effect: any, idx: number) => (
+                                    <span 
+                                      key={idx}
+                                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                                        effect.value > 0 
+                                          ? 'bg-green-500/20 text-green-400 border border-green-500/30' 
+                                          : 'bg-red-500/20 text-red-400 border border-red-500/30'
+                                      }`}
+                                      title={`${effect.abilityName}: ${effect.remainingDuration} rounds remaining`}
+                                    >
+                                      {effect.effectType.toUpperCase()} {effect.value > 0 ? '+' : ''}{effect.value} ({effect.remainingDuration}r)
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </CardContent>
