@@ -1587,92 +1587,111 @@ export default function ScenariosPage() {
                               <div className="space-y-2">
                                 {roundLog.actions.map((action, actionIdx) => {
                                   const effectResults = action.effectResults || [];
-                                  const hasMultipleEffects = effectResults.length > 1;
-                                  const hasOnlySelfEffects = effectResults.length > 0 && effectResults.every((e: any) => e.targetName === action.attackerName);
-                                  const hasDamageEffects = effectResults.some((e: any) => e.effectType === 'damage');
+                                  const debugLog = action.debugLog || [];
                                   
                                   return (
-                                    <div
-                                      key={actionIdx}
-                                      className={`text-xs p-2 rounded ${action.defenderDied ? 'bg-red-950/30 border border-red-900/50' : 'bg-muted/50'}`}
-                                    >
-                                      {effectResults.length > 0 ? (
-                                        <div className="space-y-1">
-                                          {effectResults.map((effect: any, effectIdx: number) => (
-                                            <div key={effectIdx}>
-                                              <span className="font-medium text-blue-400">{action.attackerName}</span>
-                                              <span className="text-muted-foreground"> uses </span>
-                                              <span className="font-medium text-purple-400">{action.abilityUsed || 'Basic Attack'}</span>
-                                              <span className="text-muted-foreground"> on </span>
-                                              <span className={`font-medium ${effect.targetName === action.attackerName ? 'text-blue-400' : 'text-red-400'}`}>
-                                                {effect.targetName === action.attackerName ? 'self' : effect.targetName}
-                                              </span>
-                                              {effect.effectType === 'damage' && (
-                                                <>
-                                                  <span className="text-muted-foreground"> for </span>
-                                                  <span className="font-bold text-orange-400">{effect.value}</span>
-                                                  <span className="text-muted-foreground"> damage</span>
-                                                </>
-                                              )}
-                                              {effect.effectType === 'heal' && (
-                                                <>
-                                                  <span className="text-muted-foreground"> for </span>
-                                                  <span className="font-bold text-green-400">+{effect.value}</span>
-                                                  <span className="text-muted-foreground"> HP</span>
-                                                </>
-                                              )}
-                                              {effect.effectType === 'buff' && (
-                                                <>
-                                                  <span className="text-muted-foreground"> boosting </span>
-                                                  <span className="font-bold text-green-400">{effect.stat?.toUpperCase()} +{effect.value}</span>
-                                                  {effect.duration && (
-                                                    <span className="text-muted-foreground"> for {effect.duration}r</span>
-                                                  )}
-                                                </>
-                                              )}
-                                              {effect.effectType === 'debuff' && (
-                                                <>
-                                                  <span className="text-muted-foreground"> reducing </span>
-                                                  <span className="font-bold text-red-400">{effect.stat?.toUpperCase()} {effect.value}</span>
-                                                  {effect.duration && (
-                                                    <span className="text-muted-foreground"> for {effect.duration}r</span>
-                                                  )}
-                                                </>
-                                              )}
+                                    <Collapsible key={actionIdx}>
+                                      <div className={`text-xs rounded ${action.defenderDied ? 'bg-red-950/30 border border-red-900/50' : 'bg-muted/50'}`}>
+                                        <CollapsibleTrigger className="w-full p-2 text-left hover:bg-muted/80 rounded cursor-pointer flex items-center justify-between">
+                                          <div className="flex-1">
+                                            {effectResults.length > 0 ? (
+                                              <div className="space-y-1">
+                                                {effectResults.map((effect: any, effectIdx: number) => (
+                                                  <div key={effectIdx}>
+                                                    <span className="font-medium text-blue-400">{action.attackerName}</span>
+                                                    <span className="text-muted-foreground"> uses </span>
+                                                    <span className="font-medium text-purple-400">{action.abilityUsed || 'Basic Attack'}</span>
+                                                    <span className="text-muted-foreground"> on </span>
+                                                    <span className={`font-medium ${effect.targetName === action.attackerName ? 'text-blue-400' : 'text-red-400'}`}>
+                                                      {effect.targetName === action.attackerName ? 'self' : effect.targetName}
+                                                    </span>
+                                                    {effect.effectType === 'damage' && (
+                                                      <>
+                                                        <span className="text-muted-foreground"> for </span>
+                                                        <span className="font-bold text-orange-400">{effect.value}</span>
+                                                        <span className="text-muted-foreground"> damage</span>
+                                                      </>
+                                                    )}
+                                                    {effect.effectType === 'heal' && (
+                                                      <>
+                                                        <span className="text-muted-foreground"> for </span>
+                                                        <span className="font-bold text-green-400">+{effect.value}</span>
+                                                        <span className="text-muted-foreground"> HP</span>
+                                                      </>
+                                                    )}
+                                                    {effect.effectType === 'buff' && (
+                                                      <>
+                                                        <span className="text-muted-foreground"> boosting </span>
+                                                        <span className="font-bold text-green-400">{effect.stat?.toUpperCase()} +{effect.value}</span>
+                                                        {effect.duration && (
+                                                          <span className="text-muted-foreground"> for {effect.duration}r</span>
+                                                        )}
+                                                      </>
+                                                    )}
+                                                    {effect.effectType === 'debuff' && (
+                                                      <>
+                                                        <span className="text-muted-foreground"> reducing </span>
+                                                        <span className="font-bold text-red-400">{effect.stat?.toUpperCase()} {effect.value}</span>
+                                                        {effect.duration && (
+                                                          <span className="text-muted-foreground"> for {effect.duration}r</span>
+                                                        )}
+                                                      </>
+                                                    )}
+                                                  </div>
+                                                ))}
+                                                {action.defenderDied && (
+                                                  <span className="text-red-400 font-semibold">
+                                                    <Skull className="h-3 w-3 inline mr-1" />
+                                                    {action.defenderName} KILLED
+                                                  </span>
+                                                )}
+                                              </div>
+                                            ) : (
+                                              <>
+                                                <span className="font-medium text-blue-400">{action.attackerName}</span>
+                                                <span className="text-muted-foreground"> uses </span>
+                                                <span className="font-medium text-purple-400">{action.abilityUsed || 'Basic Attack'}</span>
+                                                <span className="text-muted-foreground"> on </span>
+                                                <span className="font-medium text-red-400">{action.defenderName}</span>
+                                                {action.hit ? (
+                                                  <>
+                                                    <span className="text-muted-foreground"> for </span>
+                                                    <span className="font-bold text-orange-400">{action.damage}</span>
+                                                    <span className="text-muted-foreground"> damage</span>
+                                                  </>
+                                                ) : (
+                                                  <span className="text-muted-foreground italic"> - MISSED</span>
+                                                )}
+                                                {action.defenderDied && (
+                                                  <span className="ml-2 text-red-400 font-semibold">
+                                                    <Skull className="h-3 w-3 inline mr-1" />
+                                                    KILLED
+                                                  </span>
+                                                )}
+                                              </>
+                                            )}
+                                          </div>
+                                          {debugLog.length > 0 && (
+                                            <ChevronDown className="h-3 w-3 text-muted-foreground ml-2 flex-shrink-0" />
+                                          )}
+                                        </CollapsibleTrigger>
+                                        
+                                        {debugLog.length > 0 && (
+                                          <CollapsibleContent>
+                                            <div className="px-2 pb-2 pt-1 border-t border-border/50 mt-1">
+                                              <p className="font-semibold text-[10px] text-muted-foreground mb-1 uppercase tracking-wider">Battle Math</p>
+                                              <div className="space-y-0.5 font-mono text-[10px] bg-black/20 rounded p-2 max-h-40 overflow-y-auto">
+                                                {debugLog.map((log: string, logIdx: number) => (
+                                                  <p key={logIdx} className="text-muted-foreground whitespace-pre-wrap">
+                                                    {log}
+                                                  </p>
+                                                ))}
+                                              </div>
                                             </div>
-                                          ))}
-                                          {action.defenderDied && (
-                                            <span className="text-red-400 font-semibold">
-                                              <Skull className="h-3 w-3 inline mr-1" />
-                                              {action.defenderName} KILLED
-                                            </span>
-                                          )}
-                                        </div>
-                                      ) : (
-                                        <>
-                                          <span className="font-medium text-blue-400">{action.attackerName}</span>
-                                          <span className="text-muted-foreground"> uses </span>
-                                          <span className="font-medium text-purple-400">{action.abilityUsed || 'Basic Attack'}</span>
-                                          <span className="text-muted-foreground"> on </span>
-                                          <span className="font-medium text-red-400">{action.defenderName}</span>
-                                          {action.hit ? (
-                                            <>
-                                              <span className="text-muted-foreground"> for </span>
-                                              <span className="font-bold text-orange-400">{action.damage}</span>
-                                              <span className="text-muted-foreground"> damage</span>
-                                            </>
-                                          ) : (
-                                            <span className="text-muted-foreground italic"> - MISSED</span>
-                                          )}
-                                          {action.defenderDied && (
-                                            <span className="ml-2 text-red-400 font-semibold">
-                                              <Skull className="h-3 w-3 inline mr-1" />
-                                              KILLED
-                                            </span>
-                                          )}
-                                        </>
-                                      )}
-                                    </div>
+                                          </CollapsibleContent>
+                                        )}
+                                      </div>
+                                    </Collapsible>
                                   );
                                 })}
                               </div>
