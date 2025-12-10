@@ -2360,6 +2360,12 @@ export const scenarioExecutions = pgTable("scenario_executions", {
   results: jsonb("results").notNull().default({}),
   executedAt: timestamp("executed_at").defaultNow().notNull(),
   executedById: integer("executed_by_id").references(() => authUsers.id), // who triggered it
+  // Summary columns for fast list queries (avoid loading massive results JSONB)
+  summaryWinner: varchar("summary_winner", { length: 50 }), // 'side1', 'side2', 'draw', or null
+  summaryTotalRounds: integer("summary_total_rounds"),
+  summaryMatchCount: integer("summary_match_count"),
+  summarySide1Points: integer("summary_side1_points"),
+  summarySide2Points: integer("summary_side2_points"),
 }, (table) => ({
   seasonIdIdx: index('scenario_executions_season_id_idx').on(table.seasonId),
   executionTypeIdx: index('scenario_executions_execution_type_idx').on(table.executionType),
