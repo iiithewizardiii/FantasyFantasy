@@ -461,6 +461,27 @@ export interface IStorage {
     executionType?: 'test' | 'event';
     limit?: number;
   }): Promise<ScenarioExecution[]>;
+  getScenarioExecutionsList(filters?: { 
+    scenarioId?: number; 
+    eventId?: number; 
+    executionType?: 'test' | 'event';
+    limit?: number;
+    offset?: number;
+  }): Promise<{
+    id: number;
+    scenarioId: number;
+    eventId: number | null;
+    seasonId: number | null;
+    executionType: 'test' | 'event';
+    isScored: boolean;
+    executedAt: Date;
+    executedById: number | null;
+    summaryWinner: string | null;
+    summaryTotalRounds: number | null;
+    summaryMatchCount: number | null;
+    summarySide1Points: number | null;
+    summarySide2Points: number | null;
+  }[]>;
   getScenarioExecution(id: number): Promise<ScenarioExecution | undefined>;
   createScenarioExecution(execution: InsertScenarioExecution): Promise<ScenarioExecution>;
   getScenarioExecutionsByScenario(scenarioId: number): Promise<ScenarioExecution[]>;
@@ -3915,6 +3936,70 @@ export class DatabaseStorage implements IStorage {
       .from(scenarioExecutions)
       .where(eq(scenarioExecutions.eventId, eventId))
       .orderBy(desc(scenarioExecutions.executedAt));
+  }
+
+  async getScenarioExecutionsList(filters?: { 
+    scenarioId?: number; 
+    eventId?: number; 
+    executionType?: 'test' | 'event';
+    limit?: number;
+    offset?: number;
+  }): Promise<{
+    id: number;
+    scenarioId: number;
+    eventId: number | null;
+    seasonId: number | null;
+    executionType: 'test' | 'event';
+    isScored: boolean;
+    executedAt: Date;
+    executedById: number | null;
+    summaryWinner: string | null;
+    summaryTotalRounds: number | null;
+    summaryMatchCount: number | null;
+    summarySide1Points: number | null;
+    summarySide2Points: number | null;
+  }[]> {
+    const conditions = [];
+    if (filters?.scenarioId) {
+      conditions.push(eq(scenarioExecutions.scenarioId, filters.scenarioId));
+    }
+    if (filters?.eventId) {
+      conditions.push(eq(scenarioExecutions.eventId, filters.eventId));
+    }
+    if (filters?.executionType) {
+      conditions.push(eq(scenarioExecutions.executionType, filters.executionType));
+    }
+    
+    let query = db.select({
+      id: scenarioExecutions.id,
+      scenarioId: scenarioExecutions.scenarioId,
+      eventId: scenarioExecutions.eventId,
+      seasonId: scenarioExecutions.seasonId,
+      executionType: scenarioExecutions.executionType,
+      isScored: scenarioExecutions.isScored,
+      executedAt: scenarioExecutions.executedAt,
+      executedById: scenarioExecutions.executedById,
+      summaryWinner: scenarioExecutions.summaryWinner,
+      summaryTotalRounds: scenarioExecutions.summaryTotalRounds,
+      summaryMatchCount: scenarioExecutions.summaryMatchCount,
+      summarySide1Points: scenarioExecutions.summarySide1Points,
+      summarySide2Points: scenarioExecutions.summarySide2Points,
+    }).from(scenarioExecutions);
+    
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions)) as any;
+    }
+    
+    query = query.orderBy(desc(scenarioExecutions.executedAt)) as any;
+    
+    const limit = filters?.limit || 25;
+    query = query.limit(limit) as any;
+    
+    if (filters?.offset) {
+      query = query.offset(filters.offset) as any;
+    }
+    
+    return await query;
   }
 
   // ============================================
