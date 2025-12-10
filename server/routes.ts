@@ -8228,7 +8228,36 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
-  // GET /api/scenario-executions - Get all scenario executions with optional filters
+  // GET /api/scenario-executions/list - Lightweight list endpoint (excludes results JSONB)
+  app.get("/api/scenario-executions/list", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const filters: { scenarioId?: number; eventId?: number; executionType?: 'test' | 'event'; limit?: number; offset?: number } = {};
+      
+      if (req.query.scenarioId) {
+        filters.scenarioId = parseInt(req.query.scenarioId as string);
+      }
+      if (req.query.eventId) {
+        filters.eventId = parseInt(req.query.eventId as string);
+      }
+      if (req.query.executionType && ['test', 'event'].includes(req.query.executionType as string)) {
+        filters.executionType = req.query.executionType as 'test' | 'event';
+      }
+      if (req.query.limit) {
+        filters.limit = Math.min(parseInt(req.query.limit as string), 100); // Max 100
+      }
+      if (req.query.offset) {
+        filters.offset = parseInt(req.query.offset as string);
+      }
+      
+      const executions = await storage.getScenarioExecutionsList(filters);
+      res.json(executions);
+    } catch (error) {
+      console.error("Error fetching scenario executions list:", error);
+      res.status(500).json({ message: "Failed to fetch scenario executions list" });
+    }
+  });
+
+  // GET /api/scenario-executions - Get all scenario executions with optional filters (DEPRECATED - use /list for performance)
   app.get("/api/scenario-executions", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const filters: { scenarioId?: number; eventId?: number; executionType?: 'test' | 'event'; limit?: number } = {};
