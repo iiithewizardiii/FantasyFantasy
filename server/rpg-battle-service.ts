@@ -126,6 +126,15 @@ export interface TeamBattleRoundLog {
 }
 
 // Individual action in team battle
+export interface EffectResult {
+  targetId: string;
+  targetName: string;
+  effectType: 'damage' | 'heal' | 'buff' | 'debuff';
+  stat?: string;
+  value: number;
+  duration?: number;
+}
+
 export interface TeamBattleAction {
   attackerId: string;
   attackerName: string;
@@ -137,6 +146,7 @@ export interface TeamBattleAction {
   defenderHpAfter: number;
   defenderDied: boolean;
   debugLog: string[];
+  effectResults?: EffectResult[];
 }
 
 // Team Battle State
@@ -1336,6 +1346,7 @@ export class TeamBattleRunner {
     defender: TeamBattleParticipant
   ): Promise<TeamBattleAction> {
     const debugLog: string[] = [];
+    const effectResults: EffectResult[] = [];
     let damage = 0;
     let hit = false;
     let abilityUsed: string | null = null;
@@ -1353,6 +1364,7 @@ export class TeamBattleRunner {
         defenderHpAfter: defender.currentHp,
         defenderDied: false,
         debugLog: [`${attacker.name} or ${defender.name} is already defeated.`],
+        effectResults: [],
       };
     }
 
@@ -1381,6 +1393,13 @@ export class TeamBattleRunner {
       if (hit && damage > 0) {
         defender.currentHp = Math.max(0, defender.currentHp - damage);
         debugLog.push(`  ${defender.name} takes ${damage} damage (HP: ${defender.currentHp}/${defender.maxHp})`);
+        effectResults.push({
+          targetId: defender.id,
+          targetName: defender.name,
+          effectType: 'damage',
+          stat: 'hp',
+          value: damage,
+        });
       } else if (!hit) {
         debugLog.push(`  Attack missed!`);
       }
@@ -1448,6 +1467,13 @@ export class TeamBattleRunner {
                   target.currentHp = Math.max(0, target.currentHp - totalDamage);
                   debugLog.push(`    HP Damage: ${effect.effectMin}-${effect.effectMax} rolled ${baseDamage} + mod ${modifier} = ${totalDamage}`);
                   debugLog.push(`    ${target.name} HP: ${target.currentHp}/${target.maxHp}`);
+                  effectResults.push({
+                    targetId: target.id,
+                    targetName: target.name,
+                    effectType: 'damage',
+                    stat: 'hp',
+                    value: totalDamage,
+                  });
                 } else {
                   // Stat debuff (e.g., reduce enemy's strength)
                   const debuffValue = -Math.floor((effect.effectMin + effect.effectMax) / 2);
@@ -1459,6 +1485,14 @@ export class TeamBattleRunner {
                   };
                   target.activeEffects.push(buff);
                   debugLog.push(`    Debuff: ${effect.effectType} ${debuffValue} for ${effect.duration || 2} rounds`);
+                  effectResults.push({
+                    targetId: target.id,
+                    targetName: target.name,
+                    effectType: 'debuff',
+                    stat: effect.effectType,
+                    value: debuffValue,
+                    duration: effect.duration || 2,
+                  });
                 }
               } else if (effect.effectAction === 'heal') {
                 // HEAL EFFECT
@@ -1472,6 +1506,13 @@ export class TeamBattleRunner {
                   target.currentHp = Math.min(target.maxHp, target.currentHp + healing);
                   debugLog.push(`    Heal: ${effect.effectMin}-${effect.effectMax} rolled ${baseHeal} + mod ${modifier} = ${actualHealing} HP`);
                   debugLog.push(`    ${target.name} HP: ${target.currentHp}/${target.maxHp}`);
+                  effectResults.push({
+                    targetId: target.id,
+                    targetName: target.name,
+                    effectType: 'heal',
+                    stat: 'hp',
+                    value: actualHealing,
+                  });
                 } else {
                   // Stat buff (e.g., Roar buffing accuracy)
                   const buffValue = Math.floor((effect.effectMin + effect.effectMax) / 2);
@@ -1483,6 +1524,14 @@ export class TeamBattleRunner {
                   };
                   target.activeEffects.push(buff);
                   debugLog.push(`    Buff: ${effect.effectType} +${buffValue} for ${effect.duration || 2} rounds`);
+                  effectResults.push({
+                    targetId: target.id,
+                    targetName: target.name,
+                    effectType: 'buff',
+                    stat: effect.effectType,
+                    value: buffValue,
+                    duration: effect.duration || 2,
+                  });
                 }
               }
             }
@@ -1497,6 +1546,13 @@ export class TeamBattleRunner {
           damage = Math.floor(Math.random() * this.config.basicAttackDiceSize) + 1;
           defender.currentHp = Math.max(0, defender.currentHp - damage);
           debugLog.push(`  ${defender.name} takes ${damage} damage (HP: ${defender.currentHp}/${defender.maxHp})`);
+          effectResults.push({
+            targetId: defender.id,
+            targetName: defender.name,
+            effectType: 'damage',
+            stat: 'hp',
+            value: damage,
+          });
         } else {
           debugLog.push(`  Attack missed!`);
         }
@@ -1519,6 +1575,7 @@ export class TeamBattleRunner {
       defenderHpAfter: defender.currentHp,
       defenderDied,
       debugLog,
+      effectResults,
     };
   }
 
