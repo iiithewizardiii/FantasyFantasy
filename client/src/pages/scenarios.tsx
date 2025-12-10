@@ -1525,11 +1525,11 @@ export default function ScenariosPage() {
                   )}
                 </TabsContent>
 
-                <TabsContent value="battlelog" className="space-y-4">
+                <TabsContent value="battlelog" className="flex flex-col h-[60vh]">
                   {executionResult.teamBattleResult ? (
                     <>
-                      {/* Team Battle Stats */}
-                      <Card>
+                      {/* Team Battle Stats - Fixed at top */}
+                      <Card className="flex-shrink-0 mb-4">
                         <CardHeader className="pb-2">
                           <CardTitle className="flex items-center gap-2 text-lg">
                             <Swords className="h-5 w-5" />
@@ -1570,8 +1570,10 @@ export default function ScenariosPage() {
                         </CardContent>
                       </Card>
 
-                      {/* Round-by-Round Battle Log */}
-                      {executionResult.teamBattleResult.roundLogs.map((roundLog, roundIndex) => (
+                      {/* Round-by-Round Battle Log - Scrollable */}
+                      <ScrollArea className="flex-1">
+                        <div className="space-y-4 pr-4">
+                          {executionResult.teamBattleResult.roundLogs.map((roundLog, roundIndex) => (
                         <Collapsible key={roundLog.roundNumber ?? roundIndex} defaultOpen={(roundLog.roundNumber ?? roundIndex + 1) <= 3}>
                           <Card>
                             <CollapsibleTrigger asChild>
@@ -1712,6 +1714,8 @@ export default function ScenariosPage() {
                           </div>
                         </CardContent>
                       </Card>
+                        </div>
+                      </ScrollArea>
                     </>
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">
