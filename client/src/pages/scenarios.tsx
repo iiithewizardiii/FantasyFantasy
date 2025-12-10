@@ -15,7 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp, Heart } from "lucide-react";
+import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp, Heart, SkipForward, X } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Scenario, Character, Npc, Faction, Image } from "@shared/schema";
@@ -163,6 +164,21 @@ interface ScenarioExecutionResult {
   side2Survivors?: number;
 }
 
+interface SteppedExecutionResult {
+  executionId: string;
+  scenarioId: number;
+  scenarioName: string;
+  scenarioType: string;
+  currentRound: number;
+  isComplete: boolean;
+  side1: ScenarioCombatant[];
+  side2: ScenarioCombatant[];
+  teamBattleResult: TeamBattleResult & { isComplete: boolean };
+  scoringSummary?: ScenarioScoreSummary;
+}
+
+type TestMode = 'auto' | 'round';
+
 const scenarioFormSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name must be 100 characters or less"),
   description: z.string().max(500, "Description must be 500 characters or less").optional().nullable(),
@@ -220,6 +236,12 @@ export default function ScenariosPage() {
   const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
   const [executionResult, setExecutionResult] = useState<ScenarioExecutionResult | null>(null);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
+  
+  // Stepped execution state
+  const [testMode, setTestMode] = useState<TestMode>('auto');
+  const [steppedExecution, setSteppedExecution] = useState<SteppedExecutionResult | null>(null);
+  const [isSteppedMode, setIsSteppedMode] = useState(false);
+  
   const { toast } = useToast();
   const queryClientInstance = useQueryClient();
 
@@ -488,6 +510,7 @@ export default function ScenariosPage() {
     onSuccess: (result) => {
       setExecutionResult(result);
       setExpandedMatches(new Set());
+      setIsSteppedMode(false);
       toast({
         title: "Scenario executed",
         description: `Execution completed in ${result.executionTime}ms with ${result.matches?.length ?? 0} matches.`,
@@ -502,12 +525,102 @@ export default function ScenariosPage() {
     },
   });
 
+  // Start stepped execution mutation
+  const startSteppedMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const response = await apiRequest("POST", `/api/scenarios/${id}/execute-stepped/start`);
+      return response.json() as Promise<SteppedExecutionResult>;
+    },
+    onSuccess: (result) => {
+      setSteppedExecution(result);
+      setExecutionResult(null);
+      setIsSteppedMode(true);
+      toast({
+        title: "Round Test started",
+        description: `Starting scenario with ${result.side1.length} vs ${result.side2.length} combatants. Round ${result.currentRound} ready.`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to start Round Test",
+        description: error?.message || "Could not start stepped execution.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Advance stepped execution mutation
+  const advanceSteppedMutation = useMutation({
+    mutationFn: async (executionId: string) => {
+      const response = await apiRequest("POST", `/api/scenarios/execute-stepped/${executionId}/advance`);
+      return response.json() as Promise<SteppedExecutionResult>;
+    },
+    onSuccess: (result) => {
+      setSteppedExecution(result);
+      if (result.isComplete) {
+        toast({
+          title: "Battle complete!",
+          description: `Finished in ${result.currentRound} rounds. ${result.teamBattleResult.winningSide ? `Side ${result.teamBattleResult.winningSide} wins!` : 'Draw!'}`,
+        });
+      } else {
+        toast({
+          title: `Round ${result.currentRound} complete`,
+          description: `Side 1: ${result.teamBattleResult.side1Participants.filter(p => p.isAlive).length} alive | Side 2: ${result.teamBattleResult.side2Participants.filter(p => p.isAlive).length} alive`,
+        });
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Failed to advance round",
+        description: error?.message || "Could not advance to next round.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Cancel stepped execution mutation
+  const cancelSteppedMutation = useMutation({
+    mutationFn: async (executionId: string) => {
+      await apiRequest("DELETE", `/api/scenarios/execute-stepped/${executionId}`);
+    },
+    onSuccess: () => {
+      setSteppedExecution(null);
+      setIsSteppedMode(false);
+      toast({
+        title: "Round Test cancelled",
+        description: "Stepped execution has been cancelled.",
+      });
+    },
+  });
+
   const handleTestScenario = (scenario: Scenario) => {
     setSelectedScenario(scenario);
     setExecutionResult(null);
+    setSteppedExecution(null);
     setExpandedMatches(new Set());
     setIsTestDialogOpen(true);
-    executeMutation.mutate(scenario.id);
+    // Don't auto-execute - wait for mode selection
+  };
+
+  const handleStartTest = () => {
+    if (!selectedScenario) return;
+    
+    if (testMode === 'auto') {
+      setIsSteppedMode(false);
+      executeMutation.mutate(selectedScenario.id);
+    } else {
+      startSteppedMutation.mutate(selectedScenario.id);
+    }
+  };
+
+  const handleNextRound = () => {
+    if (!steppedExecution) return;
+    advanceSteppedMutation.mutate(steppedExecution.executionId);
+  };
+
+  const handleCancelStepped = () => {
+    if (!steppedExecution) return;
+    cancelSteppedMutation.mutate(steppedExecution.executionId);
   };
 
   const toggleMatchExpanded = (matchId: string) => {
@@ -1284,24 +1397,309 @@ export default function ScenariosPage() {
       <Dialog open={isTestDialogOpen} onOpenChange={(open) => {
         setIsTestDialogOpen(open);
         if (!open) {
+          // Only reset state when closing - don't auto-cancel running executions
+          // The backend cache will expire after 30 minutes if not continued
           setSelectedScenario(null);
           setExecutionResult(null);
+          setSteppedExecution(null);
+          setIsSteppedMode(false);
         }
       }}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Trophy className="h-5 w-5" />
-              Scenario Test Results: {selectedScenario?.name}
+              Scenario Test: {selectedScenario?.name}
             </DialogTitle>
           </DialogHeader>
           
-          {executeMutation.isPending ? (
+          {/* Mode Selection - show before execution starts */}
+          {!executeMutation.isPending && !startSteppedMutation.isPending && !executionResult && !steppedExecution && (
+            <div className="flex flex-col items-center justify-center py-8 space-y-6">
+              <p className="text-muted-foreground text-center">Choose how to run this scenario test:</p>
+              
+              <div className="flex gap-4">
+                <Button
+                  variant={testMode === 'auto' ? 'default' : 'outline'}
+                  size="lg"
+                  onClick={() => setTestMode('auto')}
+                  className="flex flex-col items-center p-6 h-auto"
+                  data-testid="button-mode-auto"
+                >
+                  <Play className="h-8 w-8 mb-2" />
+                  <span className="font-semibold">Auto-Test</span>
+                  <span className="text-xs text-muted-foreground">Run all rounds instantly</span>
+                </Button>
+                
+                <Button
+                  variant={testMode === 'round' ? 'default' : 'outline'}
+                  size="lg"
+                  onClick={() => setTestMode('round')}
+                  className="flex flex-col items-center p-6 h-auto"
+                  data-testid="button-mode-round"
+                >
+                  <SkipForward className="h-8 w-8 mb-2" />
+                  <span className="font-semibold">Round Test</span>
+                  <span className="text-xs text-muted-foreground">Step through one round at a time</span>
+                </Button>
+              </div>
+              
+              <Button
+                onClick={handleStartTest}
+                size="lg"
+                className="mt-4"
+                data-testid="button-start-test"
+              >
+                <Play className="h-4 w-4 mr-2" />
+                Start {testMode === 'auto' ? 'Auto-Test' : 'Round Test'}
+              </Button>
+            </div>
+          )}
+          
+          {/* Loading states */}
+          {(executeMutation.isPending || startSteppedMutation.isPending) && (
             <div className="flex flex-col items-center justify-center py-12">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-4"></div>
-              <p className="text-muted-foreground">Executing scenario battles...</p>
+              <p className="text-muted-foreground">
+                {startSteppedMutation.isPending ? 'Initializing round-by-round test...' : 'Executing scenario battles...'}
+              </p>
             </div>
-          ) : executionResult ? (
+          )}
+          
+          {/* Stepped Execution UI - show during round-by-round mode */}
+          {steppedExecution && !executionResult && (
+            <div className="flex flex-col h-full">
+              {/* Round status header */}
+              <Card className="mb-4">
+                <CardContent className="pt-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-4">
+                      <div className="text-center">
+                        <div className="text-2xl font-bold text-primary">Round {steppedExecution.currentRound}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {steppedExecution.isComplete ? 'Battle Complete' : 'In Progress'}
+                        </div>
+                      </div>
+                      
+                      <Separator orientation="vertical" className="h-12" />
+                      
+                      <div className="flex gap-6">
+                        <div className="text-center">
+                          <div className="text-lg font-semibold text-blue-500">
+                            {steppedExecution.teamBattleResult.side1Participants.filter(p => p.isAlive).length}
+                          </div>
+                          <div className="text-xs text-muted-foreground">Side 1 Alive</div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-lg font-semibold text-red-500">
+                            {steppedExecution.teamBattleResult.side2Participants.filter(p => p.isAlive).length}
+                          </div>
+                          <div className="text-xs text-muted-foreground">Side 2 Alive</div>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="flex gap-2">
+                      {!steppedExecution.isComplete && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleCancelStepped}
+                            disabled={advanceSteppedMutation.isPending}
+                            data-testid="button-cancel-stepped"
+                          >
+                            <X className="h-4 w-4 mr-1" />
+                            Cancel
+                          </Button>
+                          <Button
+                            onClick={handleNextRound}
+                            disabled={advanceSteppedMutation.isPending}
+                            data-testid="button-next-round"
+                          >
+                            {advanceSteppedMutation.isPending ? (
+                              <>
+                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                Processing...
+                              </>
+                            ) : (
+                              <>
+                                <SkipForward className="h-4 w-4 mr-1" />
+                                Next Round
+                              </>
+                            )}
+                          </Button>
+                        </>
+                      )}
+                      {steppedExecution.isComplete && (
+                        <Badge variant="secondary" className="text-green-600">
+                          <Trophy className="h-4 w-4 mr-1" />
+                          {steppedExecution.teamBattleResult.winningSide 
+                            ? `Side ${steppedExecution.teamBattleResult.winningSide} Wins!`
+                            : 'Draw!'}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              
+              {/* Battle log for stepped execution */}
+              <ScrollArea className="flex-1 pr-4">
+                <Tabs defaultValue="battlelog" className="w-full">
+                  <TabsList className="mb-4">
+                    <TabsTrigger value="battlelog" data-testid="tab-stepped-battlelog">
+                      Battle Log ({steppedExecution.currentRound} rounds)
+                    </TabsTrigger>
+                    <TabsTrigger value="combatants" data-testid="tab-stepped-combatants">
+                      Combatants
+                    </TabsTrigger>
+                    {steppedExecution.isComplete && steppedExecution.scoringSummary && (
+                      <TabsTrigger value="scores" data-testid="tab-stepped-scores">Scores</TabsTrigger>
+                    )}
+                  </TabsList>
+                  
+                  <TabsContent value="battlelog" className="space-y-4">
+                    {steppedExecution.teamBattleResult.roundLogs.map((roundLog, idx) => (
+                      <Collapsible key={idx} defaultOpen={idx === steppedExecution.teamBattleResult.roundLogs.length - 1}>
+                        <Card>
+                          <CollapsibleTrigger className="w-full">
+                            <CardHeader className="pb-2 cursor-pointer hover:bg-muted/50">
+                              <div className="flex items-center justify-between">
+                                <CardTitle className="text-sm flex items-center gap-2">
+                                  Round {roundLog.roundNumber}
+                                  {roundLog.deaths.length > 0 && (
+                                    <Badge variant="destructive" className="text-xs">
+                                      <Skull className="h-3 w-3 mr-1" />
+                                      {roundLog.deaths.length} fallen
+                                    </Badge>
+                                  )}
+                                </CardTitle>
+                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                  <span>{roundLog.actions.length} actions</span>
+                                  <ChevronDown className="h-4 w-4" />
+                                </div>
+                              </div>
+                            </CardHeader>
+                          </CollapsibleTrigger>
+                          <CollapsibleContent>
+                            <CardContent className="pt-0">
+                              <div className="space-y-2">
+                                {roundLog.actions.map((action, actionIdx) => (
+                                  <div
+                                    key={actionIdx}
+                                    className={`text-xs p-2 rounded ${action.defenderDied ? 'bg-red-950/30 border border-red-900/50' : 'bg-muted/50'}`}
+                                  >
+                                    <span className="font-medium text-blue-400">{action.attackerName}</span>
+                                    <span className="text-muted-foreground"> uses </span>
+                                    <span className="font-medium text-purple-400">{action.abilityName}</span>
+                                    <span className="text-muted-foreground"> on </span>
+                                    <span className="font-medium text-red-400">{action.defenderName}</span>
+                                    <span className="text-muted-foreground"> for </span>
+                                    <span className="font-bold text-orange-400">{action.damage}</span>
+                                    <span className="text-muted-foreground"> damage</span>
+                                    {action.defenderDied && (
+                                      <span className="ml-2 text-red-400 font-semibold">
+                                        <Skull className="h-3 w-3 inline mr-1" />
+                                        KILLED
+                                      </span>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </CardContent>
+                          </CollapsibleContent>
+                        </Card>
+                      </Collapsible>
+                    ))}
+                  </TabsContent>
+                  
+                  <TabsContent value="combatants" className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Side 1 */}
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Users className="h-4 w-4 text-blue-500" />
+                            Side 1
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2">
+                          {steppedExecution.teamBattleResult.side1Participants.map((p) => (
+                            <div key={p.id} className={`flex items-center justify-between p-2 rounded ${p.isAlive ? 'bg-muted/50' : 'bg-red-950/30 opacity-60'}`}>
+                              <div className="flex items-center gap-2">
+                                {p.isAlive ? (
+                                  <Heart className="h-4 w-4 text-green-500" />
+                                ) : (
+                                  <Skull className="h-4 w-4 text-red-500" />
+                                )}
+                                <span className="text-sm font-medium">{p.name}</span>
+                              </div>
+                              <span className="text-xs text-muted-foreground">
+                                {p.currentHp}/{p.maxHp} HP
+                              </span>
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
+                      
+                      {/* Side 2 */}
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Users className="h-4 w-4 text-red-500" />
+                            Side 2
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2">
+                          {steppedExecution.teamBattleResult.side2Participants.map((p) => (
+                            <div key={p.id} className={`flex items-center justify-between p-2 rounded ${p.isAlive ? 'bg-muted/50' : 'bg-red-950/30 opacity-60'}`}>
+                              <div className="flex items-center gap-2">
+                                {p.isAlive ? (
+                                  <Heart className="h-4 w-4 text-green-500" />
+                                ) : (
+                                  <Skull className="h-4 w-4 text-red-500" />
+                                )}
+                                <span className="text-sm font-medium">{p.name}</span>
+                              </div>
+                              <span className="text-xs text-muted-foreground">
+                                {p.currentHp}/{p.maxHp} HP
+                              </span>
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </TabsContent>
+                  
+                  {steppedExecution.isComplete && steppedExecution.scoringSummary && (
+                    <TabsContent value="scores" className="space-y-4">
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">Final Scores</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="flex justify-around">
+                            <div className="text-center">
+                              <div className="text-2xl font-bold text-blue-500">{steppedExecution.scoringSummary.side1TotalPoints}</div>
+                              <div className="text-xs text-muted-foreground">Side 1 Points</div>
+                            </div>
+                            <div className="text-center">
+                              <div className="text-2xl font-bold text-red-500">{steppedExecution.scoringSummary.side2TotalPoints}</div>
+                              <div className="text-xs text-muted-foreground">Side 2 Points</div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </TabsContent>
+                  )}
+                </Tabs>
+              </ScrollArea>
+            </div>
+          )}
+          
+          {/* Full execution result - Auto-Test mode or completed stepped execution converted to result */}
+          {executionResult && (
             <ScrollArea className="flex-1 pr-4">
               <Tabs defaultValue="summary" className="w-full">
                 <TabsList className="mb-4">
@@ -1903,7 +2301,10 @@ export default function ScenariosPage() {
                 </TabsContent>
               </Tabs>
             </ScrollArea>
-          ) : (
+          )}
+          
+          {/* No results fallback - show when nothing is happening */}
+          {!executeMutation.isPending && !startSteppedMutation.isPending && !executionResult && !steppedExecution && !isTestDialogOpen && (
             <div className="flex flex-col items-center justify-center py-12">
               <p className="text-muted-foreground">No results available</p>
             </div>

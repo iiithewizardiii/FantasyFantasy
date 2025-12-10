@@ -1044,19 +1044,7 @@ export class TeamBattleRunner {
       await this.executeRound();
       
       // Check for battle end
-      const side1Alive = this.state.side1.filter(p => p.isAlive).length;
-      const side2Alive = this.state.side2.filter(p => p.isAlive).length;
-
-      if (side1Alive === 0 || side2Alive === 0) {
-        this.state.isComplete = true;
-        if (side1Alive > 0) {
-          this.state.winningSide = 1;
-        } else if (side2Alive > 0) {
-          this.state.winningSide = 2;
-        } else {
-          this.state.winningSide = null; // Both sides eliminated - tie
-        }
-      }
+      this.checkBattleEnd();
     }
 
     // Calculate stats
@@ -1080,6 +1068,85 @@ export class TeamBattleRunner {
       side2Stats,
       summary,
     };
+  }
+
+  /**
+   * Advance one round (for step-by-step execution)
+   * Returns the current partial result after executing the round
+   */
+  async advanceRound(): Promise<TeamBattleResult & { isComplete: boolean }> {
+    if (this.state.isComplete || this.state.currentRound >= this.state.maxRounds) {
+      return this.getPartialResult();
+    }
+
+    this.state.currentRound++;
+    await this.executeRound();
+    this.checkBattleEnd();
+
+    return this.getPartialResult();
+  }
+
+  /**
+   * Get the current battle state as a partial result
+   */
+  getPartialResult(): TeamBattleResult & { isComplete: boolean } {
+    const side1Stats = this.calculateSideStats(1);
+    const side2Stats = this.calculateSideStats(2);
+
+    const summary: string[] = [];
+    summary.push(`Round ${this.state.currentRound} complete`);
+    summary.push(`Side 1 Survivors: ${side1Stats.survivors}, Side 2 Survivors: ${side2Stats.survivors}`);
+    
+    if (this.state.isComplete) {
+      summary.push(`=== BATTLE COMPLETE ===`);
+      summary.push(`Winner: ${this.state.winningSide ? `Side ${this.state.winningSide}` : 'Tie/Max Rounds'}`);
+    }
+
+    return {
+      battleId: this.state.battleId,
+      side1Participants: this.state.side1,
+      side2Participants: this.state.side2,
+      winningSide: this.state.winningSide,
+      totalRounds: this.state.currentRound,
+      roundLogs: this.state.roundLogs,
+      side1Stats,
+      side2Stats,
+      summary,
+      isComplete: this.state.isComplete,
+    };
+  }
+
+  /**
+   * Check if battle has ended
+   */
+  private checkBattleEnd(): void {
+    const side1Alive = this.state.side1.filter(p => p.isAlive).length;
+    const side2Alive = this.state.side2.filter(p => p.isAlive).length;
+
+    if (side1Alive === 0 || side2Alive === 0) {
+      this.state.isComplete = true;
+      if (side1Alive > 0) {
+        this.state.winningSide = 1;
+      } else if (side2Alive > 0) {
+        this.state.winningSide = 2;
+      } else {
+        this.state.winningSide = null;
+      }
+    }
+  }
+
+  /**
+   * Get the battle ID
+   */
+  getBattleId(): string {
+    return this.state.battleId;
+  }
+
+  /**
+   * Check if battle is complete
+   */
+  isComplete(): boolean {
+    return this.state.isComplete;
   }
 
   /**

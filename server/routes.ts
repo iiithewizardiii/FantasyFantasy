@@ -8141,7 +8141,7 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
-  // POST /api/scenarios/:id/execute - Execute a scenario (run battles) - Test execution
+  // POST /api/scenarios/:id/execute - Execute a scenario (run battles) - Test execution (Auto-Test mode)
   app.post("/api/scenarios/:id/execute", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
@@ -8164,6 +8164,67 @@ Return ONLY valid JSON, no markdown formatting.`;
         message: "Failed to execute scenario",
         error: error instanceof Error ? error.message : "Unknown error"
       });
+    }
+  });
+
+  // POST /api/scenarios/:id/execute-stepped/start - Start a stepped (round-by-round) execution
+  app.post("/api/scenarios/:id/execute-stepped/start", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { ScenarioExecutionService } = await import("./scenario-execution-service");
+      
+      const result = await ScenarioExecutionService.startSteppedExecution(id, req.user?.id);
+      res.json(result);
+    } catch (error) {
+      console.error("Error starting stepped execution:", error);
+      res.status(500).json({ 
+        message: "Failed to start stepped execution",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // POST /api/scenarios/execute-stepped/:executionId/advance - Advance a stepped execution by one round
+  app.post("/api/scenarios/execute-stepped/:executionId/advance", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const executionId = req.params.executionId;
+      const { ScenarioExecutionService } = await import("./scenario-execution-service");
+      
+      const result = await ScenarioExecutionService.advanceSteppedExecution(executionId, req.user?.id);
+      res.json(result);
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('Not authorized')) {
+        return res.status(403).json({ message: error.message });
+      }
+      if (error instanceof Error && error.message.includes('not found or expired')) {
+        return res.status(404).json({ message: error.message });
+      }
+      console.error("Error advancing stepped execution:", error);
+      res.status(500).json({ 
+        message: "Failed to advance stepped execution",
+        error: error instanceof Error ? error.message : "Unknown error"
+      });
+    }
+  });
+
+  // DELETE /api/scenarios/execute-stepped/:executionId - Cancel a stepped execution
+  app.delete("/api/scenarios/execute-stepped/:executionId", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const executionId = req.params.executionId;
+      const { ScenarioExecutionService } = await import("./scenario-execution-service");
+      
+      const cancelled = ScenarioExecutionService.cancelSteppedExecution(executionId, req.user?.id);
+      if (cancelled) {
+        res.json({ success: true, message: "Stepped execution cancelled" });
+      } else {
+        res.status(404).json({ message: "Stepped execution not found or already completed" });
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('Not authorized')) {
+        return res.status(403).json({ message: error.message });
+      }
+      console.error("Error cancelling stepped execution:", error);
+      res.status(500).json({ message: "Failed to cancel stepped execution" });
     }
   });
 

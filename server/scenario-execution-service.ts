@@ -136,6 +136,47 @@ export interface ExecutionResultWithRecord {
   result: ScenarioExecutionResult;
 }
 
+// Stepped execution interfaces
+export interface SteppedExecutionState {
+  executionId: string;
+  scenarioId: number;
+  scenario: Scenario;
+  runner: TeamBattleRunner;
+  side1Combatants: ScenarioCombatant[];
+  side2Combatants: ScenarioCombatant[];
+  scoringEntries: ScoringEntry[];
+  createdAt: number;
+  userId?: number;
+}
+
+export interface SteppedExecutionResult {
+  executionId: string;
+  scenarioId: number;
+  scenarioName: string;
+  scenarioType: string;
+  currentRound: number;
+  isComplete: boolean;
+  side1: ScenarioCombatant[];
+  side2: ScenarioCombatant[];
+  teamBattleResult: TeamBattleResult & { isComplete: boolean };
+  scoringSummary?: ScenarioScoreSummary;
+}
+
+// In-memory cache for stepped executions (with 30 minute timeout)
+const steppedExecutionCache = new Map<string, SteppedExecutionState>();
+const STEPPED_EXECUTION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+
+// Cleanup expired stepped executions periodically
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, state] of steppedExecutionCache.entries()) {
+    if (now - state.createdAt > STEPPED_EXECUTION_TIMEOUT) {
+      steppedExecutionCache.delete(id);
+      console.log(`[SteppedExecution] Cleaned up expired execution ${id}`);
+    }
+  }
+}, 5 * 60 * 1000); // Check every 5 minutes
+
 export class ScenarioExecutionService {
   
   /**
@@ -166,6 +207,351 @@ export class ScenarioExecutionService {
     }
     
     return { execution, result };
+  }
+
+  // ============================================
+  // STEPPED EXECUTION METHODS (Round-by-Round)
+  // ============================================
+
+  /**
+   * Start a stepped execution (round-by-round mode)
+   * Initializes the battle but doesn't run any rounds yet
+   */
+  static async startSteppedExecution(
+    scenarioId: number,
+    userId?: number
+  ): Promise<SteppedExecutionResult> {
+    const scenario = await storage.getScenario(scenarioId);
+    if (!scenario) {
+      throw new Error(`Scenario ${scenarioId} not found`);
+    }
+
+    // Only PVP and PVE scenarios support stepped execution
+    if (scenario.type !== 'pvp' && scenario.type !== 'pve') {
+      throw new Error(`Stepped execution only supported for PVP and PVE scenarios`);
+    }
+
+    // Get battle config
+    const battleConfig = await storage.getBattleConfig();
+    if (!battleConfig) {
+      throw new Error('Battle config not found');
+    }
+
+    // Get scoring entries
+    const allScoringEntries = await storage.getScoringEntries();
+    const battleScoringEntries = allScoringEntries.filter(e => e.context === 'battle');
+
+    // Build combatants based on scenario type
+    const { side1Combatants, side2Combatants } = await this.buildScenarioCombatants(scenario);
+
+    // Convert to TeamBattleParticipants
+    const side1Participants = side1Combatants.map((c, i) =>
+      TeamBattleRunner.createParticipant(
+        { ...c, ...c.stats },
+        c.type,
+        1,
+        i
+      )
+    );
+    const side2Participants = side2Combatants.map((c, i) =>
+      TeamBattleRunner.createParticipant(
+        { ...c, ...c.stats },
+        c.type,
+        2,
+        i
+      )
+    );
+
+    // Create the battle runner
+    const runner = new TeamBattleRunner(side1Participants, side2Participants, battleConfig, 50);
+    
+    // Generate execution ID
+    const executionId = `stepped-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+
+    // Store in cache
+    const state: SteppedExecutionState = {
+      executionId,
+      scenarioId,
+      scenario,
+      runner,
+      side1Combatants,
+      side2Combatants,
+      scoringEntries: battleScoringEntries,
+      createdAt: Date.now(),
+      userId,
+    };
+    steppedExecutionCache.set(executionId, state);
+
+    console.log(`[SteppedExecution] Started execution ${executionId} for scenario ${scenario.name}`);
+
+    // Return initial state (round 0, no combat yet)
+    return {
+      executionId,
+      scenarioId,
+      scenarioName: scenario.name,
+      scenarioType: scenario.type,
+      currentRound: 0,
+      isComplete: false,
+      side1: side1Combatants,
+      side2: side2Combatants,
+      teamBattleResult: runner.getPartialResult(),
+    };
+  }
+
+  /**
+   * Advance a stepped execution by one round
+   */
+  static async advanceSteppedExecution(
+    executionId: string,
+    userId?: number
+  ): Promise<SteppedExecutionResult> {
+    const state = steppedExecutionCache.get(executionId);
+    if (!state) {
+      throw new Error(`Stepped execution ${executionId} not found or expired`);
+    }
+
+    // Optional: verify user ownership
+    if (userId && state.userId && state.userId !== userId) {
+      throw new Error(`Not authorized to advance this execution`);
+    }
+
+    // Advance one round
+    const battleResult = await state.runner.advanceRound();
+
+    // Build scoring summary if complete
+    let scoringSummary: ScenarioScoreSummary | undefined;
+    if (battleResult.isComplete) {
+      scoringSummary = this.buildTeamBattleScoringSummary(
+        battleResult,
+        state.side1Combatants,
+        state.side2Combatants,
+        state.scoringEntries
+      );
+
+      // Clean up cache when complete
+      steppedExecutionCache.delete(executionId);
+      console.log(`[SteppedExecution] Completed and cleaned up execution ${executionId}`);
+    }
+
+    // Update side combatants with current HP from battle result
+    const updatedSide1 = state.side1Combatants.map(c => {
+      const participant = battleResult.side1Participants.find(
+        p => p.sourceId === c.id && p.sourceType === c.type
+      );
+      if (participant) {
+        return { ...c, currentHp: participant.currentHp };
+      }
+      return c;
+    });
+
+    const updatedSide2 = state.side2Combatants.map(c => {
+      const participant = battleResult.side2Participants.find(
+        p => p.sourceId === c.id && p.sourceType === c.type
+      );
+      if (participant) {
+        return { ...c, currentHp: participant.currentHp };
+      }
+      return c;
+    });
+
+    return {
+      executionId,
+      scenarioId: state.scenarioId,
+      scenarioName: state.scenario.name,
+      scenarioType: state.scenario.type,
+      currentRound: battleResult.totalRounds,
+      isComplete: battleResult.isComplete,
+      side1: updatedSide1,
+      side2: updatedSide2,
+      teamBattleResult: battleResult,
+      scoringSummary,
+    };
+  }
+
+  /**
+   * Cancel a stepped execution
+   */
+  static cancelSteppedExecution(executionId: string, userId?: number): boolean {
+    const state = steppedExecutionCache.get(executionId);
+    if (!state) {
+      return false;
+    }
+    
+    // Verify user ownership
+    if (userId && state.userId && state.userId !== userId) {
+      throw new Error(`Not authorized to cancel this execution`);
+    }
+    
+    steppedExecutionCache.delete(executionId);
+    console.log(`[SteppedExecution] Cancelled execution ${executionId}`);
+    return true;
+  }
+
+  /**
+   * Build combatants for a scenario (shared between auto and stepped execution)
+   */
+  private static async buildScenarioCombatants(scenario: Scenario): Promise<{
+    side1Combatants: ScenarioCombatant[];
+    side2Combatants: ScenarioCombatant[];
+  }> {
+    if (scenario.type === 'pvp') {
+      return this.buildPvpCombatants(scenario);
+    } else if (scenario.type === 'pve') {
+      return this.buildPveCombatants(scenario);
+    }
+    throw new Error(`Unsupported scenario type for team battle: ${scenario.type}`);
+  }
+
+  /**
+   * Build combatants for a PVP scenario
+   */
+  private static async buildPvpCombatants(scenario: Scenario): Promise<{
+    side1Combatants: ScenarioCombatant[];
+    side2Combatants: ScenarioCombatant[];
+  }> {
+    const pvpConfig = scenario.config as PvpConfig;
+    const allCharacters = await db.query.characters.findMany();
+    
+    if (allCharacters.length < 2) {
+      throw new Error("Not enough characters available for PVP scenario (minimum 2 required)");
+    }
+    
+    let side1Characters: Character[] = [];
+    let side2Characters: Character[] = [];
+    
+    if (pvpConfig.selectionMode === 'random') {
+      const side1Count = Math.min(pvpConfig.randomConfig?.side1Count ?? 1, allCharacters.length);
+      const side2Count = Math.min(pvpConfig.randomConfig?.side2Count ?? 1, allCharacters.length - side1Count);
+      
+      if (side1Count + side2Count > allCharacters.length) {
+        throw new Error(`Not enough characters for requested counts: ${side1Count} + ${side2Count} > ${allCharacters.length}`);
+      }
+      
+      const shuffled = [...allCharacters].sort(() => Math.random() - 0.5);
+      side1Characters = shuffled.slice(0, side1Count);
+      side2Characters = shuffled.slice(side1Count, side1Count + side2Count);
+      
+    } else if (pvpConfig.selectionMode === 'all') {
+      const midpoint = Math.ceil(allCharacters.length / 2);
+      side1Characters = allCharacters.slice(0, midpoint);
+      side2Characters = allCharacters.slice(midpoint);
+      
+    } else if (pvpConfig.selectionMode === 'specific') {
+      const specificConfig = pvpConfig.specificConfig;
+      
+      if (specificConfig?.mode === 'faction') {
+        if (specificConfig.side1.factionIds?.length) {
+          const factionList = await db.query.factions.findMany({
+            where: inArray(factions.id, specificConfig.side1.factionIds),
+          });
+          const factionNames = factionList.map(f => f.name);
+          side1Characters = allCharacters.filter(c => factionNames.includes(c.faction));
+        }
+        if (specificConfig.side2.factionIds?.length) {
+          const factionList = await db.query.factions.findMany({
+            where: inArray(factions.id, specificConfig.side2.factionIds),
+          });
+          const factionNames = factionList.map(f => f.name);
+          side2Characters = allCharacters.filter(c => factionNames.includes(c.faction));
+        }
+      } else if (specificConfig?.mode === 'characters') {
+        if (specificConfig.side1.characterIds?.length) {
+          side1Characters = allCharacters.filter(c => 
+            specificConfig.side1.characterIds!.includes(c.id)
+          );
+        }
+        if (specificConfig.side2.characterIds?.length) {
+          side2Characters = allCharacters.filter(c => 
+            specificConfig.side2.characterIds!.includes(c.id)
+          );
+        }
+      }
+    }
+
+    if (side1Characters.length === 0 || side2Characters.length === 0) {
+      throw new Error("Both sides must have at least one combatant");
+    }
+
+    return {
+      side1Combatants: side1Characters.map(c => this.characterToCombatant(c, 1)),
+      side2Combatants: side2Characters.map(c => this.characterToCombatant(c, 2)),
+    };
+  }
+
+  /**
+   * Build combatants for a PVE scenario
+   */
+  private static async buildPveCombatants(scenario: Scenario): Promise<{
+    side1Combatants: ScenarioCombatant[];
+    side2Combatants: ScenarioCombatant[];
+  }> {
+    const pveConfig = scenario.config as PveConfig;
+    const allCharacters = await db.query.characters.findMany();
+    const allNpcs = await db.query.npcs.findMany();
+    
+    if (allCharacters.length === 0) {
+      throw new Error("No characters available for PVE scenario");
+    }
+    
+    if (allNpcs.length === 0) {
+      throw new Error("No NPCs available for PVE scenario");
+    }
+    
+    let playerCharacters: Character[] = [];
+    let selectedNpcs: Npc[] = [];
+    
+    const playerMode = pveConfig.playerSelection?.mode || 'random';
+    
+    if (playerMode === 'random') {
+      const count = Math.min(pveConfig.playerSelection?.randomCount || 1, allCharacters.length);
+      const shuffled = [...allCharacters].sort(() => Math.random() - 0.5);
+      playerCharacters = shuffled.slice(0, count);
+    } else if (playerMode === 'all') {
+      playerCharacters = allCharacters;
+    } else if (playerMode === 'specific') {
+      const specificConfig = pveConfig.playerSelection?.specificConfig;
+      if (specificConfig?.type === 'faction' && specificConfig.factionIds?.length) {
+        const factionList = await db.query.factions.findMany({
+          where: inArray(factions.id, specificConfig.factionIds),
+        });
+        const factionNames = factionList.map(f => f.name);
+        playerCharacters = allCharacters.filter(c => factionNames.includes(c.faction));
+      } else if (specificConfig?.type === 'characters' && specificConfig.characterIds?.length) {
+        playerCharacters = allCharacters.filter(c => 
+          specificConfig.characterIds!.includes(c.id)
+        );
+      }
+    }
+
+    const npcMode = pveConfig.npcSelection?.mode || 'random';
+    
+    if (npcMode === 'random') {
+      const count = Math.min(pveConfig.npcSelection?.randomCount || 1, allNpcs.length);
+      const shuffled = [...allNpcs].sort(() => Math.random() - 0.5);
+      selectedNpcs = shuffled.slice(0, count);
+    } else if (npcMode === 'specific' && pveConfig.npcSelection?.specificConfig) {
+      for (const npcSpec of pveConfig.npcSelection.specificConfig) {
+        const npc = allNpcs.find(n => n.id === npcSpec.npcId);
+        if (npc) {
+          for (let i = 0; i < npcSpec.count; i++) {
+            selectedNpcs.push(npc);
+          }
+        }
+      }
+    }
+
+    if (playerCharacters.length === 0) {
+      throw new Error("No player characters selected for PVE scenario");
+    }
+    
+    if (selectedNpcs.length === 0) {
+      throw new Error("No NPCs selected for PVE scenario");
+    }
+
+    return {
+      side1Combatants: playerCharacters.map(c => this.characterToCombatant(c, 1)),
+      side2Combatants: selectedNpcs.map((n, i) => this.npcToCombatant(n, 2, i)),
+    };
   }
   
   /**
