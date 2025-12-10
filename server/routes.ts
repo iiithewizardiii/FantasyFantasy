@@ -107,6 +107,40 @@ function requireRole(role: string) {
   };
 }
 
+/**
+ * Auto-saves uploaded images to the Manage Images library
+ * This ensures all images uploaded anywhere in the app are also available in the image library
+ */
+async function autoSaveImageToLibrary(
+  imageData: string | null | undefined,
+  name: string,
+  category: string,
+  description?: string
+): Promise<void> {
+  if (!imageData || !imageData.startsWith('data:image')) {
+    return;
+  }
+  
+  try {
+    // Check if this exact image already exists in the library to avoid duplicates
+    const existingImages = await storage.getImagesByCategory(category);
+    const isDuplicate = existingImages.some(img => img.imageData === imageData);
+    
+    if (!isDuplicate) {
+      await storage.createImage({
+        name,
+        description: description || `Auto-saved ${category} image`,
+        imageData,
+        category
+      });
+      console.log(`[AutoSaveImage] Saved "${name}" to ${category} category`);
+    }
+  } catch (error) {
+    // Log but don't fail the main operation if image save fails
+    console.error(`[AutoSaveImage] Failed to auto-save image: ${error}`);
+  }
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/signup", async (req: Request, res: Response) => {
     try {
@@ -669,6 +703,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         characterType
       } as any);
 
+      // Auto-save portrait to image library
+      if (validatedData.portrait) {
+        await autoSaveImageToLibrary(
+          validatedData.portrait,
+          `${character.name} Portrait`,
+          'Character',
+          `Portrait for character ${character.name}`
+        );
+      }
+
       // Create initial progress record for the new character
       const progress = await storage.createPlayerProgress({
         playerId: character.id,
@@ -730,6 +774,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       if (!character) {
         return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Auto-save portrait to image library if it changed
+      if (updates.portrait && updates.portrait !== existingCharacter.portrait) {
+        await autoSaveImageToLibrary(
+          updates.portrait,
+          `${character.name} Portrait`,
+          'Character',
+          `Portrait for character ${character.name}`
+        );
       }
 
       res.json(character);
@@ -1240,6 +1294,17 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const validatedData = insertAbilitySchema.parse(req.body);
       const ability = await storage.createAbility(validatedData);
+
+      // Auto-save thumbnail to image library
+      if (validatedData.thumbnail) {
+        await autoSaveImageToLibrary(
+          validatedData.thumbnail,
+          `${ability.name} Thumbnail`,
+          'Ability',
+          `Thumbnail for ability ${ability.name}`
+        );
+      }
+
       res.status(201).json(ability);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -1259,11 +1324,24 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(400).json({ message: "Invalid ability ID" });
       }
 
+      // Get existing ability for comparison
+      const existingAbility = await storage.getAbility(id);
+
       const updates = req.body;
       const ability = await storage.updateAbility(id, updates);
 
       if (!ability) {
         return res.status(404).json({ message: "Ability not found" });
+      }
+
+      // Auto-save thumbnail to image library if it changed
+      if (updates.thumbnail && existingAbility && updates.thumbnail !== existingAbility.thumbnail) {
+        await autoSaveImageToLibrary(
+          updates.thumbnail,
+          `${ability.name} Thumbnail`,
+          'Ability',
+          `Thumbnail for ability ${ability.name}`
+        );
       }
 
       res.json(ability);
@@ -2273,6 +2351,16 @@ Roleplay as this character. Stay in character, respond based on your personality
       const npc = await storage.createNpc(validatedData);
       console.log("NPC created successfully:", JSON.stringify(npc));
 
+      // Auto-save portrait to image library
+      if (validatedData.portrait) {
+        await autoSaveImageToLibrary(
+          validatedData.portrait,
+          `${npc.name} Portrait`,
+          'NPC',
+          `Portrait for NPC ${npc.name}`
+        );
+      }
+
       res.status(201).json(npc);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -2294,6 +2382,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(400).json({ message: "Invalid NPC ID" });
       }
 
+      // Get existing NPC for comparison
+      const existingNpc = await storage.getNpc(id);
+
       // Validate request body using Zod schema
       const validatedData = npcSchema.partial().parse(req.body);
 
@@ -2301,6 +2392,16 @@ Roleplay as this character. Stay in character, respond based on your personality
       const npc = await storage.updateNpc(id, validatedData);
       if (!npc) {
         return res.status(404).json({ message: "NPC not found" });
+      }
+
+      // Auto-save portrait to image library if it changed
+      if (validatedData.portrait && existingNpc && validatedData.portrait !== existingNpc.portrait) {
+        await autoSaveImageToLibrary(
+          validatedData.portrait,
+          `${npc.name} Portrait`,
+          'NPC',
+          `Portrait for NPC ${npc.name}`
+        );
       }
 
       res.json(npc);
@@ -4720,6 +4821,17 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const validatedData = insertMapSettingsSchema.parse(req.body);
       const settings = await storage.updateMapSettings(validatedData);
+
+      // Auto-save map image to image library
+      if (validatedData.mapImage) {
+        await autoSaveImageToLibrary(
+          validatedData.mapImage,
+          'World Map',
+          'Map',
+          'World map for AI RPG'
+        );
+      }
+
       res.json(settings);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -4857,6 +4969,17 @@ Roleplay as this character. Stay in character, respond based on your personality
       console.log("[GEAR-EFFECTS] Validation successful, creating in database");
       const effect = await storage.createGearEffect(validatedData);
       console.log("[GEAR-EFFECTS] Created successfully:", effect.id);
+
+      // Auto-save thumbnail to image library if provided as base64
+      if (validatedData.thumbnail && validatedData.thumbnail.startsWith('data:image')) {
+        await autoSaveImageToLibrary(
+          validatedData.thumbnail,
+          `${validatedData.name} Gear Effect`,
+          'Gear',
+          `Gear effect thumbnail for ${validatedData.name}`
+        );
+      }
+
       res.json(effect);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -4874,11 +4997,24 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.patch("/api/gear-effects/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
+      const existingEffect = await storage.getGearEffect(id);
       const validatedData = updateGearEffectSchema.parse(req.body);
       const effect = await storage.updateGearEffect(id, validatedData);
       if (!effect) {
         return res.status(404).json({ message: "Gear effect not found" });
       }
+
+      // Auto-save thumbnail to image library if it changed
+      if (validatedData.thumbnail && validatedData.thumbnail.startsWith('data:image') &&
+          existingEffect && validatedData.thumbnail !== existingEffect.thumbnail) {
+        await autoSaveImageToLibrary(
+          validatedData.thumbnail,
+          `${effect.name} Gear Effect`,
+          'Gear',
+          `Gear effect thumbnail for ${effect.name}`
+        );
+      }
+
       res.json(effect);
     } catch (error) {
       if (error instanceof ZodError) {
