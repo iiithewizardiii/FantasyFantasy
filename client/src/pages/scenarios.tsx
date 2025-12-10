@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp, Heart } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Scenario, Character, Npc, Faction, Image } from "@shared/schema";
@@ -1708,6 +1708,54 @@ export default function ScenariosPage() {
                                   ))}
                                 {executionResult.teamBattleResult.side2Participants.filter(p => !p.isAlive).length === 0 && (
                                   <div className="text-sm text-green-500">No casualties</div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Survivor Report */}
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="flex items-center gap-2 text-lg">
+                            <Shield className="h-5 w-5" />
+                            Survivor Report
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <div className="font-semibold mb-2">Side 1 Survivors</div>
+                              <div className="space-y-1">
+                                {executionResult.teamBattleResult.side1Participants
+                                  .filter(p => p.isAlive)
+                                  .map(p => (
+                                    <div key={p.id} className="text-sm flex items-center gap-2">
+                                      <Heart className="h-3 w-3 text-green-500" />
+                                      <span>{p.name}</span>
+                                      <span className="text-muted-foreground">({p.currentHp}/{p.maxHp} HP)</span>
+                                    </div>
+                                  ))}
+                                {executionResult.teamBattleResult.side1Participants.filter(p => p.isAlive).length === 0 && (
+                                  <div className="text-sm text-red-500">No survivors</div>
+                                )}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="font-semibold mb-2">Side 2 Survivors</div>
+                              <div className="space-y-1">
+                                {executionResult.teamBattleResult.side2Participants
+                                  .filter(p => p.isAlive)
+                                  .map(p => (
+                                    <div key={p.id} className="text-sm flex items-center gap-2">
+                                      <Heart className="h-3 w-3 text-green-500" />
+                                      <span>{p.name}</span>
+                                      <span className="text-muted-foreground">({p.currentHp}/{p.maxHp} HP)</span>
+                                    </div>
+                                  ))}
+                                {executionResult.teamBattleResult.side2Participants.filter(p => p.isAlive).length === 0 && (
+                                  <div className="text-sm text-red-500">No survivors</div>
                                 )}
                               </div>
                             </div>
