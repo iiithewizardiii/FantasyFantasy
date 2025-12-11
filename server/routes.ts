@@ -7030,6 +7030,53 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // GET /api/missions/active-with-details - OPTIMIZED: Returns missions + active mission events in single request
+  // This consolidates two API calls into one for better performance
+  // IMPORTANT: This route must be defined BEFORE /api/missions/:id to avoid matching "active-with-details" as an :id
+  app.get("/api/missions/active-with-details", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      let missions = await storage.getActiveMissions(user.id);
+      
+      // Process auto-checks for all active auto-mode missions (once, not twice)
+      const config = await storage.getMissionConfig();
+      const { processAutoChecks } = await import('./mission-service');
+      
+      for (let i = 0; i < missions.length; i++) {
+        const mission = missions[i];
+        // Only process auto-checks if mission is active, in auto mode, and has a valid lastCheckAt
+        if (mission.missionMode === 'auto' && mission.status === 'active' && mission.lastCheckAt) {
+          const lastCheckDate = new Date(mission.lastCheckAt);
+          // Guard against invalid dates that would produce NaN in calculations
+          if (!isNaN(lastCheckDate.getTime())) {
+            const character = await storage.getCharacter(mission.characterId);
+            if (character) {
+              const result = await processAutoChecks(storage, mission, config, character);
+              missions[i] = result.updatedMission;
+            }
+          }
+        }
+      }
+      
+      // Find the current active or failed mission
+      const currentMission = missions.find(m => m.status === 'active') || missions.find(m => m.status === 'failed');
+      
+      // Get events for the current mission (if any)
+      let events: any[] = [];
+      if (currentMission) {
+        events = await storage.getMissionEvents(currentMission.id);
+      }
+      
+      res.json({
+        missions,
+        currentMission: currentMission ? { mission: currentMission, events } : null,
+      });
+    } catch (error) {
+      console.error("Error fetching missions with details:", error);
+      res.status(500).json({ message: "Failed to fetch missions" });
+    }
+  });
+
   // GET /api/missions/:id - Get a specific mission with events
   app.get("/api/missions/:id", requireAuth, async (req: Request, res: Response) => {
     try {

@@ -63,10 +63,15 @@ interface MissionWithEvents {
   events: MissionEvent[];
 }
 
+interface ConsolidatedMissionData {
+  missions: ActiveMission[];
+  currentMission: MissionWithEvents | null;
+}
+
 export default function MissionsPage() {
   const { toast } = useToast();
-  const [selectedMission, setSelectedMission] = useState<number | null>(null);
   const [countdown, setCountdown] = useState<number>(0);
+  const [lastFetchTrigger, setLastFetchTrigger] = useState<string | null>(null);
 
   const { data: session } = useQuery<{ user: UserType }>({
     queryKey: ['/api/auth/session'],
@@ -82,33 +87,27 @@ export default function MissionsPage() {
     queryKey: ['/api/mission-config'],
   });
 
-  // Check if we should be polling (auto-mode mission with check interval elapsed)
-  const shouldPoll = countdown === 0;
-  
-  const { data: missions, isLoading: missionsLoading } = useQuery<ActiveMission[]>({
-    queryKey: ['/api/missions'],
-    // Poll every 3 seconds when auto-mode check is ready
-    refetchInterval: shouldPoll ? 3000 : false,
+  // OPTIMIZED: Single consolidated endpoint instead of two separate queries
+  // This cuts network requests in half and processes auto-checks only once
+  const { data: missionData, isLoading: missionsLoading, refetch: refetchMissions } = useQuery<ConsolidatedMissionData>({
+    queryKey: ['/api/missions/active-with-details'],
+    // Reduced polling interval for faster updates when check is ready
+    refetchInterval: countdown === 0 ? 2000 : false,
   });
 
+  // Extract data from consolidated response
+  const missions = missionData?.missions;
   const activeMission = missions?.find(m => m.status === 'active');
   const failedMission = missions?.find(m => m.status === 'failed');
   const currentMission = activeMission || failedMission;
   const isAutoMode = activeMission?.missionMode === 'auto';
+  
+  // Use consolidated mission details (events included in single request)
+  const missionDetails = missionData?.currentMission;
+  const selectedMission = currentMission?.id ?? null;
+  const detailsLoading = missionsLoading;
 
-  const { data: missionDetails, isLoading: detailsLoading } = useQuery<MissionWithEvents>({
-    queryKey: [`/api/missions/${selectedMission}`],
-    enabled: !!selectedMission,
-    // Poll mission details when in auto mode and check is ready
-    refetchInterval: (isAutoMode && shouldPoll) ? 3000 : false,
-  });
-
-  useEffect(() => {
-    if (currentMission) {
-      setSelectedMission(currentMission.id);
-    }
-  }, [currentMission?.id]);
-
+  // Countdown timer effect
   useEffect(() => {
     if (!activeMission || !missionConfig) return;
 
@@ -126,12 +125,28 @@ export default function MissionsPage() {
     return () => clearInterval(timer);
   }, [activeMission?.lastCheckAt, missionConfig?.checkIntervalSeconds]);
 
+  // OPTIMIZATION: Immediate fetch when countdown hits zero
+  // This eliminates the 0-2 second delay waiting for poll cycle
+  useEffect(() => {
+    if (!isAutoMode || !activeMission) return;
+    
+    // Create a unique key for this check cycle based on lastCheckAt
+    const checkCycleKey = activeMission.lastCheckAt;
+    
+    // When countdown hits 0 and we haven't fetched for this cycle yet, trigger immediate fetch
+    if (countdown === 0 && lastFetchTrigger !== checkCycleKey) {
+      setLastFetchTrigger(checkCycleKey);
+      // Trigger immediate refetch for instant response (single consolidated request)
+      refetchMissions();
+    }
+  }, [countdown, isAutoMode, activeMission?.lastCheckAt, lastFetchTrigger, refetchMissions]);
+
   const startMissionMutation = useMutation({
     mutationFn: async (characterId: number) => {
       return apiRequest("POST", "/api/missions", { characterId });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
       toast({ title: "Mission Started", description: "Your character has embarked on a dangerous quest!" });
     },
     onError: (error: Error) => {
@@ -144,10 +159,8 @@ export default function MissionsPage() {
       return apiRequest("POST", `/api/missions/${missionId}/check`);
     },
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
-      if (selectedMission) {
-        await queryClient.invalidateQueries({ queryKey: [`/api/missions/${selectedMission}`] });
-      }
+      // Single consolidated query invalidation
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
       
       if (data.death) {
         toast({ 
@@ -178,9 +191,8 @@ export default function MissionsPage() {
       return res.json();
     },
     onSuccess: async (data) => {
-      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
-      setSelectedMission(null);
       const rewards = data.rewards || { gold: 0, element: 0, xp: 0, items: [] };
       const addedItems = data.addedItems || [];
       
@@ -205,8 +217,7 @@ export default function MissionsPage() {
       return apiRequest("DELETE", `/api/missions/${missionId}`);
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
-      setSelectedMission(null);
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
       toast({ 
         title: "Mission Abandoned", 
         description: "All accumulated rewards were lost." 
@@ -223,12 +234,9 @@ export default function MissionsPage() {
       return res.json();
     },
     onSuccess: async () => {
-      // Clear selected mission first
-      setSelectedMission(null);
-      
-      // Reset and refetch missions query to get fresh data
-      queryClient.removeQueries({ queryKey: ['/api/missions'] });
-      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      // Reset and refetch consolidated missions query to get fresh data
+      queryClient.removeQueries({ queryKey: ['/api/missions/active-with-details'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
       
       toast({ 
         title: "Defeat Accepted", 
