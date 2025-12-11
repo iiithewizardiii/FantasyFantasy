@@ -6441,7 +6441,8 @@ Roleplay as this character. Stay in character, respond based on your personality
   // ========================================
 
   // GET /api/treasure - Get all treasure items (Public read for players)
-  app.get("/api/treasure", requireAuth, cacheMedium, async (_req: Request, res: Response) => {
+  // Note: No caching here since admins frequently update treasure items
+  app.get("/api/treasure", requireAuth, async (_req: Request, res: Response) => {
     try {
       const treasureItems = await storage.getAllTreasure();
       res.json(treasureItems);
