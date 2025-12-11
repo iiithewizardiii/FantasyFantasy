@@ -7006,7 +7006,23 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.get("/api/missions", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
-      const missions = await storage.getActiveMissions(user.id);
+      let missions = await storage.getActiveMissions(user.id);
+      
+      // For auto-mode missions, process any pending checks automatically
+      const config = await storage.getMissionConfig();
+      const { processAutoChecks } = await import('./mission-service');
+      
+      for (let i = 0; i < missions.length; i++) {
+        const mission = missions[i];
+        if (mission.missionMode === 'auto' && mission.status === 'active') {
+          const character = await storage.getCharacter(mission.characterId);
+          if (character) {
+            const result = await processAutoChecks(storage, mission, config, character);
+            missions[i] = result.updatedMission;
+          }
+        }
+      }
+      
       res.json(missions);
     } catch (error) {
       console.error("Error fetching missions:", error);
@@ -7019,7 +7035,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const user = req.user as AuthUser;
       const missionId = parseInt(req.params.id);
-      const mission = await storage.getActiveMission(missionId);
+      let mission = await storage.getActiveMission(missionId);
       
       if (!mission) {
         return res.status(404).json({ message: "Mission not found" });
@@ -7027,6 +7043,18 @@ Roleplay as this character. Stay in character, respond based on your personality
       
       if (mission.userId !== user.id) {
         return res.status(403).json({ message: "Access denied" });
+      }
+      
+      // For auto-mode missions, process any pending checks automatically
+      if (mission.missionMode === 'auto' && mission.status === 'active') {
+        const config = await storage.getMissionConfig();
+        const character = await storage.getCharacter(mission.characterId);
+        
+        if (character) {
+          const { processAutoChecks } = await import('./mission-service');
+          const result = await processAutoChecks(storage, mission, config, character);
+          mission = result.updatedMission;
+        }
       }
       
       const events = await storage.getMissionEvents(missionId);
@@ -7065,10 +7093,15 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(400).json({ message: "Character is already on a mission" });
       }
       
+      // Get current mission config to copy the mode
+      const missionConfig = await storage.getMissionConfig();
+      const missionMode = missionConfig?.missionMode || 'turns';
+      
       // Create the mission
       const mission = await storage.createActiveMission({
         userId: user.id,
         characterId,
+        missionMode,
       });
       
       // Create initial event

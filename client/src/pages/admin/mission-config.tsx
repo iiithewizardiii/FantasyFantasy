@@ -7,7 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Target, Clock, Percent, Calculator, Package, Tag } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Target, Clock, Percent, Calculator, Package, Tag, Zap, RotateCcw } from "lucide-react";
 import type { MissionConfig, LootTable } from "@shared/schema";
 
 // Stats available for mission checks
@@ -63,6 +64,9 @@ export function AdminMissionConfig() {
       if (typeof numValue === 'number' && !isNaN(numValue)) {
         setEditedConfig(prev => ({ ...prev, [field]: numValue }));
       }
+    } else if (field === 'missionMode') {
+      // Mission mode enum field
+      setEditedConfig(prev => ({ ...prev, [field]: value as 'turns' | 'auto' }));
     } else {
       // Default: keep as-is
       setEditedConfig(prev => ({ ...prev, [field]: value }));
@@ -129,6 +133,46 @@ export function AdminMissionConfig() {
       </div>
 
       <div className="space-y-6">
+        {/* Mission Mode Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Zap className="h-5 w-5" />
+              Mission Mode
+            </CardTitle>
+            <CardDescription>
+              Choose how mission checks are processed for new missions
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between max-w-md p-4 rounded-lg border bg-muted/50">
+              <div className="flex items-center gap-3">
+                <RotateCcw className="h-5 w-5 text-muted-foreground" />
+                <div>
+                  <p className="font-medium">Turns</p>
+                  <p className="text-sm text-muted-foreground">Player clicks to check</p>
+                </div>
+              </div>
+              <Switch
+                checked={(getValue('missionMode') as string) === 'auto'}
+                onCheckedChange={(checked) => handleInputChange('missionMode', checked ? 'auto' : 'turns')}
+                data-testid="switch-mission-mode"
+              />
+              <div className="flex items-center gap-3">
+                <div className="text-right">
+                  <p className="font-medium">Auto</p>
+                  <p className="text-sm text-muted-foreground">Checks run automatically</p>
+                </div>
+                <Zap className="h-5 w-5 text-muted-foreground" />
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground mt-3">
+              <strong>Turns:</strong> Player clicks "Roll Check" when the timer reaches zero. <br />
+              <strong>Auto:</strong> Checks run automatically. Player can check in anytime to see progress and claim or abandon.
+            </p>
+          </CardContent>
+        </Card>
+
         {/* Check Interval Section */}
         <Card>
           <CardHeader>

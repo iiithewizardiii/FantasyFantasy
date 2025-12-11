@@ -25,7 +25,8 @@ import {
   Loader2,
   AlertTriangle,
   Gift,
-  Shield
+  Shield,
+  Zap
 } from "lucide-react";
 import type { Character, ActiveMission, MissionEvent, MissionConfig, User as UserType } from "@shared/schema";
 import { getGearColorClass } from "@shared/gearUtils";
@@ -368,39 +369,68 @@ export default function MissionsPage() {
 
                       <Separator />
 
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm">Next Check</span>
-                          <Badge variant={countdown === 0 ? "default" : "secondary"}>
-                            {countdown === 0 ? "Ready!" : formatTime(countdown)}
-                          </Badge>
-                        </div>
-                      </div>
+                      {/* Show different UI for Turns vs Auto mode */}
+                      {activeMission.missionMode === 'auto' ? (
+                        <>
+                          <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
+                            <div className="flex items-center gap-2 text-sm text-primary">
+                              <Zap className="h-4 w-4" />
+                              <span className="font-medium">Auto Mode</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Checks run automatically. Check back anytime to see progress!
+                            </p>
+                          </div>
 
-                      <div className="flex gap-2">
-                        <Button
-                          onClick={() => checkMissionMutation.mutate(activeMission.id)}
-                          disabled={countdown > 0 || checkMissionMutation.isPending}
-                          className="flex-1"
-                          data-testid="button-check-mission"
-                        >
-                          {checkMissionMutation.isPending ? (
-                            <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                          ) : (
-                            <Play className="h-4 w-4 mr-2" />
-                          )}
-                          Roll Check
-                        </Button>
-                        <Button
-                          onClick={() => claimRewardsMutation.mutate(activeMission.id)}
-                          disabled={claimRewardsMutation.isPending}
-                          variant="secondary"
-                          data-testid="button-claim-rewards"
-                        >
-                          <Gift className="h-4 w-4 mr-2" />
-                          Claim
-                        </Button>
-                      </div>
+                          <div className="flex gap-2">
+                            <Button
+                              onClick={() => claimRewardsMutation.mutate(activeMission.id)}
+                              disabled={claimRewardsMutation.isPending}
+                              className="flex-1"
+                              data-testid="button-claim-rewards"
+                            >
+                              <Gift className="h-4 w-4 mr-2" />
+                              Claim Rewards
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm">Next Check</span>
+                              <Badge variant={countdown === 0 ? "default" : "secondary"}>
+                                {countdown === 0 ? "Ready!" : formatTime(countdown)}
+                              </Badge>
+                            </div>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <Button
+                              onClick={() => checkMissionMutation.mutate(activeMission.id)}
+                              disabled={countdown > 0 || checkMissionMutation.isPending}
+                              className="flex-1"
+                              data-testid="button-check-mission"
+                            >
+                              {checkMissionMutation.isPending ? (
+                                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                              ) : (
+                                <Play className="h-4 w-4 mr-2" />
+                              )}
+                              Roll Check
+                            </Button>
+                            <Button
+                              onClick={() => claimRewardsMutation.mutate(activeMission.id)}
+                              disabled={claimRewardsMutation.isPending}
+                              variant="secondary"
+                              data-testid="button-claim-rewards"
+                            >
+                              <Gift className="h-4 w-4 mr-2" />
+                              Claim
+                            </Button>
+                          </div>
+                        </>
+                      )}
 
                       <Button
                         onClick={() => abandonMissionMutation.mutate(activeMission.id)}
