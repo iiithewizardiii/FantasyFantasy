@@ -506,9 +506,6 @@ export default function DashboardPage() {
                 </ScrollArea>
               </DialogContent>
             </Dialog>
-            <p className="text-xs text-muted-foreground mt-1">
-              {primaryCharacter?.name || "No Character"}
-            </p>
           </div>
 
           {/* Username / Level / XP */}
