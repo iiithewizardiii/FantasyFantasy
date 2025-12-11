@@ -457,6 +457,7 @@ export default function DashboardPage() {
                   )}
                 </button>
               </DialogTrigger>
+              <span className="text-xs text-muted-foreground mt-1" data-testid="text-username">{user?.username || "Player"}</span>
               <DialogContent className="max-w-3xl max-h-[80vh]">
                 <DialogHeader>
                   <DialogTitle>Change Your Portrait</DialogTitle>
