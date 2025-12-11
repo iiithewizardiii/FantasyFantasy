@@ -373,12 +373,20 @@ export default function MissionsPage() {
                       {activeMission.missionMode === 'auto' ? (
                         <>
                           <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
-                            <div className="flex items-center gap-2 text-sm text-primary">
-                              <Zap className="h-4 w-4" />
-                              <span className="font-medium">Auto Mode</span>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2 text-sm text-primary">
+                                <Zap className="h-4 w-4" />
+                                <span className="font-medium">Auto Mode</span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Clock className="h-4 w-4 text-muted-foreground" />
+                                <Badge variant="secondary" data-testid="badge-auto-countdown">
+                                  {countdown === 0 ? "Processing..." : formatTime(countdown)}
+                                </Badge>
+                              </div>
                             </div>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              Checks run automatically. Check back anytime to see progress!
+                            <p className="text-xs text-muted-foreground mt-2">
+                              Next check runs automatically. Refresh page to process pending checks!
                             </p>
                           </div>
 
