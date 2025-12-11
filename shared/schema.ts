@@ -2143,9 +2143,14 @@ export type BattleConfig = typeof battleConfig.$inferSelect;
 export type InsertBattleConfig = z.infer<typeof insertBattleConfigSchema>;
 export type UpdateBattleConfig = z.infer<typeof updateBattleConfigSchema>;
 
+// Mission Mode Enum - determines how missions process checks
+export const missionModeEnum = pgEnum('mission_mode', ['turns', 'auto']);
+
 // Mission Configuration System - configurable idle mission parameters
 export const missionConfig = pgTable("mission_config", {
   id: serial("id").primaryKey(),
+  // Mode: turns (player clicks to check) or auto (checks run automatically)
+  missionMode: missionModeEnum("mission_mode").notNull().default('turns'),
   // Timing
   checkIntervalSeconds: integer("check_interval_seconds").notNull().default(30),
   // Check Calculation: baseChance + (statMultiplier * stat) = total % chance
@@ -2187,6 +2192,7 @@ export const activeMissions = pgTable("active_missions", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().references(() => authUsers.id),
   characterId: integer("character_id").notNull().references(() => characters.id),
+  missionMode: missionModeEnum("mission_mode").notNull().default('turns'),
   startedAt: timestamp("started_at").defaultNow().notNull(),
   lastCheckAt: timestamp("last_check_at").defaultNow().notNull(),
   checkCount: integer("check_count").notNull().default(0),
