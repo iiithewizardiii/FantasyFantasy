@@ -484,7 +484,7 @@ export default function MissionsPage() {
                               data-testid="button-claim-rewards"
                             >
                               <Gift className="h-4 w-4 mr-2" />
-                              Recall {char?.name || "Character"}
+                              Recall {char?.name || "Character"} (Claim Loot)
                             </Button>
                           </div>
                         </>
@@ -520,7 +520,7 @@ export default function MissionsPage() {
                               data-testid="button-claim-rewards"
                             >
                               <Gift className="h-4 w-4 mr-2" />
-                              Recall {char?.name || "Character"}
+                              Recall {char?.name || "Character"} (Claim Loot)
                             </Button>
                           </div>
                         </>
