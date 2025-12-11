@@ -219,11 +219,17 @@ export default function MissionsPage() {
 
   const acceptDefeatMutation = useMutation({
     mutationFn: async (missionId: number) => {
-      return apiRequest("POST", `/api/missions/${missionId}/acknowledge-defeat`);
+      const res = await apiRequest("POST", `/api/missions/${missionId}/acknowledge-defeat`);
+      return res.json();
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      // Clear selected mission first
       setSelectedMission(null);
+      
+      // Reset and refetch missions query to get fresh data
+      queryClient.removeQueries({ queryKey: ['/api/missions'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      
       toast({ 
         title: "Defeat Accepted", 
         description: "Your character has fallen. Time to regroup and try again." 

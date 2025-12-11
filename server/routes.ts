@@ -7309,6 +7309,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         details: { acknowledged: true },
       });
       
+      // Update mission status to 'acknowledged' so it's no longer returned by getActiveMissions
+      await storage.updateActiveMission(missionId, { status: 'acknowledged' });
+      
       res.json({ success: true, message: "Defeat acknowledged. You may begin a new mission." });
     } catch (error) {
       console.error("Error acknowledging defeat:", error);
