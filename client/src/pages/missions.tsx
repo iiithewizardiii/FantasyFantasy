@@ -92,6 +92,8 @@ export default function MissionsPage() {
   });
 
   const activeMission = missions?.find(m => m.status === 'active');
+  const failedMission = missions?.find(m => m.status === 'failed');
+  const currentMission = activeMission || failedMission;
   const isAutoMode = activeMission?.missionMode === 'auto';
 
   const { data: missionDetails, isLoading: detailsLoading } = useQuery<MissionWithEvents>({
@@ -102,10 +104,10 @@ export default function MissionsPage() {
   });
 
   useEffect(() => {
-    if (activeMission) {
-      setSelectedMission(activeMission.id);
+    if (currentMission) {
+      setSelectedMission(currentMission.id);
     }
-  }, [activeMission?.id]);
+  }, [currentMission?.id]);
 
   useEffect(() => {
     if (!activeMission || !missionConfig) return;
@@ -215,8 +217,26 @@ export default function MissionsPage() {
     },
   });
 
+  const acceptDefeatMutation = useMutation({
+    mutationFn: async (missionId: number) => {
+      return apiRequest("POST", `/api/missions/${missionId}/acknowledge-defeat`);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions'] });
+      setSelectedMission(null);
+      toast({ 
+        title: "Defeat Accepted", 
+        description: "Your character has fallen. Time to regroup and try again." 
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
   const availableCharacters = characters?.filter(c => {
-    const isOnMission = missions?.find(m => m.characterId === c.id && m.status === 'active');
+    // Exclude characters on active or failed missions
+    const isOnMission = missions?.find(m => m.characterId === c.id && (m.status === 'active' || m.status === 'failed'));
     if (isOnMission) return false;
     return true;
   });
@@ -264,22 +284,34 @@ export default function MissionsPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column - Character Selection / Active Mission */}
+        {/* Left Column - Character Selection / Active Mission / Failed Mission */}
         <div className="lg:col-span-1 space-y-4">
-          {activeMission ? (
-            <Card>
+          {currentMission ? (
+            <Card className={failedMission ? "border-red-500/50" : ""}>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Target className="h-5 w-5" />
-                  Active Mission
+                  {failedMission ? (
+                    <>
+                      <Skull className="h-5 w-5 text-red-500" />
+                      <span className="text-red-500">Mission Failed</span>
+                    </>
+                  ) : (
+                    <>
+                      <Target className="h-5 w-5" />
+                      Active Mission
+                    </>
+                  )}
                 </CardTitle>
                 <CardDescription>
-                  Your character is currently on a mission
+                  {failedMission 
+                    ? "Your character has fallen in battle"
+                    : "Your character is currently on a mission"
+                  }
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {(() => {
-                  const char = getCharacterForMission(activeMission);
+                  const char = getCharacterForMission(currentMission);
                   return (
                     <div className="space-y-4">
                       <div className="flex items-center gap-3">
@@ -307,15 +339,16 @@ export default function MissionsPage() {
                       <div className="space-y-2">
                         <div className="flex justify-between text-sm">
                           <span>Checks Passed</span>
-                          <span className="font-bold text-green-500">
-                            {activeMission.successCount} / {activeMission.checkCount}
+                          <span className={`font-bold ${failedMission ? 'text-red-500' : 'text-green-500'}`}>
+                            {currentMission.successCount} / {currentMission.checkCount}
                           </span>
                         </div>
                         <Progress 
-                          value={activeMission.checkCount > 0 
-                            ? (activeMission.successCount / activeMission.checkCount) * 100 
+                          value={currentMission.checkCount > 0 
+                            ? (currentMission.successCount / currentMission.checkCount) * 100 
                             : 0
-                          } 
+                          }
+                          className={failedMission ? "[&>div]:bg-red-500" : ""}
                         />
                       </div>
 
@@ -323,23 +356,32 @@ export default function MissionsPage() {
 
                       <div className="space-y-2">
                         <h4 className="font-medium flex items-center gap-2">
-                          <Trophy className="h-4 w-4 text-yellow-500" />
-                          Accumulated Rewards
+                          {failedMission ? (
+                            <>
+                              <XCircle className="h-4 w-4 text-red-500" />
+                              <span className="text-red-500">Lost Rewards</span>
+                            </>
+                          ) : (
+                            <>
+                              <Trophy className="h-4 w-4 text-yellow-500" />
+                              Accumulated Rewards
+                            </>
+                          )}
                         </h4>
-                        <div className="grid grid-cols-2 gap-2 text-sm">
+                        <div className={`grid grid-cols-2 gap-2 text-sm ${failedMission ? 'text-muted-foreground line-through' : ''}`}>
                           <div className="flex items-center gap-2">
                             <Coins className="h-4 w-4 text-yellow-500" />
-                            <span>{activeMission.accumulatedRewards?.gold ?? 0} Gold</span>
+                            <span>{currentMission.accumulatedRewards?.gold ?? 0} Gold</span>
                           </div>
                           <div className="flex items-center gap-2">
                             <Sparkles className="h-4 w-4 text-purple-500" />
-                            <span>{activeMission.accumulatedRewards?.element ?? 0} Element</span>
+                            <span>{currentMission.accumulatedRewards?.element ?? 0} Element</span>
                           </div>
                           <div className="flex items-center gap-2 col-span-2">
                             <Package className="h-4 w-4 text-blue-500" />
-                            <span>{activeMission.accumulatedRewards?.xp ?? 0} XP</span>
+                            <span>{currentMission.accumulatedRewards?.xp ?? 0} XP</span>
                           </div>
-                          {(activeMission.accumulatedRewards?.items?.length ?? 0) > 0 && (
+                          {(currentMission.accumulatedRewards?.items?.length ?? 0) > 0 && (
                             <div className="col-span-2">
                               <HoverCard>
                                 <HoverCardTrigger asChild>
@@ -347,7 +389,7 @@ export default function MissionsPage() {
                                     className="text-muted-foreground cursor-pointer hover:text-foreground transition-colors underline decoration-dotted"
                                     data-testid="text-items-collected"
                                   >
-                                    {activeMission.accumulatedRewards?.items?.length ?? 0} items collected
+                                    {currentMission.accumulatedRewards?.items?.length ?? 0} items collected
                                   </span>
                                 </HoverCardTrigger>
                                 <HoverCardContent className="w-64" align="start">
@@ -357,7 +399,7 @@ export default function MissionsPage() {
                                       Collected Items
                                     </h4>
                                     <ul className="text-sm space-y-1">
-                                      {activeMission.accumulatedRewards?.items?.map((item: { name: string; type: string; gearPayload?: any; rarity?: string }, index: number) => (
+                                      {currentMission.accumulatedRewards?.items?.map((item: { name: string; type: string; gearPayload?: any; rarity?: string }, index: number) => (
                                         <li key={index} className="flex items-center gap-2">
                                           <span className={`w-2 h-2 rounded-full ${getItemRarityColor(item)}`} />
                                           <span>{item.name}</span>
@@ -377,8 +419,30 @@ export default function MissionsPage() {
 
                       <Separator />
 
-                      {/* Show different UI for Turns vs Auto mode */}
-                      {activeMission.missionMode === 'auto' ? (
+                      {/* Show Accept Defeat button for failed missions */}
+                      {failedMission ? (
+                        <div className="space-y-3">
+                          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30">
+                            <p className="text-sm text-red-500 text-center">
+                              Your character has fallen. All accumulated rewards have been lost.
+                            </p>
+                          </div>
+                          <Button
+                            onClick={() => acceptDefeatMutation.mutate(currentMission.id)}
+                            disabled={acceptDefeatMutation.isPending}
+                            variant="destructive"
+                            className="w-full"
+                            data-testid="button-accept-defeat"
+                          >
+                            {acceptDefeatMutation.isPending ? (
+                              <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                            ) : (
+                              <Skull className="h-4 w-4 mr-2" />
+                            )}
+                            Accept Defeat
+                          </Button>
+                        </div>
+                      ) : activeMission?.missionMode === 'auto' ? (
                         <>
                           <div className="p-3 rounded-lg bg-primary/10 border border-primary/20">
                             <div className="flex items-center justify-between">
@@ -448,16 +512,19 @@ export default function MissionsPage() {
                         </>
                       )}
 
-                      <Button
-                        onClick={() => abandonMissionMutation.mutate(activeMission.id)}
-                        disabled={abandonMissionMutation.isPending}
-                        variant="destructive"
-                        className="w-full"
-                        data-testid="button-abandon-mission"
-                      >
-                        <AlertTriangle className="h-4 w-4 mr-2" />
-                        Abandon (Lose All)
-                      </Button>
+                      {/* Only show Abandon button for active missions, not failed ones */}
+                      {!failedMission && activeMission && (
+                        <Button
+                          onClick={() => abandonMissionMutation.mutate(activeMission.id)}
+                          disabled={abandonMissionMutation.isPending}
+                          variant="destructive"
+                          className="w-full"
+                          data-testid="button-abandon-mission"
+                        >
+                          <AlertTriangle className="h-4 w-4 mr-2" />
+                          Abandon (Lose All)
+                        </Button>
+                      )}
                     </div>
                   );
                 })()}

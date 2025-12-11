@@ -7281,6 +7281,41 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // POST /api/missions/:id/acknowledge-defeat - Accept defeat after mission failure
+  app.post("/api/missions/:id/acknowledge-defeat", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const missionId = parseInt(req.params.id);
+      const mission = await storage.getActiveMission(missionId);
+      
+      if (!mission) {
+        return res.status(404).json({ message: "Mission not found" });
+      }
+      
+      if (mission.userId !== user.id) {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      if (mission.status !== 'failed') {
+        return res.status(400).json({ message: "Mission is not in failed state" });
+      }
+      
+      // Create acknowledgement event
+      const character = await storage.getCharacter(mission.characterId);
+      await storage.createMissionEvent({
+        missionId,
+        eventType: 'failure',
+        message: `${character?.name || 'Character'}'s defeat has been acknowledged. Time to regroup and try again.`,
+        details: { acknowledged: true },
+      });
+      
+      res.json({ success: true, message: "Defeat acknowledged. You may begin a new mission." });
+    } catch (error) {
+      console.error("Error acknowledging defeat:", error);
+      res.status(500).json({ message: "Failed to acknowledge defeat" });
+    }
+  });
+
   // POST /api/missions/:id/check - Process a mission check (called by game loop or client polling)
   app.post("/api/missions/:id/check", requireAuth, async (req: Request, res: Response) => {
     try {

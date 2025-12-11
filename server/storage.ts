@@ -3692,10 +3692,14 @@ export class DatabaseStorage implements IStorage {
   
   // Active Missions methods
   async getActiveMissions(userId: number): Promise<ActiveMission[]> {
+    // Return both active and failed missions (failed missions need Accept Defeat)
     return await db.select().from(activeMissions)
       .where(and(
         eq(activeMissions.userId, userId),
-        eq(activeMissions.status, 'active')
+        or(
+          eq(activeMissions.status, 'active'),
+          eq(activeMissions.status, 'failed')
+        )
       ))
       .orderBy(desc(activeMissions.startedAt));
   }
