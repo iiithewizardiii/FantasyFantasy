@@ -317,47 +317,6 @@ function AdminSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         
-        <SidebarGroup>
-          <SidebarGroupLabel className="text-lg font-medieval">AI RPG</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <Collapsible open={aiRpgOpen} onOpenChange={setAiRpgOpen}>
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton data-testid="nav-ai-rpg-toggle">
-                      <LayoutDashboard className="h-4 w-4" />
-                      <span>AI RPG</span>
-                      {aiRpgOpen ? (
-                        <ChevronDown className="ml-auto h-4 w-4" />
-                      ) : (
-                        <ChevronRight className="ml-auto h-4 w-4" />
-                      )}
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      {adminSections.map((section) => {
-                        const Icon = section.icon;
-                        const isActive = location === section.path;
-                        
-                        return (
-                          <SidebarMenuSubItem key={section.path}>
-                            <SidebarMenuSubButton asChild isActive={isActive}>
-                              <Link href={section.path} data-testid={`nav-${section.title.toLowerCase()}`}>
-                                <Icon className="h-4 w-4" />
-                                <span>{section.title}</span>
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        );
-                      })}
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
 
         <SidebarGroup>
           <SidebarGroupLabel className="text-lg font-medieval">RPG</SidebarGroupLabel>
@@ -563,6 +522,40 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <Collapsible open={aiRpgOpen} onOpenChange={setAiRpgOpen}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="nav-ai-rpg-toggle">
+                      <LayoutDashboard className="h-4 w-4" />
+                      <span>AI RPG</span>
+                      {aiRpgOpen ? (
+                        <ChevronDown className="ml-auto h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="ml-auto h-4 w-4" />
+                      )}
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {adminSections.map((section) => {
+                        const Icon = section.icon;
+                        const isActive = location === section.path;
+                        
+                        return (
+                          <SidebarMenuSubItem key={section.path}>
+                            <SidebarMenuSubButton asChild isActive={isActive}>
+                              <Link href={section.path} data-testid={`nav-${section.title.toLowerCase()}`}>
+                                <Icon className="h-4 w-4" />
+                                <span>{section.title}</span>
+                              </Link>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        );
+                      })}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
