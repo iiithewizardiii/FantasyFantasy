@@ -78,20 +78,28 @@ export default function MissionsPage() {
     queryKey: ['/api/characters'],
   });
 
-  const { data: missions, isLoading: missionsLoading } = useQuery<ActiveMission[]>({
-    queryKey: ['/api/missions'],
-  });
-
   const { data: missionConfig } = useQuery<MissionConfig>({
     queryKey: ['/api/mission-config'],
   });
 
-  const { data: missionDetails, isLoading: detailsLoading } = useQuery<MissionWithEvents>({
-    queryKey: [`/api/missions/${selectedMission}`],
-    enabled: !!selectedMission,
+  // Check if we should be polling (auto-mode mission with check interval elapsed)
+  const shouldPoll = countdown === 0;
+  
+  const { data: missions, isLoading: missionsLoading } = useQuery<ActiveMission[]>({
+    queryKey: ['/api/missions'],
+    // Poll every 3 seconds when auto-mode check is ready
+    refetchInterval: shouldPoll ? 3000 : false,
   });
 
   const activeMission = missions?.find(m => m.status === 'active');
+  const isAutoMode = activeMission?.missionMode === 'auto';
+
+  const { data: missionDetails, isLoading: detailsLoading } = useQuery<MissionWithEvents>({
+    queryKey: [`/api/missions/${selectedMission}`],
+    enabled: !!selectedMission,
+    // Poll mission details when in auto mode and check is ready
+    refetchInterval: (isAutoMode && shouldPoll) ? 3000 : false,
+  });
 
   useEffect(() => {
     if (activeMission) {
@@ -380,13 +388,13 @@ export default function MissionsPage() {
                               </div>
                               <div className="flex items-center gap-2">
                                 <Clock className="h-4 w-4 text-muted-foreground" />
-                                <Badge variant="secondary" data-testid="badge-auto-countdown">
-                                  {countdown === 0 ? "Processing..." : formatTime(countdown)}
+                                <Badge variant={countdown === 0 ? "default" : "secondary"} data-testid="badge-auto-countdown">
+                                  {countdown === 0 ? "Checking..." : formatTime(countdown)}
                                 </Badge>
                               </div>
                             </div>
                             <p className="text-xs text-muted-foreground mt-2">
-                              Next check runs automatically. Refresh page to process pending checks!
+                              Checks run automatically and results will appear in the Mission Log below.
                             </p>
                           </div>
 
@@ -639,7 +647,9 @@ export default function MissionsPage() {
                                         <div className="flex items-center gap-2">
                                           <Package className="h-4 w-4" />
                                           <span>
-                                            Discovered {(event.details as any).newItems.join(', ')}
+                                            Discovered {(event.details as any).newItems.map((item: any) => 
+                                              typeof item === 'string' ? item : item.name || 'Unknown Item'
+                                            ).join(', ')}
                                           </span>
                                         </div>
                                       )}
@@ -651,7 +661,9 @@ export default function MissionsPage() {
                                     <div className="flex items-center gap-2 text-red-500">
                                       <Package className="h-4 w-4" />
                                       <span>
-                                        Lost: {(event.details as any).lostItems.join(', ')}
+                                        Lost: {(event.details as any).lostItems.map((item: any) => 
+                                          typeof item === 'string' ? item : item.name || 'Unknown Item'
+                                        ).join(', ')}
                                       </span>
                                     </div>
                                   )}
