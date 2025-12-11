@@ -451,6 +451,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update user's portrait (player-level, not character-specific)
+  app.patch("/api/auth/user/portrait", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { portrait } = req.body;
+
+      if (typeof portrait !== 'string') {
+        return res.status(400).json({ message: "Portrait must be a string" });
+      }
+
+      const updatedUser = await storage.updateAuthUser(user.id, { portrait });
+      if (!updatedUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const { passwordHash, ...userWithoutPassword } = updatedUser;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error updating portrait:", error);
+      res.status(500).json({ message: "Failed to update portrait" });
+    }
+  });
+
   // Award XP to user (admin only for manual awards; game systems should call storage.awardUserXp directly)
   app.post("/api/auth/user/award-xp", requireRole("admin"), async (req: Request, res: Response) => {
     try {

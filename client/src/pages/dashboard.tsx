@@ -190,18 +190,18 @@ export default function DashboardPage() {
     refetchInterval: isActiveKeepersDialogOpen ? 60000 : false, // Refetch every minute if dialog open
   });
 
-  // Mutation to update character portrait
+  // Mutation to update player portrait (user-level, not character-specific)
   const updatePortraitMutation = useMutation({
-    mutationFn: async ({ characterId, portrait }: { characterId: number; portrait: string }) => {
-      const response = await apiRequest("PATCH", `/api/characters/${characterId}`, { portrait });
+    mutationFn: async ({ portrait }: { portrait: string }) => {
+      const response = await apiRequest("PATCH", "/api/auth/user/portrait", { portrait });
       return await response.json();
     },
     onSuccess: async () => {
       // Wait for refetch to complete before closing dialog
-      await queryClient.refetchQueries({ queryKey: ["/api/characters"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/auth/session"] });
       toast({
         title: "Portrait updated",
-        description: "Your character portrait has been changed successfully.",
+        description: "Your player portrait has been changed successfully.",
       });
       setIsPortraitDialogOpen(false);
     },
@@ -301,9 +301,7 @@ export default function DashboardPage() {
   });
 
   const handlePortraitSelect = (imageData: string) => {
-    if (primaryCharacter?.id) {
-      updatePortraitMutation.mutate({ characterId: primaryCharacter.id, portrait: imageData });
-    }
+    updatePortraitMutation.mutate({ portrait: imageData });
   };
 
   const handleFactionSelect = (factionId: number) => {
@@ -444,13 +442,12 @@ export default function DashboardPage() {
               <DialogTrigger asChild>
                 <button
                   className="w-16 h-16 rounded-lg border-2 border-primary overflow-hidden cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all"
-                  disabled={!primaryCharacter}
                   data-testid="button-change-portrait"
                 >
-                  {primaryCharacter?.portrait ? (
+                  {user?.portrait ? (
                     <img 
-                      src={primaryCharacter.portrait} 
-                      alt={primaryCharacter.name}
+                      src={user.portrait} 
+                      alt={user.username || "Player"}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -462,9 +459,9 @@ export default function DashboardPage() {
               </DialogTrigger>
               <DialogContent className="max-w-3xl max-h-[80vh]">
                 <DialogHeader>
-                  <DialogTitle>Change Portrait</DialogTitle>
+                  <DialogTitle>Change Your Portrait</DialogTitle>
                   <DialogDescription>
-                    Select a new portrait for {primaryCharacter?.name || "your character"} from the Character images.
+                    Select a portrait to represent yourself in the game.
                   </DialogDescription>
                 </DialogHeader>
                 <ScrollArea className="h-[500px] pr-4">
@@ -476,7 +473,7 @@ export default function DashboardPage() {
                     <div className="grid grid-cols-3 md:grid-cols-4 gap-4">
                       {characterImages.map((image) => {
                         // Compare first 100 chars of base64 to avoid issues with full string comparison
-                        const portraitPrefix = primaryCharacter?.portrait?.substring(0, 100) || "";
+                        const portraitPrefix = user?.portrait?.substring(0, 100) || "";
                         const imagePrefix = image.imageData.substring(0, 100);
                         const isSelected = portraitPrefix === imagePrefix && portraitPrefix.length > 0;
                         return (

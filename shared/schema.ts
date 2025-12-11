@@ -28,6 +28,7 @@ export const authUsers = pgTable("auth_users", {
   element: integer("element").notNull().default(5),
   factionId: integer("faction_id"),
   factionPortrait: text("faction_portrait"),
+  portrait: text("portrait"),
   lastActiveAt: timestamp("last_active_at"),
   // Pool (fishing game) columns
   bait: integer("bait").notNull().default(10),
