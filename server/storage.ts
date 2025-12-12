@@ -98,6 +98,7 @@ export interface IStorage {
   deleteAuthUser(id: number): Promise<boolean>;
   updateUserGold(userId: number, amount: number): Promise<AuthUser | undefined>;
   updateUserElement(userId: number, amount: number): Promise<AuthUser | undefined>;
+  updateUserInfluence(userId: number, amount: number): Promise<AuthUser | undefined>;
   awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }>;
   
   // Character methods
@@ -698,6 +699,14 @@ export class DatabaseStorage implements IStorage {
     
     const newElement = (user.element || 0) + amount;
     return await this.updateAuthUser(userId, { element: newElement });
+  }
+
+  async updateUserInfluence(userId: number, amount: number): Promise<AuthUser | undefined> {
+    const user = await this.getAuthUser(userId);
+    if (!user) return undefined;
+    
+    const newInfluence = (user.influence || 0) + amount;
+    return await this.updateAuthUser(userId, { influence: newInfluence });
   }
 
   async awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }> {

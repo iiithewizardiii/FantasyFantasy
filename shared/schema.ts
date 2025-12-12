@@ -26,6 +26,7 @@ export const authUsers = pgTable("auth_users", {
   xp: integer("xp").notNull().default(0),
   level: integer("level").notNull().default(1),
   element: integer("element").notNull().default(5),
+  influence: integer("influence").notNull().default(0),
   factionId: integer("faction_id"),
   factionPortrait: text("faction_portrait"),
   portrait: text("portrait"),
@@ -430,7 +431,7 @@ export type NpcTrait = typeof npcTraits.$inferSelect;
 export type InsertNpcTrait = z.infer<typeof insertNpcTraitSchema>;
 
 // Reward Type Enum
-export const rewardTypeEnum = pgEnum('reward_type', ['currency', 'gear', 'treasure', 'crafting_material', 'xp', 'fishing']);
+export const rewardTypeEnum = pgEnum('reward_type', ['currency', 'gear', 'treasure', 'crafting_material', 'xp', 'fishing', 'influence']);
 
 // Rewards table - Reconfigured to integrate with existing systems
 export const rewards = pgTable("rewards", {
@@ -533,12 +534,16 @@ export const fishingConfigSchema = z.object({
   itemId: z.number().int().optional(), // For specific fish/rod/bait
 });
 
+export const influenceConfigSchema = z.object({
+  amount: z.number().int().min(1),
+});
+
 // Main reward schema with discriminated union for config
 export const rewardSchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
-  type: z.enum(['currency', 'gear', 'treasure', 'crafting_material', 'xp', 'fishing']),
+  type: z.enum(['currency', 'gear', 'treasure', 'crafting_material', 'xp', 'fishing', 'influence']),
   config: z.union([
     currencyConfigSchema,
     gearConfigSchema,
@@ -546,6 +551,7 @@ export const rewardSchema = z.object({
     craftingMaterialConfigSchema,
     xpConfigSchema,
     fishingConfigSchema,
+    influenceConfigSchema,
   ]),
   thumbnailId: z.number().int().optional(),
 });
@@ -577,6 +583,7 @@ export type TreasureConfig = z.infer<typeof treasureConfigSchema>;
 export type CraftingMaterialConfig = z.infer<typeof craftingMaterialConfigSchema>;
 export type XpConfig = z.infer<typeof xpConfigSchema>;
 export type FishingConfig = z.infer<typeof fishingConfigSchema>;
+export type InfluenceConfig = z.infer<typeof influenceConfigSchema>;
 
 export type LootTable = typeof lootTables.$inferSelect;
 export type InsertLootTable = z.infer<typeof insertLootTableSchema>;

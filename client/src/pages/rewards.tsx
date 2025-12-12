@@ -39,7 +39,8 @@ const REWARD_TYPES = [
   { value: 'treasure', label: 'Treasure', icon: Gem },
   { value: 'crafting_material', label: 'Crafting Material', icon: Hammer },
   { value: 'xp', label: 'Experience', icon: Zap },
-  { value: 'fishing', label: 'Fishing', icon: Fish }
+  { value: 'fishing', label: 'Fishing', icon: Fish },
+  { value: 'influence', label: 'Influence', icon: Gem }
 ];
 
 export default function RewardsPage() {
@@ -140,6 +141,9 @@ export default function RewardsPage() {
         break;
       case 'fishing':
         defaultConfig = { mode: "random", fishingSection: "fish" };
+        break;
+      case 'influence':
+        defaultConfig = { amount: 1 };
         break;
     }
     
@@ -333,6 +337,10 @@ export default function RewardsPage() {
       if ((config as any)?.mode === 'specific' && (config as any)?.itemId) {
         finalConfig.itemId = (config as any).itemId;
       }
+    } else if (data.type === 'influence') {
+      finalConfig = {
+        amount: (config as any)?.amount ?? 1,
+      };
     } else {
       finalConfig = config;
     }
@@ -363,6 +371,7 @@ export default function RewardsPage() {
       case 'crafting_material': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100';
       case 'xp': return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100';
       case 'fishing': return 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-100';
+      case 'influence': return 'bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-100';
       default: return 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100';
     }
   };
@@ -427,6 +436,10 @@ export default function RewardsPage() {
           }
           return `Specific: ${itemName}`;
         }
+      }
+      case 'influence': {
+        const influenceConfig = config as { amount?: number };
+        return `${influenceConfig.amount ?? 1} Influence`;
       }
       default:
         return 'Unknown';
@@ -823,6 +836,33 @@ export default function RewardsPage() {
           </>
         );
       
+      case 'influence':
+        return (
+          <FormField
+            control={rewardForm.control}
+            name="config.amount"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Amount</FormLabel>
+                <FormControl>
+                  <Input 
+                    type="number" 
+                    min="1"
+                    {...field}
+                    value={field.value ?? 1}
+                    onChange={e => {
+                      const parsed = parseInt(e.target.value);
+                      field.onChange(isNaN(parsed) ? 1 : parsed);
+                    }}
+                    data-testid="input-influence-amount"
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        );
+      
       default:
         return null;
     }
@@ -888,6 +928,7 @@ export default function RewardsPage() {
                     <SelectItem value="crafting_material">Crafting Material</SelectItem>
                     <SelectItem value="xp">Experience Points</SelectItem>
                     <SelectItem value="fishing">Fishing</SelectItem>
+                    <SelectItem value="influence">Influence</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />

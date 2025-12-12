@@ -52,6 +52,8 @@ export class RewardDistributionService {
           return await this.distributeXp(userId, reward, quantity);
         case 'fishing':
           return await this.distributeFishing(userId, reward, quantity);
+        case 'influence':
+          return await this.distributeInfluence(userId, reward, quantity);
         default:
           return {
             success: false,
@@ -581,6 +583,31 @@ export class RewardDistributionService {
         ? `You received: ${itemNames}!`
         : `You received ${quantity} items: ${itemNames}!`,
       itemsGranted: grantedItems
+    };
+  }
+
+  /**
+   * Distribute influence rewards
+   */
+  private async distributeInfluence(
+    userId: number,
+    reward: Reward,
+    quantity: number
+  ): Promise<RewardDistributionResult> {
+    const config = reward.config as { amount?: number };
+    const amountPerReward = config.amount ?? 1;
+    const totalAmount = amountPerReward * quantity;
+
+    await this.storage.updateUserInfluence(userId, totalAmount);
+    
+    return {
+      success: true,
+      message: `Awarded ${totalAmount} influence`,
+      rewardDescription: `You gained ${totalAmount} Influence!`,
+      itemsGranted: [{
+        type: 'currency',
+        details: { currencyType: 'influence', amount: totalAmount }
+      }]
     };
   }
 

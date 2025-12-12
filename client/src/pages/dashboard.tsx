@@ -429,11 +429,17 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Sticky Stats Bar */}
       <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b pb-4">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 items-center">
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-4 items-center">
           {/* Gold */}
           <div className="text-center" data-testid="stat-gold">
             <p className="text-sm text-muted-foreground">Gold</p>
-            <p className="text-2xl font-bold text-yellow-500">{user?.gold || 100}</p>
+            <p className="text-2xl font-bold text-yellow-500">{user?.gold || 0}</p>
+          </div>
+
+          {/* Element */}
+          <div className="text-center" data-testid="stat-element">
+            <p className="text-sm text-muted-foreground">Element</p>
+            <p className="text-2xl font-bold text-blue-500">{user?.element || 0}</p>
           </div>
 
           {/* Portrait */}
@@ -616,10 +622,10 @@ export default function DashboardPage() {
             </p>
           </div>
 
-          {/* Element */}
-          <div className="text-center" data-testid="stat-element">
-            <p className="text-sm text-muted-foreground">Element</p>
-            <p className="text-2xl font-bold text-blue-500">{user?.element || 100}</p>
+          {/* Influence */}
+          <div className="text-center" data-testid="stat-influence">
+            <p className="text-sm text-muted-foreground">Influence</p>
+            <p className="text-2xl font-bold text-pink-500">{user?.influence || 0}</p>
           </div>
         </div>
       </div>
