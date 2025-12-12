@@ -9,6 +9,7 @@ import {
 } from "@shared/schema";
 import { IStorage } from "./storage";
 import { generateWeapon, generateArmor, generateItem } from "./gear-generation";
+import { incrementStatAndCheckAchievements } from "./achievement-service";
 
 export interface RewardDistributionResult {
   success: boolean;
@@ -81,6 +82,8 @@ export class RewardDistributionService {
 
     if (config.currencyType === 'gold') {
       await this.storage.updateUserGold(userId, totalAmount);
+      // Track gold earned for achievements
+      await incrementStatAndCheckAchievements(userId, 'gold_earned', totalAmount);
       return {
         success: true,
         message: `Awarded ${totalAmount} gold`,
@@ -205,6 +208,12 @@ export class RewardDistributionService {
     }
 
     const itemNames = grantedItems.map(item => item.details.name).join(', ');
+    
+    // Track gear collected for achievements
+    if (grantedItems.length > 0) {
+      await incrementStatAndCheckAchievements(userId, 'gear_collected', grantedItems.length);
+    }
+    
     return {
       success: true,
       message: `Awarded ${quantity} gear item(s)`,
@@ -288,6 +297,12 @@ export class RewardDistributionService {
     }
 
     const itemNames = grantedItems.map(item => item.details.name).join(', ');
+    
+    // Track treasures found for achievements
+    if (grantedItems.length > 0) {
+      await incrementStatAndCheckAchievements(userId, 'treasures_found', grantedItems.length);
+    }
+    
     return {
       success: true,
       message: `Awarded ${quantity} treasure(s)`,
@@ -375,6 +390,11 @@ export class RewardDistributionService {
 
     const totalAmount = grantedItems.reduce((sum, item) => sum + item.details.amount, 0);
     const materialNames = Array.from(new Set(grantedItems.map(item => item.details.name))).join(', ');
+    
+    // Track crafting materials gathered for achievements
+    if (totalAmount > 0) {
+      await incrementStatAndCheckAchievements(userId, 'crafting_materials_gathered', totalAmount);
+    }
     
     return {
       success: true,

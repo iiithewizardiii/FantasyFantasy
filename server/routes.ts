@@ -5303,6 +5303,10 @@ Roleplay as this character. Stay in character, respond based on your personality
 
         // Copy the gear to the user's inventory
         await storage.addInventoryItem(userId, 'gear', 0, 1, specificItem.gearPayload);
+        
+        // Track gear collected for achievements
+        const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+        await incrementStatAndCheckAchievements(userId, 'gear_collected', 1);
 
         return res.json({
           success: true,
@@ -5460,6 +5464,10 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Add to user inventory
       await storage.addInventoryItem(userId, 'gear', 0, 1, gearPayload);
+      
+      // Track gear collected for achievements
+      const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+      await incrementStatAndCheckAchievements(userId, 'gear_collected', 1);
 
       res.json({
         success: true,

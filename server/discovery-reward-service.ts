@@ -1,5 +1,6 @@
 import { DiscoveryItemPayload } from "@shared/schema";
 import { IStorage } from "./storage";
+import { incrementStatAndCheckAchievements } from "./achievement-service";
 
 interface RewardResult {
   success: boolean;
@@ -50,6 +51,8 @@ export class DiscoveryRewardService {
 
     if (currencyType === 'gold') {
       await this.storage.updateUserGold(userId, currencyAmount);
+      // Track gold earned for achievements
+      await incrementStatAndCheckAchievements(userId, 'gold_earned', currencyAmount);
       return {
         success: true,
         message: `Awarded ${currencyAmount} gold`,
@@ -93,6 +96,9 @@ export class DiscoveryRewardService {
         gearPayload: sourceGear.gearPayload,
       });
 
+      // Track gear collected for achievements
+      await incrementStatAndCheckAchievements(userId, 'gear_collected', 1);
+
       const gearName = this.getGearName(sourceGear.gearPayload);
       return {
         success: true,
@@ -110,6 +116,10 @@ export class DiscoveryRewardService {
       }
 
       const generatedGear = await this.storage.executeGearDrop(gearDropId, userId);
+      
+      // Track gear collected for achievements
+      await incrementStatAndCheckAchievements(userId, 'gear_collected', 1);
+      
       const gearName = this.getGearName(generatedGear.gearPayload);
       
       return {

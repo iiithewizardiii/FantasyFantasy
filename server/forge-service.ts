@@ -164,6 +164,8 @@ export async function forgeItems(
     await incrementStatAndCheckAchievements(user.id, 'gear_collected');
   } else if (recipe.resultType === 'treasure') {
     await incrementStatAndCheckAchievements(user.id, 'treasures_found');
+  } else if (recipe.resultType === 'craftingMaterial') {
+    await incrementStatAndCheckAchievements(user.id, 'crafting_materials_gathered');
   }
 
   return {
