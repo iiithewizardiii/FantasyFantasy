@@ -9088,12 +9088,21 @@ Return ONLY valid JSON, no markdown formatting.`;
       const user = req.user as AuthUser;
       const { getAchievementProgress } = await import("./achievement-service");
       
-      const [userAchievements, allAchievements, categories, achievementProgress] = await Promise.all([
+      const [userAchievements, allAchievements, categories, achievementProgressArray] = await Promise.all([
         storage.getUserAchievements(user.id),
         storage.getAchievements(),
         storage.getAchievementCategories(),
         getAchievementProgress(user.id),
       ]);
+      
+      // Convert array to Record keyed by achievement ID for frontend consumption
+      const achievementProgress: Record<number, { currentValue: number; targetValue: number }> = {};
+      for (const progress of achievementProgressArray) {
+        achievementProgress[progress.achievement.id] = {
+          currentValue: progress.currentValue,
+          targetValue: progress.targetValue,
+        };
+      }
       
       // Filter to only active achievements for progress calculation
       const activeAchievements = allAchievements.filter(a => a.isActive);
@@ -9104,7 +9113,7 @@ Return ONLY valid JSON, no markdown formatting.`;
         userAchievements,
         achievements: allAchievements,
         categories,
-        // Per-achievement progress for showing current/target values
+        // Per-achievement progress for showing current/target values (keyed by achievement ID)
         achievementProgress,
         // Include computed progress stats for consistency across surfaces
         stats: {
