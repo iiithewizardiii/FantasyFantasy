@@ -27,6 +27,8 @@ interface UserAchievementsResponse {
 export default function AchievementsPage() {
   const { data, isLoading } = useQuery<UserAchievementsResponse>({
     queryKey: ['/api/user/achievements'],
+    staleTime: 0, // Always fetch fresh data when visiting achievements page
+    refetchOnMount: 'always', // Refetch every time the component mounts
   });
 
   const { data: lootTables = [] } = useQuery<LootTable[]>({
