@@ -439,6 +439,10 @@ export function Tower({ character }: TowerProps) {
                   <div className="font-bold text-sm text-primary">You Climb</div>
                   <div className="font-bold text-sm text-primary">The Tower</div>
                 </div>
+              ) : lastExploreResult?.type === 'stat_boost' ? (
+                <div>
+                  <div className="font-bold text-lg text-green-600">BOOST!</div>
+                </div>
               ) : lastExploreResult?.type === 'trap' ? (
                 <div>
                   <div className="font-bold text-sm text-destructive">A Trap Is</div>
