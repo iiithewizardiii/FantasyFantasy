@@ -297,8 +297,8 @@ export function Tower({ character }: TowerProps) {
 
   return (
     <div className="space-y-3 max-w-lg mx-auto">
-      {/* Top Row: Portrait | Arrow with Level Cap + NPC | Exit */}
-      <div className="grid grid-cols-3 gap-2">
+      {/* Top Row: Portrait | Exit */}
+      <div className="grid grid-cols-2 gap-2">
         {/* Portrait */}
         <Card className="p-2 flex items-center justify-center" data-testid="card-portrait">
           <div className="flex flex-col items-center gap-1">
@@ -308,15 +308,6 @@ export function Tower({ character }: TowerProps) {
               className="w-14 h-14 rounded-lg object-cover border-2 border-primary"
             />
             <span className="text-xs font-medium truncate max-w-full">{character.name}</span>
-          </div>
-        </Card>
-
-        {/* Arrow with Level Cap + NPC Name */}
-        <Card className="p-2 flex flex-col items-center justify-center" data-testid="card-level-cap">
-          <ArrowUp className="h-8 w-8 text-primary" />
-          <div className="text-xl font-bold font-medieval">100</div>
-          <div className="text-xs text-muted-foreground truncate max-w-full">
-            {npc?.name || 'Unknown'}
           </div>
         </Card>
 
