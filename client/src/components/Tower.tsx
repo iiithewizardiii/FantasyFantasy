@@ -297,9 +297,9 @@ export function Tower({ character }: TowerProps) {
 
   return (
     <div className="space-y-3 max-w-lg mx-auto">
-      {/* Top Row: Portrait | Exit */}
-      <div className="grid grid-cols-2 gap-2">
-        {/* Portrait */}
+      {/* Main Grid: 3 columns, 4 rows - Tower spans all rows in center */}
+      <div className="grid grid-cols-[1fr_2fr_1fr] grid-rows-4 gap-2">
+        {/* Row 1: Portrait | Tower (row-span-4) | Exit */}
         <Card className="p-2 flex items-center justify-center" data-testid="card-portrait">
           <div className="flex flex-col items-center gap-1">
             <img 
@@ -311,60 +311,9 @@ export function Tower({ character }: TowerProps) {
           </div>
         </Card>
 
-        {/* Exit Button */}
-        <Card className="p-2 flex items-center justify-center">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => exitMutation.mutate()}
-            disabled={isLoading}
-            data-testid="button-exit-tower"
-            className="w-full h-full flex flex-col gap-1"
-          >
-            <DoorOpen className="h-5 w-5" />
-            <span className="text-xs">Exit</span>
-          </Button>
-        </Card>
-      </div>
-
-      {/* Main Area: Stats on sides, Tower in center */}
-      <div className="grid grid-cols-[1fr_2fr_1fr] gap-2">
-        {/* Left Stats Column */}
-        <div className="space-y-2">
-          {/* HP */}
-          <Card className="p-3" data-testid="card-hp">
-            <div className="flex flex-col items-center">
-              <Heart className="h-4 w-4 text-red-500 mb-1" />
-              <div className="text-xs text-muted-foreground">HP</div>
-              <div className="font-bold text-sm" data-testid="text-tower-hp">
-                {activeRun.currentHp}/{activeRun.maxHp}
-              </div>
-              <Progress value={hpPercent} className="h-1 w-full mt-1" />
-            </div>
-          </Card>
-
-          {/* AF */}
-          <Card className="p-3" data-testid="card-af">
-            <div className="flex flex-col items-center">
-              <Sword className="h-4 w-4 text-orange-500 mb-1" />
-              <div className="text-xs text-muted-foreground">AF</div>
-              <div className="font-bold text-lg" data-testid="text-tower-af">{activeRun.af}</div>
-            </div>
-          </Card>
-
-          {/* WPN (Weapon - placeholder for future) */}
-          <Card className="p-3" data-testid="card-wpn">
-            <div className="flex flex-col items-center">
-              <Swords className="h-4 w-4 text-slate-500 mb-1" />
-              <div className="text-xs text-muted-foreground">WPN</div>
-              <div className="font-bold text-lg">--</div>
-            </div>
-          </Card>
-        </div>
-
-        {/* Center Tower Image (1:2 aspect ratio) */}
-        <Card className="relative overflow-hidden" data-testid="card-tower">
-          <div className="aspect-[1/2] relative">
+        {/* Center Tower Image - spans all 4 rows */}
+        <Card className="relative overflow-hidden row-span-4" data-testid="card-tower">
+          <div className="h-full relative">
             {towerImage?.imageData ? (
               <img 
                 src={towerImage.imageData} 
@@ -388,35 +337,74 @@ export function Tower({ character }: TowerProps) {
           </div>
         </Card>
 
-        {/* Right Stats Column */}
-        <div className="space-y-2">
-          {/* TSR (Treasures) */}
-          <Card className="p-3" data-testid="card-tsr">
-            <div className="flex flex-col items-center">
-              <Gem className="h-4 w-4 text-purple-500 mb-1" />
-              <div className="text-xs text-muted-foreground">TSR</div>
-              <div className="font-bold text-sm" data-testid="text-tower-treasures">{activeRun.treasuresFound ?? 0}</div>
-            </div>
-          </Card>
+        {/* Exit Button */}
+        <Card className="p-2 flex items-center justify-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => exitMutation.mutate()}
+            disabled={isLoading}
+            data-testid="button-exit-tower"
+            className="w-full h-full flex flex-col gap-1"
+          >
+            <DoorOpen className="h-5 w-5" />
+            <span className="text-xs">Exit</span>
+          </Button>
+        </Card>
 
-          {/* DF */}
-          <Card className="p-3" data-testid="card-df">
-            <div className="flex flex-col items-center">
-              <Shield className="h-4 w-4 text-blue-500 mb-1" />
-              <div className="text-xs text-muted-foreground">DF</div>
-              <div className="font-bold text-lg" data-testid="text-tower-df">{activeRun.df}</div>
+        {/* Row 2: HP | (Tower continues) | TSR */}
+        <Card className="p-3" data-testid="card-hp">
+          <div className="flex flex-col items-center">
+            <Heart className="h-4 w-4 text-red-500 mb-1" />
+            <div className="text-xs text-muted-foreground">HP</div>
+            <div className="font-bold text-sm" data-testid="text-tower-hp">
+              {activeRun.currentHp}/{activeRun.maxHp}
             </div>
-          </Card>
+            <Progress value={hpPercent} className="h-1 w-full mt-1" />
+          </div>
+        </Card>
 
-          {/* ARM (Armor - placeholder for future) */}
-          <Card className="p-3" data-testid="card-arm">
-            <div className="flex flex-col items-center">
-              <Shield className="h-4 w-4 text-slate-500 mb-1" />
-              <div className="text-xs text-muted-foreground">ARM</div>
-              <div className="font-bold text-lg">--</div>
-            </div>
-          </Card>
-        </div>
+        <Card className="p-3" data-testid="card-tsr">
+          <div className="flex flex-col items-center">
+            <Gem className="h-4 w-4 text-purple-500 mb-1" />
+            <div className="text-xs text-muted-foreground">TSR</div>
+            <div className="font-bold text-sm" data-testid="text-tower-treasures">{activeRun.treasuresFound ?? 0}</div>
+          </div>
+        </Card>
+
+        {/* Row 3: AF | (Tower continues) | DF */}
+        <Card className="p-3" data-testid="card-af">
+          <div className="flex flex-col items-center">
+            <Sword className="h-4 w-4 text-orange-500 mb-1" />
+            <div className="text-xs text-muted-foreground">AF</div>
+            <div className="font-bold text-lg" data-testid="text-tower-af">{activeRun.af}</div>
+          </div>
+        </Card>
+
+        <Card className="p-3" data-testid="card-df">
+          <div className="flex flex-col items-center">
+            <Shield className="h-4 w-4 text-blue-500 mb-1" />
+            <div className="text-xs text-muted-foreground">DF</div>
+            <div className="font-bold text-lg" data-testid="text-tower-df">{activeRun.df}</div>
+          </div>
+        </Card>
+
+        {/* Row 4: WPN | (Tower continues) | ARM */}
+        <Card className="p-3" data-testid="card-wpn">
+          <div className="flex flex-col items-center">
+            <Swords className="h-4 w-4 text-slate-500 mb-1" />
+            <div className="text-xs text-muted-foreground">WPN</div>
+            <div className="font-bold text-lg">--</div>
+          </div>
+        </Card>
+
+        <Card className="p-3" data-testid="card-arm">
+          <div className="flex flex-col items-center">
+            <Shield className="h-4 w-4 text-slate-500 mb-1" />
+            <div className="text-xs text-muted-foreground">ARM</div>
+            <div className="font-bold text-lg">--</div>
+          </div>
+        </Card>
       </div>
 
       {/* Enemy Row: Thing | Image | Result */}
