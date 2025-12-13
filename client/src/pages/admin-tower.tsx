@@ -341,7 +341,8 @@ function TowerLevelsTab() {
         startLevel: 1,
         endLevel: 100,
         template: {
-          statAmount: 5,
+          npcAf: 10,
+          npcDf: 5,
           healMin: 5,
           healMax: 15,
           trapDamage: 10,
@@ -485,7 +486,8 @@ function LevelEditor({ level, npcs, treasures, isExpanded, onToggle, onSave, onD
   const effectiveData = {
     name: formData.name ?? level.name ?? "",
     npcId: formData.npcId ?? level.npcId ?? null,
-    statAmount: formData.statAmount ?? level.statAmount,
+    npcAf: formData.npcAf ?? level.npcAf,
+    npcDf: formData.npcDf ?? level.npcDf,
     healMin: formData.healMin ?? level.healMin,
     healMax: formData.healMax ?? level.healMax,
     trapDamage: formData.trapDamage ?? level.trapDamage,
@@ -519,7 +521,7 @@ function LevelEditor({ level, npcs, treasures, isExpanded, onToggle, onSave, onD
                   </CardTitle>
                   <CardDescription>
                     {npc ? `NPC: ${npc.name}` : "No NPC assigned"} | 
-                    Stats: {effectiveData.statAmount} | 
+                    NPC AF: {effectiveData.npcAf} | NPC DF: {effectiveData.npcDf} | 
                     Boost: {effectiveData.boostMin}-{effectiveData.boostMax}
                   </CardDescription>
                 </div>
@@ -564,14 +566,23 @@ function LevelEditor({ level, npcs, treasures, isExpanded, onToggle, onSave, onD
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-4">
+            <div className="grid grid-cols-5 gap-4">
               <div className="space-y-2">
-                <Label>Stat Amount</Label>
+                <Label>NPC AF</Label>
                 <Input
                   type="number"
-                  value={effectiveData.statAmount}
-                  onChange={(e) => setFormData({ ...formData, statAmount: parseInt(e.target.value) || 5 })}
-                  data-testid={`input-stat-${level.levelNumber}`}
+                  value={effectiveData.npcAf}
+                  onChange={(e) => setFormData({ ...formData, npcAf: parseInt(e.target.value) || 10 })}
+                  data-testid={`input-npc-af-${level.levelNumber}`}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>NPC DF</Label>
+                <Input
+                  type="number"
+                  value={effectiveData.npcDf}
+                  onChange={(e) => setFormData({ ...formData, npcDf: parseInt(e.target.value) || 5 })}
+                  data-testid={`input-npc-df-${level.levelNumber}`}
                 />
               </div>
               <div className="space-y-2">

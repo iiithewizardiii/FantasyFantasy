@@ -576,8 +576,8 @@ export function registerTowerRoutes(app: Express) {
       let npcHp = npc.currentHp;
       const playerAf = run.af;
       const playerDf = run.df;
-      const npcAf = level.statAmount || 10;
-      const npcDf = Math.floor((level.statAmount || 10) / 2);
+      const npcAf = level.npcAf || 10;
+      const npcDf = level.npcDf || 5;
       
       // Simple turn-based battle
       let turn = 1;
