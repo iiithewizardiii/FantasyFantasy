@@ -32,7 +32,8 @@ import {
   Archive,
   Flame,
   Sparkles,
-  Award
+  Award,
+  Building2
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -96,6 +97,7 @@ import GamesPage from "@/pages/games";
 import { AdminEmbersConfig } from "@/pages/admin/embers-config";
 import { AdminChaseConfig } from "@/pages/admin/chase-config";
 import { AdminPlatformAchievements } from "@/pages/admin/platform-achievements";
+import AdminTowerPage from "@/pages/admin-tower";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -375,6 +377,14 @@ function AdminSidebar() {
                   <Link href="/admin/mission-config" data-testid="nav-mission-config">
                     <Target className="h-4 w-4" />
                     <span>Missions</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/tower'}>
+                  <Link href="/admin/tower" data-testid="nav-tower">
+                    <Building2 className="h-4 w-4" />
+                    <span>The Tower</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -809,6 +819,7 @@ export default function AdminPage() {
             <Route path="/admin/breeding" component={BreedingPage} />
             <Route path="/admin/games" component={GamesPage} />
             <Route path="/admin/platform-achievements" component={AdminPlatformAchievements} />
+            <Route path="/admin/tower" component={AdminTowerPage} />
             <Route path="/admin" component={AdminDashboard} />
           </Switch>
         </main>

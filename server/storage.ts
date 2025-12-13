@@ -80,7 +80,11 @@ import {
   achievementCategories, type AchievementCategory, type InsertAchievementCategory, type UpdateAchievementCategory,
   achievements, type Achievement, type InsertAchievement, type UpdateAchievement,
   userAchievements, type UserAchievement, type InsertUserAchievement,
-  playerStats, type PlayerStats, type InsertPlayerStats
+  playerStats, type PlayerStats, type InsertPlayerStats,
+  // Tower imports
+  towerSettings, type TowerSettings, type InsertTowerSettings,
+  towerLevels, type TowerLevel, type InsertTowerLevel,
+  towerRuns, type TowerRun, type InsertTowerRun
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne } from "drizzle-orm";
@@ -642,6 +646,26 @@ export interface IStorage {
   incrementPlayerStat(userId: number, statName: string, amount?: number): Promise<PlayerStats>;
   recordUserLogin(userId: number): Promise<{ daysLoggedIn: number; loginStreak: number; isNewDay: boolean }>;
   updatePlayerStats(userId: number, updates: Partial<PlayerStats>): Promise<PlayerStats | undefined>;
+  
+  // Tower Settings methods
+  getTowerSettings(): Promise<TowerSettings | undefined>;
+  updateTowerSettings(data: Partial<InsertTowerSettings>): Promise<TowerSettings>;
+  
+  // Tower Levels methods
+  getTowerLevels(): Promise<TowerLevel[]>;
+  getTowerLevel(levelNumber: number): Promise<TowerLevel | undefined>;
+  getTowerLevelById(id: number): Promise<TowerLevel | undefined>;
+  createTowerLevel(data: InsertTowerLevel): Promise<TowerLevel>;
+  updateTowerLevel(id: number, data: Partial<InsertTowerLevel>): Promise<TowerLevel | undefined>;
+  deleteTowerLevel(id: number): Promise<boolean>;
+  
+  // Tower Runs methods
+  getTowerRuns(userId: number): Promise<TowerRun[]>;
+  getActiveTowerRun(userId: number): Promise<TowerRun | undefined>;
+  getTowerRun(id: number): Promise<TowerRun | undefined>;
+  createTowerRun(data: InsertTowerRun): Promise<TowerRun>;
+  updateTowerRun(id: number, data: Partial<InsertTowerRun>): Promise<TowerRun | undefined>;
+  endTowerRun(id: number, status: 'death' | 'exit' | 'victory'): Promise<TowerRun | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4931,6 +4955,109 @@ export class DatabaseStorage implements IStorage {
       loginStreak: newLoginStreak, 
       isNewDay: true 
     };
+  }
+
+  // =============================================================================
+  // THE TOWER - ROGUELIKE GAME MODE
+  // =============================================================================
+
+  async getTowerSettings(): Promise<TowerSettings | undefined> {
+    const [settings] = await db.select().from(towerSettings).limit(1);
+    return settings;
+  }
+
+  async updateTowerSettings(data: Partial<InsertTowerSettings>): Promise<TowerSettings> {
+    const existing = await this.getTowerSettings();
+    if (existing) {
+      const [updated] = await db.update(towerSettings)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(towerSettings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(towerSettings)
+        .values({ ...data } as InsertTowerSettings)
+        .returning();
+      return created;
+    }
+  }
+
+  async getTowerLevels(): Promise<TowerLevel[]> {
+    return await db.select().from(towerLevels).orderBy(asc(towerLevels.levelNumber));
+  }
+
+  async getTowerLevel(levelNumber: number): Promise<TowerLevel | undefined> {
+    const [level] = await db.select().from(towerLevels)
+      .where(eq(towerLevels.levelNumber, levelNumber));
+    return level;
+  }
+
+  async getTowerLevelById(id: number): Promise<TowerLevel | undefined> {
+    const [level] = await db.select().from(towerLevels)
+      .where(eq(towerLevels.id, id));
+    return level;
+  }
+
+  async createTowerLevel(data: InsertTowerLevel): Promise<TowerLevel> {
+    const [level] = await db.insert(towerLevels).values(data).returning();
+    return level;
+  }
+
+  async updateTowerLevel(id: number, data: Partial<InsertTowerLevel>): Promise<TowerLevel | undefined> {
+    const [level] = await db.update(towerLevels)
+      .set(data)
+      .where(eq(towerLevels.id, id))
+      .returning();
+    return level;
+  }
+
+  async deleteTowerLevel(id: number): Promise<boolean> {
+    const result = await db.delete(towerLevels)
+      .where(eq(towerLevels.id, id))
+      .returning();
+    return result.length > 0;
+  }
+
+  async getTowerRuns(userId: number): Promise<TowerRun[]> {
+    return await db.select().from(towerRuns)
+      .where(eq(towerRuns.userId, userId))
+      .orderBy(desc(towerRuns.startedAt));
+  }
+
+  async getActiveTowerRun(userId: number): Promise<TowerRun | undefined> {
+    const [run] = await db.select().from(towerRuns)
+      .where(and(
+        eq(towerRuns.userId, userId),
+        eq(towerRuns.status, 'active')
+      ));
+    return run;
+  }
+
+  async getTowerRun(id: number): Promise<TowerRun | undefined> {
+    const [run] = await db.select().from(towerRuns)
+      .where(eq(towerRuns.id, id));
+    return run;
+  }
+
+  async createTowerRun(data: InsertTowerRun): Promise<TowerRun> {
+    const [run] = await db.insert(towerRuns).values(data).returning();
+    return run;
+  }
+
+  async updateTowerRun(id: number, data: Partial<InsertTowerRun>): Promise<TowerRun | undefined> {
+    const [run] = await db.update(towerRuns)
+      .set(data)
+      .where(eq(towerRuns.id, id))
+      .returning();
+    return run;
+  }
+
+  async endTowerRun(id: number, status: 'death' | 'exit' | 'victory'): Promise<TowerRun | undefined> {
+    const [run] = await db.update(towerRuns)
+      .set({ status, endedAt: new Date() })
+      .where(eq(towerRuns.id, id))
+      .returning();
+    return run;
   }
 }
 

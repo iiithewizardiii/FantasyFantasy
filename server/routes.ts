@@ -9238,6 +9238,10 @@ Return ONLY valid JSON, no markdown formatting.`;
   const { registerPoolRoutes } = await import("./pool-routes");
   registerPoolRoutes(app);
 
+  // Register Tower routes
+  const { registerTowerRoutes } = await import("./tower-routes");
+  registerTowerRoutes(app);
+
   // Initialize default images (Tavern Header)
   try {
     const existingImages = await storage.getImages();

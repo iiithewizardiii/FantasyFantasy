@@ -1,0 +1,666 @@
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure } from "@shared/schema";
+import { useState } from "react";
+import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+
+export default function AdminTowerPage() {
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold font-medieval">The Tower Configuration</h1>
+        <p className="text-muted-foreground mt-2">
+          Configure The Tower roguelike game mode settings and level configurations.
+        </p>
+      </div>
+
+      <Tabs defaultValue="settings" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 mb-6">
+          <TabsTrigger value="settings" data-testid="tab-settings">
+            <Settings className="h-4 w-4 mr-2" />
+            Settings
+          </TabsTrigger>
+          <TabsTrigger value="levels" data-testid="tab-levels">
+            <Layers className="h-4 w-4 mr-2" />
+            Levels
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="settings">
+          <TowerSettingsTab />
+        </TabsContent>
+
+        <TabsContent value="levels">
+          <TowerLevelsTab />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function TowerSettingsTab() {
+  const { toast } = useToast();
+  
+  const { data: settings, isLoading } = useQuery<TowerSettings>({
+    queryKey: ["/api/tower/settings"],
+  });
+
+  const { data: images = [] } = useQuery<RpgImage[]>({
+    queryKey: ["/api/images"],
+  });
+
+  const { data: lootTables = [] } = useQuery<LootTable[]>({
+    queryKey: ["/api/loot-tables"],
+  });
+
+  const [formData, setFormData] = useState<Partial<TowerSettings>>({});
+
+  const effectiveData = {
+    defaultAf: formData.defaultAf ?? settings?.defaultAf ?? 10,
+    defaultDf: formData.defaultDf ?? settings?.defaultDf ?? 5,
+    towerImageId: formData.towerImageId ?? settings?.towerImageId ?? null,
+    deathLootTableId: formData.deathLootTableId ?? settings?.deathLootTableId ?? null,
+    exitLootTableId: formData.exitLootTableId ?? settings?.exitLootTableId ?? null,
+    victoryLootTableId: formData.victoryLootTableId ?? settings?.victoryLootTableId ?? null,
+  };
+
+  const updateMutation = useMutation({
+    mutationFn: async (data: Partial<TowerSettings>) => {
+      const response = await apiRequest("PUT", "/api/tower/settings", data);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tower/settings"] });
+      toast({
+        title: "Settings saved",
+        description: "Tower settings have been updated successfully.",
+      });
+      setFormData({});
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Save failed",
+        description: error.message || "Failed to save settings.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleSave = () => {
+    updateMutation.mutate(effectiveData);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Default Stats</CardTitle>
+          <CardDescription>Starting stats for new tower runs</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="defaultAf">Default AF (Attack Force)</Label>
+              <Input
+                id="defaultAf"
+                type="number"
+                value={effectiveData.defaultAf}
+                onChange={(e) => setFormData({ ...formData, defaultAf: parseInt(e.target.value) || 10 })}
+                data-testid="input-default-af"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="defaultDf">Default DF (Defense Force)</Label>
+              <Input
+                id="defaultDf"
+                type="number"
+                value={effectiveData.defaultDf}
+                onChange={(e) => setFormData({ ...formData, defaultDf: parseInt(e.target.value) || 5 })}
+                data-testid="input-default-df"
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Tower Image</CardTitle>
+          <CardDescription>Select an image to display as the tower background</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select
+            value={effectiveData.towerImageId?.toString() || "none"}
+            onValueChange={(value) => setFormData({ 
+              ...formData, 
+              towerImageId: value === "none" ? null : parseInt(value) 
+            })}
+          >
+            <SelectTrigger data-testid="select-tower-image">
+              <SelectValue placeholder="Select an image" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No Image</SelectItem>
+              {images.map((img) => (
+                <SelectItem key={img.id} value={img.id.toString()}>
+                  {img.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Loot Tables</CardTitle>
+          <CardDescription>Assign loot tables for different end conditions</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Death Loot Table</Label>
+            <Select
+              value={effectiveData.deathLootTableId?.toString() || "none"}
+              onValueChange={(value) => setFormData({ 
+                ...formData, 
+                deathLootTableId: value === "none" ? null : parseInt(value) 
+              })}
+            >
+              <SelectTrigger data-testid="select-death-loot">
+                <SelectValue placeholder="Select loot table" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No Loot Table</SelectItem>
+                {lootTables.map((lt) => (
+                  <SelectItem key={lt.id} value={lt.id.toString()}>
+                    {lt.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Exit Loot Table</Label>
+            <Select
+              value={effectiveData.exitLootTableId?.toString() || "none"}
+              onValueChange={(value) => setFormData({ 
+                ...formData, 
+                exitLootTableId: value === "none" ? null : parseInt(value) 
+              })}
+            >
+              <SelectTrigger data-testid="select-exit-loot">
+                <SelectValue placeholder="Select loot table" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No Loot Table</SelectItem>
+                {lootTables.map((lt) => (
+                  <SelectItem key={lt.id} value={lt.id.toString()}>
+                    {lt.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Victory Loot Table</Label>
+            <Select
+              value={effectiveData.victoryLootTableId?.toString() || "none"}
+              onValueChange={(value) => setFormData({ 
+                ...formData, 
+                victoryLootTableId: value === "none" ? null : parseInt(value) 
+              })}
+            >
+              <SelectTrigger data-testid="select-victory-loot">
+                <SelectValue placeholder="Select loot table" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No Loot Table</SelectItem>
+                {lootTables.map((lt) => (
+                  <SelectItem key={lt.id} value={lt.id.toString()}>
+                    {lt.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Button 
+        onClick={handleSave} 
+        disabled={updateMutation.isPending}
+        className="w-full"
+        data-testid="button-save-settings"
+      >
+        {updateMutation.isPending ? (
+          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+        ) : (
+          <Save className="h-4 w-4 mr-2" />
+        )}
+        Save Settings
+      </Button>
+    </div>
+  );
+}
+
+function TowerLevelsTab() {
+  const { toast } = useToast();
+  const [expandedLevel, setExpandedLevel] = useState<number | null>(null);
+
+  const { data: levels = [], isLoading } = useQuery<TowerLevel[]>({
+    queryKey: ["/api/tower/levels"],
+  });
+
+  const { data: npcs = [] } = useQuery<Npc[]>({
+    queryKey: ["/api/npcs"],
+  });
+
+  const { data: treasures = [] } = useQuery<Treasure[]>({
+    queryKey: ["/api/treasure"],
+  });
+
+  const bulkCreateMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/tower/levels/bulk", {
+        startLevel: 1,
+        endLevel: 100,
+        template: {
+          statAmount: 5,
+          healMin: 5,
+          healMax: 15,
+          trapDamage: 10,
+          boostMin: 1,
+          boostMax: 5,
+        },
+      });
+      return await response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tower/levels"] });
+      toast({
+        title: "Levels created",
+        description: `Created ${data.created} new levels.`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Creation failed",
+        description: error.message || "Failed to create levels.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateLevelMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<TowerLevel> }) => {
+      const response = await apiRequest("PUT", `/api/tower/levels/${id}`, data);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tower/levels"] });
+      toast({
+        title: "Level updated",
+        description: "Level configuration saved successfully.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Update failed",
+        description: error.message || "Failed to update level.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteLevelMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const response = await apiRequest("DELETE", `/api/tower/levels/${id}`);
+      return await response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tower/levels"] });
+      toast({
+        title: "Level deleted",
+        description: "Level has been removed.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Delete failed",
+        description: error.message || "Failed to delete level.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const sortedLevels = [...levels].sort((a, b) => a.levelNumber - b.levelNumber);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {levels.length} / 100 levels configured
+          </p>
+        </div>
+        <Button
+          onClick={() => bulkCreateMutation.mutate()}
+          disabled={bulkCreateMutation.isPending || levels.length >= 100}
+          data-testid="button-generate-levels"
+        >
+          {bulkCreateMutation.isPending ? (
+            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+          ) : (
+            <Wand2 className="h-4 w-4 mr-2" />
+          )}
+          Generate Missing Levels
+        </Button>
+      </div>
+
+      {sortedLevels.length === 0 ? (
+        <Card className="p-6">
+          <p className="text-center text-muted-foreground">
+            No levels configured. Click "Generate Missing Levels" to create all 100 levels.
+          </p>
+        </Card>
+      ) : (
+        <div className="space-y-2">
+          {sortedLevels.map((level) => (
+            <LevelEditor
+              key={level.id}
+              level={level}
+              npcs={npcs}
+              treasures={treasures}
+              isExpanded={expandedLevel === level.id}
+              onToggle={() => setExpandedLevel(expandedLevel === level.id ? null : level.id)}
+              onSave={(data) => updateLevelMutation.mutate({ id: level.id, data })}
+              onDelete={() => deleteLevelMutation.mutate(level.id)}
+              isSaving={updateLevelMutation.isPending}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface LevelEditorProps {
+  level: TowerLevel;
+  npcs: Npc[];
+  treasures: Treasure[];
+  isExpanded: boolean;
+  onToggle: () => void;
+  onSave: (data: Partial<TowerLevel>) => void;
+  onDelete: () => void;
+  isSaving: boolean;
+}
+
+function LevelEditor({ level, npcs, treasures, isExpanded, onToggle, onSave, onDelete, isSaving }: LevelEditorProps) {
+  const [formData, setFormData] = useState<Partial<TowerLevel>>({});
+
+  const effectiveData = {
+    name: formData.name ?? level.name ?? "",
+    npcId: formData.npcId ?? level.npcId ?? null,
+    statAmount: formData.statAmount ?? level.statAmount,
+    healMin: formData.healMin ?? level.healMin,
+    healMax: formData.healMax ?? level.healMax,
+    trapDamage: formData.trapDamage ?? level.trapDamage,
+    boostMin: formData.boostMin ?? level.boostMin,
+    boostMax: formData.boostMax ?? level.boostMax,
+    treasure1Id: formData.treasure1Id ?? level.treasure1Id ?? null,
+    treasure2Id: formData.treasure2Id ?? level.treasure2Id ?? null,
+    treasure3Id: formData.treasure3Id ?? level.treasure3Id ?? null,
+  };
+
+  const handleSave = () => {
+    onSave(effectiveData);
+    setFormData({});
+  };
+
+  const npc = npcs.find(n => n.id === effectiveData.npcId);
+
+  return (
+    <Collapsible open={isExpanded} onOpenChange={onToggle}>
+      <Card>
+        <CollapsibleTrigger asChild>
+          <CardHeader className="cursor-pointer hover:bg-muted/50 transition-colors">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="text-2xl font-bold text-primary" data-testid={`level-number-${level.levelNumber}`}>
+                  {level.levelNumber}
+                </div>
+                <div>
+                  <CardTitle className="text-lg">
+                    {level.name || `Level ${level.levelNumber}`}
+                  </CardTitle>
+                  <CardDescription>
+                    {npc ? `NPC: ${npc.name}` : "No NPC assigned"} | 
+                    Stats: {effectiveData.statAmount} | 
+                    Boost: {effectiveData.boostMin}-{effectiveData.boostMax}
+                  </CardDescription>
+                </div>
+              </div>
+              {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+            </div>
+          </CardHeader>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <CardContent className="space-y-4 pt-0">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Level Name</Label>
+                <Input
+                  value={effectiveData.name || ""}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder={`Level ${level.levelNumber}`}
+                  data-testid={`input-name-${level.levelNumber}`}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>NPC</Label>
+                <Select
+                  value={effectiveData.npcId?.toString() || "none"}
+                  onValueChange={(value) => setFormData({ 
+                    ...formData, 
+                    npcId: value === "none" ? null : parseInt(value) 
+                  })}
+                >
+                  <SelectTrigger data-testid={`select-npc-${level.levelNumber}`}>
+                    <SelectValue placeholder="Select NPC" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No NPC</SelectItem>
+                    {npcs.map((npc) => (
+                      <SelectItem key={npc.id} value={npc.id.toString()}>
+                        {npc.name} (Lvl {npc.level})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <div className="space-y-2">
+                <Label>Stat Amount</Label>
+                <Input
+                  type="number"
+                  value={effectiveData.statAmount}
+                  onChange={(e) => setFormData({ ...formData, statAmount: parseInt(e.target.value) || 5 })}
+                  data-testid={`input-stat-${level.levelNumber}`}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Trap Damage</Label>
+                <Input
+                  type="number"
+                  value={effectiveData.trapDamage}
+                  onChange={(e) => setFormData({ ...formData, trapDamage: parseInt(e.target.value) || 10 })}
+                  data-testid={`input-trap-${level.levelNumber}`}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Boost Min</Label>
+                <Input
+                  type="number"
+                  value={effectiveData.boostMin}
+                  onChange={(e) => setFormData({ ...formData, boostMin: parseInt(e.target.value) || 1 })}
+                  data-testid={`input-boost-min-${level.levelNumber}`}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Boost Max</Label>
+                <Input
+                  type="number"
+                  value={effectiveData.boostMax}
+                  onChange={(e) => setFormData({ ...formData, boostMax: parseInt(e.target.value) || 5 })}
+                  data-testid={`input-boost-max-${level.levelNumber}`}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Heal Min</Label>
+                <Input
+                  type="number"
+                  value={effectiveData.healMin}
+                  onChange={(e) => setFormData({ ...formData, healMin: parseInt(e.target.value) || 5 })}
+                  data-testid={`input-heal-min-${level.levelNumber}`}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Heal Max</Label>
+                <Input
+                  type="number"
+                  value={effectiveData.healMax}
+                  onChange={(e) => setFormData({ ...formData, healMax: parseInt(e.target.value) || 15 })}
+                  data-testid={`input-heal-max-${level.levelNumber}`}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <Label>Treasure 1</Label>
+                <Select
+                  value={effectiveData.treasure1Id?.toString() || "none"}
+                  onValueChange={(value) => setFormData({ 
+                    ...formData, 
+                    treasure1Id: value === "none" ? null : parseInt(value) 
+                  })}
+                >
+                  <SelectTrigger data-testid={`select-treasure1-${level.levelNumber}`}>
+                    <SelectValue placeholder="Select treasure" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {treasures.map((t) => (
+                      <SelectItem key={t.id} value={t.id.toString()}>
+                        {t.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Treasure 2</Label>
+                <Select
+                  value={effectiveData.treasure2Id?.toString() || "none"}
+                  onValueChange={(value) => setFormData({ 
+                    ...formData, 
+                    treasure2Id: value === "none" ? null : parseInt(value) 
+                  })}
+                >
+                  <SelectTrigger data-testid={`select-treasure2-${level.levelNumber}`}>
+                    <SelectValue placeholder="Select treasure" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {treasures.map((t) => (
+                      <SelectItem key={t.id} value={t.id.toString()}>
+                        {t.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Treasure 3</Label>
+                <Select
+                  value={effectiveData.treasure3Id?.toString() || "none"}
+                  onValueChange={(value) => setFormData({ 
+                    ...formData, 
+                    treasure3Id: value === "none" ? null : parseInt(value) 
+                  })}
+                >
+                  <SelectTrigger data-testid={`select-treasure3-${level.levelNumber}`}>
+                    <SelectValue placeholder="Select treasure" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {treasures.map((t) => (
+                      <SelectItem key={t.id} value={t.id.toString()}>
+                        {t.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex justify-between pt-4">
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={onDelete}
+                data-testid={`button-delete-${level.levelNumber}`}
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                Delete
+              </Button>
+              <Button
+                onClick={handleSave}
+                disabled={isSaving}
+                data-testid={`button-save-${level.levelNumber}`}
+              >
+                {isSaving ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4 mr-2" />
+                )}
+                Save Level
+              </Button>
+            </div>
+          </CardContent>
+        </CollapsibleContent>
+      </Card>
+    </Collapsible>
+  );
+}

@@ -1,0 +1,49 @@
+Let’s create a new feature that lives on the Run tab of the RPG page. On this tab, players will take a Run at the Tower. The object is to play an existing Character in an adventure climbing up 100 levels of a medieval Tower to confront The Wizard at the top. A “Run” is a single session of this feature. Characters use stats and gear defined here in this feature, not what they have in the rest of the application. 
+
+Create a new Subsection of the CMS Admin below RPG called The Tower. On this subsection page, allow the configuration of each Level of The Tower individually, so there are 100 Tower Level configurations in a list down the page (1 through 100). For each entry, allow configuration of
+
+Name (Levels will be numbered 1-100, but can have an optional name)
+NPC (choose from existing NPCs)
+Stat Amount
+Heal Amount (min and max range)
+Treasure (choose from existing Treasures, allow up to 3 to be chosen)
+Trap Damage
+Gear (choose from existing Weapons and Armor, allow up to 3 to be chosen)
+Boost Range (set a min and max range for stats boosts found on that Tower Level)
+
+Allow configuration in the CMS admin for a Loot Table to be attached to the following end of Run conditions:
+
+Death - If a Run ended because of death
+Exit - If a Run ended because the player pushed Exit
+Victory - If a Run ended because the player defeated the 100 levels
+
+For the layout of The Tower interface, refer to the attached screenshot for a wireframe. For each item in the wireframe (as labelled):
+
+Portrait - put the chosen Character’s thumbnail here
+Exit - this is a button that, when pushed, ends the current Run
+HP - this is two numbers with a slash in between representing Current HP and Max HP (derive the starting numbers from the Character)
+INF - Influence gained on this Run (NOT the Player’s current Influence). Start the number at 0. 
+AF - Attack Factor. This a measure of the ability to hit an enemy and starts for all Characters at 10 (make this configurable in the CMS Admin)
+DF - Defense Factor. This is a measure of the ability to be missed by an enemy and starts for all Characters at 5 (make this configurable in the CMS Admin)
+WPN - Equipped Weapon. Show the Weapon’s thumbnail if a Weapon is equipped, otherwise show “WPN”
+ARM - Equipped Armor. Show the Armor’s thumbnail if an Armor is equipped, otherwise show “ARM”
+Tower Image - this is an image of a medieval tower with dimensions 1:2. Make the image configurable on this page of the CMS Admin. Use the Image Manager for picking what image. When building the page, start with a placeholder. 
+Current Level - this is an overlay on top of the tower image that displays the Current Level as “Level X” where X is the Current Level number
+Thing - this is text displaying what happened in the Run.
+Image - this is an image of the thing happening in the game (show the image associated with the action in the game as defined below)
+Result - For Explore, it’s text about what you found, for Battle, it’s Win or Lose, if it’s Ascend, it’s the number of the new Level the Character is now on.   
+
+Explore - this is a Button that makes the Explore choice. If Explore is pushed, the system chooses randomly between a Stat Boost for AF, DF, or HP (which adds a random number in the Boost Range defined in the CMS Admin for that level to HP, AF, or DF for the Character). Show the number boosted next to the current number in the display of those stats (the current number is the base plus any Boosts throughout the Run.
+
+Battle - this is a button that makes the Battle Choice. If Battle is pushed, the Character enters a Battle with the NPC set to that Tower Level in the CMS Admin. Execute a Battle between the Character and the NPC as follows:
+Subtract the NPC DF from the Character AF. This is the HF (Hit Factor). HF can be negative.
+Roll a random number from 1-100. Take that number and add the HF to it. If the sum is greater than 80, then it’s a Hit. Subtract the Character AF from the NPC’s HP. If the NPC’s HP is reduce to 0 or lower, the Battle is over and the Character wins. 
+If the NPC is still alive, it attacks the Character with the same equations:
+Subtract the Character DF from the NPC AF. This is the HF (Hit Factor). HF can be negative.
+Roll a random number from 1-100. Take that number and add the HF to it. If the sum is greater than 80, then it’s a Hit. Subtract the NPC AF from the Characters HP. If the Character’s HP is reduce to 0 or lower, the Battle is over and the Character loses and the Run is over as a Death.
+If both the Character and the NPC are still alive, repeat the Battle with their current HPs until one of them dies. 
+If the Character wins the Battle before dying, Heal the Character by the Heal Amount defined in the Admin CMS for this Tower Level (if this takes their Current HP above Max HP, change Max HP to match). Then randomly choose a piece of Gear from the Gear choices for the Tower Level and popup a dialog that says “You found a GEARNAME, would you like to equip it?”” where GEARNAME is the name of the piece of Gear, and there is a button in the dialog for Equip and Discard. If the Player chooses Equip, then Equip that Weapon or Armor, as appropriate in the WPN or ARM interface, by showing the thumbnail. If something is already equipped and showing, replace it. We’ll deal with effects of Weapons or Armor on a Tower Run later.     
+
+Ascend - this is a button that makes the Ascend choice. If Ascend is pushed, then increment the Tower Current Level by 1, and continue the Run from there. 
+
+For Admins, show all of the math for everything in The Tower as it happens in a scrolling admin log below the rest of the Tower feature interface. 

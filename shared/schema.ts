@@ -2926,3 +2926,131 @@ export const STAT_TYPES = [
 ] as const;
 
 export type StatType = typeof STAT_TYPES[number];
+
+// =============================================================================
+// THE TOWER - ROGUELIKE GAME MODE
+// =============================================================================
+
+// Tower Run Status Enum
+export const towerRunStatusEnum = pgEnum('tower_run_status', ['active', 'death', 'exit', 'victory']);
+
+// Tower Settings - Global configuration for The Tower
+export const towerSettings = pgTable("tower_settings", {
+  id: serial("id").primaryKey(),
+  defaultAf: integer("default_af").notNull().default(10),
+  defaultDf: integer("default_df").notNull().default(5),
+  towerImageId: integer("tower_image_id").references(() => images.id),
+  deathLootTableId: integer("death_loot_table_id").references(() => lootTables.id),
+  exitLootTableId: integer("exit_loot_table_id").references(() => lootTables.id),
+  victoryLootTableId: integer("victory_loot_table_id").references(() => lootTables.id),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertTowerSettingsSchema = createInsertSchema(towerSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type TowerSettings = typeof towerSettings.$inferSelect;
+export type InsertTowerSettings = z.infer<typeof insertTowerSettingsSchema>;
+
+// Tower Levels - Configuration for each of 100 levels
+export const towerLevels = pgTable("tower_levels", {
+  id: serial("id").primaryKey(),
+  levelNumber: integer("level_number").notNull().unique(),
+  name: varchar("name", { length: 100 }),
+  npcId: integer("npc_id").references(() => npcs.id),
+  statAmount: integer("stat_amount").notNull().default(5),
+  healMin: integer("heal_min").notNull().default(5),
+  healMax: integer("heal_max").notNull().default(15),
+  trapDamage: integer("trap_damage").notNull().default(10),
+  boostMin: integer("boost_min").notNull().default(1),
+  boostMax: integer("boost_max").notNull().default(5),
+  treasure1Id: integer("treasure_1_id").references(() => treasure.id),
+  treasure2Id: integer("treasure_2_id").references(() => treasure.id),
+  treasure3Id: integer("treasure_3_id").references(() => treasure.id),
+  gear1Id: integer("gear_1_id").references(() => inventory.id),
+  gear2Id: integer("gear_2_id").references(() => inventory.id),
+  gear3Id: integer("gear_3_id").references(() => inventory.id),
+}, (table) => ({
+  levelNumberIdx: index('tower_levels_level_number_idx').on(table.levelNumber),
+}));
+
+export const insertTowerLevelSchema = createInsertSchema(towerLevels).omit({
+  id: true,
+});
+
+export const towerLevelSchema = z.object({
+  id: z.number().optional(),
+  levelNumber: z.number().int().min(1).max(100),
+  name: z.string().max(100).optional().nullable(),
+  npcId: z.number().int().optional().nullable(),
+  statAmount: z.number().int().default(5),
+  healMin: z.number().int().default(5),
+  healMax: z.number().int().default(15),
+  trapDamage: z.number().int().default(10),
+  boostMin: z.number().int().default(1),
+  boostMax: z.number().int().default(5),
+  treasure1Id: z.number().int().optional().nullable(),
+  treasure2Id: z.number().int().optional().nullable(),
+  treasure3Id: z.number().int().optional().nullable(),
+  gear1Id: z.number().int().optional().nullable(),
+  gear2Id: z.number().int().optional().nullable(),
+  gear3Id: z.number().int().optional().nullable(),
+});
+
+export type TowerLevel = typeof towerLevels.$inferSelect;
+export type InsertTowerLevel = z.infer<typeof insertTowerLevelSchema>;
+export type TowerLevelFormValues = z.infer<typeof towerLevelSchema>;
+
+// Tower Runs - Tracks active and completed runs
+export const towerRuns = pgTable("tower_runs", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  currentLevel: integer("current_level").notNull().default(1),
+  currentHp: integer("current_hp").notNull(),
+  maxHp: integer("max_hp").notNull(),
+  af: integer("af").notNull().default(10),
+  df: integer("df").notNull().default(5),
+  influence: integer("influence").notNull().default(0),
+  equippedWeaponId: integer("equipped_weapon_id").references(() => inventory.id),
+  equippedArmorId: integer("equipped_armor_id").references(() => inventory.id),
+  status: towerRunStatusEnum("status").notNull().default('active'),
+  mathLog: jsonb("math_log").default([]).notNull(),
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  endedAt: timestamp("ended_at"),
+}, (table) => ({
+  userIdIdx: index('tower_runs_user_id_idx').on(table.userId),
+  statusIdx: index('tower_runs_status_idx').on(table.status),
+}));
+
+export const insertTowerRunSchema = createInsertSchema(towerRuns).omit({
+  id: true,
+  startedAt: true,
+  endedAt: true,
+});
+
+export const towerRunSchema = z.object({
+  id: z.number().optional(),
+  userId: z.number().int(),
+  characterId: z.number().int(),
+  currentLevel: z.number().int().min(1).max(100).default(1),
+  currentHp: z.number().int(),
+  maxHp: z.number().int(),
+  af: z.number().int().default(10),
+  df: z.number().int().default(5),
+  influence: z.number().int().default(0),
+  equippedWeaponId: z.number().int().optional().nullable(),
+  equippedArmorId: z.number().int().optional().nullable(),
+  status: z.enum(['active', 'death', 'exit', 'victory']).default('active'),
+  mathLog: z.array(z.object({
+    timestamp: z.number(),
+    action: z.string(),
+    details: z.string(),
+  })).default([]),
+});
+
+export type TowerRun = typeof towerRuns.$inferSelect;
+export type InsertTowerRun = z.infer<typeof insertTowerRunSchema>;
+export type TowerRunFormValues = z.infer<typeof towerRunSchema>;
