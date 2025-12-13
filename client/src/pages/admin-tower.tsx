@@ -68,6 +68,7 @@ function TowerSettingsTab() {
     defaultDf: formData.defaultDf ?? settings?.defaultDf ?? 5,
     towerImageId: formData.towerImageId ?? settings?.towerImageId ?? null,
     trapImageId: formData.trapImageId ?? settings?.trapImageId ?? null,
+    boostImageId: formData.boostImageId ?? settings?.boostImageId ?? null,
     deathLootTableId: formData.deathLootTableId ?? settings?.deathLootTableId ?? null,
     exitLootTableId: formData.exitLootTableId ?? settings?.exitLootTableId ?? null,
     victoryLootTableId: formData.victoryLootTableId ?? settings?.victoryLootTableId ?? null,
@@ -182,6 +183,34 @@ function TowerSettingsTab() {
             })}
           >
             <SelectTrigger data-testid="select-trap-image">
+              <SelectValue placeholder="Select an image" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No Image</SelectItem>
+              {images.map((img) => (
+                <SelectItem key={img.id} value={img.id.toString()}>
+                  {img.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Boost Image</CardTitle>
+          <CardDescription>Select an image to display when a stat boost is found</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select
+            value={effectiveData.boostImageId?.toString() || "none"}
+            onValueChange={(value) => setFormData({ 
+              ...formData, 
+              boostImageId: value === "none" ? null : parseInt(value) 
+            })}
+          >
+            <SelectTrigger data-testid="select-boost-image">
               <SelectValue placeholder="Select an image" />
             </SelectTrigger>
             <SelectContent>

@@ -2941,6 +2941,7 @@ export const towerSettings = pgTable("tower_settings", {
   defaultDf: integer("default_df").notNull().default(5),
   towerImageId: integer("tower_image_id").references(() => images.id),
   trapImageId: integer("trap_image_id").references(() => images.id),
+  boostImageId: integer("boost_image_id").references(() => images.id),
   deathLootTableId: integer("death_loot_table_id").references(() => lootTables.id),
   exitLootTableId: integer("exit_loot_table_id").references(() => lootTables.id),
   victoryLootTableId: integer("victory_loot_table_id").references(() => lootTables.id),

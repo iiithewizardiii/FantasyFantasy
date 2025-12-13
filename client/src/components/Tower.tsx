@@ -75,6 +75,7 @@ export function Tower({ character }: TowerProps) {
 
   const towerImage = images.find(img => img.id === settings?.towerImageId);
   const trapImage = images.find(img => img.id === settings?.trapImageId);
+  const boostImage = images.find(img => img.id === settings?.boostImageId);
 
   const startRunMutation = useMutation({
     mutationFn: async () => {
@@ -413,7 +414,14 @@ export function Tower({ character }: TowerProps) {
 
             {/* Image - Enemy Portrait or Explore Result Image */}
             <div className="flex justify-center">
-              {lastExploreResult?.type === 'trap' && trapImage?.imageData ? (
+              {lastExploreResult?.type === 'stat_boost' && boostImage?.imageData ? (
+                <img 
+                  src={boostImage.imageData} 
+                  alt="Boost"
+                  className="w-16 h-16 rounded-lg object-cover border-2 border-green-500"
+                  data-testid="img-boost"
+                />
+              ) : lastExploreResult?.type === 'trap' && trapImage?.imageData ? (
                 <img 
                   src={trapImage.imageData} 
                   alt="Trap"
