@@ -78,9 +78,13 @@ export function Tower({ character }: TowerProps) {
   const trapImage = images.find(img => img.id === settings?.trapImageId);
   const boostImage = images.find(img => img.id === settings?.boostImageId);
 
+  // Track if we've handled the initial load for an existing run
+  const [hasInitialized, setHasInitialized] = useState(false);
+
   // On mount/reload, if there's already an active run, show enemy state instead of "start" state
+  // Only run once on initial load, not when activeRun updates from mutations
   useEffect(() => {
-    if (activeRun && activeRun.status === 'active' && lastAction === 'start') {
+    if (!hasInitialized && activeRun && activeRun.status === 'active') {
       // Check mathLog to determine last action, or default to 'battle' for existing runs
       const mathLog = (activeRun.mathLog as Array<{ action: string }>) || [];
       if (mathLog.length > 0) {
@@ -96,8 +100,9 @@ export function Tower({ character }: TowerProps) {
         // No math log yet but run is active - default to battle state to show enemy
         setLastAction('battle');
       }
+      setHasInitialized(true);
     }
-  }, [activeRun]);
+  }, [activeRun, hasInitialized]);
 
   const startRunMutation = useMutation({
     mutationFn: async () => {
