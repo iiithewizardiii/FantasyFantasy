@@ -48,12 +48,12 @@ export function Tower({ character }: TowerProps) {
   });
 
   const { data: currentLevel } = useQuery<TowerLevel>({
-    queryKey: ["/api/tower/levels", activeRun?.currentLevel],
-    enabled: isAuthenticated && !!activeRun,
+    queryKey: [`/api/tower/levels/${activeRun?.currentLevel}`],
+    enabled: isAuthenticated && !!activeRun?.currentLevel,
   });
 
   const { data: npc } = useQuery<Npc>({
-    queryKey: ["/api/npcs", currentLevel?.npcId],
+    queryKey: [`/api/npcs/${currentLevel?.npcId}`],
     enabled: isAuthenticated && !!currentLevel?.npcId,
   });
 
