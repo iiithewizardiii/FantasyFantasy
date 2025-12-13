@@ -343,7 +343,7 @@ export function registerTowerRoutes(app: Express) {
       const outcomes = ['stat_boost', 'treasure', 'trap'] as const;
       const outcome = outcomes[Math.floor(Math.random() * outcomes.length)];
       
-      let updates: any = {};
+      let updates: any = { moves: (run.moves || 0) + 1 };
       let resultData: any = { type: outcome };
       
       if (outcome === 'stat_boost') {
@@ -534,6 +534,7 @@ export function registerTowerRoutes(app: Express) {
       
       const updatedRun = await storage.updateTowerRun(id, {
         currentLevel: run.currentLevel + 1,
+        moves: (run.moves || 0) + 1,
         mathLog: [...(run.mathLog as any[] || []), logEntry],
       });
       
@@ -643,6 +644,7 @@ export function registerTowerRoutes(app: Express) {
           currentHp: Math.max(0, playerHp),
           maxHp: newMaxHp,
           influence: run.influence + influenceGain,
+          moves: (run.moves || 0) + 1,
           mathLog: [...(run.mathLog as any[] || []), ...mathLogEntries],
         });
         
@@ -665,6 +667,7 @@ export function registerTowerRoutes(app: Express) {
         
         await storage.updateTowerRun(id, {
           currentHp: 0,
+          moves: (run.moves || 0) + 1,
           mathLog: [...(run.mathLog as any[] || []), ...mathLogEntries],
         });
         

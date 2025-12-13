@@ -190,7 +190,7 @@ export function Tower({ character }: TowerProps) {
       } else {
         toast({ 
           title: "Defeated!", 
-          description: "Your tower run has ended.",
+          description: `Your run ended after ${data.run.moves} moves.`,
           variant: "destructive" 
         });
       }
@@ -214,7 +214,7 @@ export function Tower({ character }: TowerProps) {
       setLastAction('ascend');
       setLastExploreResult(null);
       if (data.victory) {
-        toast({ title: "Victory!", description: "You have conquered The Tower!" });
+        toast({ title: "Victory!", description: `You conquered The Tower in ${data.run.moves} moves!` });
       } else {
         toast({ title: "Ascended!", description: `Now on level ${data.run.currentLevel}` });
       }
@@ -237,7 +237,7 @@ export function Tower({ character }: TowerProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
-      toast({ title: "Exited Tower", description: "You have safely exited the tower." });
+      toast({ title: "Exited Tower", description: `You exited after ${activeRun?.moves ?? 0} moves.` });
     },
     onError: (error: any) => {
       toast({ 
@@ -360,11 +360,19 @@ export function Tower({ character }: TowerProps) {
             )}
             {/* Overlay gradient for readability */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-            {/* Current Level at bottom */}
-            <div className="absolute bottom-0 left-0 right-0 p-3 text-center">
-              <div className="text-xs text-white/70">Current Level</div>
-              <div className="text-4xl font-bold font-medieval text-white" data-testid="text-tower-level">
-                {activeRun.currentLevel}
+            {/* Level and Moves at bottom */}
+            <div className="absolute bottom-0 left-0 right-0 p-3 flex justify-between">
+              <div className="text-left">
+                <div className="text-xs text-white/70">Level</div>
+                <div className="text-2xl font-bold font-medieval text-white" data-testid="text-tower-level">
+                  {activeRun.currentLevel}
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-white/70">Moves</div>
+                <div className="text-2xl font-bold font-medieval text-white" data-testid="text-tower-moves">
+                  {activeRun.moves ?? 0}
+                </div>
               </div>
             </div>
           </div>
