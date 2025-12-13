@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,7 @@ export function Tower({ character }: TowerProps) {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [showMathLog, setShowMathLog] = useState(false);
   const [lastExploreResult, setLastExploreResult] = useState<ExploreResult | null>(null);
+  const [lastAction, setLastAction] = useState<'start' | 'explore' | 'battle' | 'ascend'>('start');
 
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
@@ -77,6 +78,27 @@ export function Tower({ character }: TowerProps) {
   const trapImage = images.find(img => img.id === settings?.trapImageId);
   const boostImage = images.find(img => img.id === settings?.boostImageId);
 
+  // On mount/reload, if there's already an active run, show enemy state instead of "start" state
+  useEffect(() => {
+    if (activeRun && activeRun.status === 'active' && lastAction === 'start') {
+      // Check mathLog to determine last action, or default to 'battle' for existing runs
+      const mathLog = (activeRun.mathLog as Array<{ action: string }>) || [];
+      if (mathLog.length > 0) {
+        const lastLogAction = mathLog[mathLog.length - 1].action.toLowerCase();
+        if (lastLogAction === 'ascend') {
+          setLastAction('ascend');
+        } else if (lastLogAction === 'explore') {
+          setLastAction('explore');
+        } else {
+          setLastAction('battle');
+        }
+      } else {
+        // No math log yet but run is active - default to battle state to show enemy
+        setLastAction('battle');
+      }
+    }
+  }, [activeRun]);
+
   const startRunMutation = useMutation({
     mutationFn: async () => {
       const response = await apiRequest("POST", "/api/tower/runs", {
@@ -88,6 +110,8 @@ export function Tower({ character }: TowerProps) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
+      setLastAction('start');
+      setLastExploreResult(null);
       toast({ title: "Tower Run Started!", description: "Begin your ascent!" });
     },
     onError: (error: any) => {
@@ -106,6 +130,7 @@ export function Tower({ character }: TowerProps) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
+      setLastAction('explore');
       const result = data.result;
       setLastExploreResult(result);
       if (result.type === 'stat_boost') {
@@ -150,6 +175,7 @@ export function Tower({ character }: TowerProps) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
+      setLastAction('battle');
       setLastExploreResult(null);
       if (data.result.victory) {
         toast({ 
@@ -180,6 +206,8 @@ export function Tower({ character }: TowerProps) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
+      setLastAction('ascend');
+      setLastExploreResult(null);
       if (data.victory) {
         toast({ title: "Victory!", description: "You have conquered The Tower!" });
       } else {
@@ -399,22 +427,48 @@ export function Tower({ character }: TowerProps) {
       <Card className="border-destructive/50" data-testid="card-enemy">
         <CardContent className="p-3">
           <div className="grid grid-cols-3 gap-2 items-center">
-            {/* Thing - Enemy Name/Info */}
+            {/* Thing - Context-aware label */}
             <div className="text-center">
-              <div className="text-xs text-muted-foreground mb-1">Enemy</div>
-              {npc ? (
+              {lastAction === 'start' ? (
                 <div>
-                  <div className="font-bold text-sm truncate">{npc.name}</div>
-                  <div className="text-xs text-muted-foreground">Lv.{npc.level}</div>
+                  <div className="font-bold text-sm text-primary">The Run</div>
+                  <div className="font-bold text-sm text-primary">Begins</div>
+                </div>
+              ) : lastAction === 'ascend' ? (
+                <div>
+                  <div className="font-bold text-sm text-primary">You Climb</div>
+                  <div className="font-bold text-sm text-primary">The Tower</div>
+                </div>
+              ) : lastExploreResult?.type === 'trap' ? (
+                <div>
+                  <div className="font-bold text-sm text-destructive">A Trap Is</div>
+                  <div className="font-bold text-sm text-destructive">Sprung!</div>
                 </div>
               ) : (
-                <div className="text-muted-foreground text-sm">None</div>
+                <>
+                  <div className="text-xs text-muted-foreground mb-1">Enemy</div>
+                  {npc ? (
+                    <div>
+                      <div className="font-bold text-sm truncate">{npc.name}</div>
+                      <div className="text-xs text-muted-foreground">Lv.{npc.level}</div>
+                    </div>
+                  ) : (
+                    <div className="text-muted-foreground text-sm">None</div>
+                  )}
+                </>
               )}
             </div>
 
-            {/* Image - Enemy Portrait or Explore Result Image */}
+            {/* Image - Context-aware image */}
             <div className="flex justify-center">
-              {lastExploreResult?.type === 'stat_boost' && boostImage?.imageData ? (
+              {(lastAction === 'start' || lastAction === 'ascend') ? (
+                <img 
+                  src={character.portrait || '/placeholder-portrait.png'} 
+                  alt={character.name}
+                  className="w-16 h-16 rounded-lg object-cover border-2 border-primary"
+                  data-testid="img-character-portrait"
+                />
+              ) : lastExploreResult?.type === 'stat_boost' && boostImage?.imageData ? (
                 <img 
                   src={boostImage.imageData} 
                   alt="Boost"
@@ -449,11 +503,16 @@ export function Tower({ character }: TowerProps) {
               )}
             </div>
 
-            {/* Result - Last Action Result */}
+            {/* Result - Context-aware result */}
             <div className="text-center">
-              <div className="text-xs text-muted-foreground mb-1">Result</div>
-              {lastExploreResult ? (
+              {(lastAction === 'start' || lastAction === 'ascend') ? (
                 <div>
+                  <div className="font-bold text-sm text-primary">Choose</div>
+                  <div className="font-bold text-sm text-primary">Wisely</div>
+                </div>
+              ) : lastExploreResult ? (
+                <div>
+                  <div className="text-xs text-muted-foreground mb-1">Result</div>
                   {lastExploreResult.type === 'stat_boost' && (
                     <>
                       <Badge variant="secondary" className="text-xs">
@@ -490,6 +549,7 @@ export function Tower({ character }: TowerProps) {
                 </div>
               ) : lastBattleResult ? (
                 <div>
+                  <div className="text-xs text-muted-foreground mb-1">Result</div>
                   <Badge variant={lastBattleResult.action === 'Battle' ? 'default' : 'secondary'} className="text-xs">
                     {lastBattleResult.action}
                   </Badge>
