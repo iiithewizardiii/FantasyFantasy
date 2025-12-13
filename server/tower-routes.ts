@@ -458,12 +458,18 @@ export function registerTowerRoutes(app: Express) {
       if (playerWon) {
         // Apply heal
         const healAmount = Math.floor(Math.random() * ((level.healMax || 15) - (level.healMin || 5) + 1)) + (level.healMin || 5);
-        playerHp = Math.min(playerHp + healAmount, run.maxHp + healAmount);
+        playerHp = playerHp + healAmount;
+        
+        // If healed HP exceeds max HP, increase max HP to match
+        let newMaxHp = run.maxHp;
+        if (playerHp > newMaxHp) {
+          newMaxHp = playerHp;
+        }
         
         mathLogEntries.push({
           timestamp: Date.now() + battleLog.length,
           action: 'heal',
-          details: `Victory! Healed for ${healAmount} HP`,
+          details: `Victory! Healed for ${healAmount} HP${playerHp > run.maxHp ? ` (Max HP increased to ${newMaxHp})` : ''}`,
         });
         
         // Add influence
@@ -471,6 +477,7 @@ export function registerTowerRoutes(app: Express) {
         
         const updatedRun = await storage.updateTowerRun(id, {
           currentHp: Math.max(0, playerHp),
+          maxHp: newMaxHp,
           influence: run.influence + influenceGain,
           mathLog: [...(run.mathLog as any[] || []), ...mathLogEntries],
         });
