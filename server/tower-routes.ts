@@ -269,9 +269,43 @@ export function registerTowerRoutes(app: Express) {
         lootTableId = settings.victoryLootTableId;
       }
       
+      // Award treasures on exit or victory (forfeited on death)
+      let awardedTreasures: any[] = [];
+      if ((status === 'exit' || status === 'victory') && existingRun.foundTreasureIds) {
+        const foundTreasureIds = existingRun.foundTreasureIds as number[];
+        
+        for (const treasureId of foundTreasureIds) {
+          try {
+            // Add treasure to player's inventory/collection
+            const newInventoryItem = await storage.createInventoryItem({
+              userId: req.user!.id,
+              itemType: 'treasure',
+              itemId: treasureId,
+              quantity: 1,
+            });
+            
+            const treasureItem = await storage.getTreasureById(treasureId);
+            if (treasureItem) {
+              awardedTreasures.push({
+                id: treasureId,
+                name: treasureItem.name,
+                inventoryId: newInventoryItem.id,
+              });
+            }
+          } catch (err) {
+            console.error(`Error awarding treasure ${treasureId}:`, err);
+          }
+        }
+      }
+      
       // TODO: Apply loot table rewards here
       
-      res.json({ run, lootTableId });
+      res.json({ 
+        run, 
+        lootTableId,
+        treasuresAwarded: awardedTreasures,
+        treasuresForfeited: status === 'death' ? (existingRun.foundTreasureIds as number[])?.length || 0 : 0,
+      });
     } catch (error) {
       console.error("Error ending tower run:", error);
       res.status(500).json({ message: "Failed to end tower run" });
@@ -282,7 +316,7 @@ export function registerTowerRoutes(app: Express) {
   // TOWER GAME ACTIONS
   // =========================================================================
 
-  // Explore action - get random stat boost
+  // Explore action - randomly get stat boost, treasure, or trap
   app.post("/api/tower/runs/:id/explore", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -300,41 +334,171 @@ export function registerTowerRoutes(app: Express) {
       const level = await storage.getTowerLevel(run.currentLevel);
       const boostMin = level?.boostMin || 1;
       const boostMax = level?.boostMax || 5;
+      const trapDamage = level?.trapDamage || 10;
       
-      // Random boost amount
-      const boostAmount = Math.floor(Math.random() * (boostMax - boostMin + 1)) + boostMin;
+      // Get tower settings for trap image
+      const settings = await storage.getTowerSettings();
       
-      // Random stat to boost (AF, DF, or HP)
-      const stats = ['af', 'df', 'hp'] as const;
-      const statToBoost = stats[Math.floor(Math.random() * stats.length)];
+      // Random outcome: stat_boost, treasure, or trap
+      const outcomes = ['stat_boost', 'treasure', 'trap'] as const;
+      const outcome = outcomes[Math.floor(Math.random() * outcomes.length)];
       
-      const logEntry = {
-        timestamp: Date.now(),
-        action: 'explore',
-        details: `Explored and found +${boostAmount} ${statToBoost.toUpperCase()}`,
-      };
+      let updates: any = {};
+      let resultData: any = { type: outcome };
       
-      let updates: any = {
-        mathLog: [...(run.mathLog as any[] || []), logEntry],
-      };
-      
-      if (statToBoost === 'af') {
-        updates.af = run.af + boostAmount;
-      } else if (statToBoost === 'df') {
-        updates.df = run.df + boostAmount;
-      } else {
-        updates.currentHp = Math.min(run.currentHp + boostAmount, run.maxHp + boostAmount);
-        updates.maxHp = run.maxHp + boostAmount;
+      if (outcome === 'stat_boost') {
+        // Original stat boost logic
+        const boostAmount = Math.floor(Math.random() * (boostMax - boostMin + 1)) + boostMin;
+        const stats = ['af', 'df', 'hp'] as const;
+        const statToBoost = stats[Math.floor(Math.random() * stats.length)];
+        
+        const logEntry = {
+          timestamp: Date.now(),
+          action: 'Explore',
+          details: `Found +${boostAmount} ${statToBoost.toUpperCase()}`,
+        };
+        
+        updates.mathLog = [...(run.mathLog as any[] || []), logEntry];
+        
+        if (statToBoost === 'af') {
+          updates.af = run.af + boostAmount;
+        } else if (statToBoost === 'df') {
+          updates.df = run.df + boostAmount;
+        } else {
+          updates.currentHp = Math.min(run.currentHp + boostAmount, run.maxHp + boostAmount);
+          updates.maxHp = run.maxHp + boostAmount;
+        }
+        
+        resultData = {
+          type: 'stat_boost',
+          stat: statToBoost,
+          amount: boostAmount,
+        };
+      } else if (outcome === 'treasure') {
+        // Pick random treasure from the 3 assigned to this level
+        const treasureIds = [level?.treasure1Id, level?.treasure2Id, level?.treasure3Id].filter(Boolean) as number[];
+        
+        if (treasureIds.length === 0) {
+          // No treasures configured for this level - fall back to stat boost
+          const boostAmount = Math.floor(Math.random() * (boostMax - boostMin + 1)) + boostMin;
+          const stats = ['af', 'df', 'hp'] as const;
+          const statToBoost = stats[Math.floor(Math.random() * stats.length)];
+          
+          const logEntry = {
+            timestamp: Date.now(),
+            action: 'Explore',
+            details: `Found +${boostAmount} ${statToBoost.toUpperCase()} (no treasure available)`,
+          };
+          
+          updates.mathLog = [...(run.mathLog as any[] || []), logEntry];
+          
+          if (statToBoost === 'af') {
+            updates.af = run.af + boostAmount;
+          } else if (statToBoost === 'df') {
+            updates.df = run.df + boostAmount;
+          } else {
+            updates.currentHp = Math.min(run.currentHp + boostAmount, run.maxHp + boostAmount);
+            updates.maxHp = run.maxHp + boostAmount;
+          }
+          
+          resultData = {
+            type: 'stat_boost',
+            stat: statToBoost,
+            amount: boostAmount,
+          };
+        } else {
+          const randomTreasureId = treasureIds[Math.floor(Math.random() * treasureIds.length)];
+          const treasureItem = await storage.getTreasureById(randomTreasureId);
+          
+          if (treasureItem) {
+            // Get treasure thumbnail
+            let thumbnailData = null;
+            if (treasureItem.thumbnailId) {
+              const thumbnailImage = await storage.getImage(treasureItem.thumbnailId);
+              thumbnailData = thumbnailImage?.imageData || null;
+            }
+            
+            // Add to found treasures (not awarded yet - held until end of run)
+            const currentFoundTreasures = (run.foundTreasureIds as number[]) || [];
+            const newFoundTreasures = [...currentFoundTreasures, randomTreasureId];
+            
+            const logEntry = {
+              timestamp: Date.now(),
+              action: 'Treasure',
+              details: `Found treasure: ${treasureItem.name}`,
+            };
+            
+            updates.mathLog = [...(run.mathLog as any[] || []), logEntry];
+            updates.treasuresFound = (run.treasuresFound || 0) + 1;
+            updates.foundTreasureIds = newFoundTreasures;
+            
+            resultData = {
+              type: 'treasure',
+              treasureId: randomTreasureId,
+              treasureName: treasureItem.name,
+              thumbnailData: thumbnailData,
+            };
+          } else {
+            // Treasure not found - fall back to stat boost
+            const boostAmount = Math.floor(Math.random() * (boostMax - boostMin + 1)) + boostMin;
+            updates.af = run.af + boostAmount;
+            
+            const logEntry = {
+              timestamp: Date.now(),
+              action: 'Explore',
+              details: `Found +${boostAmount} AF`,
+            };
+            
+            updates.mathLog = [...(run.mathLog as any[] || []), logEntry];
+            
+            resultData = {
+              type: 'stat_boost',
+              stat: 'af',
+              amount: boostAmount,
+            };
+          }
+        }
+      } else if (outcome === 'trap') {
+        // Character sprung a trap - take damage
+        const newHp = run.currentHp - trapDamage;
+        
+        // Get trap image from settings
+        let trapImageData = null;
+        if (settings?.trapImageId) {
+          const trapImage = await storage.getImage(settings.trapImageId);
+          trapImageData = trapImage?.imageData || null;
+        }
+        
+        const logEntry = {
+          timestamp: Date.now(),
+          action: 'Trap',
+          details: `Sprung a trap! Took ${trapDamage} damage.`,
+        };
+        
+        updates.mathLog = [...(run.mathLog as any[] || []), logEntry];
+        updates.currentHp = newHp;
+        
+        resultData = {
+          type: 'trap',
+          damage: trapDamage,
+          trapImageData: trapImageData,
+        };
+        
+        // Check if character died
+        if (newHp <= 0) {
+          updates.currentHp = 0;
+          updates.status = 'death';
+          updates.endedAt = new Date();
+          resultData.died = true;
+          resultData.runEnded = true;
+        }
       }
       
       const updatedRun = await storage.updateTowerRun(id, updates);
       
       res.json({
         run: updatedRun,
-        result: {
-          stat: statToBoost,
-          amount: boostAmount,
-        },
+        result: resultData,
       });
     } catch (error) {
       console.error("Error exploring:", error);
