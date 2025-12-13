@@ -67,6 +67,7 @@ function TowerSettingsTab() {
     defaultAf: formData.defaultAf ?? settings?.defaultAf ?? 10,
     defaultDf: formData.defaultDf ?? settings?.defaultDf ?? 5,
     towerImageId: formData.towerImageId ?? settings?.towerImageId ?? null,
+    trapImageId: formData.trapImageId ?? settings?.trapImageId ?? null,
     deathLootTableId: formData.deathLootTableId ?? settings?.deathLootTableId ?? null,
     exitLootTableId: formData.exitLootTableId ?? settings?.exitLootTableId ?? null,
     victoryLootTableId: formData.victoryLootTableId ?? settings?.victoryLootTableId ?? null,
@@ -153,6 +154,34 @@ function TowerSettingsTab() {
             })}
           >
             <SelectTrigger data-testid="select-tower-image">
+              <SelectValue placeholder="Select an image" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">No Image</SelectItem>
+              {images.map((img) => (
+                <SelectItem key={img.id} value={img.id.toString()}>
+                  {img.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Trap Image</CardTitle>
+          <CardDescription>Select an image to display when a trap is triggered</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select
+            value={effectiveData.trapImageId?.toString() || "none"}
+            onValueChange={(value) => setFormData({ 
+              ...formData, 
+              trapImageId: value === "none" ? null : parseInt(value) 
+            })}
+          >
+            <SelectTrigger data-testid="select-trap-image">
               <SelectValue placeholder="Select an image" />
             </SelectTrigger>
             <SelectContent>

@@ -22,21 +22,33 @@ import {
   Skull,
   Loader2,
   Building2,
-  Star,
+  Gem,
   Scroll,
   ChevronUp,
   ChevronDown,
-  LogIn
+  LogIn,
+  Zap
 } from "lucide-react";
 
 interface TowerProps {
   character: Character;
 }
 
+interface ExploreResult {
+  type: 'stat_boost' | 'treasure' | 'trap';
+  stat?: string;
+  amount?: number;
+  treasureName?: string;
+  treasureThumbnail?: string;
+  damage?: number;
+  died?: boolean;
+}
+
 export function Tower({ character }: TowerProps) {
   const { toast } = useToast();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [showMathLog, setShowMathLog] = useState(false);
+  const [lastExploreResult, setLastExploreResult] = useState<ExploreResult | null>(null);
 
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
@@ -62,6 +74,7 @@ export function Tower({ character }: TowerProps) {
   });
 
   const towerImage = images.find(img => img.id === settings?.towerImageId);
+  const trapImage = images.find(img => img.id === settings?.trapImageId);
 
   const startRunMutation = useMutation({
     mutationFn: async () => {
@@ -92,10 +105,33 @@ export function Tower({ character }: TowerProps) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
-      toast({ 
-        title: "Explored!", 
-        description: `Found +${data.result.amount} ${data.result.stat.toUpperCase()}` 
-      });
+      const result = data.result;
+      setLastExploreResult(result);
+      if (result.type === 'stat_boost') {
+        toast({ 
+          title: "Stat Boost!", 
+          description: `Found +${result.amount} ${result.stat.toUpperCase()}` 
+        });
+      } else if (result.type === 'treasure') {
+        toast({ 
+          title: "Treasure Found!", 
+          description: `You discovered ${result.treasureName}!` 
+        });
+      } else if (result.type === 'trap') {
+        if (result.died) {
+          toast({ 
+            title: "Trap Sprung!", 
+            description: `You took ${result.damage} damage and perished!`,
+            variant: "destructive" 
+          });
+        } else {
+          toast({ 
+            title: "Trap Sprung!", 
+            description: `You took ${result.damage} damage!`,
+            variant: "destructive" 
+          });
+        }
+      }
     },
     onError: (error: any) => {
       toast({ 
@@ -113,6 +149,7 @@ export function Tower({ character }: TowerProps) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
+      setLastExploreResult(null);
       if (data.result.victory) {
         toast({ 
           title: "Victory!", 
@@ -328,12 +365,12 @@ export function Tower({ character }: TowerProps) {
 
         {/* Right Stats Column */}
         <div className="space-y-2">
-          {/* INF (Influence) */}
-          <Card className="p-3" data-testid="card-inf">
+          {/* TSR (Treasures) */}
+          <Card className="p-3" data-testid="card-tsr">
             <div className="flex flex-col items-center">
-              <Star className="h-4 w-4 text-yellow-500 mb-1" />
-              <div className="text-xs text-muted-foreground">INF</div>
-              <div className="font-bold text-sm" data-testid="text-tower-influence">{activeRun.influence}</div>
+              <Gem className="h-4 w-4 text-purple-500 mb-1" />
+              <div className="text-xs text-muted-foreground">TSR</div>
+              <div className="font-bold text-sm" data-testid="text-tower-treasures">{activeRun.treasuresFound ?? 0}</div>
             </div>
           </Card>
 
@@ -374,9 +411,23 @@ export function Tower({ character }: TowerProps) {
               )}
             </div>
 
-            {/* Image - Enemy Portrait */}
+            {/* Image - Enemy Portrait or Explore Result Image */}
             <div className="flex justify-center">
-              {npc?.portrait ? (
+              {lastExploreResult?.type === 'trap' && trapImage?.imageData ? (
+                <img 
+                  src={trapImage.imageData} 
+                  alt="Trap"
+                  className="w-16 h-16 rounded-lg object-cover border-2 border-orange-500"
+                  data-testid="img-trap"
+                />
+              ) : lastExploreResult?.type === 'treasure' && lastExploreResult.treasureThumbnail ? (
+                <img 
+                  src={lastExploreResult.treasureThumbnail} 
+                  alt="Treasure"
+                  className="w-16 h-16 rounded-lg object-cover border-2 border-purple-500"
+                  data-testid="img-treasure"
+                />
+              ) : npc?.portrait ? (
                 <img 
                   src={npc.portrait} 
                   alt={npc.name}
@@ -390,10 +441,46 @@ export function Tower({ character }: TowerProps) {
               )}
             </div>
 
-            {/* Result - Last Battle Result */}
+            {/* Result - Last Action Result */}
             <div className="text-center">
               <div className="text-xs text-muted-foreground mb-1">Result</div>
-              {lastBattleResult ? (
+              {lastExploreResult ? (
+                <div>
+                  {lastExploreResult.type === 'stat_boost' && (
+                    <>
+                      <Badge variant="secondary" className="text-xs">
+                        <ArrowUp className="h-3 w-3 mr-1" />
+                        Boost
+                      </Badge>
+                      <div className="text-xs mt-1 text-green-600 font-medium">
+                        +{lastExploreResult.amount} {lastExploreResult.stat?.toUpperCase()}
+                      </div>
+                    </>
+                  )}
+                  {lastExploreResult.type === 'treasure' && (
+                    <>
+                      <Badge variant="secondary" className="text-xs bg-purple-500 text-white">
+                        <Gem className="h-3 w-3 mr-1" />
+                        Treasure
+                      </Badge>
+                      <div className="text-xs mt-1 text-purple-600 font-medium truncate">
+                        {lastExploreResult.treasureName}
+                      </div>
+                    </>
+                  )}
+                  {lastExploreResult.type === 'trap' && (
+                    <>
+                      <Badge variant="destructive" className="text-xs">
+                        <Zap className="h-3 w-3 mr-1" />
+                        Trap
+                      </Badge>
+                      <div className="text-xs mt-1 text-red-600 font-medium">
+                        -{lastExploreResult.damage} HP
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : lastBattleResult ? (
                 <div>
                   <Badge variant={lastBattleResult.action === 'Battle' ? 'default' : 'secondary'} className="text-xs">
                     {lastBattleResult.action}
