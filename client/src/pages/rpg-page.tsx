@@ -38,6 +38,7 @@ import { Progress } from "@/components/ui/progress";
 import wolfImage from "@assets/thewizard_httpss.mj.runKJu9qN7GFgM_this_--ar_916_--profile_zep1_55ba77ee-c09d-4752-8136-ec1a7dc93b4f_1761947487132.png";
 import { GearSwitchDialog } from "@/components/GearSwitchDialog";
 import { getGearName } from "@shared/gearUtils";
+import { Tower } from "@/components/Tower";
 
 // Active effect interface
 interface ActiveEffect {
@@ -819,8 +820,14 @@ export default function RpgPage() {
       </div>
 
       {activeTab === 'run' ? (
-        <div className="flex items-center justify-center min-h-[400px]" data-testid="run-tab-content">
-          <p className="text-muted-foreground">Run content coming soon...</p>
+        <div className="min-h-[400px]" data-testid="run-tab-content">
+          {selectedCharacter ? (
+            <Tower character={selectedCharacter} />
+          ) : (
+            <div className="flex items-center justify-center h-full">
+              <p className="text-muted-foreground">Select a character to enter The Tower</p>
+            </div>
+          )}
         </div>
       ) : (
       <>

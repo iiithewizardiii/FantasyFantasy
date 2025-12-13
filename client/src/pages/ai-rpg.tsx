@@ -23,8 +23,6 @@ import {
   Clock, ChevronRight, X, Circle, Skull, Bot, Loader2, Send, Settings
 } from "lucide-react";
 import type { Character, PlayerProgress, Ability, Trait, GameLocation, GameQuest, PlayerInventory, GameEncounter } from "@shared/schema";
-import { Tower } from "@/components/Tower";
-import { Building2 } from "lucide-react";
 
 interface CombatState {
   id: string;
@@ -310,10 +308,6 @@ export default function AiRpgPage() {
                 <ScrollText className="h-4 w-4 mr-2" />
                 Quest Log
               </TabsTrigger>
-              <TabsTrigger value="tower" data-testid="tab-tower">
-                <Building2 className="h-4 w-4 mr-2" />
-                The Tower
-              </TabsTrigger>
             </TabsList>
 
             <div className="container mx-auto p-6">
@@ -339,10 +333,6 @@ export default function AiRpgPage() {
               
               <TabsContent value="quests" className="mt-0">
                 <QuestLogView character={characterData} />
-              </TabsContent>
-              
-              <TabsContent value="tower" className="mt-0">
-                <Tower character={characterData} />
               </TabsContent>
             </div>
           </Tabs>
