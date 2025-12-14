@@ -634,7 +634,7 @@ export function registerTowerRoutes(app: Express) {
         mathLogEntries.push({
           timestamp: Date.now() + battleLog.length,
           action: 'heal',
-          details: `Victory! Healed for ${healAmount} HP${playerHp > run.maxHp ? ` (Max HP increased to ${newMaxHp})` : ''}`,
+          details: `Victory! Healed ${healAmount} HP${playerHp > run.maxHp ? ` (Max HP increased to ${newMaxHp})` : ''}`,
         });
         
         // Add influence
