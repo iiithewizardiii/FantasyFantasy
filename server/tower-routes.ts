@@ -160,7 +160,36 @@ export function registerTowerRoutes(app: Express) {
     try {
       const userId = req.user!.id;
       const run = await storage.getActiveTowerRun(userId);
-      res.json(run || null);
+      
+      if (!run) {
+        return res.json(null);
+      }
+      
+      // Fetch equipped gear thumbnails if any
+      let equippedWeaponThumbnail: string | null = null;
+      let equippedArmorThumbnail: string | null = null;
+      
+      if (run.equippedWeaponId) {
+        const weaponItem = await storage.getInventoryItemById(run.equippedWeaponId);
+        if (weaponItem && weaponItem.gearPayload) {
+          const payload = weaponItem.gearPayload as any;
+          equippedWeaponThumbnail = payload.thumbnail || null;
+        }
+      }
+      
+      if (run.equippedArmorId) {
+        const armorItem = await storage.getInventoryItemById(run.equippedArmorId);
+        if (armorItem && armorItem.gearPayload) {
+          const payload = armorItem.gearPayload as any;
+          equippedArmorThumbnail = payload.thumbnail || null;
+        }
+      }
+      
+      res.json({
+        ...run,
+        equippedWeaponThumbnail,
+        equippedArmorThumbnail,
+      });
     } catch (error) {
       console.error("Error fetching active tower run:", error);
       res.status(500).json({ message: "Failed to fetch active tower run" });
@@ -730,6 +759,43 @@ export function registerTowerRoutes(app: Express) {
     } catch (error) {
       console.error("Error in battle:", error);
       res.status(500).json({ message: "Failed to battle" });
+    }
+  });
+
+  // Equip gear during tower run
+  app.post("/api/tower/runs/:id/equip-gear", requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { inventoryId, slot } = req.body;
+      
+      if (!inventoryId || !slot || !['weapon', 'armor'].includes(slot)) {
+        return res.status(400).json({ message: "Invalid request: inventoryId and slot (weapon/armor) required" });
+      }
+      
+      const run = await storage.getTowerRun(id);
+      
+      if (!run || run.userId !== req.user!.id) {
+        return res.status(404).json({ message: "Run not found" });
+      }
+      
+      if (run.status !== 'active') {
+        return res.status(400).json({ message: "Run is not active" });
+      }
+      
+      // Update the tower run with equipped gear
+      const updateData: any = {};
+      if (slot === 'weapon') {
+        updateData.equippedWeaponId = inventoryId;
+      } else if (slot === 'armor') {
+        updateData.equippedArmorId = inventoryId;
+      }
+      
+      const updatedRun = await storage.updateTowerRun(id, updateData);
+      
+      res.json({ run: updatedRun });
+    } catch (error) {
+      console.error("Error equipping gear:", error);
+      res.status(500).json({ message: "Failed to equip gear" });
     }
   });
 }

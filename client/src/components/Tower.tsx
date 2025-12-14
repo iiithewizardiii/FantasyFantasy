@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
@@ -27,7 +28,8 @@ import {
   ChevronUp,
   ChevronDown,
   LogIn,
-  Zap
+  Zap,
+  Package
 } from "lucide-react";
 
 interface TowerProps {
@@ -44,12 +46,22 @@ interface ExploreResult {
   died?: boolean;
 }
 
+interface DroppedGear {
+  inventoryId: number;
+  name: string;
+  section: string;
+  thumbnail: string | null;
+}
+
 export function Tower({ character }: TowerProps) {
   const { toast } = useToast();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [showMathLog, setShowMathLog] = useState(false);
   const [lastExploreResult, setLastExploreResult] = useState<ExploreResult | null>(null);
   const [lastAction, setLastAction] = useState<'start' | 'explore' | 'battle' | 'ascend'>('start');
+  const [droppedGear, setDroppedGear] = useState<DroppedGear | null>(null);
+  const [equippedWeaponThumbnail, setEquippedWeaponThumbnail] = useState<string | null>(null);
+  const [equippedArmorThumbnail, setEquippedArmorThumbnail] = useState<string | null>(null);
 
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
@@ -82,6 +94,7 @@ export function Tower({ character }: TowerProps) {
   const [hasInitialized, setHasInitialized] = useState(false);
 
   // On mount/reload, if there's already an active run, show enemy state instead of "start" state
+  // Also hydrate equipped gear thumbnails from the API response
   // Only run once on initial load, not when activeRun updates from mutations
   useEffect(() => {
     if (!hasInitialized && activeRun && activeRun.status === 'active') {
@@ -100,6 +113,19 @@ export function Tower({ character }: TowerProps) {
         // No math log yet but run is active - default to battle state to show enemy
         setLastAction('battle');
       }
+      
+      // Hydrate equipped gear thumbnails from API response
+      const runWithThumbnails = activeRun as TowerRun & { 
+        equippedWeaponThumbnail?: string | null; 
+        equippedArmorThumbnail?: string | null; 
+      };
+      if (runWithThumbnails.equippedWeaponThumbnail) {
+        setEquippedWeaponThumbnail(runWithThumbnails.equippedWeaponThumbnail);
+      }
+      if (runWithThumbnails.equippedArmorThumbnail) {
+        setEquippedArmorThumbnail(runWithThumbnails.equippedArmorThumbnail);
+      }
+      
       setHasInitialized(true);
     }
   }, [activeRun, hasInitialized]);
@@ -187,6 +213,9 @@ export function Tower({ character }: TowerProps) {
           title: "Victory!", 
           description: `Healed ${data.result.healAmount} HP, gained ${data.result.influenceGain} Influence` 
         });
+        if (data.result.droppedGear) {
+          setDroppedGear(data.result.droppedGear);
+        }
       } else {
         toast({ 
           title: "Defeated!", 
@@ -198,6 +227,38 @@ export function Tower({ character }: TowerProps) {
     onError: (error: any) => {
       toast({ 
         title: "Battle failed", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const equipGearMutation = useMutation({
+    mutationFn: async ({ inventoryId, slot }: { inventoryId: number; slot: 'weapon' | 'armor' }) => {
+      const response = await apiRequest("POST", `/api/tower/runs/${activeRun!.id}/equip-gear`, {
+        inventoryId,
+        slot,
+      });
+      return await response.json();
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
+      if (droppedGear?.thumbnail) {
+        if (variables.slot === 'weapon') {
+          setEquippedWeaponThumbnail(droppedGear.thumbnail);
+        } else {
+          setEquippedArmorThumbnail(droppedGear.thumbnail);
+        }
+      }
+      setDroppedGear(null);
+      toast({ 
+        title: "Gear Equipped!", 
+        description: `${droppedGear?.name || 'Gear'} equipped as ${variables.slot}` 
+      });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Failed to equip gear", 
         description: error.message,
         variant: "destructive" 
       });
@@ -249,7 +310,7 @@ export function Tower({ character }: TowerProps) {
   });
 
   const isLoading = exploreMutation.isPending || battleMutation.isPending || 
-                    ascendMutation.isPending || exitMutation.isPending;
+                    ascendMutation.isPending || exitMutation.isPending || equipGearMutation.isPending;
 
   if (authLoading) {
     return (
@@ -337,9 +398,20 @@ export function Tower({ character }: TowerProps) {
           {/* WPN */}
           <Card className="p-3 flex-1" data-testid="card-wpn">
             <div className="flex flex-col items-center justify-center h-full">
-              <Swords className="h-4 w-4 text-slate-500 mb-1" />
-              <div className="text-xs text-muted-foreground">WPN</div>
-              <div className="font-bold text-lg">--</div>
+              {equippedWeaponThumbnail ? (
+                <img 
+                  src={equippedWeaponThumbnail} 
+                  alt="Weapon"
+                  className="w-10 h-10 rounded object-cover border border-orange-500"
+                  data-testid="img-equipped-weapon"
+                />
+              ) : (
+                <>
+                  <Swords className="h-4 w-4 text-slate-500 mb-1" />
+                  <div className="text-xs text-muted-foreground">WPN</div>
+                  <div className="font-bold text-lg">--</div>
+                </>
+              )}
             </div>
           </Card>
         </div>
@@ -416,9 +488,20 @@ export function Tower({ character }: TowerProps) {
           {/* ARM */}
           <Card className="p-3 flex-1" data-testid="card-arm">
             <div className="flex flex-col items-center justify-center h-full">
-              <Shield className="h-4 w-4 text-slate-500 mb-1" />
-              <div className="text-xs text-muted-foreground">ARM</div>
-              <div className="font-bold text-lg">--</div>
+              {equippedArmorThumbnail ? (
+                <img 
+                  src={equippedArmorThumbnail} 
+                  alt="Armor"
+                  className="w-10 h-10 rounded object-cover border border-blue-500"
+                  data-testid="img-equipped-armor"
+                />
+              ) : (
+                <>
+                  <Shield className="h-4 w-4 text-slate-500 mb-1" />
+                  <div className="text-xs text-muted-foreground">ARM</div>
+                  <div className="font-bold text-lg">--</div>
+                </>
+              )}
             </div>
           </Card>
         </div>
@@ -653,6 +736,62 @@ export function Tower({ character }: TowerProps) {
           </CardContent>
         )}
       </Card>
+
+      <Dialog open={!!droppedGear} onOpenChange={(open) => !open && setDroppedGear(null)}>
+        <DialogContent className="sm:max-w-md" data-testid="dialog-gear-drop">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl">
+              <Package className="h-6 w-6 inline-block mr-2 text-primary" />
+              You found gear!
+            </DialogTitle>
+            <DialogDescription className="text-center text-lg font-semibold text-primary">
+              {droppedGear?.name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-center py-4">
+            {droppedGear?.thumbnail ? (
+              <img 
+                src={droppedGear.thumbnail} 
+                alt={droppedGear.name}
+                className="w-24 h-24 rounded-lg object-cover border-2 border-primary"
+                data-testid="img-dropped-gear"
+              />
+            ) : (
+              <div className="w-24 h-24 rounded-lg bg-muted flex items-center justify-center border-2 border-dashed border-muted-foreground">
+                <Package className="h-12 w-12 text-muted-foreground" />
+              </div>
+            )}
+          </div>
+          <DialogFooter className="flex gap-2 sm:justify-center">
+            <Button
+              variant="default"
+              onClick={() => {
+                if (droppedGear) {
+                  const slot = droppedGear.section === 'Weapon' ? 'weapon' : 'armor';
+                  equipGearMutation.mutate({ inventoryId: droppedGear.inventoryId, slot });
+                }
+              }}
+              disabled={equipGearMutation.isPending}
+              data-testid="button-equip-gear"
+            >
+              {equipGearMutation.isPending ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Swords className="h-4 w-4 mr-2" />
+              )}
+              Equip
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setDroppedGear(null)}
+              disabled={equipGearMutation.isPending}
+              data-testid="button-discard-gear"
+            >
+              Discard
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
