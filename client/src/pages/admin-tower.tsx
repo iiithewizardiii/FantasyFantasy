@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure } from "@shared/schema";
+import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure, GearDrop } from "@shared/schema";
 import { useState } from "react";
 import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -335,6 +335,10 @@ function TowerLevelsTab() {
     queryKey: ["/api/treasure"],
   });
 
+  const { data: gearDrops = [] } = useQuery<GearDrop[]>({
+    queryKey: ["/api/gear-drops"],
+  });
+
   const bulkCreateMutation = useMutation({
     mutationFn: async () => {
       const response = await apiRequest("POST", "/api/tower/levels/bulk", {
@@ -456,6 +460,7 @@ function TowerLevelsTab() {
               level={level}
               npcs={npcs}
               treasures={treasures}
+              gearDrops={gearDrops}
               isExpanded={expandedLevel === level.id}
               onToggle={() => setExpandedLevel(expandedLevel === level.id ? null : level.id)}
               onSave={(data) => updateLevelMutation.mutate({ id: level.id, data })}
@@ -473,6 +478,7 @@ interface LevelEditorProps {
   level: TowerLevel;
   npcs: Npc[];
   treasures: Treasure[];
+  gearDrops: GearDrop[];
   isExpanded: boolean;
   onToggle: () => void;
   onSave: (data: Partial<TowerLevel>) => void;
@@ -480,7 +486,7 @@ interface LevelEditorProps {
   isSaving: boolean;
 }
 
-function LevelEditor({ level, npcs, treasures, isExpanded, onToggle, onSave, onDelete, isSaving }: LevelEditorProps) {
+function LevelEditor({ level, npcs, treasures, gearDrops, isExpanded, onToggle, onSave, onDelete, isSaving }: LevelEditorProps) {
   const [formData, setFormData] = useState<Partial<TowerLevel>>({});
 
   const effectiveData = {
@@ -496,6 +502,7 @@ function LevelEditor({ level, npcs, treasures, isExpanded, onToggle, onSave, onD
     treasure1Id: formData.treasure1Id ?? level.treasure1Id ?? null,
     treasure2Id: formData.treasure2Id ?? level.treasure2Id ?? null,
     treasure3Id: formData.treasure3Id ?? level.treasure3Id ?? null,
+    gearDropId: formData.gearDropId ?? level.gearDropId ?? null,
   };
 
   const handleSave = () => {
@@ -702,6 +709,29 @@ function LevelEditor({ level, npcs, treasures, isExpanded, onToggle, onSave, onD
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Gear Drop (Battle Victory)</Label>
+              <Select
+                value={effectiveData.gearDropId?.toString() || "none"}
+                onValueChange={(value) => setFormData({ 
+                  ...formData, 
+                  gearDropId: value === "none" ? null : parseInt(value) 
+                })}
+              >
+                <SelectTrigger data-testid={`select-gear-drop-${level.levelNumber}`}>
+                  <SelectValue placeholder="Select gear drop" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No Gear Drop</SelectItem>
+                  {gearDrops.filter(gd => gd.active).map((gd) => (
+                    <SelectItem key={gd.id} value={gd.id.toString()}>
+                      {gd.name} ({gd.dropType})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="flex justify-between pt-4">
