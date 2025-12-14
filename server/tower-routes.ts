@@ -640,6 +640,51 @@ export function registerTowerRoutes(app: Express) {
         // Add influence
         const influenceGain = Math.floor(Math.random() * 5) + 1;
         
+        // Execute gear drop if level has one configured
+        let droppedGear: any = null;
+        if (level.gearDropId) {
+          try {
+            const { getGearName, getGearSection } = await import('@shared/gearUtils');
+            const inventoryItem = await storage.executeGearDrop(level.gearDropId, req.user!.id);
+            
+            if (inventoryItem && inventoryItem.gearPayload) {
+              const gearPayload = inventoryItem.gearPayload as any;
+              const gearName = getGearName(gearPayload);
+              const gearSection = getGearSection(gearPayload);
+              
+              // Get thumbnail from first affix with thumbnailId
+              let thumbnailData = null;
+              if (gearPayload.affixes) {
+                for (const affix of gearPayload.affixes) {
+                  if (affix.thumbnailId) {
+                    const thumbnailImage = await storage.getImage(affix.thumbnailId);
+                    if (thumbnailImage?.imageData) {
+                      thumbnailData = thumbnailImage.imageData;
+                      break;
+                    }
+                  }
+                }
+              }
+              
+              droppedGear = {
+                inventoryId: inventoryItem.id,
+                name: gearName,
+                section: gearSection, // 'weapon' or 'armor' or 'item'
+                thumbnail: thumbnailData,
+                gearPayload: gearPayload,
+              };
+              
+              mathLogEntries.push({
+                timestamp: Date.now() + battleLog.length + 1,
+                action: 'gear',
+                details: `Found gear: ${gearName}`,
+              });
+            }
+          } catch (err) {
+            console.error('Error executing gear drop:', err);
+          }
+        }
+        
         const updatedRun = await storage.updateTowerRun(id, {
           currentHp: Math.max(0, playerHp),
           maxHp: newMaxHp,
@@ -655,6 +700,7 @@ export function registerTowerRoutes(app: Express) {
             battleLog,
             healAmount,
             influenceGain,
+            droppedGear,
           },
         });
       } else {
