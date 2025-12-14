@@ -95,7 +95,7 @@ export default function RpgPage() {
   const [defeatedNpcId, setDefeatedNpcId] = useState<number | null>(null);
   const [openGearSlot, setOpenGearSlot] = useState<'weapon' | 'armor' | 'item' | null>(null);
   const [isGearMutating, setIsGearMutating] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'rpg' | 'run'>('rpg');
+  const [activeTab, setActiveTab] = useState<'rpg' | 'run'>('run');
   
   // Ref for auto-scrolling action feed
   const actionFeedRef = useRef<HTMLDivElement>(null);
