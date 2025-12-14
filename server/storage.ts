@@ -2595,10 +2595,16 @@ export class DatabaseStorage implements IStorage {
         throw new Error(`Source gear ${drop.specificInventoryId} not found`);
       }
 
+      const uniquePayload = {
+        ...sourceGear.gearPayload as object,
+        droppedAt: Date.now(),
+        instanceId: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      };
+
       return await this.createInventoryItem({
         userId,
         itemType: sourceGear.itemType,
-        gearPayload: sourceGear.gearPayload,
+        gearPayload: uniquePayload,
       });
     } else {
       const gearGenerators = await import('./gear-generation.js');
@@ -2625,10 +2631,16 @@ export class DatabaseStorage implements IStorage {
         throw new Error(`Unknown drop type: ${drop.dropType}`);
       }
 
+      const uniqueGeneratedGear = {
+        ...generatedGear,
+        droppedAt: Date.now(),
+        instanceId: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      };
+
       return await this.createInventoryItem({
         userId,
         itemType: 'gear',
-        gearPayload: generatedGear,
+        gearPayload: uniqueGeneratedGear,
       });
     }
   }

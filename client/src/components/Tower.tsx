@@ -767,7 +767,7 @@ export function Tower({ character }: TowerProps) {
               variant="default"
               onClick={() => {
                 if (droppedGear) {
-                  const slot = droppedGear.section === 'Weapon' ? 'weapon' : 'armor';
+                  const slot = droppedGear.section === 'weapon' ? 'weapon' : 'armor';
                   equipGearMutation.mutate({ inventoryId: droppedGear.inventoryId, slot });
                 }
               }}
