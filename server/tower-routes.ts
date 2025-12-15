@@ -613,6 +613,12 @@ export function registerTowerRoutes(app: Express) {
         return res.status(400).json({ message: "NPC not found" });
       }
       
+      // Get tower settings for battle math configuration
+      const settings = await storage.getTowerSettings();
+      const baseHitThreshold = settings?.baseHitThreshold ?? 80;
+      const maxBattleTurns = settings?.maxBattleTurns ?? 20;
+      const damageMultiplier = (settings?.damageMultiplier ?? 100) / 100;
+      
       const battleLog: string[] = [];
       let playerHp = run.currentHp;
       let npcHp = npc.currentHp;
@@ -623,33 +629,35 @@ export function registerTowerRoutes(app: Express) {
       
       // Simple turn-based battle
       let turn = 1;
-      while (playerHp > 0 && npcHp > 0 && turn <= 20) {
+      while (playerHp > 0 && npcHp > 0 && turn <= maxBattleTurns) {
         // Player attacks
+        // Hit formula: roll 1-100, hit if roll > (BaseThreshold - (AttackerAF - DefenderDF))
         const playerRoll = Math.floor(Math.random() * 100) + 1;
-        const playerHitThreshold = 80 - (playerAf - npcDf);
+        const playerHitThreshold = baseHitThreshold - (playerAf - npcDf);
         const playerHit = playerRoll > playerHitThreshold;
         
         if (playerHit) {
-          const damage = playerAf;
+          // Damage formula: AttackerAF * (DamageMultiplier / 100)
+          const damage = Math.floor(playerAf * damageMultiplier);
           npcHp -= damage;
-          battleLog.push(`Turn ${turn}: Player hit for ${damage} damage (roll: ${playerRoll}, threshold: ${playerHitThreshold})`);
+          battleLog.push(`Turn ${turn}: Player hit for ${damage} damage (roll: ${playerRoll} > ${playerHitThreshold})`);
         } else {
-          battleLog.push(`Turn ${turn}: Player missed (roll: ${playerRoll}, threshold: ${playerHitThreshold})`);
+          battleLog.push(`Turn ${turn}: Player missed (roll: ${playerRoll} <= ${playerHitThreshold})`);
         }
         
         if (npcHp <= 0) break;
         
         // NPC attacks
         const npcRoll = Math.floor(Math.random() * 100) + 1;
-        const npcHitThreshold = 80 - (npcAf - playerDf);
+        const npcHitThreshold = baseHitThreshold - (npcAf - playerDf);
         const npcHit = npcRoll > npcHitThreshold;
         
         if (npcHit) {
-          const damage = npcAf;
+          const damage = Math.floor(npcAf * damageMultiplier);
           playerHp -= damage;
-          battleLog.push(`Turn ${turn}: ${npc.name} hit for ${damage} damage (roll: ${npcRoll}, threshold: ${npcHitThreshold})`);
+          battleLog.push(`Turn ${turn}: ${npc.name} hit for ${damage} damage (roll: ${npcRoll} > ${npcHitThreshold})`);
         } else {
-          battleLog.push(`Turn ${turn}: ${npc.name} missed (roll: ${npcRoll}, threshold: ${npcHitThreshold})`);
+          battleLog.push(`Turn ${turn}: ${npc.name} missed (roll: ${npcRoll} <= ${npcHitThreshold})`);
         }
         
         turn++;

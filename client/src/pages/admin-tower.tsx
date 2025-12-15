@@ -72,6 +72,9 @@ function TowerSettingsTab() {
     deathLootTableId: formData.deathLootTableId ?? settings?.deathLootTableId ?? null,
     exitLootTableId: formData.exitLootTableId ?? settings?.exitLootTableId ?? null,
     victoryLootTableId: formData.victoryLootTableId ?? settings?.victoryLootTableId ?? null,
+    baseHitThreshold: formData.baseHitThreshold ?? settings?.baseHitThreshold ?? 80,
+    maxBattleTurns: formData.maxBattleTurns ?? settings?.maxBattleTurns ?? 20,
+    damageMultiplier: formData.damageMultiplier ?? settings?.damageMultiplier ?? 100,
   };
 
   const updateMutation = useMutation({
@@ -136,6 +139,88 @@ function TowerSettingsTab() {
                 onChange={(e) => setFormData({ ...formData, defaultDf: parseInt(e.target.value) || 5 })}
                 data-testid="input-default-df"
               />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Battle Math Configuration</CardTitle>
+          <CardDescription>Configure how hits and damage are calculated in Tower battles</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="baseHitThreshold">Base Hit Threshold</Label>
+              <Input
+                id="baseHitThreshold"
+                type="number"
+                value={effectiveData.baseHitThreshold}
+                onChange={(e) => setFormData({ ...formData, baseHitThreshold: parseInt(e.target.value) || 80 })}
+                data-testid="input-base-hit-threshold"
+              />
+              <p className="text-xs text-muted-foreground">Default: 80</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="maxBattleTurns">Max Battle Turns</Label>
+              <Input
+                id="maxBattleTurns"
+                type="number"
+                value={effectiveData.maxBattleTurns}
+                onChange={(e) => setFormData({ ...formData, maxBattleTurns: parseInt(e.target.value) || 20 })}
+                data-testid="input-max-battle-turns"
+              />
+              <p className="text-xs text-muted-foreground">Default: 20</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="damageMultiplier">Damage Multiplier (%)</Label>
+              <Input
+                id="damageMultiplier"
+                type="number"
+                value={effectiveData.damageMultiplier}
+                onChange={(e) => setFormData({ ...formData, damageMultiplier: parseInt(e.target.value) || 100 })}
+                data-testid="input-damage-multiplier"
+              />
+              <p className="text-xs text-muted-foreground">Default: 100%</p>
+            </div>
+          </div>
+          
+          <div className="bg-muted/50 rounded-lg p-4 space-y-3">
+            <h4 className="font-semibold text-sm">Battle Math Formulas</h4>
+            
+            <div className="space-y-2 text-sm">
+              <div>
+                <span className="font-medium text-primary">Hit Threshold:</span>
+                <code className="ml-2 bg-background px-2 py-1 rounded text-xs">
+                  {effectiveData.baseHitThreshold} - (AttackerAF - DefenderDF)
+                </code>
+              </div>
+              
+              <div>
+                <span className="font-medium text-primary">Hit Check:</span>
+                <code className="ml-2 bg-background px-2 py-1 rounded text-xs">
+                  Roll 1-100, HIT if Roll {">"} Threshold
+                </code>
+              </div>
+              
+              <div>
+                <span className="font-medium text-primary">Damage:</span>
+                <code className="ml-2 bg-background px-2 py-1 rounded text-xs">
+                  AttackerAF × ({effectiveData.damageMultiplier}% ÷ 100)
+                </code>
+              </div>
+            </div>
+            
+            <div className="pt-2 border-t">
+              <h5 className="font-medium text-sm mb-2">Example Calculation</h5>
+              <div className="text-xs text-muted-foreground space-y-1">
+                <p>Player AF: {effectiveData.defaultAf} | Enemy DF: 5</p>
+                <p>Hit Threshold: {effectiveData.baseHitThreshold} - ({effectiveData.defaultAf} - 5) = {effectiveData.baseHitThreshold - (effectiveData.defaultAf - 5)}</p>
+                <p>Player needs to roll {">"} {effectiveData.baseHitThreshold - (effectiveData.defaultAf - 5)} to hit</p>
+                <p>Hit Chance: {Math.min(100, Math.max(0, 100 - (effectiveData.baseHitThreshold - (effectiveData.defaultAf - 5))))}%</p>
+                <p>Damage on hit: {Math.floor(effectiveData.defaultAf * (effectiveData.damageMultiplier / 100))}</p>
+              </div>
             </div>
           </div>
         </CardContent>

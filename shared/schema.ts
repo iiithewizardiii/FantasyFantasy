@@ -2945,6 +2945,9 @@ export const towerSettings = pgTable("tower_settings", {
   deathLootTableId: integer("death_loot_table_id").references(() => lootTables.id),
   exitLootTableId: integer("exit_loot_table_id").references(() => lootTables.id),
   victoryLootTableId: integer("victory_loot_table_id").references(() => lootTables.id),
+  baseHitThreshold: integer("base_hit_threshold").notNull().default(80),
+  maxBattleTurns: integer("max_battle_turns").notNull().default(20),
+  damageMultiplier: integer("damage_multiplier").notNull().default(100),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
