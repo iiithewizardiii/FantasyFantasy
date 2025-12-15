@@ -777,17 +777,17 @@ export default function DashboardPage() {
               </Card>
             </Link>
 
-            <Link href="/rpg-page">
-              <Card data-testid="nav-rpg" className="cursor-pointer hover:bg-accent transition-colors">
+            <Link href="/tower">
+              <Card data-testid="nav-tower" className="cursor-pointer hover:bg-accent transition-colors">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center gap-2">
                     <Swords className="h-4 w-4" />
-                    RPG
+                    The Tower
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    Send your roster on adventures
+                    Battle through 100 levels of challenge
                   </p>
                 </CardContent>
               </Card>
