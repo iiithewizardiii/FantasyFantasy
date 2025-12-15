@@ -102,13 +102,20 @@ export function Tower({ character }: TowerProps) {
     enabled: isAuthenticated && !!currentLevel?.npcId,
   });
 
-  const { data: images = [] } = useQuery<RpgImage[]>({
-    queryKey: ["/api/images"],
+  const { data: towerImage } = useQuery<RpgImage | null>({
+    queryKey: [`/api/images/${settings?.towerImageId}`],
+    enabled: !!settings?.towerImageId,
   });
 
-  const towerImage = images.find(img => img.id === settings?.towerImageId);
-  const trapImage = images.find(img => img.id === settings?.trapImageId);
-  const boostImage = images.find(img => img.id === settings?.boostImageId);
+  const { data: trapImage } = useQuery<RpgImage | null>({
+    queryKey: [`/api/images/${settings?.trapImageId}`],
+    enabled: !!settings?.trapImageId,
+  });
+
+  const { data: boostImage } = useQuery<RpgImage | null>({
+    queryKey: [`/api/images/${settings?.boostImageId}`],
+    enabled: !!settings?.boostImageId,
+  });
 
   // Track if we've handled the initial load for an existing run
   const [hasInitialized, setHasInitialized] = useState(false);
@@ -862,11 +869,10 @@ function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenPr
     queryKey: ["/api/tower/settings"],
   });
 
-  const { data: images = [] } = useQuery<RpgImage[]>({
-    queryKey: ["/api/images"],
+  const { data: towerImage } = useQuery<RpgImage | null>({
+    queryKey: [`/api/images/${settings?.towerImageId}`],
+    enabled: !!settings?.towerImageId,
   });
-
-  const towerImage = images.find(img => img.id === settings?.towerImageId);
 
   return (
     <Card className="relative overflow-hidden">
