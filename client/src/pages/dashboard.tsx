@@ -777,7 +777,7 @@ export default function DashboardPage() {
               </Card>
             </Link>
 
-            <Link href="/tower">
+            <Link href="/rpg">
               <Card data-testid="nav-tower" className="cursor-pointer hover:bg-accent transition-colors">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base flex items-center gap-2">
