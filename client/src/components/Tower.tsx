@@ -808,7 +808,7 @@ export function Tower({ character }: TowerProps) {
               <img 
                 src={droppedGear.thumbnail} 
                 alt={droppedGear.name}
-                className="w-24 h-24 rounded-lg object-cover border-2 border-primary"
+                className={`w-24 h-24 rounded-lg object-cover border-4 ${droppedGear.gearPayload ? RARITY_BORDER_COLORS[getGearRarity(droppedGear.gearPayload)] : 'border-primary'}`}
                 data-testid="img-dropped-gear"
               />
             ) : (
