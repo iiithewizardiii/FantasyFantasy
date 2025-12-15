@@ -75,13 +75,15 @@ interface DroppedGear {
 
 export function Tower({ character }: TowerProps) {
   const { toast } = useToast();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isAdmin, isLoading: authLoading } = useAuth();
   const [showMathLog, setShowMathLog] = useState(false);
   const [lastExploreResult, setLastExploreResult] = useState<ExploreResult | null>(null);
   const [lastAction, setLastAction] = useState<'start' | 'explore' | 'battle' | 'ascend'>('start');
   const [droppedGear, setDroppedGear] = useState<DroppedGear | null>(null);
   const [equippedWeaponInfo, setEquippedWeaponInfo] = useState<EquippedGearInfo | null>(null);
   const [equippedArmorInfo, setEquippedArmorInfo] = useState<EquippedGearInfo | null>(null);
+  const [deathLog, setDeathLog] = useState<Array<{ timestamp: number; action: string; details: string }> | null>(null);
+  const [deathRunInfo, setDeathRunInfo] = useState<{ level: number; moves: number } | null>(null);
 
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
@@ -185,6 +187,8 @@ export function Tower({ character }: TowerProps) {
       setDroppedGear(null);
       setEquippedWeaponInfo(null);
       setEquippedArmorInfo(null);
+      setDeathLog(null);
+      setDeathRunInfo(null);
       toast({ title: "Tower Run Started!", description: "Begin your ascent!" });
     },
     onError: (error: any) => {
@@ -223,6 +227,10 @@ export function Tower({ character }: TowerProps) {
             description: `You took ${result.damage} damage and perished!`,
             variant: "destructive" 
           });
+          if (isAdmin && data.run?.mathLog) {
+            setDeathLog(data.run.mathLog as Array<{ timestamp: number; action: string; details: string }>);
+            setDeathRunInfo({ level: data.run.currentLevel, moves: data.run.moves });
+          }
         } else {
           toast({ 
             title: "Trap Sprung!", 
@@ -264,6 +272,10 @@ export function Tower({ character }: TowerProps) {
           description: `Your run ended after ${data.run.moves} moves.`,
           variant: "destructive" 
         });
+        if (isAdmin && data.run.mathLog) {
+          setDeathLog(data.run.mathLog as Array<{ timestamp: number; action: string; details: string }>);
+          setDeathRunInfo({ level: data.run.currentLevel, moves: data.run.moves });
+        }
       }
     },
     onError: (error: any) => {
@@ -396,6 +408,47 @@ export function Tower({ character }: TowerProps) {
   }
 
   if (!activeRun || activeRun.status !== 'active') {
+    if (isAdmin && deathLog && deathLog.length > 0) {
+      return (
+        <div className="space-y-4 max-w-lg mx-auto">
+          <Card className="border-destructive">
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <Skull className="h-6 w-6 text-destructive" />
+                <CardTitle className="text-destructive">Death Analysis</CardTitle>
+              </div>
+              <CardDescription>
+                Run ended on Level {deathRunInfo?.level} after {deathRunInfo?.moves} moves
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-64">
+                <div className="space-y-2">
+                  {[...deathLog].reverse().map((entry, idx) => (
+                    <div key={idx} className="text-sm p-3 bg-muted/50 rounded border">
+                      <Badge variant="outline" className="mr-2">
+                        {entry.action}
+                      </Badge>
+                      <span className="text-muted-foreground">{entry.details}</span>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </CardContent>
+          </Card>
+          <Button 
+            onClick={() => {
+              setDeathLog(null);
+              setDeathRunInfo(null);
+            }}
+            className="w-full"
+            data-testid="button-dismiss-death-log"
+          >
+            Dismiss & Return to Start
+          </Button>
+        </div>
+      );
+    }
     return <TowerStartScreen character={character} onStart={() => startRunMutation.mutate()} isStarting={startRunMutation.isPending} />;
   }
 
