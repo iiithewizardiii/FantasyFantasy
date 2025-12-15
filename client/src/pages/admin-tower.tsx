@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure, GearDrop } from "@shared/schema";
 import { useState } from "react";
-import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2, Copy } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export default function AdminTowerPage() {
@@ -414,7 +414,63 @@ function TowerLevelsTab() {
     },
   });
 
+  const cloneLevelMutation = useMutation({
+    mutationFn: async () => {
+      const sortedLevels = [...levels].sort((a, b) => b.levelNumber - a.levelNumber);
+      const latestLevel = sortedLevels[0];
+      const nextLevelNumber = latestLevel ? latestLevel.levelNumber + 1 : 1;
+      
+      if (nextLevelNumber > 100) {
+        throw new Error("Maximum of 100 levels reached");
+      }
+      
+      const cloneData = latestLevel ? {
+        levelNumber: nextLevelNumber,
+        name: latestLevel.name || null,
+        npcId: latestLevel.npcId,
+        npcAf: latestLevel.npcAf,
+        npcDf: latestLevel.npcDf,
+        healMin: latestLevel.healMin,
+        healMax: latestLevel.healMax,
+        trapDamage: latestLevel.trapDamage,
+        boostMin: latestLevel.boostMin,
+        boostMax: latestLevel.boostMax,
+        treasure1Id: latestLevel.treasure1Id,
+        treasure2Id: latestLevel.treasure2Id,
+        treasure3Id: latestLevel.treasure3Id,
+        gearDropId: latestLevel.gearDropId,
+      } : {
+        levelNumber: nextLevelNumber,
+        npcAf: 10,
+        npcDf: 5,
+        healMin: 5,
+        healMax: 15,
+        trapDamage: 10,
+        boostMin: 1,
+        boostMax: 5,
+      };
+      
+      const response = await apiRequest("POST", "/api/tower/levels", cloneData);
+      return await response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tower/levels"] });
+      toast({
+        title: "Level cloned",
+        description: `Level ${data.levelNumber} created successfully.`,
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Clone failed",
+        description: error.message || "Failed to clone level.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const sortedLevels = [...levels].sort((a, b) => a.levelNumber - b.levelNumber);
+  const highestLevelNumber = sortedLevels.length > 0 ? sortedLevels[sortedLevels.length - 1].levelNumber : 0;
 
   if (isLoading) {
     return (
@@ -432,18 +488,33 @@ function TowerLevelsTab() {
             {levels.length} / 100 levels configured
           </p>
         </div>
-        <Button
-          onClick={() => bulkCreateMutation.mutate()}
-          disabled={bulkCreateMutation.isPending || levels.length >= 100}
-          data-testid="button-generate-levels"
-        >
-          {bulkCreateMutation.isPending ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Wand2 className="h-4 w-4 mr-2" />
-          )}
-          Generate Missing Levels
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => cloneLevelMutation.mutate()}
+            disabled={cloneLevelMutation.isPending || highestLevelNumber >= 100}
+            data-testid="button-clone-level"
+          >
+            {cloneLevelMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Copy className="h-4 w-4 mr-2" />
+            )}
+            Clone Level
+          </Button>
+          <Button
+            onClick={() => bulkCreateMutation.mutate()}
+            disabled={bulkCreateMutation.isPending || levels.length >= 100}
+            variant="outline"
+            data-testid="button-generate-levels"
+          >
+            {bulkCreateMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Wand2 className="h-4 w-4 mr-2" />
+            )}
+            Generate Missing Levels
+          </Button>
+        </div>
       </div>
 
       {sortedLevels.length === 0 ? (
