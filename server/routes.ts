@@ -1139,7 +1139,25 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       const equippedGear = await storage.getCharacterEquippedGear(characterId);
-      res.json(equippedGear);
+      
+      // Enhance gear with thumbnail data to avoid client-side image lookup
+      const enhancedGear = await Promise.all(equippedGear.map(async (gear) => {
+        if (gear.inventoryItem?.gearPayload?.affixes) {
+          const baseItemAffix = gear.inventoryItem.gearPayload.affixes.find(
+            (affix: any) => affix.subsection === 'item'
+          );
+          if (baseItemAffix && baseItemAffix.thumbnailId) {
+            const image = await storage.getImage(baseItemAffix.thumbnailId);
+            return {
+              ...gear,
+              thumbnailData: image?.imageData || null
+            };
+          }
+        }
+        return { ...gear, thumbnailData: null };
+      }));
+      
+      res.json(enhancedGear);
     } catch (error) {
       console.error("Error fetching equipped gear:", error);
       res.status(500).json({ message: "Failed to fetch equipped gear" });

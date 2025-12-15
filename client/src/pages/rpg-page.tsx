@@ -115,11 +115,26 @@ export default function RpgPage() {
     queryKey: ["/api/rpg-page-settings"],
   });
 
-  // Fetch all images
-  const {
-    data: images = [],
-  } = useQuery<Image[]>({
+  // Fetch specific settings images individually (fast)
+  const { data: currentImage } = useQuery<Image | null>({
+    queryKey: [`/api/images/${settings?.imageId}`],
+    enabled: !!settings?.imageId,
+  });
+
+  const { data: treasureImage } = useQuery<Image | null>({
+    queryKey: [`/api/images/${settings?.treasureImageId}`],
+    enabled: !!settings?.treasureImageId,
+  });
+
+  const { data: placeholderImage } = useQuery<Image | null>({
+    queryKey: [`/api/images/${settings?.placeholderImageId}`],
+    enabled: !!settings?.placeholderImageId,
+  });
+
+  // Lazy load all images only for admin image selector dialog
+  const { data: images = [] } = useQuery<Image[]>({
     queryKey: ["/api/images"],
+    enabled: isImageSelectorOpen,
   });
 
   // Fetch current user data for gold and element display
@@ -137,44 +152,25 @@ export default function RpgPage() {
     queryKey: ["/api/characters"],
   });
 
-  // Fetch equipped gear for selected character
+  // Fetch equipped gear for selected character (includes thumbnailData from server)
   const {
     data: equippedGear = [],
-  } = useQuery<Array<CharacterEquippedGear & { inventoryItem: InventoryItem }>>({
+  } = useQuery<Array<CharacterEquippedGear & { inventoryItem: InventoryItem; thumbnailData?: string | null }>>({
     queryKey: [`/api/characters/${selectedCharacterId}/gear`],
     enabled: !!selectedCharacterId,
   });
 
   // Create slot→item map for gear buttons
-  const gearBySlot: Record<'weapon' | 'armor' | 'item', (CharacterEquippedGear & { inventoryItem: InventoryItem }) | null> = {
+  const gearBySlot: Record<'weapon' | 'armor' | 'item', (CharacterEquippedGear & { inventoryItem: InventoryItem; thumbnailData?: string | null }) | null> = {
     weapon: equippedGear.find(g => g.slot === 'weapon') || null,
     armor: equippedGear.find(g => g.slot === 'armor') || null,
     item: equippedGear.find(g => g.slot === 'item') || null,
   };
 
-  // Create image lookup map
-  const imageMap = new Map(images.map(img => [img.id, img]));
-
-  // Helper to get gear thumbnail (from base item affix)
+  // Helper to get gear thumbnail (from server-provided thumbnailData)
   const getGearThumbnail = (slot: 'weapon' | 'armor' | 'item') => {
     const gear = gearBySlot[slot];
-    
-    if (!gear?.inventoryItem?.gearPayload?.affixes) {
-      return null;
-    }
-    
-    // Find the base item affix (subsection: 'item')
-    const baseItemAffix = gear.inventoryItem.gearPayload.affixes.find(
-      (affix: any) => affix.subsection === 'item'
-    );
-    
-    if (baseItemAffix && (baseItemAffix as any).thumbnailId) {
-      const thumbnailId = (baseItemAffix as any).thumbnailId;
-      const image = imageMap.get(thumbnailId);
-      if (image) return image.imageData;
-    }
-    
-    return null;
+    return gear?.thumbnailData || null;
   };
 
   // Fetch all abilities (for displaying ability names in battle)
@@ -249,13 +245,6 @@ export default function RpgPage() {
     },
     enabled: gameMode === 'scenario' && scenarioType !== null,
   });
-
-  // Find the current image
-  const currentImage = images.find(img => img.id === settings?.imageId);
-
-  // Find the treasure image and placeholder image
-  const treasureImage = images.find(img => img.id === settings?.treasureImageId);
-  const placeholderImage = images.find(img => img.id === settings?.placeholderImageId);
 
   // Find the selected character
   const selectedCharacter = characters.find(char => char.id === selectedCharacterId);
