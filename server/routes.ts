@@ -5308,11 +5308,14 @@ Roleplay as this character. Stay in character, respond based on your personality
         const { incrementStatAndCheckAchievements } = await import("./achievement-service");
         await incrementStatAndCheckAchievements(userId, 'gear_collected', 1);
 
+        const { getGearName } = await import('@shared/gearUtils');
+        const gearName = getGearName(specificItem.gearPayload);
+
         return res.json({
           success: true,
           gearType: specificItem.gearPayload?.section || 'unknown',
           gear: specificItem.gearPayload,
-          message: `Gear has been added to your inventory!`
+          message: `${gearName} has been added to your inventory!`
         });
       }
 
@@ -5469,11 +5472,14 @@ Roleplay as this character. Stay in character, respond based on your personality
       const { incrementStatAndCheckAchievements } = await import("./achievement-service");
       await incrementStatAndCheckAchievements(userId, 'gear_collected', 1);
 
+      const { getGearName } = await import('@shared/gearUtils');
+      const gearName = getGearName(gearPayload);
+
       res.json({
         success: true,
         gearType,
         gear: gearPayload,
-        message: `Gear has been added to your inventory!`
+        message: `${gearName} has been added to your inventory!`
       });
     } catch (error) {
       console.error("Error executing gear drop:", error);
