@@ -182,6 +182,9 @@ export function Tower({ character }: TowerProps) {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
       setLastAction('start');
       setLastExploreResult(null);
+      setDroppedGear(null);
+      setEquippedWeaponInfo(null);
+      setEquippedArmorInfo(null);
       toast({ title: "Tower Run Started!", description: "Begin your ascent!" });
     },
     onError: (error: any) => {
