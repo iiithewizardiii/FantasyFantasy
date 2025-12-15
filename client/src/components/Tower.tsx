@@ -11,6 +11,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
 import type { Character, TowerRun, TowerLevel, TowerSettings, Npc, Image as RpgImage } from "@shared/schema";
+import { getGearRarity } from "@shared/gearUtils";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { 
   Swords, 
   Compass, 
@@ -32,6 +34,23 @@ import {
   Package
 } from "lucide-react";
 
+// Rarity border colors based on affix count
+const RARITY_BORDER_COLORS: Record<number, string> = {
+  0: 'border-gray-400',
+  1: 'border-gray-400',     // Common
+  2: 'border-green-500',    // Uncommon
+  3: 'border-blue-500',     // Rare
+  4: 'border-purple-500',   // Epic
+  5: 'border-yellow-500',   // Legendary
+  6: 'border-red-500',      // Radiant
+};
+
+interface EquippedGearInfo {
+  thumbnail: string | null;
+  name: string;
+  rarity: number;
+}
+
 interface TowerProps {
   character: Character;
 }
@@ -51,6 +70,7 @@ interface DroppedGear {
   name: string;
   section: string;
   thumbnail: string | null;
+  gearPayload?: any;
 }
 
 export function Tower({ character }: TowerProps) {
@@ -60,8 +80,8 @@ export function Tower({ character }: TowerProps) {
   const [lastExploreResult, setLastExploreResult] = useState<ExploreResult | null>(null);
   const [lastAction, setLastAction] = useState<'start' | 'explore' | 'battle' | 'ascend'>('start');
   const [droppedGear, setDroppedGear] = useState<DroppedGear | null>(null);
-  const [equippedWeaponThumbnail, setEquippedWeaponThumbnail] = useState<string | null>(null);
-  const [equippedArmorThumbnail, setEquippedArmorThumbnail] = useState<string | null>(null);
+  const [equippedWeaponInfo, setEquippedWeaponInfo] = useState<EquippedGearInfo | null>(null);
+  const [equippedArmorInfo, setEquippedArmorInfo] = useState<EquippedGearInfo | null>(null);
 
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
@@ -114,16 +134,28 @@ export function Tower({ character }: TowerProps) {
         setLastAction('battle');
       }
       
-      // Hydrate equipped gear thumbnails from API response
-      const runWithThumbnails = activeRun as TowerRun & { 
+      // Hydrate equipped gear info from API response
+      const runWithGearInfo = activeRun as TowerRun & { 
         equippedWeaponThumbnail?: string | null; 
-        equippedArmorThumbnail?: string | null; 
+        equippedArmorThumbnail?: string | null;
+        equippedWeaponName?: string | null;
+        equippedArmorName?: string | null;
+        equippedWeaponPayload?: any;
+        equippedArmorPayload?: any;
       };
-      if (runWithThumbnails.equippedWeaponThumbnail) {
-        setEquippedWeaponThumbnail(runWithThumbnails.equippedWeaponThumbnail);
+      if (runWithGearInfo.equippedWeaponThumbnail) {
+        setEquippedWeaponInfo({
+          thumbnail: runWithGearInfo.equippedWeaponThumbnail,
+          name: runWithGearInfo.equippedWeaponName || 'Weapon',
+          rarity: runWithGearInfo.equippedWeaponPayload ? getGearRarity(runWithGearInfo.equippedWeaponPayload) : 3,
+        });
       }
-      if (runWithThumbnails.equippedArmorThumbnail) {
-        setEquippedArmorThumbnail(runWithThumbnails.equippedArmorThumbnail);
+      if (runWithGearInfo.equippedArmorThumbnail) {
+        setEquippedArmorInfo({
+          thumbnail: runWithGearInfo.equippedArmorThumbnail,
+          name: runWithGearInfo.equippedArmorName || 'Armor',
+          rarity: runWithGearInfo.equippedArmorPayload ? getGearRarity(runWithGearInfo.equippedArmorPayload) : 3,
+        });
       }
       
       setHasInitialized(true);
@@ -243,11 +275,16 @@ export function Tower({ character }: TowerProps) {
     },
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
-      if (droppedGear?.thumbnail) {
+      if (droppedGear) {
+        const gearInfo: EquippedGearInfo = {
+          thumbnail: droppedGear.thumbnail,
+          name: droppedGear.name,
+          rarity: droppedGear.gearPayload ? getGearRarity(droppedGear.gearPayload) : 3,
+        };
         if (variables.slot === 'weapon') {
-          setEquippedWeaponThumbnail(droppedGear.thumbnail);
+          setEquippedWeaponInfo(gearInfo);
         } else {
-          setEquippedArmorThumbnail(droppedGear.thumbnail);
+          setEquippedArmorInfo(gearInfo);
         }
       }
       setDroppedGear(null);
@@ -398,13 +435,22 @@ export function Tower({ character }: TowerProps) {
           {/* WPN */}
           <Card className="p-3 flex-1" data-testid="card-wpn">
             <div className="flex flex-col items-center justify-center h-full">
-              {equippedWeaponThumbnail ? (
-                <img 
-                  src={equippedWeaponThumbnail} 
-                  alt="Weapon"
-                  className="w-10 h-10 rounded object-cover border border-orange-500"
-                  data-testid="img-equipped-weapon"
-                />
+              {equippedWeaponInfo?.thumbnail ? (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <img 
+                        src={equippedWeaponInfo.thumbnail} 
+                        alt="Weapon"
+                        className={`w-10 h-10 rounded object-cover border-2 ${RARITY_BORDER_COLORS[equippedWeaponInfo.rarity] || 'border-gray-400'}`}
+                        data-testid="img-equipped-weapon"
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{equippedWeaponInfo.name}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               ) : (
                 <>
                   <Swords className="h-4 w-4 text-slate-500 mb-1" />
@@ -488,13 +534,22 @@ export function Tower({ character }: TowerProps) {
           {/* ARM */}
           <Card className="p-3 flex-1" data-testid="card-arm">
             <div className="flex flex-col items-center justify-center h-full">
-              {equippedArmorThumbnail ? (
-                <img 
-                  src={equippedArmorThumbnail} 
-                  alt="Armor"
-                  className="w-10 h-10 rounded object-cover border border-blue-500"
-                  data-testid="img-equipped-armor"
-                />
+              {equippedArmorInfo?.thumbnail ? (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <img 
+                        src={equippedArmorInfo.thumbnail} 
+                        alt="Armor"
+                        className={`w-10 h-10 rounded object-cover border-2 ${RARITY_BORDER_COLORS[equippedArmorInfo.rarity] || 'border-gray-400'}`}
+                        data-testid="img-equipped-armor"
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{equippedArmorInfo.name}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               ) : (
                 <>
                   <Shield className="h-4 w-4 text-slate-500 mb-1" />

@@ -165,15 +165,22 @@ export function registerTowerRoutes(app: Express) {
         return res.json(null);
       }
       
-      // Fetch equipped gear thumbnails if any
+      // Fetch equipped gear info if any
+      const { getGearName } = await import('@shared/gearUtils');
       let equippedWeaponThumbnail: string | null = null;
       let equippedArmorThumbnail: string | null = null;
+      let equippedWeaponName: string | null = null;
+      let equippedArmorName: string | null = null;
+      let equippedWeaponPayload: any = null;
+      let equippedArmorPayload: any = null;
       
       if (run.equippedWeaponId) {
         const weaponItem = await storage.getInventoryItemById(run.equippedWeaponId);
         if (weaponItem && weaponItem.gearPayload) {
           const payload = weaponItem.gearPayload as any;
           equippedWeaponThumbnail = payload.thumbnail || null;
+          equippedWeaponName = getGearName(payload);
+          equippedWeaponPayload = payload;
         }
       }
       
@@ -182,6 +189,8 @@ export function registerTowerRoutes(app: Express) {
         if (armorItem && armorItem.gearPayload) {
           const payload = armorItem.gearPayload as any;
           equippedArmorThumbnail = payload.thumbnail || null;
+          equippedArmorName = getGearName(payload);
+          equippedArmorPayload = payload;
         }
       }
       
@@ -189,6 +198,10 @@ export function registerTowerRoutes(app: Express) {
         ...run,
         equippedWeaponThumbnail,
         equippedArmorThumbnail,
+        equippedWeaponName,
+        equippedArmorName,
+        equippedWeaponPayload,
+        equippedArmorPayload,
       });
     } catch (error) {
       console.error("Error fetching active tower run:", error);
