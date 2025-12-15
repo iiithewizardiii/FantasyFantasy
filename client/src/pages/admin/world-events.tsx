@@ -295,8 +295,31 @@ export default function WorldEventsPage() {
       setEditingEvent(event);
       setImagePreview(event.imageUrl || '');
       eventForm.reset({
-        ...event,
-        effects: event.effects || [],
+        title: event.title,
+        year: event.year,
+        month: event.month ?? 1,
+        day: event.day ?? 1,
+        hour: event.hour ?? 0,
+        minute: event.minute ?? 0,
+        categoryId: event.categoryId,
+        description: event.description,
+        location: event.location ?? "",
+        locationId: event.locationId ?? null,
+        imageUrl: event.imageUrl ?? "",
+        imageAltText: event.imageAltText ?? "",
+        participants: event.participants ?? [],
+        effects: event.effects ?? [],
+        status: event.status,
+        autoShare: event.autoShare,
+        aiAssistance: event.aiAssistance,
+        aiSystemPrompt: event.aiSystemPrompt ?? null,
+        aiUserPrompt: event.aiUserPrompt ?? null,
+        aiResponse: event.aiResponse ?? null,
+        scenarioId: event.scenarioId ?? null,
+        scenarioExecuteWithPublish: event.scenarioExecuteWithPublish ?? true,
+        scenarioExecuteAt: event.scenarioExecuteAt ?? null,
+        scenarioIsScored: event.scenarioIsScored ?? true,
+        createdBy: event.createdBy,
       });
     } else {
       setEditingEvent(null);
