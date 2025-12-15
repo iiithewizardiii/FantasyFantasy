@@ -27,12 +27,19 @@ export default function TavernGamesPage() {
     queryKey: ["/api/auth/session"],
   });
 
-  // Fetch header image from database
-  const { data: images } = useQuery<Image[]>({
-    queryKey: ["/api/images"],
+  // Fetch header image from database (using fast single-image endpoint)
+  const { data: headerImage } = useQuery<Image>({
+    queryKey: ["/api/images/by-name", "Tavern Games Header"],
+    queryFn: async () => {
+      const response = await fetch(`/api/images/by-name/${encodeURIComponent("Tavern Games Header")}`, {
+        credentials: 'include'
+      });
+      if (!response.ok) return null;
+      return response.json();
+    },
   });
 
-  const tavernHeaderImage = images?.find(img => img.name === "Tavern Games Header")?.imageData;
+  const tavernHeaderImage = headerImage?.imageData;
 
   // Chat mutation
   const chatMutation = useMutation({

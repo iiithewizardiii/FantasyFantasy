@@ -2178,6 +2178,21 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Get image by name - FAST single image lookup
+  app.get("/api/images/by-name/:name", requireAuth, cacheLong, async (req: Request, res: Response) => {
+    try {
+      const name = decodeURIComponent(req.params.name);
+      const image = await storage.getImageByName(name);
+      if (!image) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+      res.json(image);
+    } catch (error) {
+      console.error("Error fetching image by name:", error);
+      res.status(500).json({ message: "Failed to fetch image by name" });
+    }
+  });
+
   // Get image by ID (all authenticated users can view)
   app.get("/api/images/:id", requireAuth, async (req: Request, res: Response) => {
     try {

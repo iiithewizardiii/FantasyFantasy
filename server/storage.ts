@@ -226,6 +226,7 @@ export interface IStorage {
   updateImage(id: number, image: Partial<InsertImage>): Promise<Image | undefined>;
   deleteImage(id: number): Promise<boolean>;
   searchImages(query: string): Promise<Image[]>;
+  getImageByName(name: string): Promise<Image | undefined>;
   
   // Map Settings methods
   getMapSettings(): Promise<MapSettings | null>;
@@ -2035,6 +2036,15 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .orderBy(desc(images.id));
+  }
+
+  async getImageByName(name: string): Promise<Image | undefined> {
+    const [image] = await db
+      .select()
+      .from(images)
+      .where(eq(images.name, name))
+      .limit(1);
+    return image;
   }
 
   // Map Settings methods
