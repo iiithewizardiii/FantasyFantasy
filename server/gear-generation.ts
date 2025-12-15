@@ -19,6 +19,7 @@ interface GearAffix {
 
 interface GeneratedGear {
   name: string;
+  section: 'weapon' | 'armor' | 'item';
   affixCount: 1 | 2 | 3 | 4 | 5;
   isRadiant: boolean;
   affixes: GearAffix[];
@@ -313,6 +314,7 @@ async function generateGear(
 
   return {
     name: generatedName,
+    section,
     affixCount,
     isRadiant,
     affixes
