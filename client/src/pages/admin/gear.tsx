@@ -228,7 +228,10 @@ export function AdminGear() {
   });
 
   const executeDropMutation = useMutation({
-    mutationFn: async (id: number) => apiRequest('POST', `/api/gear-drops/${id}/execute`, {}),
+    mutationFn: async (id: number) => {
+      const res = await apiRequest('POST', `/api/gear-drops/${id}/execute`, {});
+      return res.json();
+    },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['/api/inventory'] });
       toast({ 
