@@ -1,6 +1,6 @@
 import type { IStorage } from './storage';
 
-// Default percentages for gear generation
+// Default percentages for gear generation (used as fallback if no saved config)
 const DEFAULT_PERCENTAGES = {
   oneAffixPercent: 10,
   twoAffixPercent: 20,
@@ -28,8 +28,30 @@ interface GeneratedGear {
 async function generateGear(
   storage: IStorage,
   section: 'weapon' | 'armor' | 'item',
-  percentages: typeof DEFAULT_PERCENTAGES = DEFAULT_PERCENTAGES
+  percentagesOverride?: typeof DEFAULT_PERCENTAGES
 ): Promise<GeneratedGear> {
+  // Fetch saved percentages from database, fallback to defaults
+  let percentages = DEFAULT_PERCENTAGES;
+  
+  if (!percentagesOverride) {
+    const savedConfig = await storage.getGearPercentagesConfig(section);
+    if (savedConfig) {
+      percentages = {
+        oneAffixPercent: savedConfig.oneAffixPercent,
+        twoAffixPercent: savedConfig.twoAffixPercent,
+        threeAffixPercent: savedConfig.threeAffixPercent,
+        fourAffixPercent: savedConfig.fourAffixPercent,
+        legendPercent: savedConfig.legendPercent,
+        radiantPercent: savedConfig.radiantPercent
+      };
+      console.log(`[gear-generation] Using saved percentages for ${section}:`, percentages);
+    } else {
+      console.log(`[gear-generation] No saved config for ${section}, using defaults`);
+    }
+  } else {
+    percentages = percentagesOverride;
+  }
+
   const {
     oneAffixPercent,
     twoAffixPercent,

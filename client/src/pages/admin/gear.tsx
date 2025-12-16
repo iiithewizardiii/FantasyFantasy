@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,10 +7,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Plus, Trash2, Edit, ChevronDown, ChevronRight, Calculator, Package } from "lucide-react";
+import { Plus, Trash2, Edit, ChevronDown, ChevronRight, Calculator, Package, Save, Settings, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { getGearName } from "@shared/gearUtils";
+import type { GearPercentagesConfig } from "@shared/schema";
 
 type EffectType = 'stat' | 'trigger' | 'damage';
 type StatType = 'hp' | 'strength' | 'intelligence' | 'awareness' | 'accuracy' | 'speed' | 'charisma' | 'xFactor' | 'constitution';
@@ -96,6 +97,20 @@ export function AdminGear() {
   const [thumbnailId, setThumbnailId] = useState<number | null>(null);
   const [selectedImageCategory, setSelectedImageCategory] = useState<string>('All');
 
+  // Gear Drop Percentages state (for game drops)
+  const [weaponPercentages, setWeaponPercentages] = useState({
+    oneAffixPercent: 10, twoAffixPercent: 20, threeAffixPercent: 30, 
+    fourAffixPercent: 35, legendPercent: 5, radiantPercent: 0
+  });
+  const [armorPercentages, setArmorPercentages] = useState({
+    oneAffixPercent: 10, twoAffixPercent: 20, threeAffixPercent: 30, 
+    fourAffixPercent: 35, legendPercent: 5, radiantPercent: 0
+  });
+  const [itemPercentages, setItemPercentages] = useState({
+    oneAffixPercent: 10, twoAffixPercent: 20, threeAffixPercent: 30, 
+    fourAffixPercent: 35, legendPercent: 5, radiantPercent: 0
+  });
+
   // Fetch all gear effects
   const { data: allEffects = [], isLoading } = useQuery<GearEffect[]>({
     queryKey: ['/api/gear-effects'],
@@ -125,6 +140,61 @@ export function AdminGear() {
 
   // Create image lookup map
   const imageMap = new Map(images.map(img => [img.id, img]));
+
+  // Fetch saved gear drop percentages
+  const { data: savedPercentages } = useQuery<GearPercentagesConfig[]>({
+    queryKey: ['/api/gear/percentages'],
+  });
+
+  // Load saved percentages when data is available
+  useEffect(() => {
+    if (savedPercentages) {
+      savedPercentages.forEach((config) => {
+        if (config.section === 'weapon') {
+          setWeaponPercentages({
+            oneAffixPercent: config.oneAffixPercent,
+            twoAffixPercent: config.twoAffixPercent,
+            threeAffixPercent: config.threeAffixPercent,
+            fourAffixPercent: config.fourAffixPercent,
+            legendPercent: config.legendPercent,
+            radiantPercent: config.radiantPercent
+          });
+        } else if (config.section === 'armor') {
+          setArmorPercentages({
+            oneAffixPercent: config.oneAffixPercent,
+            twoAffixPercent: config.twoAffixPercent,
+            threeAffixPercent: config.threeAffixPercent,
+            fourAffixPercent: config.fourAffixPercent,
+            legendPercent: config.legendPercent,
+            radiantPercent: config.radiantPercent
+          });
+        } else if (config.section === 'item') {
+          setItemPercentages({
+            oneAffixPercent: config.oneAffixPercent,
+            twoAffixPercent: config.twoAffixPercent,
+            threeAffixPercent: config.threeAffixPercent,
+            fourAffixPercent: config.fourAffixPercent,
+            legendPercent: config.legendPercent,
+            radiantPercent: config.radiantPercent
+          });
+        }
+      });
+    }
+  }, [savedPercentages]);
+
+  // Save percentages mutations
+  const savePercentagesMutation = useMutation({
+    mutationFn: async ({ section, percentages }: { section: string; percentages: typeof weaponPercentages }) => {
+      return apiRequest("POST", `/api/gear/percentages/${section}`, percentages);
+    },
+    onSuccess: (_, { section }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/gear/percentages"] });
+      toast({ title: "Saved", description: `${section.charAt(0).toUpperCase() + section.slice(1)} drop percentages saved` });
+    },
+    onError: (_, { section }) => {
+      toast({ title: "Error", description: `Failed to save ${section} percentages`, variant: "destructive" });
+    }
+  });
 
   // Fetch combinations data when dialog is open
   const { data: combinationsData, isLoading: combinationsLoading } = useQuery({
@@ -840,6 +910,200 @@ export function AdminGear() {
               ))}
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Gear Drop Percentages Configuration */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Settings className="h-5 w-5 text-primary" />
+            <CardTitle>Gear Drop Percentages</CardTitle>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Configure the affix rarity percentages used when the game generates random gear drops
+          </p>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Weapon Percentages */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label className="text-base font-semibold">Weapon Drop Percentages</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => savePercentagesMutation.mutate({ section: 'weapon', percentages: weaponPercentages })}
+                disabled={savePercentagesMutation.isPending || 
+                  weaponPercentages.oneAffixPercent + weaponPercentages.twoAffixPercent + 
+                  weaponPercentages.threeAffixPercent + weaponPercentages.fourAffixPercent + 
+                  weaponPercentages.legendPercent !== 100}
+                data-testid="button-save-weapon-drop-percentages"
+              >
+                {savePercentagesMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4 mr-1" />Save</>}
+              </Button>
+            </div>
+            <div className="grid grid-cols-6 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">1-Affix %</Label>
+                <Input type="number" min="0" max="100" value={weaponPercentages.oneAffixPercent}
+                  onChange={(e) => setWeaponPercentages(p => ({ ...p, oneAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-weapon-drop-one-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">2-Affix %</Label>
+                <Input type="number" min="0" max="100" value={weaponPercentages.twoAffixPercent}
+                  onChange={(e) => setWeaponPercentages(p => ({ ...p, twoAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-weapon-drop-two-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">3-Affix %</Label>
+                <Input type="number" min="0" max="100" value={weaponPercentages.threeAffixPercent}
+                  onChange={(e) => setWeaponPercentages(p => ({ ...p, threeAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-weapon-drop-three-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">4-Affix %</Label>
+                <Input type="number" min="0" max="100" value={weaponPercentages.fourAffixPercent}
+                  onChange={(e) => setWeaponPercentages(p => ({ ...p, fourAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-weapon-drop-four-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Legend %</Label>
+                <Input type="number" min="0" max="100" value={weaponPercentages.legendPercent}
+                  onChange={(e) => setWeaponPercentages(p => ({ ...p, legendPercent: Number(e.target.value) }))}
+                  data-testid="input-weapon-drop-legend" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Radiant %</Label>
+                <Input type="number" min="0" max="100" step="0.01" value={weaponPercentages.radiantPercent}
+                  onChange={(e) => setWeaponPercentages(p => ({ ...p, radiantPercent: Number(e.target.value) }))}
+                  data-testid="input-weapon-drop-radiant" />
+              </div>
+            </div>
+            <div className={`text-xs ${weaponPercentages.oneAffixPercent + weaponPercentages.twoAffixPercent + weaponPercentages.threeAffixPercent + weaponPercentages.fourAffixPercent + weaponPercentages.legendPercent === 100 ? 'text-green-600' : 'text-red-600'}`}>
+              Total: {weaponPercentages.oneAffixPercent + weaponPercentages.twoAffixPercent + weaponPercentages.threeAffixPercent + weaponPercentages.fourAffixPercent + weaponPercentages.legendPercent}% (must equal 100%)
+            </div>
+          </div>
+
+          {/* Armor Percentages */}
+          <div className="space-y-3 border-t pt-4">
+            <div className="flex items-center justify-between">
+              <Label className="text-base font-semibold">Armor Drop Percentages</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => savePercentagesMutation.mutate({ section: 'armor', percentages: armorPercentages })}
+                disabled={savePercentagesMutation.isPending || 
+                  armorPercentages.oneAffixPercent + armorPercentages.twoAffixPercent + 
+                  armorPercentages.threeAffixPercent + armorPercentages.fourAffixPercent + 
+                  armorPercentages.legendPercent !== 100}
+                data-testid="button-save-armor-drop-percentages"
+              >
+                {savePercentagesMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4 mr-1" />Save</>}
+              </Button>
+            </div>
+            <div className="grid grid-cols-6 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">1-Affix %</Label>
+                <Input type="number" min="0" max="100" value={armorPercentages.oneAffixPercent}
+                  onChange={(e) => setArmorPercentages(p => ({ ...p, oneAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-armor-drop-one-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">2-Affix %</Label>
+                <Input type="number" min="0" max="100" value={armorPercentages.twoAffixPercent}
+                  onChange={(e) => setArmorPercentages(p => ({ ...p, twoAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-armor-drop-two-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">3-Affix %</Label>
+                <Input type="number" min="0" max="100" value={armorPercentages.threeAffixPercent}
+                  onChange={(e) => setArmorPercentages(p => ({ ...p, threeAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-armor-drop-three-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">4-Affix %</Label>
+                <Input type="number" min="0" max="100" value={armorPercentages.fourAffixPercent}
+                  onChange={(e) => setArmorPercentages(p => ({ ...p, fourAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-armor-drop-four-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Legend %</Label>
+                <Input type="number" min="0" max="100" value={armorPercentages.legendPercent}
+                  onChange={(e) => setArmorPercentages(p => ({ ...p, legendPercent: Number(e.target.value) }))}
+                  data-testid="input-armor-drop-legend" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Radiant %</Label>
+                <Input type="number" min="0" max="100" step="0.01" value={armorPercentages.radiantPercent}
+                  onChange={(e) => setArmorPercentages(p => ({ ...p, radiantPercent: Number(e.target.value) }))}
+                  data-testid="input-armor-drop-radiant" />
+              </div>
+            </div>
+            <div className={`text-xs ${armorPercentages.oneAffixPercent + armorPercentages.twoAffixPercent + armorPercentages.threeAffixPercent + armorPercentages.fourAffixPercent + armorPercentages.legendPercent === 100 ? 'text-green-600' : 'text-red-600'}`}>
+              Total: {armorPercentages.oneAffixPercent + armorPercentages.twoAffixPercent + armorPercentages.threeAffixPercent + armorPercentages.fourAffixPercent + armorPercentages.legendPercent}% (must equal 100%)
+            </div>
+          </div>
+
+          {/* Item Percentages */}
+          <div className="space-y-3 border-t pt-4">
+            <div className="flex items-center justify-between">
+              <Label className="text-base font-semibold">Item Drop Percentages</Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => savePercentagesMutation.mutate({ section: 'item', percentages: itemPercentages })}
+                disabled={savePercentagesMutation.isPending || 
+                  itemPercentages.oneAffixPercent + itemPercentages.twoAffixPercent + 
+                  itemPercentages.threeAffixPercent + itemPercentages.fourAffixPercent + 
+                  itemPercentages.legendPercent !== 100}
+                data-testid="button-save-item-drop-percentages"
+              >
+                {savePercentagesMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Save className="h-4 w-4 mr-1" />Save</>}
+              </Button>
+            </div>
+            <div className="grid grid-cols-6 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">1-Affix %</Label>
+                <Input type="number" min="0" max="100" value={itemPercentages.oneAffixPercent}
+                  onChange={(e) => setItemPercentages(p => ({ ...p, oneAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-item-drop-one-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">2-Affix %</Label>
+                <Input type="number" min="0" max="100" value={itemPercentages.twoAffixPercent}
+                  onChange={(e) => setItemPercentages(p => ({ ...p, twoAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-item-drop-two-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">3-Affix %</Label>
+                <Input type="number" min="0" max="100" value={itemPercentages.threeAffixPercent}
+                  onChange={(e) => setItemPercentages(p => ({ ...p, threeAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-item-drop-three-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">4-Affix %</Label>
+                <Input type="number" min="0" max="100" value={itemPercentages.fourAffixPercent}
+                  onChange={(e) => setItemPercentages(p => ({ ...p, fourAffixPercent: Number(e.target.value) }))}
+                  data-testid="input-item-drop-four-affix" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Legend %</Label>
+                <Input type="number" min="0" max="100" value={itemPercentages.legendPercent}
+                  onChange={(e) => setItemPercentages(p => ({ ...p, legendPercent: Number(e.target.value) }))}
+                  data-testid="input-item-drop-legend" />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Radiant %</Label>
+                <Input type="number" min="0" max="100" step="0.01" value={itemPercentages.radiantPercent}
+                  onChange={(e) => setItemPercentages(p => ({ ...p, radiantPercent: Number(e.target.value) }))}
+                  data-testid="input-item-drop-radiant" />
+              </div>
+            </div>
+            <div className={`text-xs ${itemPercentages.oneAffixPercent + itemPercentages.twoAffixPercent + itemPercentages.threeAffixPercent + itemPercentages.fourAffixPercent + itemPercentages.legendPercent === 100 ? 'text-green-600' : 'text-red-600'}`}>
+              Total: {itemPercentages.oneAffixPercent + itemPercentages.twoAffixPercent + itemPercentages.threeAffixPercent + itemPercentages.fourAffixPercent + itemPercentages.legendPercent}% (must equal 100%)
+            </div>
+          </div>
         </CardContent>
       </Card>
 
