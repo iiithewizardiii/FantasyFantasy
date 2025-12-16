@@ -33,13 +33,61 @@ function requireRole(role: string) {
 
 export function registerLoreEngineRoutes(app: Express) {
   // Public read endpoint for event categories (all authenticated users)
+  // Cached for 5 minutes - categories rarely change
   app.get("/api/event-categories", requireAuth, async (_req: Request, res: Response) => {
     try {
       const categories = await storage.getEventCategories();
+      res.set('Cache-Control', 'private, max-age=300'); // 5 minutes
       res.json(categories);
     } catch (error) {
       console.error("Error fetching event categories:", error);
       res.status(500).json({ message: "Failed to fetch event categories" });
+    }
+  });
+
+  // Optimized feed endpoint - returns paginated published events with inline category data
+  // This eliminates the need for separate API calls for events and categories
+  app.get("/api/feed", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
+      const offset = parseInt(req.query.offset as string) || 0;
+
+      // Fetch events and categories in parallel
+      const [allEvents, categories] = await Promise.all([
+        storage.getEvents(),
+        storage.getEventCategories()
+      ]);
+
+      // Create category lookup map for O(1) access
+      const categoryMap = new Map(categories.map(c => [c.id, { id: c.id, name: c.name, color: c.color }]));
+
+      // Filter to published events and sort by date (most recent first)
+      const publishedEvents = allEvents
+        .filter(event => event.status === "published")
+        .sort((a, b) => {
+          if (a.year !== b.year) return b.year - a.year;
+          if ((a.month || 0) !== (b.month || 0)) return (b.month || 0) - (a.month || 0);
+          return (b.day || 0) - (a.day || 0);
+        });
+
+      // Apply pagination
+      const paginatedEvents = publishedEvents.slice(offset, offset + limit);
+
+      // Enrich events with inline category data
+      const enrichedEvents = paginatedEvents.map(event => ({
+        ...event,
+        category: categoryMap.get(event.categoryId) || null
+      }));
+
+      res.set('Cache-Control', 'private, max-age=60'); // 1 minute cache
+      res.json({
+        events: enrichedEvents,
+        total: publishedEvents.length,
+        hasMore: offset + limit < publishedEvents.length
+      });
+    } catch (error) {
+      console.error("Error fetching feed:", error);
+      res.status(500).json({ message: "Failed to fetch feed" });
     }
   });
 

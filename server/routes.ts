@@ -8435,9 +8435,11 @@ Return ONLY valid JSON, no markdown formatting.`;
   // ========================
 
   // GET /api/scenarios - Get all scenarios
+  // Cached for 5 minutes - scenarios rarely change
   app.get("/api/scenarios", async (_req: Request, res: Response) => {
     try {
       const scenariosList = await storage.getScenarios();
+      res.set('Cache-Control', 'private, max-age=300'); // 5 minutes
       res.json(scenariosList);
     } catch (error) {
       console.error("Error fetching scenarios:", error);

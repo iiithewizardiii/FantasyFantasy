@@ -13,7 +13,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { MapPin as MapPinIcon, Users, Clock, Swords, Trophy, Loader2, Check, ChevronDown, ChevronUp, Target } from "lucide-react";
-import { type Event, type EventCategory, type Scenario } from "@shared/schema";
+import { type Event, type Scenario } from "@shared/schema";
 
 interface ScenarioExecution {
   id: number;
@@ -23,6 +23,17 @@ interface ScenarioExecution {
   results: any;
   executedAt: string;
   executedById: number | null;
+}
+
+// Feed event with inline category data from optimized endpoint
+interface FeedEvent extends Event {
+  category: { id: number; name: string; color: string } | null;
+}
+
+interface FeedResponse {
+  events: FeedEvent[];
+  total: number;
+  hasMore: boolean;
 }
 
 const formatEventDate = (event: Event): string => {
@@ -37,7 +48,7 @@ const formatEventDate = (event: Event): string => {
 };
 
 export function Feed() {
-  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<FeedEvent | null>(null);
   const [executionResults, setExecutionResults] = useState<any>(null);
   const [loadingExecution, setLoadingExecution] = useState(false);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
@@ -54,29 +65,21 @@ export function Feed() {
     });
   };
 
-  const { data: categories = [] } = useQuery<EventCategory[]>({
-    queryKey: ["/api/event-categories"],
+  // Use optimized feed endpoint - single request with inline category data
+  // staleTime of 1 minute prevents unnecessary refetches on navigation
+  const { data: feedData, isLoading } = useQuery<FeedResponse>({
+    queryKey: ["/api/feed"],
+    staleTime: 60000, // 1 minute
   });
 
-  const { data: allEvents = [] } = useQuery<Event[]>({
-    queryKey: ["/api/world-events"],
-  });
-
+  // Scenarios only needed when viewing event details with scenario data
+  // Lazy loaded with longer staleTime since scenarios rarely change
   const { data: scenarios = [] } = useQuery<Scenario[]>({
     queryKey: ["/api/scenarios"],
+    staleTime: 300000, // 5 minutes
   });
 
-  const publishedEvents = allEvents
-    .filter((event: Event) => event.status === "published")
-    .sort((a: Event, b: Event) => {
-      if (a.year !== b.year) return b.year - a.year;
-      if ((a.month || 0) !== (b.month || 0)) return (b.month || 0) - (a.month || 0);
-      return (b.day || 0) - (a.day || 0);
-    });
-
-  const getCategoryById = (id: number) => {
-    return categories.find((c: EventCategory) => c.id === id);
-  };
+  const publishedEvents = feedData?.events || [];
 
   const getScenarioById = (id: number | null) => {
     if (!id) return null;
@@ -133,15 +136,16 @@ export function Feed() {
         <CardContent className="p-0 flex-1 min-h-0">
           <ScrollArea className="h-full">
             <div className="px-4 pb-4 space-y-3">
-              {publishedEvents.length === 0 ? (
+              {isLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : publishedEvents.length === 0 ? (
                 <div className="text-sm text-muted-foreground text-center py-8">
                   No events have been published yet
                 </div>
               ) : (
-                publishedEvents.map((event) => {
-                  const category = getCategoryById(event.categoryId);
-                  
-                  return (
+                publishedEvents.map((event) => (
                     <div
                       key={event.id}
                       className="border rounded-lg p-3 cursor-pointer hover:bg-accent transition-colors"
@@ -149,12 +153,12 @@ export function Feed() {
                       data-testid={`feed-event-${event.id}`}
                     >
                       <div className="flex items-start gap-2 mb-2">
-                        {category && (
+                        {event.category && (
                           <Badge 
                             className="text-xs px-1.5 py-0.5 flex-shrink-0"
-                            style={{ backgroundColor: category.color }}
+                            style={{ backgroundColor: event.category.color }}
                           >
-                            {category.name}
+                            {event.category.name}
                           </Badge>
                         )}
                         <h4 className="text-sm font-semibold leading-tight flex-1">
@@ -179,8 +183,7 @@ export function Feed() {
                         )}
                       </div>
                     </div>
-                  );
-                })
+                  ))
               )}
             </div>
           </ScrollArea>
@@ -202,14 +205,11 @@ export function Feed() {
                     )}
                   </DialogDescription>
                 </div>
-                {(() => {
-                  const category = getCategoryById(selectedEvent.categoryId);
-                  return category ? (
-                    <Badge style={{ backgroundColor: category.color }}>
-                      {category.name}
-                    </Badge>
-                  ) : null;
-                })()}
+                {selectedEvent.category && (
+                  <Badge style={{ backgroundColor: selectedEvent.category.color }}>
+                    {selectedEvent.category.name}
+                  </Badge>
+                )}
               </div>
             </DialogHeader>
 
