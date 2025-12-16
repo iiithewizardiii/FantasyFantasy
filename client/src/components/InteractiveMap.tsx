@@ -29,11 +29,16 @@ export function InteractiveMap({
 }: InteractiveMapProps) {
   const [hoveredLocation, setHoveredLocation] = useState<number | null>(null);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapImageRef = useRef<HTMLImageElement>(null);
   const hasDraggedRef = useRef(false);
+  
+  const MIN_ZOOM = 0.5;
+  const MAX_ZOOM = 3;
+  const ZOOM_STEP = 0.15;
 
   const { data: mapSettings } = useQuery<MapSettings | null>({
     queryKey: ['/api/map-settings'],
@@ -52,13 +57,13 @@ export function InteractiveMap({
     if (centerOn && mapContainerRef.current) {
       const containerRect = mapContainerRef.current.getBoundingClientRect();
       
-      // Calculate offset to center the position in the viewport
-      const offsetX = (containerRect.width / 2) - centerOn.x;
-      const offsetY = (containerRect.height / 2) - centerOn.y;
+      // Calculate offset to center the position in the viewport (accounting for zoom)
+      const offsetX = (containerRect.width / 2) - centerOn.x * zoom;
+      const offsetY = (containerRect.height / 2) - centerOn.y * zoom;
       
       setPanOffset({ x: offsetX, y: offsetY });
     }
-  }, [centerOn]);
+  }, [centerOn, zoom]);
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button === 0) {
@@ -80,11 +85,11 @@ export function InteractiveMap({
         hasDraggedRef.current = true;
       }
 
-      // Clamp panning to image boundaries
+      // Clamp panning to scaled image boundaries
       if (mapContainerRef.current && mapImageRef.current) {
         const containerRect = mapContainerRef.current.getBoundingClientRect();
-        const imgWidth = mapImageRef.current.naturalWidth || mapImageRef.current.width;
-        const imgHeight = mapImageRef.current.naturalHeight || mapImageRef.current.height;
+        const imgWidth = (mapImageRef.current.naturalWidth || mapImageRef.current.width) * zoom;
+        const imgHeight = (mapImageRef.current.naturalHeight || mapImageRef.current.height) * zoom;
 
         // Calculate boundaries: map can't pan beyond its edges
         const maxX = 0;
@@ -110,6 +115,37 @@ export function InteractiveMap({
     setIsDragging(false);
   };
 
+  // Scroll wheel zoom - zooms toward cursor position
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    if (!mapContainerRef.current) return;
+    
+    const containerRect = mapContainerRef.current.getBoundingClientRect();
+    
+    // Mouse position relative to container
+    const mouseX = e.clientX - containerRect.left;
+    const mouseY = e.clientY - containerRect.top;
+    
+    // Calculate new zoom level
+    const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
+    const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom + delta));
+    
+    if (newZoom === zoom) return;
+    
+    // Calculate the point on the map under the cursor before zoom
+    const mapPointX = (mouseX - panOffset.x) / zoom;
+    const mapPointY = (mouseY - panOffset.y) / zoom;
+    
+    // Calculate new offset so the same map point stays under cursor
+    const newOffsetX = mouseX - mapPointX * newZoom;
+    const newOffsetY = mouseY - mapPointY * newZoom;
+    
+    setZoom(newZoom);
+    setPanOffset({ x: newOffsetX, y: newOffsetY });
+  };
+
   const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (hasDraggedRef.current) {
       return;
@@ -120,8 +156,9 @@ export function InteractiveMap({
       const clickX = e.clientX - rect.left;
       const clickY = e.clientY - rect.top;
       
-      const actualX = Math.round(clickX - panOffset.x);
-      const actualY = Math.round(clickY - panOffset.y);
+      // Convert screen coordinates to map coordinates (accounting for zoom)
+      const actualX = Math.round((clickX - panOffset.x) / zoom);
+      const actualY = Math.round((clickY - panOffset.y) / zoom);
       
       onMapClick(actualX, actualY);
     }
@@ -143,11 +180,13 @@ export function InteractiveMap({
       ref={mapContainerRef}
       className="relative w-full h-[750px] bg-gray-900 rounded-lg overflow-hidden"
       data-testid="interactive-map-container"
+      onWheel={handleWheel}
     >
       <div 
         className={`absolute ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         style={{ 
-          transform: `translate(${panOffset.x}px, ${panOffset.y}px)`,
+          transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoom})`,
+          transformOrigin: '0 0',
           transition: isDragging ? 'none' : 'transform 0.1s ease-out'
         }}
         onMouseDown={handleMouseDown}
@@ -203,7 +242,7 @@ export function InteractiveMap({
       </div>
       
       <div className="absolute bottom-4 left-4 bg-black/80 text-white px-3 py-1 rounded text-xs pointer-events-none">
-        Click and drag to pan the map
+        Drag to pan • Scroll to zoom ({Math.round(zoom * 100)}%)
       </div>
     </div>
   );

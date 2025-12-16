@@ -1,3 +1,4 @@
+import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Popover,
@@ -120,20 +121,146 @@ export function WorldMapViewer({
   onDeleteLocation,
   className = "",
 }: WorldMapViewerProps) {
+  const [zoom, setZoom] = useState(1);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const containerRef = useRef<HTMLDivElement>(null);
+  const imageRef = useRef<HTMLImageElement>(null);
+
+  const MIN_ZOOM = 0.5;
+  const MAX_ZOOM = 3;
+  const ZOOM_STEP = 0.15;
+
+  // Scroll wheel zoom - zooms toward cursor position
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    if (!containerRef.current) return;
+    
+    const containerRect = containerRef.current.getBoundingClientRect();
+    
+    // Mouse position relative to container
+    const mouseX = e.clientX - containerRect.left;
+    const mouseY = e.clientY - containerRect.top;
+    
+    // Calculate new zoom level
+    const delta = e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP;
+    const newZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom + delta));
+    
+    if (newZoom === zoom) return;
+    
+    // Calculate the point on the map under the cursor before zoom
+    const mapPointX = (mouseX - panOffset.x) / zoom;
+    const mapPointY = (mouseY - panOffset.y) / zoom;
+    
+    // Calculate new offset so the same map point stays under cursor
+    const newOffsetX = mouseX - mapPointX * newZoom;
+    const newOffsetY = mouseY - mapPointY * newZoom;
+    
+    setZoom(newZoom);
+    setPanOffset({ x: newOffsetX, y: newOffsetY });
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button === 0) {
+      setIsDragging(true);
+      setDragStart({ x: e.clientX - panOffset.x, y: e.clientY - panOffset.y });
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isDragging) {
+      const newX = e.clientX - dragStart.x;
+      const newY = e.clientY - dragStart.y;
+      
+      // Clamp panning to scaled image boundaries
+      if (containerRef.current && imageRef.current) {
+        const containerRect = containerRef.current.getBoundingClientRect();
+        // Use the image's rendered dimensions (which respects object-contain)
+        const imageRect = imageRef.current.getBoundingClientRect();
+        // Get the base rendered size (before current zoom/pan transform)
+        const baseWidth = imageRect.width / zoom;
+        const baseHeight = imageRect.height / zoom;
+        // Calculate scaled dimensions
+        const scaledWidth = baseWidth * zoom;
+        const scaledHeight = baseHeight * zoom;
+
+        // If scaled image is smaller than container, allow centering
+        // If scaled image is larger, clamp to edges
+        let minX, maxX, minY, maxY;
+        
+        if (scaledWidth <= containerRect.width) {
+          // Image fits horizontally - center it
+          const centerX = (containerRect.width - scaledWidth) / 2;
+          minX = centerX;
+          maxX = centerX;
+        } else {
+          // Image is wider than container - allow panning
+          minX = containerRect.width - scaledWidth;
+          maxX = 0;
+        }
+        
+        if (scaledHeight <= containerRect.height) {
+          // Image fits vertically - center it
+          const centerY = (containerRect.height - scaledHeight) / 2;
+          minY = centerY;
+          maxY = centerY;
+        } else {
+          // Image is taller than container - allow panning
+          minY = containerRect.height - scaledHeight;
+          maxY = 0;
+        }
+
+        const clampedX = Math.max(minX, Math.min(maxX, newX));
+        const clampedY = Math.max(minY, Math.min(maxY, newY));
+
+        setPanOffset({ x: clampedX, y: clampedY });
+      } else {
+        setPanOffset({ x: newX, y: newY });
+      }
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseLeave = () => {
+    setIsDragging(false);
+  };
+
   return (
     <div
+      ref={containerRef}
       className={`relative border-2 border-dashed rounded-lg overflow-hidden ${className}`}
       style={{
         width: '100%',
         minHeight: '400px',
       }}
       data-testid="world-map-viewer"
+      onWheel={handleWheel}
+      onMouseDown={handleMouseDown}
+      onMouseMove={handleMouseMove}
+      onMouseUp={handleMouseUp}
+      onMouseLeave={handleMouseLeave}
     >
-      <img
-        src={map.imageData}
-        alt={map.name}
-        className="w-full h-full object-contain"
-      />
+      <div
+        className={`${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+        style={{
+          transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoom})`,
+          transformOrigin: '0 0',
+          transition: isDragging ? 'none' : 'transform 0.1s ease-out',
+        }}
+      >
+        <img
+          ref={imageRef}
+          src={map.imageData}
+          alt={map.name}
+          className="w-full h-full object-contain pointer-events-none select-none"
+          draggable={false}
+        />
 
       {/* Render location pins */}
       <TooltipProvider>
@@ -216,6 +343,12 @@ export function WorldMapViewer({
           </Popover>
         ))}
       </TooltipProvider>
+      </div>
+      
+      {/* Zoom indicator */}
+      <div className="absolute bottom-2 left-2 bg-black/80 text-white px-3 py-1 rounded text-xs pointer-events-none">
+        Drag to pan • Scroll to zoom ({Math.round(zoom * 100)}%)
+      </div>
     </div>
   );
 }
