@@ -493,6 +493,7 @@ export function registerTowerRoutes(app: Express) {
               type: 'treasure',
               treasureId: randomTreasureId,
               treasureName: treasureItem.name,
+              treasureRarity: treasureItem.rarity,
               thumbnailData: thumbnailData,
             };
           } else {

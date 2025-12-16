@@ -45,6 +45,14 @@ const RARITY_BORDER_COLORS: Record<number, string> = {
   6: 'border-red-500',      // Radiant
 };
 
+// Treasure rarity border colors
+const TREASURE_RARITY_COLORS: Record<string, string> = {
+  common: 'border-gray-400',
+  uncommon: 'border-green-500',
+  rare: 'border-blue-500',
+  legendary: 'border-yellow-500',
+};
+
 interface EquippedGearInfo {
   thumbnail: string | null;
   name: string;
@@ -61,6 +69,7 @@ interface ExploreResult {
   amount?: number;
   treasureName?: string;
   treasureThumbnail?: string;
+  treasureRarity?: string;
   damage?: number;
   died?: boolean;
 }
@@ -209,10 +218,11 @@ export function Tower({ character }: TowerProps) {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
       setLastAction('explore');
       const result = data.result;
-      // Map backend thumbnailData to frontend treasureThumbnail
+      // Map backend fields to frontend ExploreResult
       const mappedResult: ExploreResult = {
         ...result,
         treasureThumbnail: result.thumbnailData,
+        treasureRarity: result.treasureRarity,
       };
       setLastExploreResult(mappedResult);
       if (result.type === 'stat_boost') {
@@ -706,7 +716,7 @@ export function Tower({ character }: TowerProps) {
                 <img 
                   src={lastExploreResult.treasureThumbnail} 
                   alt="Treasure"
-                  className="w-24 h-24 rounded-lg object-cover border-2 border-purple-500"
+                  className={`w-24 h-24 rounded-lg object-cover border-2 ${TREASURE_RARITY_COLORS[lastExploreResult.treasureRarity || 'common'] || 'border-gray-400'}`}
                   data-testid="img-treasure"
                 />
               ) : npc?.portrait ? (
