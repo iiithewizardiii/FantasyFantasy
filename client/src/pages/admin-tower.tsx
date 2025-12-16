@@ -75,6 +75,20 @@ function TowerSettingsTab() {
     baseHitThreshold: formData.baseHitThreshold ?? settings?.baseHitThreshold ?? 80,
     maxBattleTurns: formData.maxBattleTurns ?? settings?.maxBattleTurns ?? 20,
     damageMultiplier: formData.damageMultiplier ?? settings?.damageMultiplier ?? 100,
+    // Weapon rarity AF bonuses
+    weaponAfCommon: formData.weaponAfCommon ?? settings?.weaponAfCommon ?? 3,
+    weaponAfUncommon: formData.weaponAfUncommon ?? settings?.weaponAfUncommon ?? 7,
+    weaponAfRare: formData.weaponAfRare ?? settings?.weaponAfRare ?? 15,
+    weaponAfEpic: formData.weaponAfEpic ?? settings?.weaponAfEpic ?? 25,
+    weaponAfLegendary: formData.weaponAfLegendary ?? settings?.weaponAfLegendary ?? 50,
+    weaponAfRadiant: formData.weaponAfRadiant ?? settings?.weaponAfRadiant ?? 100,
+    // Armor rarity DF bonuses
+    armorDfCommon: formData.armorDfCommon ?? settings?.armorDfCommon ?? 3,
+    armorDfUncommon: formData.armorDfUncommon ?? settings?.armorDfUncommon ?? 7,
+    armorDfRare: formData.armorDfRare ?? settings?.armorDfRare ?? 15,
+    armorDfEpic: formData.armorDfEpic ?? settings?.armorDfEpic ?? 25,
+    armorDfLegendary: formData.armorDfLegendary ?? settings?.armorDfLegendary ?? 50,
+    armorDfRadiant: formData.armorDfRadiant ?? settings?.armorDfRadiant ?? 100,
   };
 
   const updateMutation = useMutation({
@@ -220,6 +234,158 @@ function TowerSettingsTab() {
                 <p>Player needs to roll {">"} {effectiveData.baseHitThreshold - (effectiveData.defaultAf - 5)} to hit</p>
                 <p>Hit Chance: {Math.min(100, Math.max(0, 100 - (effectiveData.baseHitThreshold - (effectiveData.defaultAf - 5))))}%</p>
                 <p>Damage on hit: {Math.floor(effectiveData.defaultAf * (effectiveData.damageMultiplier / 100))}</p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Equipment Rarity Bonuses</CardTitle>
+          <CardDescription>Configure stat bonuses for equipped weapons and armor based on rarity</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div>
+            <h4 className="font-semibold text-sm mb-3">Weapon AF Bonuses</h4>
+            <div className="grid grid-cols-6 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="weaponAfCommon" className="text-xs text-gray-400">Common</Label>
+                <Input
+                  id="weaponAfCommon"
+                  type="number"
+                  value={effectiveData.weaponAfCommon}
+                  onChange={(e) => setFormData({ ...formData, weaponAfCommon: parseInt(e.target.value) || 3 })}
+                  data-testid="input-weapon-af-common"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="weaponAfUncommon" className="text-xs text-green-500">Uncommon</Label>
+                <Input
+                  id="weaponAfUncommon"
+                  type="number"
+                  value={effectiveData.weaponAfUncommon}
+                  onChange={(e) => setFormData({ ...formData, weaponAfUncommon: parseInt(e.target.value) || 7 })}
+                  data-testid="input-weapon-af-uncommon"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="weaponAfRare" className="text-xs text-blue-500">Rare</Label>
+                <Input
+                  id="weaponAfRare"
+                  type="number"
+                  value={effectiveData.weaponAfRare}
+                  onChange={(e) => setFormData({ ...formData, weaponAfRare: parseInt(e.target.value) || 15 })}
+                  data-testid="input-weapon-af-rare"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="weaponAfEpic" className="text-xs text-purple-500">Epic</Label>
+                <Input
+                  id="weaponAfEpic"
+                  type="number"
+                  value={effectiveData.weaponAfEpic}
+                  onChange={(e) => setFormData({ ...formData, weaponAfEpic: parseInt(e.target.value) || 25 })}
+                  data-testid="input-weapon-af-epic"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="weaponAfLegendary" className="text-xs text-yellow-500">Legendary</Label>
+                <Input
+                  id="weaponAfLegendary"
+                  type="number"
+                  value={effectiveData.weaponAfLegendary}
+                  onChange={(e) => setFormData({ ...formData, weaponAfLegendary: parseInt(e.target.value) || 50 })}
+                  data-testid="input-weapon-af-legendary"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="weaponAfRadiant" className="text-xs text-red-500">Radiant</Label>
+                <Input
+                  id="weaponAfRadiant"
+                  type="number"
+                  value={effectiveData.weaponAfRadiant}
+                  onChange={(e) => setFormData({ ...formData, weaponAfRadiant: parseInt(e.target.value) || 100 })}
+                  data-testid="input-weapon-af-radiant"
+                  className="h-8"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <h4 className="font-semibold text-sm mb-3">Armor DF Bonuses</h4>
+            <div className="grid grid-cols-6 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="armorDfCommon" className="text-xs text-gray-400">Common</Label>
+                <Input
+                  id="armorDfCommon"
+                  type="number"
+                  value={effectiveData.armorDfCommon}
+                  onChange={(e) => setFormData({ ...formData, armorDfCommon: parseInt(e.target.value) || 3 })}
+                  data-testid="input-armor-df-common"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="armorDfUncommon" className="text-xs text-green-500">Uncommon</Label>
+                <Input
+                  id="armorDfUncommon"
+                  type="number"
+                  value={effectiveData.armorDfUncommon}
+                  onChange={(e) => setFormData({ ...formData, armorDfUncommon: parseInt(e.target.value) || 7 })}
+                  data-testid="input-armor-df-uncommon"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="armorDfRare" className="text-xs text-blue-500">Rare</Label>
+                <Input
+                  id="armorDfRare"
+                  type="number"
+                  value={effectiveData.armorDfRare}
+                  onChange={(e) => setFormData({ ...formData, armorDfRare: parseInt(e.target.value) || 15 })}
+                  data-testid="input-armor-df-rare"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="armorDfEpic" className="text-xs text-purple-500">Epic</Label>
+                <Input
+                  id="armorDfEpic"
+                  type="number"
+                  value={effectiveData.armorDfEpic}
+                  onChange={(e) => setFormData({ ...formData, armorDfEpic: parseInt(e.target.value) || 25 })}
+                  data-testid="input-armor-df-epic"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="armorDfLegendary" className="text-xs text-yellow-500">Legendary</Label>
+                <Input
+                  id="armorDfLegendary"
+                  type="number"
+                  value={effectiveData.armorDfLegendary}
+                  onChange={(e) => setFormData({ ...formData, armorDfLegendary: parseInt(e.target.value) || 50 })}
+                  data-testid="input-armor-df-legendary"
+                  className="h-8"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="armorDfRadiant" className="text-xs text-red-500">Radiant</Label>
+                <Input
+                  id="armorDfRadiant"
+                  type="number"
+                  value={effectiveData.armorDfRadiant}
+                  onChange={(e) => setFormData({ ...formData, armorDfRadiant: parseInt(e.target.value) || 100 })}
+                  data-testid="input-armor-df-radiant"
+                  className="h-8"
+                />
               </div>
             </div>
           </div>

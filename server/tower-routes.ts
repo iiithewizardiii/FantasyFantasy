@@ -635,11 +635,43 @@ export function registerTowerRoutes(app: Express) {
       const maxBattleTurns = settings?.maxBattleTurns ?? 20;
       const damageMultiplier = (settings?.damageMultiplier ?? 100) / 100;
       
+      // Calculate weapon AF bonus from equipped gear rarity
+      let weaponAfBonus = 0;
+      if (run.equippedWeaponId) {
+        const weaponItem = await storage.getInventoryItemById(run.equippedWeaponId);
+        if (weaponItem?.gearPayload) {
+          const affixes = (weaponItem.gearPayload as any)?.affixes || [];
+          const affixCount = Array.isArray(affixes) ? affixes.length : 0;
+          if (affixCount >= 6) weaponAfBonus = settings?.weaponAfRadiant ?? 100;
+          else if (affixCount === 5) weaponAfBonus = settings?.weaponAfLegendary ?? 50;
+          else if (affixCount === 4) weaponAfBonus = settings?.weaponAfEpic ?? 25;
+          else if (affixCount === 3) weaponAfBonus = settings?.weaponAfRare ?? 15;
+          else if (affixCount === 2) weaponAfBonus = settings?.weaponAfUncommon ?? 7;
+          else weaponAfBonus = settings?.weaponAfCommon ?? 3;
+        }
+      }
+      
+      // Calculate armor DF bonus from equipped gear rarity
+      let armorDfBonus = 0;
+      if (run.equippedArmorId) {
+        const armorItem = await storage.getInventoryItemById(run.equippedArmorId);
+        if (armorItem?.gearPayload) {
+          const affixes = (armorItem.gearPayload as any)?.affixes || [];
+          const affixCount = Array.isArray(affixes) ? affixes.length : 0;
+          if (affixCount >= 6) armorDfBonus = settings?.armorDfRadiant ?? 100;
+          else if (affixCount === 5) armorDfBonus = settings?.armorDfLegendary ?? 50;
+          else if (affixCount === 4) armorDfBonus = settings?.armorDfEpic ?? 25;
+          else if (affixCount === 3) armorDfBonus = settings?.armorDfRare ?? 15;
+          else if (affixCount === 2) armorDfBonus = settings?.armorDfUncommon ?? 7;
+          else armorDfBonus = settings?.armorDfCommon ?? 3;
+        }
+      }
+      
       const battleLog: string[] = [];
       let playerHp = run.currentHp;
       let npcHp = npc.currentHp;
-      const playerAf = run.af;
-      const playerDf = run.df;
+      const playerAf = run.af + weaponAfBonus;
+      const playerDf = run.df + armorDfBonus;
       const npcAf = level.npcAf || 10;
       const npcDf = level.npcDf || 5;
       

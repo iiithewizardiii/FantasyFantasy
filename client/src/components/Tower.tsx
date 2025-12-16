@@ -54,6 +54,28 @@ const TREASURE_RARITY_COLORS: Record<string, string> = {
   legendary: 'border-yellow-500',
 };
 
+// Helper to get weapon AF bonus based on gear rarity (affix count)
+function getWeaponAfBonus(affixCount: number, settings: TowerSettings | undefined): number {
+  if (!settings) return 0;
+  if (affixCount >= 6) return settings.weaponAfRadiant ?? 100;
+  if (affixCount === 5) return settings.weaponAfLegendary ?? 50;
+  if (affixCount === 4) return settings.weaponAfEpic ?? 25;
+  if (affixCount === 3) return settings.weaponAfRare ?? 15;
+  if (affixCount === 2) return settings.weaponAfUncommon ?? 7;
+  return settings.weaponAfCommon ?? 3;
+}
+
+// Helper to get armor DF bonus based on gear rarity (affix count)
+function getArmorDfBonus(affixCount: number, settings: TowerSettings | undefined): number {
+  if (!settings) return 0;
+  if (affixCount >= 6) return settings.armorDfRadiant ?? 100;
+  if (affixCount === 5) return settings.armorDfLegendary ?? 50;
+  if (affixCount === 4) return settings.armorDfEpic ?? 25;
+  if (affixCount === 3) return settings.armorDfRare ?? 15;
+  if (affixCount === 2) return settings.armorDfUncommon ?? 7;
+  return settings.armorDfCommon ?? 3;
+}
+
 interface EquippedGearInfo {
   thumbnail: string | null;
   name: string;
@@ -512,12 +534,19 @@ export function Tower({ character }: TowerProps) {
           </Card>
 
           {/* AF */}
-          <Card className="p-3 flex-1" data-testid="card-af">
+          <Card className="p-3 flex-1 relative" data-testid="card-af">
             <div className="flex flex-col items-center justify-center h-full">
               <Sword className="h-4 w-4 text-orange-500 mb-1" />
               <div className="text-xs text-muted-foreground">AF</div>
-              <div className="font-bold text-lg" data-testid="text-tower-af">{activeRun.af}</div>
+              <div className="font-bold text-lg" data-testid="text-tower-af">
+                {activeRun.af + (equippedWeaponInfo ? getWeaponAfBonus(equippedWeaponInfo.rarity, settings) : 0)}
+              </div>
             </div>
+            {equippedWeaponInfo && (
+              <div className="absolute bottom-1 right-1 text-xs text-green-500 font-medium" data-testid="text-weapon-af-bonus">
+                (+{getWeaponAfBonus(equippedWeaponInfo.rarity, settings)})
+              </div>
+            )}
           </Card>
 
           {/* WPN */}
@@ -611,12 +640,19 @@ export function Tower({ character }: TowerProps) {
           </Card>
 
           {/* DF */}
-          <Card className="p-3 flex-1" data-testid="card-df">
+          <Card className="p-3 flex-1 relative" data-testid="card-df">
             <div className="flex flex-col items-center justify-center h-full">
               <Shield className="h-4 w-4 text-blue-500 mb-1" />
               <div className="text-xs text-muted-foreground">DF</div>
-              <div className="font-bold text-lg" data-testid="text-tower-df">{activeRun.df}</div>
+              <div className="font-bold text-lg" data-testid="text-tower-df">
+                {activeRun.df + (equippedArmorInfo ? getArmorDfBonus(equippedArmorInfo.rarity, settings) : 0)}
+              </div>
             </div>
+            {equippedArmorInfo && (
+              <div className="absolute bottom-1 right-1 text-xs text-green-500 font-medium" data-testid="text-armor-df-bonus">
+                (+{getArmorDfBonus(equippedArmorInfo.rarity, settings)})
+              </div>
+            )}
           </Card>
 
           {/* ARM */}
