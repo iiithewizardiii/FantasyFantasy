@@ -500,7 +500,7 @@ export default function ChroniclesPage() {
                                   </div>
                                 )}
                                 <div className="text-2xl font-bold">{executionResults.side1Wins ?? 0}</div>
-                                <div className={`text-sm ${executionResults.overallWinner === 'side1' ? 'text-green-100' : 'text-muted-foreground'}`}>Side 1 Wins</div>
+                                <div className={`text-sm ${executionResults.overallWinner === 'side1' ? 'text-green-100' : 'text-muted-foreground'}`}>{executionResults.overallWinner === 'side1' ? 'Side 1 Wins' : 'Side 1'}</div>
                                 <div className={`text-xs mt-1 ${executionResults.overallWinner === 'side1' ? 'text-green-100' : ''}`}>
                                   {(executionResults.side1 ?? []).map((c: any) => c.name).join(', ') || 'No combatants'}
                                 </div>
@@ -518,7 +518,7 @@ export default function ChroniclesPage() {
                                   </div>
                                 )}
                                 <div className="text-2xl font-bold">{executionResults.side2Wins ?? 0}</div>
-                                <div className={`text-sm ${executionResults.overallWinner === 'side2' ? 'text-green-100' : 'text-muted-foreground'}`}>Side 2 Wins</div>
+                                <div className={`text-sm ${executionResults.overallWinner === 'side2' ? 'text-green-100' : 'text-muted-foreground'}`}>{executionResults.overallWinner === 'side2' ? 'Side 2 Wins' : 'Side 2'}</div>
                                 <div className={`text-xs mt-1 ${executionResults.overallWinner === 'side2' ? 'text-green-100' : ''}`}>
                                   {(executionResults.side2 ?? []).map((c: any) => c.name).join(', ') || 'No combatants'}
                                 </div>
