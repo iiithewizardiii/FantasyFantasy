@@ -209,7 +209,12 @@ export function Tower({ character }: TowerProps) {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
       setLastAction('explore');
       const result = data.result;
-      setLastExploreResult(result);
+      // Map backend thumbnailData to frontend treasureThumbnail
+      const mappedResult: ExploreResult = {
+        ...result,
+        treasureThumbnail: result.thumbnailData,
+      };
+      setLastExploreResult(mappedResult);
       if (result.type === 'stat_boost') {
         toast({ 
           title: "Stat Boost!", 
