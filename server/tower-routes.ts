@@ -319,7 +319,7 @@ export function registerTowerRoutes(app: Express) {
         for (const treasureId of foundTreasureIds) {
           try {
             // Add treasure to player's inventory/collection
-            const newInventoryItem = await storage.addToInventory(
+            const newInventoryItem = await storage.addInventoryItem(
               req.user!.id,
               'treasure',
               treasureId,
