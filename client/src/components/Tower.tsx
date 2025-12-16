@@ -50,6 +50,7 @@ const TREASURE_RARITY_COLORS: Record<string, string> = {
   common: 'border-gray-400',
   uncommon: 'border-green-500',
   rare: 'border-blue-500',
+  epic: 'border-purple-500',
   legendary: 'border-yellow-500',
 };
 
