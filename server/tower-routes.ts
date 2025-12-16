@@ -342,6 +342,21 @@ export function registerTowerRoutes(app: Express) {
       
       // TODO: Apply loot table rewards here
       
+      // Track tower stats for achievements
+      try {
+        // Always increment tower_runs when a run ends (regardless of outcome)
+        await storage.incrementPlayerStat(req.user!.id, 'tower_runs');
+        
+        // Track specific outcome
+        if (status === 'victory') {
+          await storage.incrementPlayerStat(req.user!.id, 'tower_wins');
+        } else if (status === 'death') {
+          await storage.incrementPlayerStat(req.user!.id, 'tower_deaths');
+        }
+      } catch (err) {
+        console.error('Error tracking tower stats:', err);
+      }
+      
       res.json({ 
         run, 
         lootTableId,

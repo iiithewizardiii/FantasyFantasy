@@ -2886,6 +2886,10 @@ export const playerStats = pgTable("player_stats", {
   daysLoggedIn: integer("days_logged_in").default(0).notNull(),
   loginStreak: integer("login_streak").default(0).notNull(),
   lastLoginDate: timestamp("last_login_date"),
+  // Tower stats
+  towerRuns: integer("tower_runs").default(0).notNull(),
+  towerWins: integer("tower_wins").default(0).notNull(),
+  towerDeaths: integer("tower_deaths").default(0).notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
@@ -2923,6 +2927,9 @@ export const STAT_TYPES = [
   'levels_gained',
   'days_logged_in',
   'login_streak',
+  'tower_runs',
+  'tower_wins',
+  'tower_deaths',
 ] as const;
 
 export type StatType = typeof STAT_TYPES[number];
