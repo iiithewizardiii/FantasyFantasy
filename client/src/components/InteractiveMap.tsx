@@ -36,7 +36,7 @@ export function InteractiveMap({
   const mapImageRef = useRef<HTMLImageElement>(null);
   const hasDraggedRef = useRef(false);
   
-  const MIN_ZOOM = 0.5;
+  const MIN_ZOOM = 1; // 100% - don't allow zoom out below original size
   const MAX_ZOOM = 3;
   const ZOOM_STEP = 0.15;
 

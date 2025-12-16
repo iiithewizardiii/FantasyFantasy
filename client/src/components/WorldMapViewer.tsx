@@ -128,7 +128,7 @@ export function WorldMapViewer({
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
 
-  const MIN_ZOOM = 0.5;
+  const MIN_ZOOM = 1; // 100% - don't allow zoom out below original size
   const MAX_ZOOM = 3;
   const ZOOM_STEP = 0.15;
 
