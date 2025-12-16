@@ -361,8 +361,8 @@ export function Tower({ character }: TowerProps) {
       
       // Build description with treasures if any were awarded
       let description = `You exited after ${activeRun?.moves ?? 0} moves.`;
-      if (data.awardedTreasures && data.awardedTreasures.length > 0) {
-        const treasureNames = data.awardedTreasures.map((t: { name: string }) => t.name).join(", ");
+      if (data.treasuresAwarded && data.treasuresAwarded.length > 0) {
+        const treasureNames = data.treasuresAwarded.map((t: { name: string }) => t.name).join(", ");
         description += ` Treasures collected: ${treasureNames}`;
       }
       
