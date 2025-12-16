@@ -2955,6 +2955,20 @@ export const towerSettings = pgTable("tower_settings", {
   baseHitThreshold: integer("base_hit_threshold").notNull().default(80),
   maxBattleTurns: integer("max_battle_turns").notNull().default(20),
   damageMultiplier: integer("damage_multiplier").notNull().default(100),
+  // Weapon rarity AF bonuses
+  weaponAfCommon: integer("weapon_af_common").notNull().default(3),
+  weaponAfUncommon: integer("weapon_af_uncommon").notNull().default(7),
+  weaponAfRare: integer("weapon_af_rare").notNull().default(15),
+  weaponAfEpic: integer("weapon_af_epic").notNull().default(25),
+  weaponAfLegendary: integer("weapon_af_legendary").notNull().default(50),
+  weaponAfRadiant: integer("weapon_af_radiant").notNull().default(100),
+  // Armor rarity DF bonuses
+  armorDfCommon: integer("armor_df_common").notNull().default(3),
+  armorDfUncommon: integer("armor_df_uncommon").notNull().default(7),
+  armorDfRare: integer("armor_df_rare").notNull().default(15),
+  armorDfEpic: integer("armor_df_epic").notNull().default(25),
+  armorDfLegendary: integer("armor_df_legendary").notNull().default(50),
+  armorDfRadiant: integer("armor_df_radiant").notNull().default(100),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
