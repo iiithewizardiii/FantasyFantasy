@@ -2995,26 +2995,48 @@ export class DatabaseStorage implements IStorage {
       const gearName = getGearName(gearPayload);
       const section = getGearSection(gearPayload);
       
+      // Generate a unique itemId for gear using a base offset + random component
+      // This ensures gear items always have a non-zero unique ID
+      // Using smaller values to avoid integer overflow (max safe int is ~2 billion)
+      const uniqueGearItemId = 1000000 + Math.floor(Math.random() * 1000000000);
+      
       // Use transaction to ensure atomicity between inventory and analytics updates
       return await db.transaction(async (tx) => {
-        // Check for existing gear in user's inventory
-        const existing = await tx
+        // Check for existing gear in user's inventory by gearKey
+        // Also check for legacy rows with NULL gearKey using JSON comparison
+        let existing = await tx
           .select()
           .from(inventory)
           .where(
             and(
               eq(inventory.userId, userId),
               eq(inventory.itemType, 'gear'),
-              eq(inventory.itemId, 0),
-              sql`${inventory.gearPayload} = ${gearPayload}::jsonb`
+              eq(inventory.gearKey, gearKey)
             )
           )
           .limit(1);
         
+        // Fallback: check for legacy rows with NULL gearKey using JSON comparison
+        if (existing.length === 0) {
+          existing = await tx
+            .select()
+            .from(inventory)
+            .where(
+              and(
+                eq(inventory.userId, userId),
+                eq(inventory.itemType, 'gear'),
+                sql`${inventory.gearKey} IS NULL`,
+                sql`${inventory.gearPayload} = ${gearPayload}::jsonb`
+              )
+            )
+            .limit(1);
+        }
+        
         let inventoryItem: InventoryItem;
         
         if (existing.length > 0) {
-          // Update existing inventory entry (also set gearKey to ensure legacy rows get populated)
+          // Update existing inventory entry quantity
+          // Also set gearKey if it was NULL (backfill legacy rows)
           const [updated] = await tx
             .update(inventory)
             .set({ 
@@ -3026,13 +3048,13 @@ export class DatabaseStorage implements IStorage {
             .returning();
           inventoryItem = updated;
         } else {
-          // Insert new inventory entry
+          // Insert new inventory entry with unique itemId
           const [item] = await tx
             .insert(inventory)
             .values({
               userId,
               itemType: itemType as any,
-              itemId,
+              itemId: uniqueGearItemId,
               quantity,
               gearPayload,
               gearKey
