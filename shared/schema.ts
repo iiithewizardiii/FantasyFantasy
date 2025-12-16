@@ -1819,6 +1819,7 @@ export const gearDrops = pgTable("gear_drops", {
   dropType: gearDropTypeEnum("drop_type").notNull(),
   dropMode: gearDropModeEnum("drop_mode").notNull().default('random'),
   specificInventoryId: integer("specific_inventory_id").references(() => inventory.id),
+  allowedRarities: jsonb("allowed_rarities").$type<string[]>().default(['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant']),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
