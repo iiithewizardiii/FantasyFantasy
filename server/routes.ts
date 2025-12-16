@@ -4320,6 +4320,61 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Gear Percentages Config routes
+  app.get("/api/gear/percentages", async (req: Request, res: Response) => {
+    try {
+      const configs = await storage.getAllGearPercentagesConfigs();
+      res.json(configs);
+    } catch (error) {
+      console.error("Error fetching gear percentages:", error);
+      res.status(500).json({ message: "Failed to fetch gear percentages" });
+    }
+  });
+
+  app.get("/api/gear/percentages/:section", async (req: Request, res: Response) => {
+    try {
+      const { section } = req.params;
+      const config = await storage.getGearPercentagesConfig(section);
+      if (!config) {
+        return res.status(404).json({ message: `No config found for section: ${section}` });
+      }
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching gear percentages:", error);
+      res.status(500).json({ message: "Failed to fetch gear percentages" });
+    }
+  });
+
+  app.post("/api/gear/percentages/:section", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { section } = req.params;
+      const { oneAffixPercent, twoAffixPercent, threeAffixPercent, fourAffixPercent, legendPercent, radiantPercent } = req.body;
+
+      // Validate percentages total 100
+      const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
+      if (total !== 100) {
+        return res.status(400).json({
+          message: "Affix percentages must total 100",
+          error: `Current total is ${total}`
+        });
+      }
+
+      const config = await storage.saveGearPercentagesConfig(section, {
+        oneAffixPercent,
+        twoAffixPercent,
+        threeAffixPercent,
+        fourAffixPercent,
+        legendPercent,
+        radiantPercent
+      });
+
+      res.json(config);
+    } catch (error) {
+      console.error("Error saving gear percentages:", error);
+      res.status(500).json({ message: "Failed to save gear percentages" });
+    }
+  });
+
   // RPG Scenario route - Get scenario from Google Sheet by type or random
   app.get("/api/rpg/scenario", async (req: Request, res: Response) => {
     try {

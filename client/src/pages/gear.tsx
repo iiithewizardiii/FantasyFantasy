@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Sparkles, PackagePlus } from "lucide-react";
+import { Loader2, Sparkles, PackagePlus, Save } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { AuthUser } from "@shared/schema";
+import type { AuthUser, GearPercentagesConfig } from "@shared/schema";
 
 export default function Gear() {
   const [generatedGear, setGeneratedGear] = useState<string>("");
@@ -66,6 +66,129 @@ export default function Gear() {
   // Fetch user session to check if admin
   const { data: user } = useQuery<AuthUser>({
     queryKey: ["/api/auth/session"],
+  });
+
+  // Fetch saved gear percentages
+  const { data: savedPercentages } = useQuery<GearPercentagesConfig[]>({
+    queryKey: ["/api/gear/percentages"],
+  });
+
+  // Load saved percentages when data is available
+  useEffect(() => {
+    if (savedPercentages) {
+      savedPercentages.forEach((config) => {
+        if (config.section === 'weapon') {
+          setWeaponOneAffixPercent(config.oneAffixPercent);
+          setWeaponTwoAffixPercent(config.twoAffixPercent);
+          setWeaponThreeAffixPercent(config.threeAffixPercent);
+          setWeaponFourAffixPercent(config.fourAffixPercent);
+          setWeaponLegendPercent(config.legendPercent);
+          setWeaponRadiantPercent(config.radiantPercent);
+        } else if (config.section === 'armor') {
+          setArmorOneAffixPercent(config.oneAffixPercent);
+          setArmorTwoAffixPercent(config.twoAffixPercent);
+          setArmorThreeAffixPercent(config.threeAffixPercent);
+          setArmorFourAffixPercent(config.fourAffixPercent);
+          setArmorLegendPercent(config.legendPercent);
+          setArmorRadiantPercent(config.radiantPercent);
+        } else if (config.section === 'item') {
+          setItemOneAffixPercent(config.oneAffixPercent);
+          setItemTwoAffixPercent(config.twoAffixPercent);
+          setItemThreeAffixPercent(config.threeAffixPercent);
+          setItemFourAffixPercent(config.fourAffixPercent);
+          setItemLegendPercent(config.legendPercent);
+          setItemRadiantPercent(config.radiantPercent);
+        } else if (config.section === 'gear') {
+          setOneAffixPercent(config.oneAffixPercent);
+          setTwoAffixPercent(config.twoAffixPercent);
+          setThreeAffixPercent(config.threeAffixPercent);
+          setFourAffixPercent(config.fourAffixPercent);
+          setLegendPercent(config.legendPercent);
+          setRadiantPercent(config.radiantPercent);
+        }
+      });
+    }
+  }, [savedPercentages]);
+
+  // Save percentages mutations
+  const saveWeaponPercentagesMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/gear/percentages/weapon", {
+        oneAffixPercent: weaponOneAffixPercent,
+        twoAffixPercent: weaponTwoAffixPercent,
+        threeAffixPercent: weaponThreeAffixPercent,
+        fourAffixPercent: weaponFourAffixPercent,
+        legendPercent: weaponLegendPercent,
+        radiantPercent: weaponRadiantPercent
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/gear/percentages"] });
+      toast({ title: "Saved", description: "Weapon percentages saved successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save weapon percentages", variant: "destructive" });
+    }
+  });
+
+  const saveArmorPercentagesMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/gear/percentages/armor", {
+        oneAffixPercent: armorOneAffixPercent,
+        twoAffixPercent: armorTwoAffixPercent,
+        threeAffixPercent: armorThreeAffixPercent,
+        fourAffixPercent: armorFourAffixPercent,
+        legendPercent: armorLegendPercent,
+        radiantPercent: armorRadiantPercent
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/gear/percentages"] });
+      toast({ title: "Saved", description: "Armor percentages saved successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save armor percentages", variant: "destructive" });
+    }
+  });
+
+  const saveItemPercentagesMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/gear/percentages/item", {
+        oneAffixPercent: itemOneAffixPercent,
+        twoAffixPercent: itemTwoAffixPercent,
+        threeAffixPercent: itemThreeAffixPercent,
+        fourAffixPercent: itemFourAffixPercent,
+        legendPercent: itemLegendPercent,
+        radiantPercent: itemRadiantPercent
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/gear/percentages"] });
+      toast({ title: "Saved", description: "Item percentages saved successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save item percentages", variant: "destructive" });
+    }
+  });
+
+  const saveGearPercentagesMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", "/api/gear/percentages/gear", {
+        oneAffixPercent,
+        twoAffixPercent,
+        threeAffixPercent,
+        fourAffixPercent,
+        legendPercent,
+        radiantPercent
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/gear/percentages"] });
+      toast({ title: "Saved", description: "Gear percentages saved successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save gear percentages", variant: "destructive" });
+    }
   });
 
   const totalPercent = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
@@ -522,13 +645,31 @@ export default function Gear() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <div className={`text-sm ${isValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                Total: {totalPercent}% {isValidTotal ? '✓' : '(Must equal 100%)'}
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <div className={`text-sm ${isValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                  Total: {totalPercent}% {isValidTotal ? '✓' : '(Must equal 100%)'}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Radiant %: {radiantPercent}% (Applied only to Legend items, doesn't count toward total)
+                </div>
               </div>
-              <div className="text-sm text-muted-foreground">
-                Radiant %: {radiantPercent}% (Applied only to Legend items, doesn't count toward total)
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => saveGearPercentagesMutation.mutate()}
+                disabled={!isValidTotal || saveGearPercentagesMutation.isPending}
+                data-testid="button-save-gear-percentages"
+              >
+                {saveGearPercentagesMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-1" />
+                    Save %
+                  </>
+                )}
+              </Button>
             </div>
           </div>
 
@@ -663,13 +804,31 @@ export default function Gear() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <div className={`text-sm ${isWeaponValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                Total: {weaponTotalPercent}% {isWeaponValidTotal ? '✓' : '(Must equal 100%)'}
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <div className={`text-sm ${isWeaponValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                  Total: {weaponTotalPercent}% {isWeaponValidTotal ? '✓' : '(Must equal 100%)'}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Radiant %: {weaponRadiantPercent}% (Applied only to Legend items, doesn't count toward total)
+                </div>
               </div>
-              <div className="text-sm text-muted-foreground">
-                Radiant %: {weaponRadiantPercent}% (Applied only to Legend items, doesn't count toward total)
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => saveWeaponPercentagesMutation.mutate()}
+                disabled={!isWeaponValidTotal || saveWeaponPercentagesMutation.isPending}
+                data-testid="button-save-weapon-percentages"
+              >
+                {saveWeaponPercentagesMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-1" />
+                    Save %
+                  </>
+                )}
+              </Button>
             </div>
           </div>
 
@@ -824,13 +983,31 @@ export default function Gear() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <div className={`text-sm ${isArmorValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                Total: {armorTotalPercent}% {isArmorValidTotal ? '✓' : '(Must equal 100%)'}
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <div className={`text-sm ${isArmorValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                  Total: {armorTotalPercent}% {isArmorValidTotal ? '✓' : '(Must equal 100%)'}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Radiant %: {armorRadiantPercent}% (Applied only to Legend items, doesn't count toward total)
+                </div>
               </div>
-              <div className="text-sm text-muted-foreground">
-                Radiant %: {armorRadiantPercent}% (Applied only to Legend items, doesn't count toward total)
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => saveArmorPercentagesMutation.mutate()}
+                disabled={!isArmorValidTotal || saveArmorPercentagesMutation.isPending}
+                data-testid="button-save-armor-percentages"
+              >
+                {saveArmorPercentagesMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-1" />
+                    Save %
+                  </>
+                )}
+              </Button>
             </div>
           </div>
 
@@ -985,13 +1162,31 @@ export default function Gear() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <div className={`text-sm ${isItemValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                Total: {itemTotalPercent}% {isItemValidTotal ? '✓' : '(Must equal 100%)'}
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <div className={`text-sm ${isItemValidTotal ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                  Total: {itemTotalPercent}% {isItemValidTotal ? '✓' : '(Must equal 100%)'}
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  Radiant %: {itemRadiantPercent}% (Applied only to Legend items, doesn't count toward total)
+                </div>
               </div>
-              <div className="text-sm text-muted-foreground">
-                Radiant %: {itemRadiantPercent}% (Applied only to Legend items, doesn't count toward total)
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => saveItemPercentagesMutation.mutate()}
+                disabled={!isItemValidTotal || saveItemPercentagesMutation.isPending}
+                data-testid="button-save-item-percentages"
+              >
+                {saveItemPercentagesMutation.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Save className="h-4 w-4 mr-1" />
+                    Save %
+                  </>
+                )}
+              </Button>
             </div>
           </div>
 

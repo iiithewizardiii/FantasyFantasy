@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal, unique, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, varchar, json, jsonb, pgEnum, boolean, decimal, unique, timestamp, index, real } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -3069,3 +3069,27 @@ export const towerRunSchema = z.object({
 export type TowerRun = typeof towerRuns.$inferSelect;
 export type InsertTowerRun = z.infer<typeof insertTowerRunSchema>;
 export type TowerRunFormValues = z.infer<typeof towerRunSchema>;
+
+// =============================================================================
+// GEAR PERCENTAGES CONFIG - Save gear generation percentages
+// =============================================================================
+
+export const gearPercentagesConfig = pgTable("gear_percentages_config", {
+  id: serial("id").primaryKey(),
+  section: varchar("section", { length: 50 }).notNull().unique(),
+  oneAffixPercent: integer("one_affix_percent").notNull().default(10),
+  twoAffixPercent: integer("two_affix_percent").notNull().default(20),
+  threeAffixPercent: integer("three_affix_percent").notNull().default(30),
+  fourAffixPercent: integer("four_affix_percent").notNull().default(35),
+  legendPercent: integer("legend_percent").notNull().default(5),
+  radiantPercent: real("radiant_percent").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertGearPercentagesConfigSchema = createInsertSchema(gearPercentagesConfig).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type GearPercentagesConfig = typeof gearPercentagesConfig.$inferSelect;
+export type InsertGearPercentagesConfig = z.infer<typeof insertGearPercentagesConfigSchema>;

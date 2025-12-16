@@ -84,7 +84,9 @@ import {
   // Tower imports
   towerSettings, type TowerSettings, type InsertTowerSettings,
   towerLevels, type TowerLevel, type InsertTowerLevel,
-  towerRuns, type TowerRun, type InsertTowerRun
+  towerRuns, type TowerRun, type InsertTowerRun,
+  // Gear Percentages Config imports
+  gearPercentagesConfig, type GearPercentagesConfig, type InsertGearPercentagesConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne } from "drizzle-orm";
@@ -319,6 +321,11 @@ export interface IStorage {
   updateGearDrop(id: number, data: UpdateGearDrop): Promise<GearDrop | undefined>;
   deleteGearDrop(id: number): Promise<boolean>;
   executeGearDrop(dropId: number, userId: number): Promise<InventoryItem>;
+  
+  // Gear Percentages Config methods
+  getGearPercentagesConfig(section: string): Promise<GearPercentagesConfig | undefined>;
+  getAllGearPercentagesConfigs(): Promise<GearPercentagesConfig[]>;
+  saveGearPercentagesConfig(section: string, config: Omit<InsertGearPercentagesConfig, 'section'>): Promise<GearPercentagesConfig>;
   
   // LoreEngine - Event Categories methods
   getEventCategories(): Promise<any[]>;
@@ -2652,6 +2659,38 @@ export class DatabaseStorage implements IStorage {
         itemType: 'gear',
         gearPayload: uniqueGeneratedGear,
       });
+    }
+  }
+
+  // Gear Percentages Config methods
+  async getGearPercentagesConfig(section: string): Promise<GearPercentagesConfig | undefined> {
+    const [config] = await db
+      .select()
+      .from(gearPercentagesConfig)
+      .where(eq(gearPercentagesConfig.section, section));
+    return config;
+  }
+
+  async getAllGearPercentagesConfigs(): Promise<GearPercentagesConfig[]> {
+    return await db.select().from(gearPercentagesConfig);
+  }
+
+  async saveGearPercentagesConfig(section: string, config: Omit<InsertGearPercentagesConfig, 'section'>): Promise<GearPercentagesConfig> {
+    const existing = await this.getGearPercentagesConfig(section);
+    
+    if (existing) {
+      const [updated] = await db
+        .update(gearPercentagesConfig)
+        .set({ ...config, updatedAt: new Date() })
+        .where(eq(gearPercentagesConfig.section, section))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(gearPercentagesConfig)
+        .values({ section, ...config })
+        .returning();
+      return created;
     }
   }
 
