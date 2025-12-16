@@ -530,7 +530,7 @@ export function AdminExecutionHistory() {
                         </CardHeader>
                         <CardContent>
                           <div className="space-y-3">
-                            {executionResult.scoringSummary.combatantScores?.map((score: any, index: number) => (
+                            {[...(executionResult.scoringSummary.combatantScores || [])].sort((a: any, b: any) => b.totalPoints - a.totalPoints).map((score: any, index: number) => (
                               <div 
                                 key={`${score.combatantId}-${score.side}`}
                                 className={`p-4 rounded-lg border-2 ${

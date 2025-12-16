@@ -428,7 +428,7 @@ export function Feed() {
                                   </CardHeader>
                                   <CardContent>
                                     <div className="space-y-2">
-                                      {executionResults.scoringSummary.combatantScores?.map((score: any, index: number) => (
+                                      {[...(executionResults.scoringSummary.combatantScores || [])].sort((a: any, b: any) => b.totalPoints - a.totalPoints).map((score: any, index: number) => (
                                         <div 
                                           key={`${score.combatantId}-${score.side}`}
                                           className={`p-3 rounded-lg border-2 ${
