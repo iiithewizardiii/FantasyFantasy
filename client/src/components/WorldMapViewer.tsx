@@ -127,10 +127,12 @@ export function WorldMapViewer({
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const prevZoomRef = useRef(1);
 
   const MIN_ZOOM = 1; // 100% - don't allow zoom out below original size
   const MAX_ZOOM = 3;
   const ZOOM_STEP = 0.15;
+  const INITIAL_PAN_OFFSET = { x: 0, y: 0 };
 
   // Scroll wheel zoom - zooms toward cursor position
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
@@ -151,6 +153,14 @@ export function WorldMapViewer({
     
     if (newZoom === zoom) return;
     
+    // If zooming back to 100%, reset pan to initial position
+    if (newZoom === MIN_ZOOM && prevZoomRef.current > MIN_ZOOM) {
+      setZoom(newZoom);
+      setPanOffset(INITIAL_PAN_OFFSET);
+      prevZoomRef.current = newZoom;
+      return;
+    }
+    
     // Calculate the point on the map under the cursor before zoom
     const mapPointX = (mouseX - panOffset.x) / zoom;
     const mapPointY = (mouseY - panOffset.y) / zoom;
@@ -161,6 +171,7 @@ export function WorldMapViewer({
     
     setZoom(newZoom);
     setPanOffset({ x: newOffsetX, y: newOffsetY });
+    prevZoomRef.current = newZoom;
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {

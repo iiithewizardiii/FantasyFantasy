@@ -35,10 +35,12 @@ export function InteractiveMap({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapImageRef = useRef<HTMLImageElement>(null);
   const hasDraggedRef = useRef(false);
+  const prevZoomRef = useRef(1);
   
   const MIN_ZOOM = 1; // 100% - don't allow zoom out below original size
   const MAX_ZOOM = 3;
   const ZOOM_STEP = 0.15;
+  const INITIAL_PAN_OFFSET = { x: 0, y: 0 };
 
   const { data: mapSettings } = useQuery<MapSettings | null>({
     queryKey: ['/api/map-settings'],
@@ -134,6 +136,14 @@ export function InteractiveMap({
     
     if (newZoom === zoom) return;
     
+    // If zooming back to 100%, reset pan to initial position
+    if (newZoom === MIN_ZOOM && prevZoomRef.current > MIN_ZOOM) {
+      setZoom(newZoom);
+      setPanOffset(INITIAL_PAN_OFFSET);
+      prevZoomRef.current = newZoom;
+      return;
+    }
+    
     // Calculate the point on the map under the cursor before zoom
     const mapPointX = (mouseX - panOffset.x) / zoom;
     const mapPointY = (mouseY - panOffset.y) / zoom;
@@ -144,6 +154,7 @@ export function InteractiveMap({
     
     setZoom(newZoom);
     setPanOffset({ x: newOffsetX, y: newOffsetY });
+    prevZoomRef.current = newZoom;
   };
 
   const handleMapClick = (e: React.MouseEvent<HTMLDivElement>) => {
