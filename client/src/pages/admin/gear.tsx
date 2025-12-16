@@ -90,6 +90,16 @@ export function AdminGear() {
   const [dropMode, setDropMode] = useState<'random' | 'specific'>('random');
   const [specificInventoryId, setSpecificInventoryId] = useState<number | null>(null);
   const [dropActive, setDropActive] = useState(true);
+  const [allowedRarities, setAllowedRarities] = useState<string[]>(['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant']);
+  
+  const RARITY_OPTIONS = [
+    { value: 'common', label: 'Common', color: 'text-gray-500' },
+    { value: 'uncommon', label: 'Uncommon', color: 'text-green-500' },
+    { value: 'rare', label: 'Rare', color: 'text-blue-500' },
+    { value: 'epic', label: 'Epic', color: 'text-purple-500' },
+    { value: 'legendary', label: 'Legendary', color: 'text-yellow-500' },
+    { value: 'radiant', label: 'Radiant', color: 'text-red-500' },
+  ];
   
   // Form state
   const [name, setName] = useState('');
@@ -255,7 +265,7 @@ export function AdminGear() {
 
   // Gear Drops mutations
   const createDropMutation = useMutation({
-    mutationFn: async (data: { name: string; dropType: string; dropMode: string; specificInventoryId: number | null; active: boolean }) =>
+    mutationFn: async (data: { name: string; dropType: string; dropMode: string; specificInventoryId: number | null; allowedRarities: string[]; active: boolean }) =>
       apiRequest('POST', '/api/gear-drops', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-drops'] });
@@ -268,12 +278,13 @@ export function AdminGear() {
   });
 
   const updateDropMutation = useMutation({
-    mutationFn: async (data: { id: number; name: string; dropType: string; dropMode: string; specificInventoryId: number | null; active: boolean }) =>
+    mutationFn: async (data: { id: number; name: string; dropType: string; dropMode: string; specificInventoryId: number | null; allowedRarities: string[]; active: boolean }) =>
       apiRequest('PATCH', `/api/gear-drops/${data.id}`, { 
         name: data.name, 
         dropType: data.dropType, 
         dropMode: data.dropMode,
         specificInventoryId: data.specificInventoryId,
+        allowedRarities: data.allowedRarities,
         active: data.active 
       }),
     onSuccess: () => {
@@ -365,6 +376,7 @@ export function AdminGear() {
     setDropMode('random');
     setSpecificInventoryId(null);
     setDropActive(true);
+    setAllowedRarities(['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant']);
     setDropsDialogOpen(true);
   };
 
@@ -375,6 +387,7 @@ export function AdminGear() {
     setDropMode(drop.dropMode || 'random');
     setSpecificInventoryId(drop.specificInventoryId);
     setDropActive(drop.active);
+    setAllowedRarities((drop as any).allowedRarities || ['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant']);
     setDropsDialogOpen(true);
   };
 
@@ -386,6 +399,7 @@ export function AdminGear() {
     setDropMode('random');
     setSpecificInventoryId(null);
     setDropActive(true);
+    setAllowedRarities(['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant']);
   };
 
   const handleSaveDrop = () => {
@@ -400,9 +414,15 @@ export function AdminGear() {
       return;
     }
 
+    // Validate at least one rarity is selected for random mode
+    if (dropMode === 'random' && allowedRarities.length === 0) {
+      toast({ title: "Error", description: "Please select at least one rarity", variant: "destructive" });
+      return;
+    }
+
     const payload = editingDrop
-      ? { id: editingDrop.id, name: dropName, dropType, dropMode, specificInventoryId, active: dropActive }
-      : { name: dropName, dropType, dropMode, specificInventoryId, active: dropActive };
+      ? { id: editingDrop.id, name: dropName, dropType, dropMode, specificInventoryId, allowedRarities, active: dropActive }
+      : { name: dropName, dropType, dropMode, specificInventoryId, allowedRarities, active: dropActive };
 
     if (editingDrop) {
       updateDropMutation.mutate(payload as any);
@@ -1479,6 +1499,53 @@ export function AdminGear() {
                     </Label>
                   </div>
                 </RadioGroup>
+              </div>
+            )}
+
+            {/* Rarity Selection (only show if dropMode is 'random') */}
+            {(dropMode === 'random' || dropType === 'random') && (
+              <div>
+                <Label>Allowed Rarities</Label>
+                <p className="text-xs text-muted-foreground mb-2">
+                  Select which rarities can be generated for this drop
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {RARITY_OPTIONS.map(rarity => (
+                    <div key={rarity.value} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id={`rarity-${rarity.value}`}
+                        checked={allowedRarities.includes(rarity.value)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            // If selecting radiant, also select legendary (radiant requires legendary)
+                            if (rarity.value === 'radiant') {
+                              const newRarities = [...allowedRarities, rarity.value];
+                              if (!newRarities.includes('legendary')) {
+                                newRarities.push('legendary');
+                              }
+                              setAllowedRarities(newRarities);
+                            } else {
+                              setAllowedRarities([...allowedRarities, rarity.value]);
+                            }
+                          } else {
+                            // If deselecting legendary, also deselect radiant
+                            if (rarity.value === 'legendary') {
+                              setAllowedRarities(allowedRarities.filter(r => r !== rarity.value && r !== 'radiant'));
+                            } else {
+                              setAllowedRarities(allowedRarities.filter(r => r !== rarity.value));
+                            }
+                          }
+                        }}
+                        data-testid={`checkbox-rarity-${rarity.value}`}
+                        className="h-4 w-4"
+                      />
+                      <Label htmlFor={`rarity-${rarity.value}`} className={`font-normal cursor-pointer ${rarity.color}`}>
+                        {rarity.label}{rarity.value === 'radiant' && ' (requires Legendary)'}
+                      </Label>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

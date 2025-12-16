@@ -8,7 +8,7 @@ import {
   FishingConfig
 } from "@shared/schema";
 import { IStorage } from "./storage";
-import { generateWeapon, generateArmor, generateItem } from "./gear-generation";
+import { generateWeapon, generateArmor, generateItem, generateGearBySection } from "./gear-generation";
 import { incrementStatAndCheckAchievements } from "./achievement-service";
 
 export interface RewardDistributionResult {
@@ -138,13 +138,16 @@ export class RewardDistributionService {
           };
         }
 
+        // Get allowed rarities from config
+        const allowedRarities = (config as any).allowedRarities as string[] | undefined;
+
         let generatedGear;
         if (section === 'weapon') {
-          generatedGear = await generateWeapon(this.storage);
+          generatedGear = await generateWeapon(this.storage, allowedRarities);
         } else if (section === 'armor') {
-          generatedGear = await generateArmor(this.storage);
+          generatedGear = await generateArmor(this.storage, allowedRarities);
         } else if (section === 'item') {
-          generatedGear = await generateItem(this.storage);
+          generatedGear = await generateItem(this.storage, allowedRarities);
         } else {
           return {
             success: false,

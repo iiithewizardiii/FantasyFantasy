@@ -128,7 +128,7 @@ export default function RewardsPage() {
         defaultConfig = { currencyType: "gold", amount: 1 };
         break;
       case 'gear':
-        defaultConfig = { mode: "random", gearSection: "weapon" };
+        defaultConfig = { mode: "random", gearSection: "weapon", allowedRarities: ['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant'] };
         break;
       case 'treasure':
         defaultConfig = { mode: "random" };
@@ -554,28 +554,91 @@ export default function RewardsPage() {
                 )}
               />
             ) : (
-              <FormField
-                control={rewardForm.control}
-                name="config.gearSection"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Gear Section</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value as string}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-gear-section">
-                          <SelectValue placeholder="Select gear section" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="weapon">Weapon</SelectItem>
-                        <SelectItem value="armor">Armor</SelectItem>
-                        <SelectItem value="item">Item</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <>
+                <FormField
+                  control={rewardForm.control}
+                  name="config.gearSection"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Gear Section</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value as string}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-gear-section">
+                            <SelectValue placeholder="Select gear section" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="weapon">Weapon</SelectItem>
+                          <SelectItem value="armor">Armor</SelectItem>
+                          <SelectItem value="item">Item</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={rewardForm.control}
+                  name="config.allowedRarities"
+                  render={({ field }) => {
+                    const rarities = (field.value as string[]) || ['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant'];
+                    const RARITY_OPTIONS = [
+                      { value: 'common', label: 'Common', color: 'text-gray-500' },
+                      { value: 'uncommon', label: 'Uncommon', color: 'text-green-500' },
+                      { value: 'rare', label: 'Rare', color: 'text-blue-500' },
+                      { value: 'epic', label: 'Epic', color: 'text-purple-500' },
+                      { value: 'legendary', label: 'Legendary', color: 'text-yellow-500' },
+                      { value: 'radiant', label: 'Radiant', color: 'text-red-500' },
+                    ];
+                    return (
+                      <FormItem>
+                        <FormLabel>Allowed Rarities</FormLabel>
+                        <p className="text-xs text-muted-foreground mb-2">
+                          Select which rarities can be generated for this reward
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {RARITY_OPTIONS.map(rarity => (
+                            <div key={rarity.value} className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                id={`reward-rarity-${rarity.value}`}
+                                checked={rarities.includes(rarity.value)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    // If selecting radiant, also select legendary (radiant requires legendary)
+                                    if (rarity.value === 'radiant') {
+                                      const newRarities = [...rarities, rarity.value];
+                                      if (!newRarities.includes('legendary')) {
+                                        newRarities.push('legendary');
+                                      }
+                                      field.onChange(newRarities);
+                                    } else {
+                                      field.onChange([...rarities, rarity.value]);
+                                    }
+                                  } else {
+                                    // If deselecting legendary, also deselect radiant
+                                    if (rarity.value === 'legendary') {
+                                      field.onChange(rarities.filter((r: string) => r !== rarity.value && r !== 'radiant'));
+                                    } else {
+                                      field.onChange(rarities.filter((r: string) => r !== rarity.value));
+                                    }
+                                  }
+                                }}
+                                data-testid={`checkbox-reward-rarity-${rarity.value}`}
+                                className="h-4 w-4"
+                              />
+                              <label htmlFor={`reward-rarity-${rarity.value}`} className={`font-normal cursor-pointer ${rarity.color}`}>
+                                {rarity.label}{rarity.value === 'radiant' && ' (requires Legendary)'}
+                              </label>
+                            </div>
+                          ))}
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }}
+                />
+              </>
             )}
           </>
         );

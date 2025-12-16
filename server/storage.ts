@@ -2626,24 +2626,27 @@ export class DatabaseStorage implements IStorage {
     } else {
       const gearGenerators = await import('./gear-generation.js');
       let generatedGear;
+      
+      // Get allowed rarities from the drop configuration
+      const allowedRarities = (drop as any).allowedRarities as string[] | undefined;
 
       if (drop.dropType === 'random') {
         const types = ['weapon', 'armor', 'item'];
         const randomType = types[Math.floor(Math.random() * types.length)];
         
         if (randomType === 'weapon') {
-          generatedGear = await gearGenerators.generateWeapon(this);
+          generatedGear = await gearGenerators.generateWeapon(this, allowedRarities);
         } else if (randomType === 'armor') {
-          generatedGear = await gearGenerators.generateArmor(this);
+          generatedGear = await gearGenerators.generateArmor(this, allowedRarities);
         } else {
-          generatedGear = await gearGenerators.generateItem(this);
+          generatedGear = await gearGenerators.generateItem(this, allowedRarities);
         }
       } else if (drop.dropType === 'weapon') {
-        generatedGear = await gearGenerators.generateWeapon(this);
+        generatedGear = await gearGenerators.generateWeapon(this, allowedRarities);
       } else if (drop.dropType === 'armor') {
-        generatedGear = await gearGenerators.generateArmor(this);
+        generatedGear = await gearGenerators.generateArmor(this, allowedRarities);
       } else if (drop.dropType === 'item') {
-        generatedGear = await gearGenerators.generateItem(this);
+        generatedGear = await gearGenerators.generateItem(this, allowedRarities);
       } else {
         throw new Error(`Unknown drop type: ${drop.dropType}`);
       }

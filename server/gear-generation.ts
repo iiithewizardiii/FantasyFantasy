@@ -25,10 +25,21 @@ interface GeneratedGear {
   affixes: GearAffix[];
 }
 
+// Map affix counts to rarity names
+const AFFIX_TO_RARITY: Record<number, string> = {
+  1: 'common',
+  2: 'uncommon',
+  3: 'rare',
+  4: 'epic',
+  5: 'legendary',
+  6: 'radiant'
+};
+
 async function generateGear(
   storage: IStorage,
   section: 'weapon' | 'armor' | 'item',
-  percentagesOverride?: typeof DEFAULT_PERCENTAGES
+  percentagesOverride?: typeof DEFAULT_PERCENTAGES,
+  allowedRarities?: string[]
 ): Promise<GeneratedGear> {
   // Fetch saved percentages from database, fallback to defaults
   let percentages = DEFAULT_PERCENTAGES;
@@ -52,7 +63,7 @@ async function generateGear(
     percentages = percentagesOverride;
   }
 
-  const {
+  let {
     oneAffixPercent,
     twoAffixPercent,
     threeAffixPercent,
@@ -60,6 +71,50 @@ async function generateGear(
     legendPercent,
     radiantPercent
   } = percentages;
+
+  // If allowedRarities is provided, filter and normalize percentages
+  if (allowedRarities && allowedRarities.length > 0 && allowedRarities.length < 6) {
+    console.log(`[gear-generation] Filtering to allowed rarities:`, allowedRarities);
+    
+    // Zero out percentages for disallowed rarities
+    if (!allowedRarities.includes('common')) oneAffixPercent = 0;
+    if (!allowedRarities.includes('uncommon')) twoAffixPercent = 0;
+    if (!allowedRarities.includes('rare')) threeAffixPercent = 0;
+    if (!allowedRarities.includes('epic')) fourAffixPercent = 0;
+    if (!allowedRarities.includes('legendary')) legendPercent = 0;
+    // Radiant requires legendary to roll first - if legendary is disabled, radiant is also disabled
+    if (!allowedRarities.includes('radiant') || !allowedRarities.includes('legendary')) radiantPercent = 0;
+    
+    // Normalize percentages to sum to 100
+    const total = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
+    if (total > 0) {
+      const scale = 100 / total;
+      oneAffixPercent = Math.round(oneAffixPercent * scale);
+      twoAffixPercent = Math.round(twoAffixPercent * scale);
+      threeAffixPercent = Math.round(threeAffixPercent * scale);
+      fourAffixPercent = Math.round(fourAffixPercent * scale);
+      legendPercent = Math.round(legendPercent * scale);
+      
+      // Fix rounding errors to ensure total is exactly 100
+      const roundedTotal = oneAffixPercent + twoAffixPercent + threeAffixPercent + fourAffixPercent + legendPercent;
+      if (roundedTotal !== 100) {
+        // Adjust the largest percentage to make up the difference
+        const diff = 100 - roundedTotal;
+        if (legendPercent > 0) legendPercent += diff;
+        else if (fourAffixPercent > 0) fourAffixPercent += diff;
+        else if (threeAffixPercent > 0) threeAffixPercent += diff;
+        else if (twoAffixPercent > 0) twoAffixPercent += diff;
+        else if (oneAffixPercent > 0) oneAffixPercent += diff;
+      }
+      
+      // Note: radiantPercent is not normalized - it's a separate chance on top of legendary
+      console.log(`[gear-generation] Normalized percentages: 1=${oneAffixPercent}, 2=${twoAffixPercent}, 3=${threeAffixPercent}, 4=${fourAffixPercent}, 5=${legendPercent}, radiant=${radiantPercent}`);
+    } else {
+      // No valid rarities selected - this is an invalid configuration
+      console.error(`[gear-generation] Invalid allowedRarities configuration - no valid rarities selected`);
+      throw new Error('Invalid gear drop configuration: no valid rarities selected. At least one non-Radiant rarity must be enabled.');
+    }
+  }
 
   // Fetch all gear effects from database
   const allEffects = await storage.getGearEffects(section, undefined);
@@ -343,14 +398,18 @@ async function generateGear(
   };
 }
 
-export async function generateWeapon(storage: IStorage): Promise<GeneratedGear> {
-  return await generateGear(storage, 'weapon');
+export async function generateWeapon(storage: IStorage, allowedRarities?: string[]): Promise<GeneratedGear> {
+  return await generateGear(storage, 'weapon', undefined, allowedRarities);
 }
 
-export async function generateArmor(storage: IStorage): Promise<GeneratedGear> {
-  return await generateGear(storage, 'armor');
+export async function generateArmor(storage: IStorage, allowedRarities?: string[]): Promise<GeneratedGear> {
+  return await generateGear(storage, 'armor', undefined, allowedRarities);
 }
 
-export async function generateItem(storage: IStorage): Promise<GeneratedGear> {
-  return await generateGear(storage, 'item');
+export async function generateItem(storage: IStorage, allowedRarities?: string[]): Promise<GeneratedGear> {
+  return await generateGear(storage, 'item', undefined, allowedRarities);
+}
+
+export async function generateGearBySection(storage: IStorage, section: 'weapon' | 'armor' | 'item', allowedRarities?: string[]): Promise<GeneratedGear> {
+  return await generateGear(storage, section, undefined, allowedRarities);
 }
