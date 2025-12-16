@@ -616,19 +616,19 @@ export default function ChroniclesPage() {
                                     >
                                       <div className="flex items-center justify-between gap-3">
                                         <div className="flex items-center gap-2 flex-1 min-w-0">
-                                          <span className="font-black text-2xl w-8 flex-shrink-0 text-white drop-shadow-sm">
+                                          <span className={`font-black text-2xl w-8 flex-shrink-0 ${index === 0 || index === 2 ? 'text-white drop-shadow-sm' : 'text-slate-800 dark:text-white'}`}>
                                             #{index + 1}
                                           </span>
                                           <div className="min-w-0">
-                                            <div className="text-base font-bold text-white drop-shadow-sm truncate">{score.combatantName}</div>
-                                            <div className="text-xs font-semibold text-white/90 drop-shadow-sm">
+                                            <div className={`text-base font-bold truncate ${index === 0 || index === 2 ? 'text-white drop-shadow-sm' : 'text-slate-800 dark:text-white'}`}>{score.combatantName}</div>
+                                            <div className={`text-xs font-semibold ${index === 0 || index === 2 ? 'text-white/90 drop-shadow-sm' : 'text-slate-600 dark:text-white/90'}`}>
                                               Side {score.side} • {score.damageDealt} dmg • {score.kills} {score.kills === 1 ? 'kill' : 'kills'}
                                             </div>
                                           </div>
                                         </div>
                                         <div className="text-right flex-shrink-0">
-                                          <div className="text-3xl font-black text-white drop-shadow-sm">{score.totalPoints}</div>
-                                          <div className="text-xs font-bold text-white/90 drop-shadow-sm">pts</div>
+                                          <div className={`text-3xl font-black ${index === 0 || index === 2 ? 'text-white drop-shadow-sm' : 'text-slate-800 dark:text-white'}`}>{score.totalPoints}</div>
+                                          <div className={`text-xs font-bold ${index === 0 || index === 2 ? 'text-white/90 drop-shadow-sm' : 'text-slate-600 dark:text-white/90'}`}>pts</div>
                                         </div>
                                       </div>
                                     </div>
