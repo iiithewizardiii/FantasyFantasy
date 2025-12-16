@@ -27,7 +27,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2, Clock, Target, ChevronDown, ChevronUp } from "lucide-react";
-import { type Event, type EventCategory, type EventEffect, type Scenario } from "@shared/schema";
+import { type Event, type EventEffect, type Scenario } from "@shared/schema";
 
 interface ScenarioExecution {
   id: number;
@@ -37,6 +37,16 @@ interface ScenarioExecution {
   results: any;
   executedAt: string;
   executedById: number | null;
+}
+
+interface FeedEvent extends Event {
+  category: { id: number; name: string; color: string } | null;
+}
+
+interface FeedResponse {
+  events: FeedEvent[];
+  total: number;
+  hasMore: boolean;
 }
 
 const formatEventDate = (event: Event): string => {
@@ -51,7 +61,7 @@ const formatEventDate = (event: Event): string => {
 };
 
 export default function ChroniclesPage() {
-  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<FeedEvent | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [locationFilter, setLocationFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("date");
@@ -72,19 +82,31 @@ export default function ChroniclesPage() {
     });
   };
 
-  const { data: categories = [] } = useQuery<EventCategory[]>({
-    queryKey: ["/api/event-categories"],
+  // Use optimized feed endpoint - single request with inline category data
+  // Fetch more events for Chronicles page (limit 50)
+  const { data: feedData, isLoading } = useQuery<FeedResponse>({
+    queryKey: ["/api/feed?limit=50"],
+    staleTime: 60000, // 1 minute
   });
 
-  const { data: allEvents = [] } = useQuery<Event[]>({
-    queryKey: ["/api/world-events"],
-  });
-
+  // Scenarios only needed when viewing event details
   const { data: scenarios = [] } = useQuery<Scenario[]>({
     queryKey: ["/api/scenarios"],
+    staleTime: 300000, // 5 minutes
   });
 
-  const publishedEvents = allEvents.filter((event: Event) => event.status === "published");
+  const publishedEvents = feedData?.events || [];
+  
+  // Extract unique categories from events for filter dropdown
+  const categories = useMemo(() => {
+    const categoryMap = new Map<number, { id: number; name: string; color: string }>();
+    publishedEvents.forEach(event => {
+      if (event.category) {
+        categoryMap.set(event.category.id, event.category);
+      }
+    });
+    return Array.from(categoryMap.values());
+  }, [publishedEvents]);
 
   const getScenarioById = (id: number | null) => {
     if (!id) return null;
@@ -166,10 +188,7 @@ export default function ChroniclesPage() {
     return filtered;
   }, [publishedEvents, categoryFilter, locationFilter, searchQuery, sortBy]);
 
-  const getCategoryById = (id: number) => {
-    return categories.find((c: EventCategory) => c.id === id);
-  };
-
+  
   const getEffectBadges = (effects: EventEffect[] | null) => {
     if (!effects || effects.length === 0) return [];
     
@@ -205,7 +224,7 @@ export default function ChroniclesPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Categories</SelectItem>
-                  {categories.map((cat: EventCategory) => (
+                  {categories.map((cat) => (
                     <SelectItem key={cat.id} value={cat.id.toString()}>
                       {cat.name}
                     </SelectItem>
@@ -265,7 +284,16 @@ export default function ChroniclesPage() {
         </div>
 
         {/* Timeline Events */}
-        {filteredEvents.length === 0 ? (
+        {isLoading ? (
+          <Card>
+            <CardContent className="py-12 text-center">
+              <div className="flex items-center justify-center gap-2">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                <span className="text-muted-foreground">Loading chronicles...</span>
+              </div>
+            </CardContent>
+          </Card>
+        ) : filteredEvents.length === 0 ? (
           <Card>
             <CardContent className="py-12 text-center">
               <p className="text-muted-foreground">
@@ -282,7 +310,6 @@ export default function ChroniclesPage() {
             
             <div className="space-y-8">
               {filteredEvents.map((event, index) => {
-                const category = getCategoryById(event.categoryId);
                 const effectBadges = getEffectBadges(event.effects);
                 
                 return (
@@ -290,7 +317,7 @@ export default function ChroniclesPage() {
                     {/* Timeline dot */}
                     <div 
                       className="absolute left-1 top-2 w-2.5 h-2.5 rounded-full ring-4 ring-background" 
-                      style={{ backgroundColor: category?.color || '#a855f7' }}
+                      style={{ backgroundColor: event.category?.color || '#a855f7' }}
                     />
                     
                     <Card 
@@ -302,9 +329,9 @@ export default function ChroniclesPage() {
                         <div className="flex justify-between items-start mb-3">
                           <div className="flex-1 flex items-start gap-3">
                             <h3 className="text-xl font-bold">{event.title}</h3>
-                            {category && (
-                              <Badge style={{ backgroundColor: category.color }}>
-                                {category.name}
+                            {event.category && (
+                              <Badge style={{ backgroundColor: event.category.color }}>
+                                {event.category.name}
                               </Badge>
                             )}
                           </div>
@@ -380,14 +407,11 @@ export default function ChroniclesPage() {
                     )}
                   </DialogDescription>
                 </div>
-                {(() => {
-                  const category = getCategoryById(selectedEvent.categoryId);
-                  return category ? (
-                    <Badge style={{ backgroundColor: category.color }}>
-                      {category.name}
-                    </Badge>
-                  ) : null;
-                })()}
+                {selectedEvent.category && (
+                  <Badge style={{ backgroundColor: selectedEvent.category.color }}>
+                    {selectedEvent.category.name}
+                  </Badge>
+                )}
               </div>
             </DialogHeader>
 
