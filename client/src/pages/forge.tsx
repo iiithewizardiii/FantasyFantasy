@@ -209,7 +209,7 @@ export default function ForgePage() {
   // Handle forge
   const handleForge = () => {
     const ingredients = ingredientSlots
-      .filter(slot => slot.itemId)
+      .filter(slot => slot.itemId !== undefined && slot.itemId !== null)
       .map(slot => ({
         itemType: slot.itemType!,
         itemId: slot.itemId!,
@@ -231,7 +231,7 @@ export default function ForgePage() {
     });
   };
 
-  const hasIngredients = ingredientSlots.some(slot => slot.itemId);
+  const hasIngredients = ingredientSlots.some(slot => slot.itemId !== undefined && slot.itemId !== null);
 
   return (
     <div className="container mx-auto py-8 space-y-8">
@@ -323,7 +323,7 @@ export default function ForgePage() {
             {ingredientSlots.map((slot, index) => (
               <Dialog key={index}>
                 <div className="relative">
-                  {slot.itemId ? (
+                  {slot.itemId !== undefined && slot.itemId !== null ? (
                     <Card
                       className="cursor-pointer hover:shadow-md transition-shadow"
                       data-testid={`ingredient-slot-${index}`}
