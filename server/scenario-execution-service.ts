@@ -1100,6 +1100,9 @@ export class ScenarioExecutionService {
       }
     }
     
+    // Sort by total points descending
+    combatantScores.sort((a, b) => b.totalPoints - a.totalPoints);
+    
     return {
       side1TotalPoints,
       side2TotalPoints,
