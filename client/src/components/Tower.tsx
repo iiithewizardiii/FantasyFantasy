@@ -355,9 +355,18 @@ export function Tower({ character }: TowerProps) {
       });
       return await response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
-      toast({ title: "Exited Tower", description: `You exited after ${activeRun?.moves ?? 0} moves.` });
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      
+      // Build description with treasures if any were awarded
+      let description = `You exited after ${activeRun?.moves ?? 0} moves.`;
+      if (data.awardedTreasures && data.awardedTreasures.length > 0) {
+        const treasureNames = data.awardedTreasures.map((t: { name: string }) => t.name).join(", ");
+        description += ` Treasures collected: ${treasureNames}`;
+      }
+      
+      toast({ title: "Exited Tower", description });
     },
     onError: (error: any) => {
       toast({ 
