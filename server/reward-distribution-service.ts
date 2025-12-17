@@ -142,11 +142,24 @@ export class RewardDistributionService {
         const allowedRarities = (config as any).allowedRarities as string[] | undefined;
 
         let generatedGear;
-        if (section === 'weapon') {
+        let actualSection = section;
+        
+        // Handle composite sections
+        if (section === 'all') {
+          // Random from weapon, armor, or item
+          const allSections = ['weapon', 'armor', 'item'];
+          actualSection = allSections[Math.floor(Math.random() * allSections.length)];
+        } else if (section === 'weapon_armor') {
+          // Random from weapon or armor only
+          const weaponArmorSections = ['weapon', 'armor'];
+          actualSection = weaponArmorSections[Math.floor(Math.random() * weaponArmorSections.length)];
+        }
+        
+        if (actualSection === 'weapon') {
           generatedGear = await generateWeapon(this.storage, allowedRarities);
-        } else if (section === 'armor') {
+        } else if (actualSection === 'armor') {
           generatedGear = await generateArmor(this.storage, allowedRarities);
-        } else if (section === 'item') {
+        } else if (actualSection === 'item') {
           generatedGear = await generateItem(this.storage, allowedRarities);
         } else {
           return {
@@ -180,7 +193,7 @@ export class RewardDistributionService {
           type: 'gear',
           details: {
             name: generatedGear.name,
-            section: section,
+            section: actualSection,
             inventoryId: inventoryItem.id,
             gearPayload: generatedGear,
             thumbnail: thumbnail

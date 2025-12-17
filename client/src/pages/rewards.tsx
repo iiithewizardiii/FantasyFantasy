@@ -387,7 +387,15 @@ export default function RewardsPage() {
       case 'gear': {
         const gearConfig = config as GearConfig;
         if (gearConfig.mode === 'random') {
-          return `Random ${gearConfig.gearSection || 'Gear'}`;
+          const sectionLabels: Record<string, string> = {
+            all: 'All (Weapon/Armor/Item)',
+            weapon_armor: 'Weapon/Armor',
+            weapon: 'Weapon',
+            armor: 'Armor',
+            item: 'Item'
+          };
+          const sectionLabel = sectionLabels[gearConfig.gearSection || 'weapon'] || gearConfig.gearSection;
+          return `Random ${sectionLabel}`;
         } else {
           const gearItem = gearItems.find(g => g.id === gearConfig.inventoryId);
           return gearItem ? `Specific: ${gearItem.itemId}` : 'Specific Gear';
@@ -568,6 +576,8 @@ export default function RewardsPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
+                          <SelectItem value="all">All (Weapon/Armor/Item)</SelectItem>
+                          <SelectItem value="weapon_armor">Weapon/Armor</SelectItem>
                           <SelectItem value="weapon">Weapon</SelectItem>
                           <SelectItem value="armor">Armor</SelectItem>
                           <SelectItem value="item">Item</SelectItem>
