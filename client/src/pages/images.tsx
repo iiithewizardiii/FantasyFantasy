@@ -4,11 +4,94 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useState, useRef } from "react";
-import { PlusCircle, Search, Trash2, Upload, RefreshCw, Pencil } from "lucide-react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { PlusCircle, Search, Trash2, Upload, RefreshCw, Pencil, ImageIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Image } from "@shared/schema";
+
+// Metadata-only type for fast list loading
+type ImageMetadata = {
+  id: number;
+  name: string;
+  description: string | null;
+  category: string;
+};
+
+// Lazy loading image component with intersection observer
+function LazyImage({ 
+  imageId, 
+  alt, 
+  className,
+  onClick,
+  testId
+}: { 
+  imageId: number; 
+  alt: string; 
+  className?: string;
+  onClick?: () => void;
+  testId?: string;
+}) {
+  const [imageData, setImageData] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const imgRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '100px' }
+    );
+
+    if (imgRef.current) {
+      observer.observe(imgRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (isVisible && !imageData && !isLoading) {
+      setIsLoading(true);
+      fetch(`/api/images/${imageId}`)
+        .then(res => res.json())
+        .then(data => {
+          setImageData(data.imageData);
+          setIsLoading(false);
+        })
+        .catch(() => {
+          setIsLoading(false);
+        });
+    }
+  }, [isVisible, imageId, imageData, isLoading]);
+
+  return (
+    <div 
+      ref={imgRef} 
+      className={`${className} flex items-center justify-center bg-muted`}
+      onClick={onClick}
+    >
+      {imageData ? (
+        <img
+          src={imageData}
+          alt={alt}
+          className="w-full h-full object-cover"
+          data-testid={testId}
+        />
+      ) : (
+        <div className="flex flex-col items-center justify-center text-muted-foreground">
+          <ImageIcon className="h-8 w-8 mb-1" />
+          {isLoading && <span className="text-xs">Loading...</span>}
+        </div>
+      )}
+    </div>
+  );
+}
 import {
   Dialog,
   DialogContent,
@@ -38,10 +121,13 @@ const IMAGE_CATEGORIES = [
   "Other"
 ];
 
+const IMAGES_PER_PAGE = 24;
+
 export default function ImagesPage() {
   const [, navigate] = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [currentPage, setCurrentPage] = useState(1);
   const { toast } = useToast();
 
   // New image dialog state
@@ -54,30 +140,36 @@ export default function ImagesPage() {
 
   // Replace image dialog state
   const [isReplaceDialogOpen, setIsReplaceDialogOpen] = useState(false);
-  const [imageToReplace, setImageToReplace] = useState<Image | null>(null);
+  const [imageToReplace, setImageToReplace] = useState<ImageMetadata | null>(null);
   const [replaceImageData, setReplaceImageData] = useState("");
   const replaceFileInputRef = useRef<HTMLInputElement>(null);
 
   // Full view dialog state
   const [isFullViewOpen, setIsFullViewOpen] = useState(false);
-  const [imageToView, setImageToView] = useState<Image | null>(null);
+  const [imageToView, setImageToView] = useState<ImageMetadata | null>(null);
 
   // Edit image dialog state
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [imageToEdit, setImageToEdit] = useState<Image | null>(null);
+  const [imageToEdit, setImageToEdit] = useState<ImageMetadata | null>(null);
   const [editImageName, setEditImageName] = useState("");
   const [editImageCategory, setEditImageCategory] = useState("");
   const [editImageDescription, setEditImageDescription] = useState("");
 
-  // Query all images
+  // Query image metadata only (fast - no image data)
   const {
     data: images = [],
     isLoading,
     isError,
     error,
-  } = useQuery<Image[]>({
-    queryKey: ["/api/images"],
+  } = useQuery<ImageMetadata[]>({
+    queryKey: ["/api/images/list"],
     staleTime: 1000 * 60, // 1 minute
+  });
+
+  // Fetch full image data for dialogs
+  const { data: fullImageData } = useQuery<Image>({
+    queryKey: ["/api/images", imageToView?.id || imageToReplace?.id || imageToEdit?.id],
+    enabled: !!(imageToView || imageToReplace || imageToEdit),
   });
 
   // Create image mutation
@@ -91,7 +183,7 @@ export default function ImagesPage() {
       return await apiRequest("POST", "/api/images", imageData);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images/list"] });
       toast({
         title: "Image uploaded",
         description: "Image has been added successfully.",
@@ -119,7 +211,7 @@ export default function ImagesPage() {
       return await apiRequest("PATCH", `/api/images/${id}`, { imageData });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images/list"] });
       toast({
         title: "Image replaced",
         description: "Image has been updated successfully. All references will show the new image.",
@@ -150,7 +242,7 @@ export default function ImagesPage() {
       return await apiRequest("PATCH", `/api/images/${id}`, { name, category, description });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images/list"] });
       toast({
         title: "Image updated",
         description: "Image details have been updated successfully.",
@@ -240,7 +332,7 @@ export default function ImagesPage() {
   };
 
   // Handle replace image click
-  const handleReplaceClick = (image: Image) => {
+  const handleReplaceClick = (image: ImageMetadata) => {
     setImageToReplace(image);
     setReplaceImageData("");
     setIsReplaceDialogOpen(true);
@@ -297,7 +389,7 @@ export default function ImagesPage() {
   };
 
   // Handle delete image
-  const handleDeleteClick = async (image: Image) => {
+  const handleDeleteClick = async (image: ImageMetadata) => {
     if (!window.confirm(`Are you sure you want to delete ${image.name}?`)) {
       return;
     }
@@ -306,7 +398,7 @@ export default function ImagesPage() {
       await apiRequest("DELETE", `/api/images/${image.id}`);
 
       // Invalidate query cache to refresh the list
-      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images/list"] });
 
       toast({
         title: "Image deleted",
@@ -323,13 +415,13 @@ export default function ImagesPage() {
   };
 
   // Handle full view click
-  const handleFullViewClick = (image: Image) => {
+  const handleFullViewClick = (image: ImageMetadata) => {
     setImageToView(image);
     setIsFullViewOpen(true);
   };
 
   // Handle edit click
-  const handleEditClick = (image: Image) => {
+  const handleEditClick = (image: ImageMetadata) => {
     setImageToEdit(image);
     setEditImageName(image.name);
     setEditImageCategory(image.category);
@@ -374,6 +466,11 @@ export default function ImagesPage() {
     });
   };
 
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, categoryFilter]);
+
   // Filter images based on search query and category
   const filteredImages = images.filter((image) => {
     // Category filter
@@ -391,6 +488,11 @@ export default function ImagesPage() {
       image.category.toLowerCase().includes(query)
     );
   });
+
+  // Pagination
+  const totalPages = Math.ceil(filteredImages.length / IMAGES_PER_PAGE);
+  const startIndex = (currentPage - 1) * IMAGES_PER_PAGE;
+  const paginatedImages = filteredImages.slice(startIndex, startIndex + IMAGES_PER_PAGE);
 
   if (isError) {
     return (
@@ -515,11 +617,18 @@ export default function ImagesPage() {
               <div className="space-y-2">
                 <Label>Current Image</Label>
                 <div className="border rounded p-2 bg-muted">
-                  <img
-                    src={imageToReplace.imageData}
-                    alt={imageToReplace.name}
-                    className="max-h-40 mx-auto rounded"
-                  />
+                  {fullImageData?.imageData ? (
+                    <img
+                      src={fullImageData.imageData}
+                      alt={imageToReplace.name}
+                      className="max-h-40 mx-auto rounded"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center p-4 text-muted-foreground">
+                      <ImageIcon className="h-8 w-8 mb-1" />
+                      <span className="text-xs">Loading...</span>
+                    </div>
+                  )}
                   <p className="text-sm text-center mt-2 font-medium">{imageToReplace.name}</p>
                 </div>
               </div>
@@ -583,12 +692,19 @@ export default function ImagesPage() {
           <div className="pt-4">
             {imageToView && (
               <div className="flex justify-center">
-                <img
-                  src={imageToView.imageData}
-                  alt={imageToView.name}
-                  className="max-w-full h-auto rounded"
-                  data-testid="img-full-view"
-                />
+                {fullImageData?.imageData ? (
+                  <img
+                    src={fullImageData.imageData}
+                    alt={imageToView.name}
+                    className="max-w-full h-auto rounded"
+                    data-testid="img-full-view"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center p-8 text-muted-foreground">
+                    <ImageIcon className="h-12 w-12 mb-2" />
+                    <span>Loading image...</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -609,11 +725,18 @@ export default function ImagesPage() {
               <div className="space-y-2">
                 <Label>Current Image</Label>
                 <div className="border rounded p-2 bg-muted">
-                  <img
-                    src={imageToEdit.imageData}
-                    alt={imageToEdit.name}
-                    className="max-h-40 mx-auto rounded"
-                  />
+                  {fullImageData?.imageData ? (
+                    <img
+                      src={fullImageData.imageData}
+                      alt={imageToEdit.name}
+                      className="max-h-40 mx-auto rounded"
+                    />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center p-4 text-muted-foreground">
+                      <ImageIcon className="h-8 w-8 mb-1" />
+                      <span className="text-xs">Loading...</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -734,72 +857,99 @@ export default function ImagesPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {filteredImages.map((image) => (
-                <Card key={image.id} className="overflow-hidden" data-testid={`card-image-${image.id}`}>
-                  <div 
-                    className="aspect-square relative bg-muted cursor-pointer hover:opacity-90 transition-opacity"
-                    onClick={() => handleFullViewClick(image)}
-                    title="Click to view full image"
-                  >
-                    <img
-                      src={image.imageData}
-                      alt={image.name}
-                      className="w-full h-full object-cover"
-                      data-testid={`img-image-${image.id}`}
-                    />
+            <>
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm text-muted-foreground">
+                  Showing {startIndex + 1}-{Math.min(startIndex + IMAGES_PER_PAGE, filteredImages.length)} of {filteredImages.length} images
+                </p>
+                {totalPages > 1 && (
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      data-testid="button-prev-page"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    <span className="text-sm">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                      data-testid="button-next-page"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
                   </div>
-                  <CardContent className="p-3">
-                    <div className="space-y-2">
-                      <div>
-                        <h3 className="font-medium truncate" data-testid={`text-image-name-${image.id}`}>
-                          {image.name}
-                        </h3>
-                        {image.description !== null && image.description !== '' && (
-                          <p className="text-sm text-muted-foreground line-clamp-2" data-testid={`text-image-description-${image.id}`}>
-                            {image.description}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <Badge variant="secondary" data-testid={`badge-image-category-${image.id}`}>
-                          {image.category}
-                        </Badge>
-                        <div className="flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEditClick(image)}
-                            data-testid={`button-edit-image-${image.id}`}
-                            title="Edit image details"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleReplaceClick(image)}
-                            data-testid={`button-replace-image-${image.id}`}
-                            title="Replace this image"
-                          >
-                            <RefreshCw className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDeleteClick(image)}
-                            data-testid={`button-delete-image-${image.id}`}
-                            title="Delete this image"
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {paginatedImages.map((image) => (
+                  <Card key={image.id} className="overflow-hidden" data-testid={`card-image-${image.id}`}>
+                    <LazyImage
+                      imageId={image.id}
+                      alt={image.name}
+                      className="aspect-square relative cursor-pointer hover:opacity-90 transition-opacity"
+                      onClick={() => handleFullViewClick(image)}
+                      testId={`img-image-${image.id}`}
+                    />
+                    <CardContent className="p-3">
+                      <div className="space-y-2">
+                        <div>
+                          <h3 className="font-medium truncate" data-testid={`text-image-name-${image.id}`}>
+                            {image.name}
+                          </h3>
+                          {image.description !== null && image.description !== '' && (
+                            <p className="text-sm text-muted-foreground line-clamp-2" data-testid={`text-image-description-${image.id}`}>
+                              {image.description}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <Badge variant="secondary" data-testid={`badge-image-category-${image.id}`}>
+                            {image.category}
+                          </Badge>
+                          <div className="flex gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleEditClick(image)}
+                              data-testid={`button-edit-image-${image.id}`}
+                              title="Edit image details"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleReplaceClick(image)}
+                              data-testid={`button-replace-image-${image.id}`}
+                              title="Replace this image"
+                            >
+                              <RefreshCw className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteClick(image)}
+                              data-testid={`button-delete-image-${image.id}`}
+                              title="Delete this image"
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
