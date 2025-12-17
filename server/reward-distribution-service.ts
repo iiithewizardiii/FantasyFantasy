@@ -89,7 +89,7 @@ export class RewardDistributionService {
       return {
         success: true,
         message: `Awarded ${totalAmount} gold`,
-        rewardDescription: `You received ${totalAmount} Gold!`,
+        rewardDescription: `${totalAmount} Gold`,
         itemsGranted: [{
           type: 'currency',
           details: { currencyType: 'gold', amount: totalAmount }
@@ -100,7 +100,7 @@ export class RewardDistributionService {
       return {
         success: true,
         message: `Awarded ${totalAmount} element`,
-        rewardDescription: `You received ${totalAmount} Element!`,
+        rewardDescription: `${totalAmount} Element`,
         itemsGranted: [{
           type: 'currency',
           details: { currencyType: 'element', amount: totalAmount }
@@ -264,8 +264,8 @@ export class RewardDistributionService {
       success: true,
       message: `Awarded ${quantity} gear item(s)`,
       rewardDescription: quantity === 1 
-        ? `You received: ${itemNames}!`
-        : `You received ${quantity} items: ${itemNames}!`,
+        ? itemNames
+        : `${quantity} items: ${itemNames}`,
       itemsGranted: grantedItems
     };
   }
@@ -446,8 +446,8 @@ export class RewardDistributionService {
       success: true,
       message: `Awarded ${totalAmount} crafting material(s)`,
       rewardDescription: quantity === 1
-        ? `You received ${grantedItems[0].details.amount}x ${materialNames}!`
-        : `You received materials: ${materialNames} (Total: ${totalAmount})!`,
+        ? `${grantedItems[0].details.amount}x ${materialNames}`
+        : `${materialNames} (Total: ${totalAmount})`,
       itemsGranted: grantedItems
     };
   }
@@ -624,8 +624,8 @@ export class RewardDistributionService {
       success: true,
       message: `Awarded ${quantity} fishing ${sectionLabel}`,
       rewardDescription: quantity === 1
-        ? `You received: ${itemNames}!`
-        : `You received ${quantity} items: ${itemNames}!`,
+        ? itemNames
+        : `${quantity} items: ${itemNames}`,
       itemsGranted: grantedItems
     };
   }

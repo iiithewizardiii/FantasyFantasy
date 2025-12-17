@@ -56,14 +56,14 @@ export class DiscoveryRewardService {
       return {
         success: true,
         message: `Awarded ${currencyAmount} gold`,
-        rewardDescription: `You received ${currencyAmount} Gold!`
+        rewardDescription: `${currencyAmount} Gold`
       };
     } else if (currencyType === 'element') {
       await this.storage.updateUserElement(userId, currencyAmount);
       return {
         success: true,
         message: `Awarded ${currencyAmount} element`,
-        rewardDescription: `You received ${currencyAmount} Element!`
+        rewardDescription: `${currencyAmount} Element`
       };
     }
 
@@ -103,7 +103,7 @@ export class DiscoveryRewardService {
       return {
         success: true,
         message: `Awarded gear: ${gearName}`,
-        rewardDescription: `You received: ${gearName}!`
+        rewardDescription: gearName
       };
     } else if (gearSource === 'drop' && gearDropId) {
       const gearDrop = await this.storage.getGearDropById(gearDropId);
@@ -125,7 +125,7 @@ export class DiscoveryRewardService {
       return {
         success: true,
         message: `Awarded gear from drop: ${gearName}`,
-        rewardDescription: `You received: ${gearName}!`
+        rewardDescription: gearName
       };
     }
 
