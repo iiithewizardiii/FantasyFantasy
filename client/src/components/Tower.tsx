@@ -127,6 +127,7 @@ export function Tower({ character }: TowerProps) {
   const [equippedArmorInfo, setEquippedArmorInfo] = useState<EquippedGearInfo | null>(null);
   const [deathLog, setDeathLog] = useState<Array<{ timestamp: number; action: string; details: string }> | null>(null);
   const [deathRunInfo, setDeathRunInfo] = useState<{ level: number; moves: number } | null>(null);
+  const [hasBattledOnLevel, setHasBattledOnLevel] = useState(false);
 
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
@@ -232,6 +233,7 @@ export function Tower({ character }: TowerProps) {
       setEquippedArmorInfo(null);
       setDeathLog(null);
       setDeathRunInfo(null);
+      setHasBattledOnLevel(false);
       toast({ title: "Tower Run Started!", description: "Begin your ascent!" });
     },
     onError: (error: any) => {
@@ -308,6 +310,7 @@ export function Tower({ character }: TowerProps) {
       setLastAction('battle');
       setLastExploreResult(null);
       if (data.result.victory) {
+        setHasBattledOnLevel(true);
         toast({ 
           title: "Victory!", 
           description: `Healed ${data.result.healAmount} HP, gained ${data.result.influenceGain} Influence` 
@@ -396,6 +399,7 @@ export function Tower({ character }: TowerProps) {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
       setLastAction('ascend');
       setLastExploreResult(null);
+      setHasBattledOnLevel(false);
       if (data.victory) {
         toast({ title: "Victory!", description: `You conquered The Tower in ${data.run.moves} moves!` });
       } else {
@@ -891,21 +895,34 @@ export function Tower({ character }: TowerProps) {
           <span className="text-sm">Battle</span>
         </Button>
 
-        <Button
-          size="lg"
-          variant="default"
-          className="h-20 flex-col"
-          onClick={() => ascendMutation.mutate()}
-          disabled={isLoading || activeRun.currentLevel >= 100}
-          data-testid="button-ascend"
-        >
-          {ascendMutation.isPending ? (
-            <Loader2 className="h-6 w-6 mb-1 animate-spin" />
-          ) : (
-            <ArrowUp className="h-6 w-6 mb-1" />
-          )}
-          <span className="text-sm">Ascend</span>
-        </Button>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="inline-block">
+                <Button
+                  size="lg"
+                  variant="default"
+                  className="h-20 flex-col w-full"
+                  onClick={() => ascendMutation.mutate()}
+                  disabled={isLoading || activeRun.currentLevel >= 100 || !hasBattledOnLevel}
+                  data-testid="button-ascend"
+                >
+                  {ascendMutation.isPending ? (
+                    <Loader2 className="h-6 w-6 mb-1 animate-spin" />
+                  ) : (
+                    <ArrowUp className="h-6 w-6 mb-1" />
+                  )}
+                  <span className="text-sm">Ascend</span>
+                </Button>
+              </span>
+            </TooltipTrigger>
+            {!hasBattledOnLevel && !isLoading && activeRun.currentLevel < 100 && (
+              <TooltipContent>
+                <p>Battle Before Ascension</p>
+              </TooltipContent>
+            )}
+          </Tooltip>
+        </TooltipProvider>
       </div>
 
       {/* Collapsible Battle Log */}
