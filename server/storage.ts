@@ -176,6 +176,7 @@ export interface IStorage {
   
   // Team Roster methods
   getTeamRoster(userId: number): Promise<TeamRoster[]>;
+  getTeamRosterByPosition(positionSlug: string): Promise<TeamRoster[]>;
   setTeamRosterSlot(userId: number, positionSlug: string, slotIndex: number, characterId: number | null): Promise<TeamRoster | undefined>;
   clearTeamRoster(userId: number): Promise<boolean>;
   getActiveRosterEntriesForCharacter(characterId: number): Promise<{ userId: number; positionSlug: string }[]>;
@@ -1542,6 +1543,13 @@ export class DatabaseStorage implements IStorage {
       .from(teamRoster)
       .where(eq(teamRoster.userId, userId))
       .orderBy(asc(teamRoster.positionSlug), asc(teamRoster.slotIndex));
+  }
+  
+  async getTeamRosterByPosition(positionSlug: string): Promise<TeamRoster[]> {
+    return await db
+      .select()
+      .from(teamRoster)
+      .where(eq(teamRoster.positionSlug, positionSlug));
   }
 
   async setTeamRosterSlot(userId: number, positionSlug: string, slotIndex: number, characterId: number | null): Promise<TeamRoster | undefined> {

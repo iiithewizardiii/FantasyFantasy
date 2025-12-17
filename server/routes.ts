@@ -8885,13 +8885,27 @@ Return ONLY valid JSON, no markdown formatting.`;
   });
 
   // GET /api/seasons/:id/leaderboard/characters - Get character leaderboard for a season
+  // Optional query param: position (leader, tank, striker, slinger, support, optional)
   app.get("/api/seasons/:id/leaderboard/characters", async (req: Request, res: Response) => {
     try {
       const seasonId = parseInt(req.params.id);
+      const positionFilter = req.query.position as string | undefined;
       const scores = await storage.getSeasonCharacterScores(seasonId);
       
-      // Enrich with character data
+      // If position filter is provided, get all character IDs assigned to that position across all users
+      let filteredCharacterIds: Set<number> | null = null;
+      if (positionFilter) {
+        const rosterEntries = await storage.getTeamRosterByPosition(positionFilter);
+        filteredCharacterIds = new Set(rosterEntries.map(r => r.characterId).filter((id): id is number => id !== null));
+      }
+      
+      // Enrich with character data and apply position filter
       const enrichedScores = await Promise.all(scores.map(async (score) => {
+        // Skip if position filter is active and character not in that position
+        if (filteredCharacterIds && !filteredCharacterIds.has(score.characterId)) {
+          return null;
+        }
+        
         const character = await storage.getCharacter(score.characterId);
         return {
           ...score,
@@ -8902,7 +8916,10 @@ Return ONLY valid JSON, no markdown formatting.`;
         };
       }));
       
-      res.json(enrichedScores);
+      // Filter out nulls (characters that didn't match position filter)
+      const filteredScores = enrichedScores.filter((s): s is NonNullable<typeof s> => s !== null);
+      
+      res.json(filteredScores);
     } catch (error) {
       console.error("Error fetching character leaderboard:", error);
       res.status(500).json({ message: "Failed to fetch character leaderboard" });

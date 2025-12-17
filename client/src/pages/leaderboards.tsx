@@ -1,12 +1,25 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Crown, Users, Trophy, Calendar, Sword } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Crown, Users, Trophy, Calendar, Sword, Shield, Target, Zap, Heart, Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import type { Season } from "@shared/schema";
 
+const POSITION_FILTERS = [
+  { slug: null, label: "All", icon: Users },
+  { slug: "leader", label: "Leader", icon: Crown },
+  { slug: "tank", label: "Tank", icon: Shield },
+  { slug: "striker", label: "Striker", icon: Sword },
+  { slug: "slinger", label: "Slinger", icon: Target },
+  { slug: "support", label: "Support", icon: Heart },
+  { slug: "optional", label: "Optional", icon: Sparkles },
+] as const;
+
 export default function LeaderboardsPage() {
   const { user } = useAuth();
+  const [positionFilter, setPositionFilter] = useState<string | null>(null);
 
   const { data: activeSeason } = useQuery<Season | null>({
     queryKey: ['/api/seasons/active'],
@@ -14,7 +27,7 @@ export default function LeaderboardsPage() {
   });
 
   const characterLeaderboardUrl = activeSeason?.id 
-    ? `/api/seasons/${activeSeason.id}/leaderboard/characters` 
+    ? `/api/seasons/${activeSeason.id}/leaderboard/characters${positionFilter ? `?position=${positionFilter}` : ''}` 
     : null;
   const { data: characterLeaderboard = [], isLoading: characterLeaderboardLoading } = useQuery<Array<{
     characterId: number;
@@ -106,13 +119,31 @@ export default function LeaderboardsPage() {
             <TabsContent value="character">
               <Card data-testid="card-character-leaderboard">
                 <CardHeader>
-                  <div className="flex items-center gap-2">
-                    <Sword className="h-6 w-6 text-purple-600" />
-                    <CardTitle className="text-xl">Character Leaderboard</CardTitle>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Sword className="h-6 w-6 text-purple-600" />
+                      <CardTitle className="text-xl">Character Leaderboard</CardTitle>
+                    </div>
                   </div>
                   <CardDescription>
                     Top performing characters in {activeSeason.name}
                   </CardDescription>
+                  {/* Position Filter Buttons */}
+                  <div className="flex flex-wrap gap-2 mt-4">
+                    {POSITION_FILTERS.map(({ slug, label, icon: Icon }) => (
+                      <Button
+                        key={slug ?? "all"}
+                        variant={positionFilter === slug ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setPositionFilter(slug)}
+                        className="flex items-center gap-1.5"
+                        data-testid={`filter-position-${slug ?? "all"}`}
+                      >
+                        <Icon className="h-4 w-4" />
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
                 </CardHeader>
                 <CardContent>
                   {characterLeaderboardLoading ? (
