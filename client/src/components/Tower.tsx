@@ -849,8 +849,8 @@ export function Tower({ character }: TowerProps) {
                   <Badge variant={lastBattleResult.action === 'Battle' ? 'default' : 'secondary'} className="text-xs">
                     {lastBattleResult.action}
                   </Badge>
-                  <div className="text-xs mt-1 text-muted-foreground truncate">
-                    {lastBattleResult.details.slice(0, 20)}...
+                  <div className="text-xs mt-1 text-muted-foreground break-words">
+                    {lastBattleResult.details}
                   </div>
                 </div>
               ) : (
