@@ -146,7 +146,7 @@ export function TeamRosterManager() {
       <div className="flex items-center gap-4 text-sm font-medium text-muted-foreground border-b pb-2">
         <div className="w-40">Position</div>
         <div className="w-8" /> {/* Avatar placeholder */}
-        <div className="w-36">Name</div>
+        <div className="w-72">Name</div>
         <div className="w-12 text-center">Last</div>
         <div className="w-14 text-center">Season</div>
       </div>
@@ -174,7 +174,7 @@ export function TeamRosterManager() {
               ) : (
                 <div className="w-8" />
               )}
-              <div className="w-36">
+              <div className="w-72">
                 <PositionCharacterSelect
                   positionSlug={slug}
                   slotIndex={slotIndex}
