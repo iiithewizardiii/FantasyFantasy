@@ -3,6 +3,7 @@ import { storage } from "./storage";
 import { insertTowerLevelSchema, insertTowerRunSchema } from "@shared/schema";
 import { z } from "zod";
 import { RewardDistributionService } from "./reward-distribution-service";
+import { incrementStatAndCheckAchievements } from "./achievement-service";
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
@@ -348,16 +349,20 @@ export function registerTowerRoutes(app: Express) {
       
       // TODO: Apply loot table rewards here
       
-      // Track tower stats for achievements
+      // Track tower stats and check for achievements
+      let newAchievements: any[] = [];
       try {
         // Always increment tower_runs when a run ends (regardless of outcome)
-        await storage.incrementPlayerStat(req.user!.id, 'tower_runs');
+        const runsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_runs');
+        newAchievements.push(...runsResult.newAchievements);
         
         // Track specific outcome
         if (status === 'victory') {
-          await storage.incrementPlayerStat(req.user!.id, 'tower_wins');
+          const winsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_wins');
+          newAchievements.push(...winsResult.newAchievements);
         } else if (status === 'death') {
-          await storage.incrementPlayerStat(req.user!.id, 'tower_deaths');
+          const deathsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_deaths');
+          newAchievements.push(...deathsResult.newAchievements);
         }
       } catch (err) {
         console.error('Error tracking tower stats:', err);
@@ -368,6 +373,7 @@ export function registerTowerRoutes(app: Express) {
         lootTableId,
         treasuresAwarded: awardedTreasures,
         treasuresForfeited: status === 'death' ? (existingRun.foundTreasureIds as number[])?.length || 0 : 0,
+        newAchievements,
       });
     } catch (error) {
       console.error("Error ending tower run:", error);
