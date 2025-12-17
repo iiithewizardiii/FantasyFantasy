@@ -1899,7 +1899,10 @@ export const events = pgTable("events", {
   createdBy: integer("created_by").references(() => authUsers.id).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  statusIdx: index('events_status_idx').on(table.status),
+  statusDateIdx: index('events_status_date_idx').on(table.status, table.year, table.month, table.day),
+}));
 
 // Audit Logs table - Track all changes to events
 export const auditLogs = pgTable("audit_logs", {

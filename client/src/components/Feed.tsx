@@ -49,6 +49,8 @@ const formatEventDate = (event: Event): string => {
 
 export function Feed() {
   const [selectedEvent, setSelectedEvent] = useState<FeedEvent | null>(null);
+  const [fullEventData, setFullEventData] = useState<Event | null>(null);
+  const [loadingFullEvent, setLoadingFullEvent] = useState(false);
   const [executionResults, setExecutionResults] = useState<any>(null);
   const [loadingExecution, setLoadingExecution] = useState(false);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
@@ -85,6 +87,31 @@ export function Feed() {
     if (!id) return null;
     return scenarios.find((s: Scenario) => s.id === id);
   };
+
+  // Fetch full event data (including imageUrl) when dialog opens
+  useEffect(() => {
+    const fetchFullEvent = async () => {
+      if (!selectedEvent) {
+        setFullEventData(null);
+        return;
+      }
+
+      setLoadingFullEvent(true);
+      try {
+        const response = await fetch(`/api/world-events/${selectedEvent.id}`);
+        if (response.ok) {
+          const event = await response.json();
+          setFullEventData(event);
+        }
+      } catch (error) {
+        console.error('Error fetching full event data:', error);
+      } finally {
+        setLoadingFullEvent(false);
+      }
+    };
+
+    fetchFullEvent();
+  }, [selectedEvent]);
 
   // Fetch execution results when a scenario event is selected
   useEffect(() => {
@@ -214,15 +241,20 @@ export function Feed() {
             </DialogHeader>
 
             <div className="space-y-6 mt-4">
-              {selectedEvent.imageUrl && (
+              {/* Load image on-demand from full event data */}
+              {loadingFullEvent ? (
+                <div className="rounded-lg overflow-hidden bg-muted aspect-[16/9] flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+              ) : fullEventData?.imageUrl ? (
                 <div className="rounded-lg overflow-hidden">
                   <img
-                    src={selectedEvent.imageUrl}
-                    alt={selectedEvent.imageAltText || selectedEvent.title}
+                    src={fullEventData.imageUrl}
+                    alt={fullEventData.imageAltText || selectedEvent.title}
                     className="w-full aspect-[16/9] object-cover"
                   />
                 </div>
-              )}
+              ) : null}
 
               <div>
                 <h3 className="font-semibold mb-2">Description</h3>

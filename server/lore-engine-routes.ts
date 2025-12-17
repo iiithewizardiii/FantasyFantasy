@@ -46,35 +46,23 @@ export function registerLoreEngineRoutes(app: Express) {
   });
 
   // Optimized feed endpoint - returns paginated published events with inline category data
-  // This eliminates the need for separate API calls for events and categories
+  // Uses lightweight query that excludes large imageUrl field for fast loading
   app.get("/api/feed", requireAuth, async (req: Request, res: Response) => {
     try {
       const limit = Math.min(parseInt(req.query.limit as string) || 20, 50);
       const offset = parseInt(req.query.offset as string) || 0;
 
-      // Fetch events and categories in parallel
-      const [allEvents, categories] = await Promise.all([
-        storage.getEvents(),
+      // Fetch lightweight events (no imageUrl) and categories in parallel
+      const [feedData, categories] = await Promise.all([
+        storage.getPublishedEventsForFeed(limit, offset),
         storage.getEventCategories()
       ]);
 
       // Create category lookup map for O(1) access
       const categoryMap = new Map(categories.map(c => [c.id, { id: c.id, name: c.name, color: c.color }]));
 
-      // Filter to published events and sort by date (most recent first)
-      const publishedEvents = allEvents
-        .filter(event => event.status === "published")
-        .sort((a, b) => {
-          if (a.year !== b.year) return b.year - a.year;
-          if ((a.month || 0) !== (b.month || 0)) return (b.month || 0) - (a.month || 0);
-          return (b.day || 0) - (a.day || 0);
-        });
-
-      // Apply pagination
-      const paginatedEvents = publishedEvents.slice(offset, offset + limit);
-
       // Enrich events with inline category data
-      const enrichedEvents = paginatedEvents.map(event => ({
+      const enrichedEvents = feedData.events.map(event => ({
         ...event,
         category: categoryMap.get(event.categoryId) || null
       }));
@@ -82,8 +70,8 @@ export function registerLoreEngineRoutes(app: Express) {
       res.set('Cache-Control', 'private, max-age=60'); // 1 minute cache
       res.json({
         events: enrichedEvents,
-        total: publishedEvents.length,
-        hasMore: offset + limit < publishedEvents.length
+        total: feedData.total,
+        hasMore: offset + limit < feedData.total
       });
     } catch (error) {
       console.error("Error fetching feed:", error);

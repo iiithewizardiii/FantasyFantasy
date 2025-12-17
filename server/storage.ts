@@ -341,6 +341,7 @@ export interface IStorage {
   createEvent(data: any): Promise<any>;
   updateEvent(id: number, data: any): Promise<any | undefined>;
   deleteEvent(id: number): Promise<boolean>;
+  getPublishedEventsForFeed(limit: number, offset: number): Promise<{ events: any[]; total: number }>;
   
   // LoreEngine - Map Pins methods
   getMapPins(): Promise<any[]>;
@@ -2776,6 +2777,57 @@ export class DatabaseStorage implements IStorage {
       .from(events)
       .where(and(eq(events.locationId, locationId), eq(events.status, 'published')))
       .orderBy(desc(events.year), desc(events.month), desc(events.day));
+  }
+
+  async getPublishedEventsForFeed(limit: number, offset: number): Promise<{ events: any[]; total: number }> {
+    // Lightweight query: select all fields needed for feed display, excluding large imageUrl
+    const feedEvents = await db
+      .select({
+        id: events.id,
+        title: events.title,
+        description: events.description,
+        categoryId: events.categoryId,
+        year: events.year,
+        month: events.month,
+        day: events.day,
+        hour: events.hour,
+        minute: events.minute,
+        location: events.location,
+        locationId: events.locationId,
+        participants: events.participants,
+        effects: events.effects,
+        autoShare: events.autoShare,
+        status: events.status,
+        scheduledPublishAt: events.scheduledPublishAt,
+        imageAltText: events.imageAltText,
+        aiAssistance: events.aiAssistance,
+        scenarioId: events.scenarioId,
+        scenarioExecuteWithPublish: events.scenarioExecuteWithPublish,
+        scenarioExecuteAt: events.scenarioExecuteAt,
+        scenarioExecutedAt: events.scenarioExecutedAt,
+        scenarioResults: events.scenarioResults,
+        scenarioExecutionId: events.scenarioExecutionId,
+        scenarioIsScored: events.scenarioIsScored,
+        createdBy: events.createdBy,
+        createdAt: events.createdAt,
+        updatedAt: events.updatedAt,
+      })
+      .from(events)
+      .where(eq(events.status, 'published'))
+      .orderBy(desc(events.year), desc(events.month), desc(events.day))
+      .limit(limit)
+      .offset(offset);
+
+    // Get total count of published events
+    const [countResult] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(events)
+      .where(eq(events.status, 'published'));
+
+    return {
+      events: feedEvents,
+      total: countResult?.count || 0,
+    };
   }
   
   // LoreEngine - Map Pins methods
