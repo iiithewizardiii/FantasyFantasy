@@ -1970,6 +1970,48 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Get character scores for roster display (Last and Season columns)
+  app.get("/api/team-roster/character-scores", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const roster = await storage.getTeamRoster(userId);
+      
+      // Get active season
+      const activeSeason = await storage.getActiveSeason();
+      
+      // Build scores map for each character in roster
+      const characterScores: Record<number, { lastScore: number | null; seasonTotal: number }> = {};
+      
+      for (const entry of roster) {
+        if (entry.characterId) {
+          let lastScore: number | null = null;
+          let seasonTotal = 0;
+          
+          if (activeSeason) {
+            // Get season total from character scores table
+            const charSeasonScore = await storage.getSeasonCharacterScore(activeSeason.id, entry.characterId);
+            seasonTotal = charSeasonScore?.totalPoints ?? 0;
+            
+            // Get most recent score event for this character
+            const allScoreEvents = await storage.getSeasonScoreEvents(activeSeason.id);
+            const charEvents = allScoreEvents.filter(e => e.characterId === entry.characterId);
+            if (charEvents.length > 0) {
+              // Events are ordered by createdAt desc, so first is most recent
+              lastScore = charEvents[0].points;
+            }
+          }
+          
+          characterScores[entry.characterId] = { lastScore, seasonTotal };
+        }
+      }
+      
+      res.json(characterScores);
+    } catch (error) {
+      console.error("Error fetching roster character scores:", error);
+      res.status(500).json({ message: "Failed to fetch character scores" });
+    }
+  });
+
   // Get eligible characters for a position
   app.get("/api/team-roster/eligible-characters/:positionSlug", requireAuth, async (req: Request, res: Response) => {
     try {

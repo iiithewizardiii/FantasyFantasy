@@ -9,11 +9,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Position, Character, TeamRoster } from "@shared/schema";
 import { Shield, Swords, Target, Crosshair, Heart, UserPlus, Users, User } from "lucide-react";
+
+interface CharacterScores {
+  [characterId: number]: {
+    lastScore: number | null;
+    seasonTotal: number;
+  };
+}
 
 // Define the position order and slots
 const POSITION_ORDER = [
@@ -43,6 +49,11 @@ export function TeamRosterManager() {
     queryKey: ["/api/team-roster"],
   });
 
+  // Fetch character scores for Last and Season columns
+  const { data: characterScores = {} } = useQuery<CharacterScores>({
+    queryKey: ["/api/team-roster/character-scores"],
+  });
+
   // Update roster mutation
   const updateRosterMutation = useMutation({
     mutationFn: async ({
@@ -63,6 +74,9 @@ export function TeamRosterManager() {
     onSuccess: () => {
       // Invalidate roster to refresh displayed assignments
       queryClient.invalidateQueries({ queryKey: ["/api/team-roster"] });
+      
+      // Invalidate character scores to refresh Last/Season columns
+      queryClient.invalidateQueries({ queryKey: ["/api/team-roster/character-scores"] });
       
       // Invalidate all eligible-characters queries so dropdowns refresh
       // This ensures assigned characters disappear and unassigned ones reappear
@@ -128,11 +142,21 @@ export function TeamRosterManager() {
 
   return (
     <div className="space-y-4">
+      {/* Column headers */}
+      <div className="flex items-center gap-4 text-sm font-medium text-muted-foreground border-b pb-2">
+        <div className="w-40">Position</div>
+        <div className="w-8" /> {/* Avatar placeholder */}
+        <div className="w-36">Name</div>
+        <div className="w-12 text-center">Last</div>
+        <div className="w-14 text-center">Season</div>
+      </div>
+      
       {orderedPositions.map(({ slug, slots, position, icon: Icon }, positionIndex) => {
         // Render multiple slots if needed (e.g., 2 bench positions)
         const positionSlots = Array.from({ length: slots }).map((_, slotIndex) => {
           const assignedCharacter = getAssignedCharacter(slug, slotIndex);
           const displayName = slots > 1 ? `${position.name} ${slotIndex + 1}` : position.name;
+          const scores = assignedCharacter?.id ? characterScores[assignedCharacter.id] : null;
 
           return (
             <div key={`${slug}-${slotIndex}`} className="flex items-center gap-4">
@@ -140,15 +164,17 @@ export function TeamRosterManager() {
                 <Icon className="h-5 w-5 text-muted-foreground" />
                 <span className="font-medium">{displayName}</span>
               </div>
-              {assignedCharacter && (
+              {assignedCharacter ? (
                 <Avatar className="h-8 w-8" data-testid={`avatar-${slug}-${slotIndex}`}>
                   <AvatarImage src={assignedCharacter.portrait || undefined} alt={assignedCharacter.name} />
                   <AvatarFallback>
                     <User className="h-4 w-4" />
                   </AvatarFallback>
                 </Avatar>
+              ) : (
+                <div className="w-8" />
               )}
-              <div className="flex-1">
+              <div className="w-36">
                 <PositionCharacterSelect
                   positionSlug={slug}
                   slotIndex={slotIndex}
@@ -163,12 +189,12 @@ export function TeamRosterManager() {
                   disabled={updateRosterMutation.isPending}
                 />
               </div>
-              {assignedCharacter && (
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">Lvl {assignedCharacter.level}</Badge>
-                  <Badge variant="secondary">{assignedCharacter.class}</Badge>
-                </div>
-              )}
+              <div className="w-12 text-center text-sm" data-testid={`score-last-${slug}-${slotIndex}`}>
+                {assignedCharacter ? (scores?.lastScore ?? '-') : ''}
+              </div>
+              <div className="w-14 text-center text-sm font-medium" data-testid={`score-season-${slug}-${slotIndex}`}>
+                {assignedCharacter ? (scores?.seasonTotal ?? 0) : ''}
+              </div>
             </div>
           );
         });
