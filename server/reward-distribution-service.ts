@@ -165,12 +165,25 @@ export class RewardDistributionService {
           generatedGear
         );
 
+        // Extract thumbnail from the gear's item affix
+        let thumbnail: string | null = null;
+        const affixes = generatedGear.affixes || [];
+        const itemAffix = affixes.find((a: any) => a.subsection === 'item' || a.type === 'item');
+        if (itemAffix?.thumbnailId) {
+          const image = await this.storage.getImage(itemAffix.thumbnailId);
+          if (image?.imageData) {
+            thumbnail = image.imageData;
+          }
+        }
+
         grantedItems.push({
           type: 'gear',
           details: {
             name: generatedGear.name,
             section: section,
-            inventoryId: inventoryItem.id
+            inventoryId: inventoryItem.id,
+            gearPayload: generatedGear,
+            thumbnail: thumbnail
           }
         });
       } else if (config.mode === 'specific') {
@@ -201,12 +214,27 @@ export class RewardDistributionService {
           sourceGear.gearPayload
         );
 
+        // Extract thumbnail from the gear's item affix
+        let thumbnail: string | null = null;
+        const gearPayload = sourceGear.gearPayload as any;
+        const affixes = gearPayload?.affixes || [];
+        const itemAffix = affixes.find((a: any) => a.subsection === 'item' || a.type === 'item');
+        if (itemAffix?.thumbnailId) {
+          const image = await this.storage.getImage(itemAffix.thumbnailId);
+          if (image?.imageData) {
+            thumbnail = image.imageData;
+          }
+        }
+
         const gearName = this.getGearName(sourceGear.gearPayload);
         grantedItems.push({
           type: 'gear',
           details: {
             name: gearName,
-            inventoryId: inventoryItem.id
+            inventoryId: inventoryItem.id,
+            section: gearPayload?.section,
+            gearPayload: gearPayload,
+            thumbnail: thumbnail
           }
         });
       }
