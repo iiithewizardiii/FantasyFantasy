@@ -561,6 +561,18 @@ export function registerTowerRoutes(app: Express) {
           updates.endedAt = new Date();
           resultData.died = true;
           resultData.runEnded = true;
+          
+          // Track tower stats and check for achievements on trap death
+          try {
+            const runsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_runs');
+            const deathsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_deaths');
+            resultData.newAchievements = [
+              ...runsResult.newAchievements,
+              ...deathsResult.newAchievements,
+            ];
+          } catch (err) {
+            console.error('Error tracking tower stats on trap death:', err);
+          }
         }
       }
       
@@ -593,7 +605,20 @@ export function registerTowerRoutes(app: Express) {
       if (run.currentLevel >= 100) {
         // Victory!
         const endedRun = await storage.endTowerRun(id, 'victory');
-        return res.json({ run: endedRun, victory: true });
+        
+        // Track tower stats and check for achievements on victory
+        let newAchievements: any[] = [];
+        try {
+          const runsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_runs');
+          newAchievements.push(...runsResult.newAchievements);
+          
+          const winsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_wins');
+          newAchievements.push(...winsResult.newAchievements);
+        } catch (err) {
+          console.error('Error tracking tower stats on victory:', err);
+        }
+        
+        return res.json({ run: endedRun, victory: true, newAchievements });
       }
       
       const logEntry = {
@@ -880,11 +905,24 @@ export function registerTowerRoutes(app: Express) {
         
         const endedRun = await storage.endTowerRun(id, 'death');
         
+        // Track tower stats and check for achievements on battle death
+        let newAchievements: any[] = [];
+        try {
+          const runsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_runs');
+          newAchievements.push(...runsResult.newAchievements);
+          
+          const deathsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_deaths');
+          newAchievements.push(...deathsResult.newAchievements);
+        } catch (err) {
+          console.error('Error tracking tower stats on battle death:', err);
+        }
+        
         res.json({
           run: endedRun,
           result: {
             victory: false,
             battleLog,
+            newAchievements,
           },
         });
       }
