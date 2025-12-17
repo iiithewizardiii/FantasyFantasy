@@ -2198,7 +2198,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
   // Get lightweight image list (metadata only, no base64 data) - FAST
   // Supports optional category query parameter: /api/images/list?category=map
-  app.get("/api/images/list", requireAuth, cacheLong, async (req: Request, res: Response) => {
+  app.get("/api/images/list", requireAuth, async (req: Request, res: Response) => {
     try {
       const category = req.query.category as string | undefined;
       const images = category
