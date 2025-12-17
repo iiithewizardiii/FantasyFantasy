@@ -350,6 +350,7 @@ export function registerTowerRoutes(app: Express) {
       // TODO: Apply loot table rewards here
       
       // Track tower stats and check for achievements
+      // Also track treasures found if any were awarded
       let newAchievements: any[] = [];
       try {
         // Always increment tower_runs when a run ends (regardless of outcome)
@@ -363,6 +364,12 @@ export function registerTowerRoutes(app: Express) {
         } else if (status === 'death') {
           const deathsResult = await incrementStatAndCheckAchievements(req.user!.id, 'tower_deaths');
           newAchievements.push(...deathsResult.newAchievements);
+        }
+        
+        // Track treasures found (only on exit or victory when treasures are actually awarded)
+        if (awardedTreasures.length > 0) {
+          const treasuresResult = await incrementStatAndCheckAchievements(req.user!.id, 'treasures_found', awardedTreasures.length);
+          newAchievements.push(...treasuresResult.newAchievements);
         }
       } catch (err) {
         console.error('Error tracking tower stats:', err);
