@@ -166,7 +166,7 @@ export function registerTowerRoutes(app: Express) {
         return res.json(null);
       }
       
-      // Fetch equipped gear info if any
+      // Fetch equipped gear info from towerInventory (temporary gear for this run)
       const { getGearName } = await import('@shared/gearUtils');
       let equippedWeaponThumbnail: string | null = null;
       let equippedArmorThumbnail: string | null = null;
@@ -175,20 +175,24 @@ export function registerTowerRoutes(app: Express) {
       let equippedWeaponPayload: any = null;
       let equippedArmorPayload: any = null;
       
-      if (run.equippedWeaponId) {
-        const weaponItem = await storage.getInventoryItemById(run.equippedWeaponId);
-        if (weaponItem && weaponItem.gearPayload) {
-          const payload = weaponItem.gearPayload as any;
+      const towerInventory = (run.towerInventory as any[]) || [];
+      
+      // Get equipped weapon from towerInventory
+      if (run.equippedWeaponIndex !== null && run.equippedWeaponIndex !== undefined) {
+        const weaponItem = towerInventory[run.equippedWeaponIndex];
+        if (weaponItem?.gearPayload) {
+          const payload = weaponItem.gearPayload;
           equippedWeaponThumbnail = payload.thumbnail || null;
           equippedWeaponName = getGearName(payload);
           equippedWeaponPayload = payload;
         }
       }
       
-      if (run.equippedArmorId) {
-        const armorItem = await storage.getInventoryItemById(run.equippedArmorId);
-        if (armorItem && armorItem.gearPayload) {
-          const payload = armorItem.gearPayload as any;
+      // Get equipped armor from towerInventory
+      if (run.equippedArmorIndex !== null && run.equippedArmorIndex !== undefined) {
+        const armorItem = towerInventory[run.equippedArmorIndex];
+        if (armorItem?.gearPayload) {
+          const payload = armorItem.gearPayload;
           equippedArmorThumbnail = payload.thumbnail || null;
           equippedArmorName = getGearName(payload);
           equippedArmorPayload = payload;
@@ -197,6 +201,7 @@ export function registerTowerRoutes(app: Express) {
       
       res.json({
         ...run,
+        towerInventory,
         equippedWeaponThumbnail,
         equippedArmorThumbnail,
         equippedWeaponName,
@@ -636,12 +641,15 @@ export function registerTowerRoutes(app: Express) {
       const maxBattleTurns = settings?.maxBattleTurns ?? 20;
       const damageMultiplier = (settings?.damageMultiplier ?? 100) / 100;
       
-      // Calculate weapon AF bonus from equipped gear rarity
+      // Get tower inventory for equipped gear bonuses
+      const towerInventory = (run.towerInventory as any[]) || [];
+      
+      // Calculate weapon AF bonus from equipped gear rarity (from towerInventory)
       let weaponAfBonus = 0;
-      if (run.equippedWeaponId) {
-        const weaponItem = await storage.getInventoryItemById(run.equippedWeaponId);
+      if (run.equippedWeaponIndex !== null && run.equippedWeaponIndex !== undefined) {
+        const weaponItem = towerInventory[run.equippedWeaponIndex];
         if (weaponItem?.gearPayload) {
-          const affixes = (weaponItem.gearPayload as any)?.affixes || [];
+          const affixes = weaponItem.gearPayload?.affixes || [];
           const affixCount = Array.isArray(affixes) ? affixes.length : 0;
           if (affixCount >= 6) weaponAfBonus = settings?.weaponAfRadiant ?? 100;
           else if (affixCount === 5) weaponAfBonus = settings?.weaponAfLegendary ?? 50;
@@ -652,12 +660,12 @@ export function registerTowerRoutes(app: Express) {
         }
       }
       
-      // Calculate armor DF bonus from equipped gear rarity
+      // Calculate armor DF bonus from equipped gear rarity (from towerInventory)
       let armorDfBonus = 0;
-      if (run.equippedArmorId) {
-        const armorItem = await storage.getInventoryItemById(run.equippedArmorId);
+      if (run.equippedArmorIndex !== null && run.equippedArmorIndex !== undefined) {
+        const armorItem = towerInventory[run.equippedArmorIndex];
         if (armorItem?.gearPayload) {
-          const affixes = (armorItem.gearPayload as any)?.affixes || [];
+          const affixes = armorItem.gearPayload?.affixes || [];
           const affixCount = Array.isArray(affixes) ? affixes.length : 0;
           if (affixCount >= 6) armorDfBonus = settings?.armorDfRadiant ?? 100;
           else if (affixCount === 5) armorDfBonus = settings?.armorDfLegendary ?? 50;
@@ -740,27 +748,90 @@ export function registerTowerRoutes(app: Express) {
         const influenceGain = Math.floor(Math.random() * 5) + 1;
         
         // Distribute reward if level has one configured
+        // For gear rewards, store in towerInventory (temporary, run-only)
+        // For other rewards, distribute normally to player
         let rewardResult: any = null;
+        let newTowerInventory = [...towerInventory];
+        
         if (level.rewardId) {
           try {
             const reward = await storage.getReward(level.rewardId);
             if (reward) {
-              const rewardService = new RewardDistributionService(storage);
-              const distributionResult = await rewardService.distributeReward(req.user!.id, reward, 1);
-              
-              if (distributionResult.success) {
-                rewardResult = {
-                  rewardName: reward.name,
-                  rewardType: reward.type,
-                  description: distributionResult.rewardDescription,
-                  itemsGranted: distributionResult.itemsGranted,
-                };
+              // Handle gear rewards specially - store in tower inventory, not player collection
+              if (reward.type === 'gear') {
+                const { generateWeapon, generateArmor, generateItem, generateGearBySection } = await import('./gear-generation');
+                const config = reward.config as any;
                 
-                mathLogEntries.push({
-                  timestamp: Date.now() + battleLog.length + 1,
-                  action: 'reward',
-                  details: distributionResult.rewardDescription,
-                });
+                if (config?.random && config?.gearSection) {
+                  const section = config.gearSection;
+                  let generatedGear;
+                  
+                  // Determine allowed rarities
+                  const allowedRarities = config.allowedRarities || undefined;
+                  
+                  if (section === 'weapon') {
+                    generatedGear = await generateWeapon(storage, allowedRarities);
+                  } else if (section === 'armor') {
+                    generatedGear = await generateArmor(storage, allowedRarities);
+                  } else if (section === 'item') {
+                    generatedGear = await generateItem(storage, allowedRarities);
+                  } else if (section === 'all' || section === 'weapon_armor') {
+                    generatedGear = await generateGearBySection(storage, section, allowedRarities);
+                  }
+                  
+                  if (generatedGear) {
+                    // Add to tower inventory (temporary gear for this run)
+                    const newGearItem = {
+                      id: newTowerInventory.length,
+                      type: generatedGear.section as 'weapon' | 'armor' | 'item',
+                      gearPayload: generatedGear,
+                      foundAtLevel: run.currentLevel,
+                    };
+                    newTowerInventory.push(newGearItem);
+                    
+                    // Get gear name for display
+                    const { getGearName } = await import('@shared/gearUtils');
+                    const gearName = getGearName(generatedGear);
+                    
+                    rewardResult = {
+                      rewardName: reward.name,
+                      rewardType: 'gear',
+                      description: `Found ${gearName}! (Tower gear - temporary for this run)`,
+                      itemsGranted: [{
+                        type: 'tower_gear',
+                        name: gearName,
+                        thumbnail: generatedGear.thumbnail || null,
+                        gearPayload: generatedGear,
+                        towerItemIndex: newGearItem.id,
+                      }],
+                    };
+                    
+                    mathLogEntries.push({
+                      timestamp: Date.now() + battleLog.length + 1,
+                      action: 'reward',
+                      details: `Found ${gearName}!`,
+                    });
+                  }
+                }
+              } else {
+                // Non-gear rewards go to player's permanent collection
+                const rewardService = new RewardDistributionService(storage);
+                const distributionResult = await rewardService.distributeReward(req.user!.id, reward, 1);
+                
+                if (distributionResult.success) {
+                  rewardResult = {
+                    rewardName: reward.name,
+                    rewardType: reward.type,
+                    description: distributionResult.rewardDescription,
+                    itemsGranted: distributionResult.itemsGranted,
+                  };
+                  
+                  mathLogEntries.push({
+                    timestamp: Date.now() + battleLog.length + 1,
+                    action: 'reward',
+                    details: distributionResult.rewardDescription,
+                  });
+                }
               }
             }
           } catch (err) {
@@ -773,6 +844,7 @@ export function registerTowerRoutes(app: Express) {
           maxHp: newMaxHp,
           influence: run.influence + influenceGain,
           moves: (run.moves || 0) + 1,
+          towerInventory: newTowerInventory,
           mathLog: [...(run.mathLog as any[] || []), ...mathLogEntries],
         });
         
@@ -816,14 +888,14 @@ export function registerTowerRoutes(app: Express) {
     }
   });
 
-  // Equip gear during tower run
+  // Equip gear during tower run (from towerInventory)
   app.post("/api/tower/runs/:id/equip-gear", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      const { inventoryId, slot } = req.body;
+      const { itemIndex, slot } = req.body;
       
-      if (!inventoryId || !slot || !['weapon', 'armor'].includes(slot)) {
-        return res.status(400).json({ message: "Invalid request: inventoryId and slot (weapon/armor) required" });
+      if (itemIndex === undefined || !slot || !['weapon', 'armor'].includes(slot)) {
+        return res.status(400).json({ message: "Invalid request: itemIndex and slot (weapon/armor) required" });
       }
       
       const run = await storage.getTowerRun(id);
@@ -836,12 +908,29 @@ export function registerTowerRoutes(app: Express) {
         return res.status(400).json({ message: "Run is not active" });
       }
       
-      // Update the tower run with equipped gear
+      // Validate the item exists in towerInventory
+      const towerInventory = (run.towerInventory as any[]) || [];
+      if (itemIndex !== null && (itemIndex < 0 || itemIndex >= towerInventory.length)) {
+        return res.status(400).json({ message: "Invalid item index" });
+      }
+      
+      // Validate the item type matches the slot
+      if (itemIndex !== null) {
+        const item = towerInventory[itemIndex];
+        if (slot === 'weapon' && item.type !== 'weapon') {
+          return res.status(400).json({ message: "Cannot equip non-weapon in weapon slot" });
+        }
+        if (slot === 'armor' && item.type !== 'armor') {
+          return res.status(400).json({ message: "Cannot equip non-armor in armor slot" });
+        }
+      }
+      
+      // Update the tower run with equipped gear index
       const updateData: any = {};
       if (slot === 'weapon') {
-        updateData.equippedWeaponId = inventoryId;
+        updateData.equippedWeaponIndex = itemIndex;
       } else if (slot === 'armor') {
-        updateData.equippedArmorId = inventoryId;
+        updateData.equippedArmorIndex = itemIndex;
       }
       
       const updatedRun = await storage.updateTowerRun(id, updateData);

@@ -98,7 +98,7 @@ interface ExploreResult {
 }
 
 interface DroppedGear {
-  inventoryId: number;
+  towerItemIndex: number;
   name: string;
   section: string;
   thumbnail: string | null;
@@ -317,16 +317,16 @@ export function Tower({ character }: TowerProps) {
         });
         if (data.result.rewardResult) {
           setRewardResult(data.result.rewardResult);
-          // If the reward includes gear, also set droppedGear for equipping
+          // If the reward includes tower gear, set droppedGear for equipping
           if (data.result.rewardResult.rewardType === 'gear' && data.result.rewardResult.itemsGranted) {
-            const gearItem = data.result.rewardResult.itemsGranted.find((item: any) => item.type === 'gear');
-            if (gearItem?.details) {
+            const gearItem = data.result.rewardResult.itemsGranted.find((item: any) => item.type === 'tower_gear');
+            if (gearItem) {
               setDroppedGear({
-                inventoryId: gearItem.details.inventoryId,
-                name: gearItem.details.name,
-                section: gearItem.details.section,
-                thumbnail: gearItem.details.thumbnail,
-                gearPayload: gearItem.details.gearPayload,
+                towerItemIndex: gearItem.towerItemIndex,
+                name: gearItem.name,
+                section: gearItem.gearPayload?.section || 'weapon',
+                thumbnail: gearItem.thumbnail,
+                gearPayload: gearItem.gearPayload,
               });
             }
           }
@@ -353,9 +353,9 @@ export function Tower({ character }: TowerProps) {
   });
 
   const equipGearMutation = useMutation({
-    mutationFn: async ({ inventoryId, slot }: { inventoryId: number; slot: 'weapon' | 'armor' }) => {
+    mutationFn: async ({ itemIndex, slot }: { itemIndex: number; slot: 'weapon' | 'armor' }) => {
       const response = await apiRequest("POST", `/api/tower/runs/${activeRun!.id}/equip-gear`, {
-        inventoryId,
+        itemIndex,
         slot,
       });
       return await response.json();
@@ -1017,7 +1017,7 @@ export function Tower({ character }: TowerProps) {
               onClick={() => {
                 if (droppedGear) {
                   const slot = droppedGear.section === 'armor' ? 'armor' : 'weapon';
-                  equipGearMutation.mutate({ inventoryId: droppedGear.inventoryId, slot });
+                  equipGearMutation.mutate({ itemIndex: droppedGear.towerItemIndex, slot });
                 }
               }}
               disabled={equipGearMutation.isPending}
