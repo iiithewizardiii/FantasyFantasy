@@ -105,6 +105,16 @@ interface DroppedGear {
   gearPayload?: any;
 }
 
+interface RewardResult {
+  rewardName: string;
+  rewardType: string;
+  description: string;
+  itemsGranted?: {
+    type: 'currency' | 'gear' | 'treasure' | 'material' | 'xp' | 'fishing';
+    details: any;
+  }[];
+}
+
 export function Tower({ character }: TowerProps) {
   const { toast } = useToast();
   const { isAuthenticated, isAdmin, isLoading: authLoading } = useAuth();
@@ -112,6 +122,7 @@ export function Tower({ character }: TowerProps) {
   const [lastExploreResult, setLastExploreResult] = useState<ExploreResult | null>(null);
   const [lastAction, setLastAction] = useState<'start' | 'explore' | 'battle' | 'ascend'>('start');
   const [droppedGear, setDroppedGear] = useState<DroppedGear | null>(null);
+  const [rewardResult, setRewardResult] = useState<RewardResult | null>(null);
   const [equippedWeaponInfo, setEquippedWeaponInfo] = useState<EquippedGearInfo | null>(null);
   const [equippedArmorInfo, setEquippedArmorInfo] = useState<EquippedGearInfo | null>(null);
   const [deathLog, setDeathLog] = useState<Array<{ timestamp: number; action: string; details: string }> | null>(null);
@@ -301,8 +312,21 @@ export function Tower({ character }: TowerProps) {
           title: "Victory!", 
           description: `Healed ${data.result.healAmount} HP, gained ${data.result.influenceGain} Influence` 
         });
-        if (data.result.droppedGear) {
-          setDroppedGear(data.result.droppedGear);
+        if (data.result.rewardResult) {
+          setRewardResult(data.result.rewardResult);
+          // If the reward includes gear, also set droppedGear for equipping
+          if (data.result.rewardResult.rewardType === 'gear' && data.result.rewardResult.itemsGranted) {
+            const gearItem = data.result.rewardResult.itemsGranted.find((item: any) => item.type === 'gear');
+            if (gearItem?.details) {
+              setDroppedGear({
+                inventoryId: gearItem.details.inventoryId,
+                name: gearItem.details.name,
+                section: gearItem.details.section,
+                thumbnail: gearItem.details.thumbnail,
+                gearPayload: gearItem.details.gearPayload,
+              });
+            }
+          }
         }
       } else {
         toast({ 
@@ -348,6 +372,7 @@ export function Tower({ character }: TowerProps) {
         }
       }
       setDroppedGear(null);
+      setRewardResult(null);
       toast({ 
         title: "Gear Equipped!", 
         description: `${droppedGear?.name || 'Gear'} equipped as ${variables.slot}` 
@@ -916,7 +941,35 @@ export function Tower({ character }: TowerProps) {
         )}
       </Card>
 
-      <Dialog open={!!droppedGear} onOpenChange={(open) => !open && setDroppedGear(null)}>
+      {/* Non-gear reward dialog */}
+      <Dialog open={!!rewardResult && !droppedGear} onOpenChange={(open) => !open && setRewardResult(null)}>
+        <DialogContent className="sm:max-w-md" data-testid="dialog-reward">
+          <DialogHeader>
+            <DialogTitle className="text-center text-xl">
+              <Package className="h-6 w-6 inline-block mr-2 text-primary" />
+              Reward Received!
+            </DialogTitle>
+            <DialogDescription className="text-center text-lg font-semibold text-primary">
+              {rewardResult?.rewardName}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col items-center py-4 space-y-2">
+            <p className="text-center text-muted-foreground">{rewardResult?.description}</p>
+          </div>
+          <DialogFooter className="flex gap-2 sm:justify-center">
+            <Button
+              variant="default"
+              onClick={() => setRewardResult(null)}
+              data-testid="button-close-reward"
+            >
+              Continue
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Gear drop dialog with equip option */}
+      <Dialog open={!!droppedGear} onOpenChange={(open) => { if (!open) { setDroppedGear(null); setRewardResult(null); } }}>
         <DialogContent className="sm:max-w-md" data-testid="dialog-gear-drop">
           <DialogHeader>
             <DialogTitle className="text-center text-xl">
@@ -962,7 +1015,7 @@ export function Tower({ character }: TowerProps) {
             </Button>
             <Button
               variant="outline"
-              onClick={() => setDroppedGear(null)}
+              onClick={() => { setDroppedGear(null); setRewardResult(null); }}
               disabled={equipGearMutation.isPending}
               data-testid="button-discard-gear"
             >

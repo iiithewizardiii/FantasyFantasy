@@ -3000,7 +3000,7 @@ export const towerLevels = pgTable("tower_levels", {
   gear1Id: integer("gear_1_id").references(() => inventory.id),
   gear2Id: integer("gear_2_id").references(() => inventory.id),
   gear3Id: integer("gear_3_id").references(() => inventory.id),
-  gearDropId: integer("gear_drop_id").references(() => gearDrops.id),
+  rewardId: integer("reward_id").references(() => rewards.id),
 }, (table) => ({
   levelNumberIdx: index('tower_levels_level_number_idx').on(table.levelNumber),
 }));
@@ -3027,7 +3027,7 @@ export const towerLevelSchema = z.object({
   gear1Id: z.number().int().optional().nullable(),
   gear2Id: z.number().int().optional().nullable(),
   gear3Id: z.number().int().optional().nullable(),
-  gearDropId: z.number().int().optional().nullable(),
+  rewardId: z.number().int().optional().nullable(),
 });
 
 export type TowerLevel = typeof towerLevels.$inferSelect;

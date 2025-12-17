@@ -2,6 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { storage } from "./storage";
 import { insertTowerLevelSchema, insertTowerRunSchema } from "@shared/schema";
 import { z } from "zod";
+import { RewardDistributionService } from "./reward-distribution-service";
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
@@ -738,48 +739,32 @@ export function registerTowerRoutes(app: Express) {
         // Add influence
         const influenceGain = Math.floor(Math.random() * 5) + 1;
         
-        // Execute gear drop if level has one configured
-        let droppedGear: any = null;
-        if (level.gearDropId) {
+        // Distribute reward if level has one configured
+        let rewardResult: any = null;
+        if (level.rewardId) {
           try {
-            const { getGearName, getGearSection } = await import('@shared/gearUtils');
-            const inventoryItem = await storage.executeGearDrop(level.gearDropId, req.user!.id);
-            
-            if (inventoryItem && inventoryItem.gearPayload) {
-              const gearPayload = inventoryItem.gearPayload as any;
-              const gearName = getGearName(gearPayload);
-              const gearSection = getGearSection(gearPayload);
+            const reward = await storage.getReward(level.rewardId);
+            if (reward) {
+              const rewardService = new RewardDistributionService(storage);
+              const distributionResult = await rewardService.distributeReward(req.user!.id, reward, 1);
               
-              // Get thumbnail from first affix with thumbnailId
-              let thumbnailData = null;
-              if (gearPayload.affixes) {
-                for (const affix of gearPayload.affixes) {
-                  if (affix.thumbnailId) {
-                    const thumbnailImage = await storage.getImage(affix.thumbnailId);
-                    if (thumbnailImage?.imageData) {
-                      thumbnailData = thumbnailImage.imageData;
-                      break;
-                    }
-                  }
-                }
+              if (distributionResult.success) {
+                rewardResult = {
+                  rewardName: reward.name,
+                  rewardType: reward.type,
+                  description: distributionResult.rewardDescription,
+                  itemsGranted: distributionResult.itemsGranted,
+                };
+                
+                mathLogEntries.push({
+                  timestamp: Date.now() + battleLog.length + 1,
+                  action: 'reward',
+                  details: distributionResult.rewardDescription,
+                });
               }
-              
-              droppedGear = {
-                inventoryId: inventoryItem.id,
-                name: gearName,
-                section: gearSection, // 'weapon' or 'armor' or 'item'
-                thumbnail: thumbnailData,
-                gearPayload: gearPayload,
-              };
-              
-              mathLogEntries.push({
-                timestamp: Date.now() + battleLog.length + 1,
-                action: 'gear',
-                details: `Found gear: ${gearName}`,
-              });
             }
           } catch (err) {
-            console.error('Error executing gear drop:', err);
+            console.error('Error distributing reward:', err);
           }
         }
         
@@ -798,7 +783,7 @@ export function registerTowerRoutes(app: Express) {
             battleLog,
             healAmount,
             influenceGain,
-            droppedGear,
+            rewardResult,
           },
         });
       } else {

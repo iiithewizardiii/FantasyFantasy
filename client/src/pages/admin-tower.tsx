@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure, GearDrop } from "@shared/schema";
+import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure, Reward } from "@shared/schema";
 import { useState } from "react";
 import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2, Copy } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -586,8 +586,8 @@ function TowerLevelsTab() {
     queryKey: ["/api/treasure"],
   });
 
-  const { data: gearDrops = [] } = useQuery<GearDrop[]>({
-    queryKey: ["/api/gear-drops"],
+  const { data: rewards = [] } = useQuery<Reward[]>({
+    queryKey: ["/api/rewards"],
   });
 
   const bulkCreateMutation = useMutation({
@@ -689,7 +689,7 @@ function TowerLevelsTab() {
         treasure1Id: latestLevel.treasure1Id,
         treasure2Id: latestLevel.treasure2Id,
         treasure3Id: latestLevel.treasure3Id,
-        gearDropId: latestLevel.gearDropId,
+        rewardId: latestLevel.rewardId,
       } : {
         levelNumber: nextLevelNumber,
         npcAf: 10,
@@ -782,7 +782,7 @@ function TowerLevelsTab() {
               level={level}
               npcs={npcs}
               treasures={treasures}
-              gearDrops={gearDrops}
+              rewards={rewards}
               isExpanded={expandedLevel === level.id}
               onToggle={() => setExpandedLevel(expandedLevel === level.id ? null : level.id)}
               onSave={(data) => updateLevelMutation.mutate({ id: level.id, data })}
@@ -800,7 +800,7 @@ interface LevelEditorProps {
   level: TowerLevel;
   npcs: Npc[];
   treasures: Treasure[];
-  gearDrops: GearDrop[];
+  rewards: Reward[];
   isExpanded: boolean;
   onToggle: () => void;
   onSave: (data: Partial<TowerLevel>) => void;
@@ -808,7 +808,7 @@ interface LevelEditorProps {
   isSaving: boolean;
 }
 
-function LevelEditor({ level, npcs, treasures, gearDrops, isExpanded, onToggle, onSave, onDelete, isSaving }: LevelEditorProps) {
+function LevelEditor({ level, npcs, treasures, rewards, isExpanded, onToggle, onSave, onDelete, isSaving }: LevelEditorProps) {
   const [formData, setFormData] = useState<Partial<TowerLevel>>({});
 
   const effectiveData = {
@@ -824,7 +824,7 @@ function LevelEditor({ level, npcs, treasures, gearDrops, isExpanded, onToggle, 
     treasure1Id: formData.treasure1Id ?? level.treasure1Id ?? null,
     treasure2Id: formData.treasure2Id ?? level.treasure2Id ?? null,
     treasure3Id: formData.treasure3Id ?? level.treasure3Id ?? null,
-    gearDropId: formData.gearDropId ?? level.gearDropId ?? null,
+    rewardId: formData.rewardId ?? level.rewardId ?? null,
   };
 
   const handleSave = () => {
@@ -1034,22 +1034,22 @@ function LevelEditor({ level, npcs, treasures, gearDrops, isExpanded, onToggle, 
             </div>
 
             <div className="space-y-2">
-              <Label>Gear Drop (Battle Victory)</Label>
+              <Label>Reward (Battle Victory)</Label>
               <Select
-                value={effectiveData.gearDropId?.toString() || "none"}
+                value={effectiveData.rewardId?.toString() || "none"}
                 onValueChange={(value) => setFormData({ 
                   ...formData, 
-                  gearDropId: value === "none" ? null : parseInt(value) 
+                  rewardId: value === "none" ? null : parseInt(value) 
                 })}
               >
-                <SelectTrigger data-testid={`select-gear-drop-${level.levelNumber}`}>
-                  <SelectValue placeholder="Select gear drop" />
+                <SelectTrigger data-testid={`select-reward-${level.levelNumber}`}>
+                  <SelectValue placeholder="Select reward" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">No Gear Drop</SelectItem>
-                  {gearDrops.filter(gd => gd.active).map((gd) => (
-                    <SelectItem key={gd.id} value={gd.id.toString()}>
-                      {gd.name} ({gd.dropType})
+                  <SelectItem value="none">No Reward</SelectItem>
+                  {rewards.map((reward) => (
+                    <SelectItem key={reward.id} value={reward.id.toString()}>
+                      {reward.name} ({reward.type})
                     </SelectItem>
                   ))}
                 </SelectContent>
