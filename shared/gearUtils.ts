@@ -220,14 +220,8 @@ export function getGearColorClass(gearPayload: any): string {
 /**
  * Gets the rarity level as a number (1-6)
  * Useful for sorting by rarity
+ * Uses the same logic as getAffixCount to properly handle legendary/radiant items
  */
 export function getGearRarity(gearPayload: any): number {
-  const normalized = normalizeGearPayload(gearPayload);
-  if (!normalized || !normalized.affixes) return 0;
-  
-  const affixes = normalized.affixes;
-  const hasRadiant = affixes.some((a: any) => a.subsection === 'radiant');
-  
-  if (hasRadiant) return 6; // Radiant (rarest)
-  return Math.min(affixes.length, 5); // 1-5 based on affix count
+  return getAffixCount(gearPayload);
 }
