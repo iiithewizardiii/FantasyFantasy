@@ -717,7 +717,7 @@ export function Tower({ character }: TowerProps) {
 
       {/* Enemy Row: Thing | Image | Result */}
       <Card className="border-destructive/50" data-testid="card-enemy">
-        <CardContent className="p-6">
+        <CardContent className="p-3">
           <div className="grid grid-cols-3 gap-2 items-center">
             {/* Thing - Context-aware label */}
             <div className="text-center">
@@ -761,39 +761,39 @@ export function Tower({ character }: TowerProps) {
                 <img 
                   src={character.portrait || '/placeholder-portrait.png'} 
                   alt={character.name}
-                  className="w-24 h-24 rounded-lg object-cover border-2 border-primary"
+                  className="w-[7.5rem] h-[7.5rem] rounded-lg object-cover border-2 border-primary"
                   data-testid="img-character-portrait"
                 />
               ) : lastExploreResult?.type === 'stat_boost' && boostImage?.imageData ? (
                 <img 
                   src={boostImage.imageData} 
                   alt="Boost"
-                  className="w-24 h-24 rounded-lg object-cover border-2 border-green-500"
+                  className="w-[7.5rem] h-[7.5rem] rounded-lg object-cover border-2 border-green-500"
                   data-testid="img-boost"
                 />
               ) : lastExploreResult?.type === 'trap' && trapImage?.imageData ? (
                 <img 
                   src={trapImage.imageData} 
                   alt="Trap"
-                  className="w-24 h-24 rounded-lg object-cover border-2 border-orange-500"
+                  className="w-[7.5rem] h-[7.5rem] rounded-lg object-cover border-2 border-orange-500"
                   data-testid="img-trap"
                 />
               ) : lastExploreResult?.type === 'treasure' && lastExploreResult.treasureThumbnail ? (
                 <img 
                   src={lastExploreResult.treasureThumbnail} 
                   alt="Treasure"
-                  className={`w-24 h-24 rounded-lg object-cover border-2 ${TREASURE_RARITY_COLORS[lastExploreResult.treasureRarity || 'common'] || 'border-gray-400'}`}
+                  className={`w-[7.5rem] h-[7.5rem] rounded-lg object-cover border-2 ${TREASURE_RARITY_COLORS[lastExploreResult.treasureRarity || 'common'] || 'border-gray-400'}`}
                   data-testid="img-treasure"
                 />
               ) : npc?.portrait ? (
                 <img 
                   src={npc.portrait} 
                   alt={npc.name}
-                  className="w-24 h-24 rounded-lg object-cover border-2 border-destructive"
+                  className="w-[7.5rem] h-[7.5rem] rounded-lg object-cover border-2 border-destructive"
                   data-testid="img-enemy-portrait"
                 />
               ) : (
-                <div className="w-24 h-24 rounded-lg bg-muted flex items-center justify-center border-2 border-dashed border-muted-foreground">
+                <div className="w-[7.5rem] h-[7.5rem] rounded-lg bg-muted flex items-center justify-center border-2 border-dashed border-muted-foreground">
                   <Skull className="h-12 w-12 text-muted-foreground" />
                 </div>
               )}
