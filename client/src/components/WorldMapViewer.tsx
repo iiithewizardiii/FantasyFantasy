@@ -122,6 +122,12 @@ export function WorldMapViewer({
   className = "",
 }: WorldMapViewerProps) {
   const [zoom, setZoom] = useState(1);
+  
+  // Fetch the location ID of the most recently published event
+  const { data: latestEventData } = useQuery<{ locationId: number | null }>({
+    queryKey: ["/api/latest-event-location"],
+  });
+  const latestEventLocationId = latestEventData?.locationId;
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -275,7 +281,15 @@ export function WorldMapViewer({
 
       {/* Render location pins */}
       <TooltipProvider>
-        {locations.map((location: Location) => (
+        {locations.map((location: Location) => {
+          const isLatestEvent = location.id === latestEventLocationId;
+          const pinColor = isLatestEvent ? 'text-orange-500' : 'text-green-500';
+          const pinShadow = isLatestEvent 
+            ? 'drop-shadow-[0_2px_8px_rgba(249,115,22,0.6)]' 
+            : 'drop-shadow-[0_2px_8px_rgba(34,197,94,0.6)]';
+          const bgColor = isLatestEvent ? 'bg-orange-500' : 'bg-green-500';
+          
+          return (
           <Popover key={location.id}>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -286,8 +300,8 @@ export function WorldMapViewer({
                     data-testid={`location-pin-${location.id}`}
                   >
                     <div className="flex flex-col items-center">
-                      <MapPinIcon className="h-8 w-8 text-green-500 drop-shadow-[0_2px_8px_rgba(34,197,94,0.6)] group-hover:scale-110 transition-transform" />
-                      <div className="mt-1 bg-green-500 text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap">
+                      <MapPinIcon className={`h-8 w-8 ${pinColor} ${pinShadow} group-hover:scale-110 transition-transform`} />
+                      <div className={`mt-1 ${bgColor} text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap`}>
                         {location.name}
                       </div>
                     </div>
@@ -316,7 +330,7 @@ export function WorldMapViewer({
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
-                    <MapPinIcon className="h-3 w-3 text-green-500" />
+                    <MapPinIcon className={`h-3 w-3 ${pinColor}`} />
                     <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
                   </div>
                   <LocationEvents locationId={location.id} />
@@ -345,14 +359,14 @@ export function WorldMapViewer({
                   )}
                 </div>
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
-                  <MapPinIcon className="h-3 w-3 text-green-500" />
+                  <MapPinIcon className={`h-3 w-3 ${pinColor}`} />
                   <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
                 </div>
                 <LocationEvents locationId={location.id} />
               </div>
             </PopoverContent>
           </Popover>
-        ))}
+        );})}
       </TooltipProvider>
       </div>
       

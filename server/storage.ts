@@ -89,7 +89,7 @@ import {
   gearPercentagesConfig, type GearPercentagesConfig, type InsertGearPercentagesConfig
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne } from "drizzle-orm";
+import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
 import { getGearKey, getGearName, getGearSection } from "@shared/gearUtils";
 
 // modify the interface with any CRUD methods
@@ -2828,6 +2828,21 @@ export class DatabaseStorage implements IStorage {
       events: feedEvents,
       total: countResult?.count || 0,
     };
+  }
+
+  // Get the location ID of the most recently published event (by in-game date)
+  async getMostRecentEventLocationId(): Promise<number | null> {
+    const [result] = await db
+      .select({ locationId: events.locationId })
+      .from(events)
+      .where(and(
+        eq(events.status, 'published'),
+        isNotNull(events.locationId)
+      ))
+      .orderBy(desc(events.year), desc(events.month), desc(events.day))
+      .limit(1);
+    
+    return result?.locationId || null;
   }
   
   // LoreEngine - Map Pins methods

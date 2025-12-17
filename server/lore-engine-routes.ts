@@ -79,6 +79,18 @@ export function registerLoreEngineRoutes(app: Express) {
     }
   });
 
+  // Get the location ID of the most recently published event (for highlighting on world map)
+  app.get("/api/latest-event-location", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const locationId = await storage.getMostRecentEventLocationId();
+      res.set('Cache-Control', 'private, max-age=60'); // 1 minute cache
+      res.json({ locationId });
+    } catch (error) {
+      console.error("Error fetching latest event location:", error);
+      res.status(500).json({ message: "Failed to fetch latest event location" });
+    }
+  });
+
   app.get("/api/event-categories/:id", requireRole("admin"), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
