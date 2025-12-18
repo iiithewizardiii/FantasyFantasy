@@ -178,28 +178,26 @@ export function registerTowerRoutes(app: Express) {
       
       const towerInventory = (run.towerInventory as any[]) || [];
       
+      // Collect thumbnail IDs that need resolution (for legacy items without stored thumbnails)
+      const thumbnailsToFetch: { type: 'weapon' | 'armor'; id: number }[] = [];
+      
       // Get equipped weapon from towerInventory
       if (run.equippedWeaponIndex !== null && run.equippedWeaponIndex !== undefined) {
         const weaponItem = towerInventory[run.equippedWeaponIndex];
         if (weaponItem?.gearPayload) {
           const payload = weaponItem.gearPayload;
-          // Use stored thumbnail on item, or resolve from affixes if not present
+          equippedWeaponName = getGearName(payload);
+          equippedWeaponPayload = payload;
+          
           if (weaponItem.thumbnail) {
             equippedWeaponThumbnail = weaponItem.thumbnail;
           } else {
-            // Fallback: resolve from affixes for legacy items
-            for (const affix of (payload.affixes || [])) {
-              if (affix.thumbnailId) {
-                const img = await storage.getImage(affix.thumbnailId);
-                if (img?.imageData) {
-                  equippedWeaponThumbnail = img.imageData;
-                  break;
-                }
-              }
+            // Queue first affix thumbnailId for batch fetch
+            const firstAffix = (payload.affixes || []).find((a: any) => a.thumbnailId);
+            if (firstAffix?.thumbnailId) {
+              thumbnailsToFetch.push({ type: 'weapon', id: firstAffix.thumbnailId });
             }
           }
-          equippedWeaponName = getGearName(payload);
-          equippedWeaponPayload = payload;
         }
       }
       
@@ -208,23 +206,35 @@ export function registerTowerRoutes(app: Express) {
         const armorItem = towerInventory[run.equippedArmorIndex];
         if (armorItem?.gearPayload) {
           const payload = armorItem.gearPayload;
-          // Use stored thumbnail on item, or resolve from affixes if not present
+          equippedArmorName = getGearName(payload);
+          equippedArmorPayload = payload;
+          
           if (armorItem.thumbnail) {
             equippedArmorThumbnail = armorItem.thumbnail;
           } else {
-            // Fallback: resolve from affixes for legacy items
-            for (const affix of (payload.affixes || [])) {
-              if (affix.thumbnailId) {
-                const img = await storage.getImage(affix.thumbnailId);
-                if (img?.imageData) {
-                  equippedArmorThumbnail = img.imageData;
-                  break;
-                }
-              }
+            // Queue first affix thumbnailId for batch fetch
+            const firstAffix = (payload.affixes || []).find((a: any) => a.thumbnailId);
+            if (firstAffix?.thumbnailId) {
+              thumbnailsToFetch.push({ type: 'armor', id: firstAffix.thumbnailId });
             }
           }
-          equippedArmorName = getGearName(payload);
-          equippedArmorPayload = payload;
+        }
+      }
+      
+      // Batch fetch any needed thumbnails in parallel
+      if (thumbnailsToFetch.length > 0) {
+        const results = await Promise.all(
+          thumbnailsToFetch.map(async (item) => {
+            const img = await storage.getImage(item.id);
+            return { type: item.type, imageData: img?.imageData || null };
+          })
+        );
+        for (const result of results) {
+          if (result.type === 'weapon' && result.imageData) {
+            equippedWeaponThumbnail = result.imageData;
+          } else if (result.type === 'armor' && result.imageData) {
+            equippedArmorThumbnail = result.imageData;
+          }
         }
       }
       
