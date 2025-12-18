@@ -2,6 +2,7 @@ import { storage } from "./storage";
 import type { AuthUser, Recipe, RecipeIngredient, GearEffect } from "@shared/schema";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
+import { getGearName } from "@shared/gearUtils";
 
 export interface ForgeIngredient {
   itemType: 'gear' | 'treasure' | 'craftingMaterial';
@@ -134,7 +135,7 @@ export async function forgeItems(
     resultItem = {
       itemType: 'gear' as const,
       itemId: uniqueGearId,
-      name: recipe.name,
+      name: getGearName(gearPayload),
       gearPayload
     };
   } else {
@@ -150,10 +151,20 @@ export async function forgeItems(
       1
     );
 
+    // Get the actual item name from storage
+    let itemName = recipe.name;
+    if (recipe.resultType === 'treasure') {
+      const treasure = await storage.getTreasureById(recipe.resultItemId);
+      if (treasure) itemName = treasure.name;
+    } else if (recipe.resultType === 'craftingMaterial') {
+      const material = await storage.getCraftingMaterialById(recipe.resultItemId);
+      if (material) itemName = material.name;
+    }
+
     resultItem = {
       itemType: recipe.resultType,
       itemId: recipe.resultItemId,
-      name: recipe.name
+      name: itemName
     };
   }
 
