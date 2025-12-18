@@ -1,5 +1,22 @@
 import type { IStorage } from './storage';
 
+// In-memory cache for gear effects (TTL: 5 minutes)
+const gearEffectsCache: Map<string, { data: any[]; timestamp: number }> = new Map();
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+async function getCachedGearEffects(storage: IStorage, section: string): Promise<any[]> {
+  const cacheKey = `effects_${section}`;
+  const cached = gearEffectsCache.get(cacheKey);
+  
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return cached.data;
+  }
+  
+  const effects = await storage.getGearEffects(section, undefined);
+  gearEffectsCache.set(cacheKey, { data: effects, timestamp: Date.now() });
+  return effects;
+}
+
 // Default percentages for gear generation (used as fallback if no saved config)
 const DEFAULT_PERCENTAGES = {
   oneAffixPercent: 10,
@@ -116,8 +133,8 @@ async function generateGear(
     }
   }
 
-  // Fetch all gear effects from database
-  const allEffects = await storage.getGearEffects(section, undefined);
+  // Fetch all gear effects from database (cached for performance)
+  const allEffects = await getCachedGearEffects(storage, section);
 
   // Group by subsection
   const modifiers = allEffects.filter(e => e.subsection === 'modifier');
