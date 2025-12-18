@@ -813,8 +813,23 @@ export function registerTowerRoutes(app: Express) {
                     generatedGear = await generateArmor(storage, allowedRarities);
                   } else if (section === 'item') {
                     generatedGear = await generateItem(storage, allowedRarities);
-                  } else if (section === 'all' || section === 'weapon_armor') {
-                    generatedGear = await generateGearBySection(storage, section, allowedRarities);
+                  } else if (section === 'weapon_armor') {
+                    // Randomly pick between weapon and armor
+                    const randomSection = Math.random() < 0.5 ? 'weapon' : 'armor';
+                    generatedGear = randomSection === 'weapon' 
+                      ? await generateWeapon(storage, allowedRarities)
+                      : await generateArmor(storage, allowedRarities);
+                  } else if (section === 'all') {
+                    // Randomly pick between weapon, armor, and item
+                    const sections = ['weapon', 'armor', 'item'] as const;
+                    const randomSection = sections[Math.floor(Math.random() * sections.length)];
+                    if (randomSection === 'weapon') {
+                      generatedGear = await generateWeapon(storage, allowedRarities);
+                    } else if (randomSection === 'armor') {
+                      generatedGear = await generateArmor(storage, allowedRarities);
+                    } else {
+                      generatedGear = await generateItem(storage, allowedRarities);
+                    }
                   }
                   
                   if (generatedGear) {
