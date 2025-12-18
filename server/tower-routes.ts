@@ -183,7 +183,21 @@ export function registerTowerRoutes(app: Express) {
         const weaponItem = towerInventory[run.equippedWeaponIndex];
         if (weaponItem?.gearPayload) {
           const payload = weaponItem.gearPayload;
-          equippedWeaponThumbnail = payload.thumbnail || null;
+          // Use stored thumbnail on item, or resolve from affixes if not present
+          if (weaponItem.thumbnail) {
+            equippedWeaponThumbnail = weaponItem.thumbnail;
+          } else {
+            // Fallback: resolve from affixes for legacy items
+            for (const affix of (payload.affixes || [])) {
+              if (affix.thumbnailId) {
+                const img = await storage.getImage(affix.thumbnailId);
+                if (img?.imageData) {
+                  equippedWeaponThumbnail = img.imageData;
+                  break;
+                }
+              }
+            }
+          }
           equippedWeaponName = getGearName(payload);
           equippedWeaponPayload = payload;
         }
@@ -194,7 +208,21 @@ export function registerTowerRoutes(app: Express) {
         const armorItem = towerInventory[run.equippedArmorIndex];
         if (armorItem?.gearPayload) {
           const payload = armorItem.gearPayload;
-          equippedArmorThumbnail = payload.thumbnail || null;
+          // Use stored thumbnail on item, or resolve from affixes if not present
+          if (armorItem.thumbnail) {
+            equippedArmorThumbnail = armorItem.thumbnail;
+          } else {
+            // Fallback: resolve from affixes for legacy items
+            for (const affix of (payload.affixes || [])) {
+              if (affix.thumbnailId) {
+                const img = await storage.getImage(affix.thumbnailId);
+                if (img?.imageData) {
+                  equippedArmorThumbnail = img.imageData;
+                  break;
+                }
+              }
+            }
+          }
           equippedArmorName = getGearName(payload);
           equippedArmorPayload = payload;
         }
@@ -833,18 +861,31 @@ export function registerTowerRoutes(app: Express) {
                   }
                   
                   if (generatedGear) {
+                    // Get gear name for display
+                    const { getGearName } = await import('@shared/gearUtils');
+                    const gearName = getGearName(generatedGear);
+                    
+                    // Resolve thumbnail from affixes (find first affix with thumbnailId)
+                    let thumbnailData: string | null = null;
+                    for (const affix of generatedGear.affixes) {
+                      if (affix.thumbnailId) {
+                        const thumbnailImage = await storage.getImage(affix.thumbnailId);
+                        if (thumbnailImage?.imageData) {
+                          thumbnailData = thumbnailImage.imageData;
+                          break;
+                        }
+                      }
+                    }
+                    
                     // Add to tower inventory (temporary gear for this run)
                     const newGearItem = {
                       id: newTowerInventory.length,
                       type: generatedGear.section as 'weapon' | 'armor' | 'item',
                       gearPayload: generatedGear,
                       foundAtLevel: run.currentLevel,
+                      thumbnail: thumbnailData,
                     };
                     newTowerInventory.push(newGearItem);
-                    
-                    // Get gear name for display
-                    const { getGearName } = await import('@shared/gearUtils');
-                    const gearName = getGearName(generatedGear);
                     
                     rewardResult = {
                       rewardName: reward.name,
@@ -853,7 +894,7 @@ export function registerTowerRoutes(app: Express) {
                       itemsGranted: [{
                         type: 'tower_gear',
                         name: gearName,
-                        thumbnail: generatedGear.thumbnail || null,
+                        thumbnail: thumbnailData,
                         gearPayload: generatedGear,
                         towerItemIndex: newGearItem.id,
                       }],
