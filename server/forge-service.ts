@@ -276,6 +276,8 @@ function calculateElementBonus(user: AuthUser): number {
 async function generateGearPayload(recipe: Recipe): Promise<any> {
   const resultGearPayload = recipe.resultGearPayload as any;
 
+  console.log('[Forge] generateGearPayload - resultGearPayload:', JSON.stringify(resultGearPayload));
+
   if (!resultGearPayload) {
     return null;
   }
@@ -313,10 +315,12 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
 
   // Add random affixes
   const randomAffixCount = resultGearPayload.randomAffixCount || 0;
+  console.log('[Forge] randomAffixCount:', randomAffixCount);
   if (randomAffixCount > 0) {
     const availableAffixes = await storage.getGearEffects(
       resultGearPayload.section
     );
+    console.log('[Forge] availableAffixes for section', resultGearPayload.section, ':', availableAffixes.length);
 
     // Randomly select affixes
     const shuffled = availableAffixes.sort(() => 0.5 - Math.random());
