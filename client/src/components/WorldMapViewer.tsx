@@ -15,9 +15,10 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { MapPin as MapPinIcon, Calendar, Swords, Trophy } from "lucide-react";
 import { type Image, type Location, type Event, type Scenario } from "@shared/schema";
+import { EventDetailDialog, type EventWithCategory } from "./EventDetailDialog";
 
 // Component to display published events for a location
-function LocationEvents({ locationId }: { locationId: number }) {
+function LocationEvents({ locationId, onEventClick }: { locationId: number; onEventClick?: (event: Event) => void }) {
   const { data: events = [], isLoading } = useQuery<Event[]>({
     queryKey: [`/api/locations/${locationId}/events`],
   });
@@ -55,7 +56,11 @@ function LocationEvents({ locationId }: { locationId: number }) {
             return (
               <div 
                 key={event.id} 
-                className="text-xs p-2 rounded-md bg-muted/50 hover:bg-muted transition-colors"
+                className="text-xs p-2 rounded-md bg-muted/50 hover:bg-muted transition-colors cursor-pointer"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEventClick?.(event);
+                }}
                 data-testid={`event-item-${event.id}`}
               >
                 <div className="font-semibold text-foreground">{event.title}</div>
@@ -122,6 +127,7 @@ export function WorldMapViewer({
   className = "",
 }: WorldMapViewerProps) {
   const [zoom, setZoom] = useState(1);
+  const [selectedEvent, setSelectedEvent] = useState<EventWithCategory | null>(null);
   
   // Fetch the location ID of the most recently published event
   const { data: latestEventData } = useQuery<{ locationId: number | null }>({
@@ -333,7 +339,7 @@ export function WorldMapViewer({
                     <MapPinIcon className={`h-3 w-3 ${pinColor}`} />
                     <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
                   </div>
-                  <LocationEvents locationId={location.id} />
+                  <LocationEvents locationId={location.id} onEventClick={(event) => setSelectedEvent(event as EventWithCategory)} />
                 </div>
               </TooltipContent>
             </Tooltip>
@@ -362,7 +368,7 @@ export function WorldMapViewer({
                   <MapPinIcon className={`h-3 w-3 ${pinColor}`} />
                   <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
                 </div>
-                <LocationEvents locationId={location.id} />
+                <LocationEvents locationId={location.id} onEventClick={(event) => setSelectedEvent(event as EventWithCategory)} />
               </div>
             </PopoverContent>
           </Popover>
@@ -374,6 +380,13 @@ export function WorldMapViewer({
       <div className="absolute bottom-2 left-2 bg-black/80 text-white px-3 py-1 rounded text-xs pointer-events-none">
         Drag to pan • Scroll to zoom ({Math.round(zoom * 100)}%)
       </div>
+      
+      {/* Event Detail Dialog */}
+      <EventDetailDialog
+        event={selectedEvent}
+        open={!!selectedEvent}
+        onOpenChange={(open) => !open && setSelectedEvent(null)}
+      />
     </div>
   );
 }
