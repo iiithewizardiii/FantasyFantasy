@@ -11,12 +11,37 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Plus, Trash2, Edit, Loader2, BookOpen, PackagePlus, Upload, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { CraftingMaterial, Image, Recipe } from "@shared/schema";
+import type { CraftingMaterial, Recipe } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Badge } from "@/components/ui/badge";
+
+interface ImageMetadata {
+  id: number;
+  name: string;
+  category: string;
+  description?: string | null;
+}
+
+function LazyThumbnail({ imageId, alt, className }: { imageId: number; alt: string; className?: string }) {
+  const { data: image, isLoading } = useQuery<{ id: number; imageData: string }>({
+    queryKey: ["/api/images", imageId],
+    enabled: !!imageId,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  if (isLoading) {
+    return <div className={`${className} bg-muted animate-pulse`} />;
+  }
+
+  if (!image?.imageData) {
+    return <div className={`${className} bg-muted flex items-center justify-center text-xs`}>No image</div>;
+  }
+
+  return <img src={image.imageData} alt={alt} className={className} />;
+}
 
 const craftingMaterialFormSchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
@@ -53,9 +78,9 @@ export function AdminCraftingMaterials() {
     queryKey: ["/api/crafting-materials"],
   });
 
-  // Fetch all images for thumbnail selection
-  const { data: images = [] } = useQuery<Image[]>({
-    queryKey: ["/api/images"],
+  // Fetch image metadata (lightweight) for thumbnail selection
+  const { data: images = [] } = useQuery<ImageMetadata[]>({
+    queryKey: ["/api/images/list"],
   });
 
   // Fetch all recipes for tome assignment
@@ -121,13 +146,13 @@ export function AdminCraftingMaterials() {
 
   // Upload image mutation
   const uploadImageMutation = useMutation({
-    mutationFn: async (data: { name: string; imageData: string; category: string; description?: string }): Promise<Image> => {
+    mutationFn: async (data: { name: string; imageData: string; category: string; description?: string }): Promise<{ id: number }> => {
       const response = await apiRequest("POST", "/api/images", data);
       const json = await response.json();
-      return json as Image;
+      return json as { id: number };
     },
-    onSuccess: (newImage: Image) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+    onSuccess: (newImage: { id: number }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/images/list"] });
       toast({ title: "Success", description: "Image uploaded successfully" });
       form.setValue("thumbnailId", newImage.id);
       setUploadedImagePreview(null);
@@ -229,11 +254,6 @@ export function AdminCraftingMaterials() {
 
   const filteredImages = images.filter((img) => img.category === selectedCategory);
 
-  const getThumbnailUrl = (thumbnailId: number | null) => {
-    if (!thumbnailId) return null;
-    const image = images.find((img) => img.id === thumbnailId);
-    return image?.imageData || null;
-  };
 
   const getRecipeName = (recipeId: number | null) => {
     if (!recipeId) return null;
@@ -290,16 +310,15 @@ export function AdminCraftingMaterials() {
                 </TableRow>
               ) : (
                 materials.map((material) => {
-                  const thumbnailUrl = getThumbnailUrl(material.thumbnailId);
                   const recipeName = getRecipeName(material.recipeId);
                   const isTome = !!material.recipeId;
                   
                   return (
                     <TableRow key={material.id} data-testid={`row-material-${material.id}`}>
                       <TableCell>
-                        {thumbnailUrl ? (
-                          <img
-                            src={thumbnailUrl}
+                        {material.thumbnailId ? (
+                          <LazyThumbnail
+                            imageId={material.thumbnailId}
                             alt={material.name}
                             className="w-12 h-12 object-cover rounded"
                           />
@@ -508,8 +527,8 @@ export function AdminCraftingMaterials() {
                                 }`}
                                 data-testid={`button-thumbnail-${image.id}`}
                               >
-                                <img
-                                  src={image.imageData}
+                                <LazyThumbnail
+                                  imageId={image.id}
                                   alt={image.name}
                                   className="w-full h-full object-cover"
                                 />
