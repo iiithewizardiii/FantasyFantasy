@@ -55,11 +55,20 @@ export async function forgeItems(
   }
   
   // Check if any gear items are locked in active tower runs
-  const gearIngredients = ingredients.filter(ing => ing.itemType === 'gear');
-  if (gearIngredients.length > 0) {
-    // Get inventory IDs for gear items
-    const gearItemIds = gearIngredients.map(ing => ing.itemId);
-    const lockedIds = await storage.getLockedInventoryItemIds(gearItemIds);
+  // First, resolve the actual inventory item IDs (the primary key `id`, not `itemId`)
+  const inventoryItemIds: number[] = [];
+  for (const ing of ingredients) {
+    if (ing.itemType === 'gear') {
+      // Find the actual inventory row - getInventoryItem returns the row matching userId, itemType, itemId
+      const invItem = await storage.getInventoryItem(user.id, ing.itemType, ing.itemId);
+      if (invItem) {
+        inventoryItemIds.push(invItem.id); // Use the actual inventory row ID
+      }
+    }
+  }
+  
+  if (inventoryItemIds.length > 0) {
+    const lockedIds = await storage.getLockedInventoryItemIds(inventoryItemIds);
     
     if (lockedIds.length > 0) {
       return {
