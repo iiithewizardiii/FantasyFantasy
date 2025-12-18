@@ -800,7 +800,7 @@ export function registerTowerRoutes(app: Express) {
                 const { generateWeapon, generateArmor, generateItem, generateGearBySection } = await import('./gear-generation');
                 const config = reward.config as any;
                 
-                if (config?.random && config?.gearSection) {
+                if ((config?.random || config?.mode === 'random') && config?.gearSection) {
                   const section = config.gearSection;
                   let generatedGear;
                   
