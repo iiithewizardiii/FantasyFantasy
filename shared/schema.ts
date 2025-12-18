@@ -3056,9 +3056,6 @@ export const towerRuns = pgTable("tower_runs", {
   // Equipped gear indices reference items in towerInventory array
   equippedWeaponIndex: integer("equipped_weapon_index"),
   equippedArmorIndex: integer("equipped_armor_index"),
-  // Legacy fields kept for backwards compatibility (deprecated)
-  equippedWeaponId: integer("equipped_weapon_id").references(() => inventory.id),
-  equippedArmorId: integer("equipped_armor_id").references(() => inventory.id),
   status: towerRunStatusEnum("status").notNull().default('active'),
   mathLog: jsonb("math_log").default([]).notNull(),
   startedAt: timestamp("started_at").defaultNow().notNull(),
@@ -3100,8 +3097,6 @@ export const towerRunSchema = z.object({
   towerInventory: z.array(towerGearItemSchema).default([]),
   equippedWeaponIndex: z.number().int().optional().nullable(),
   equippedArmorIndex: z.number().int().optional().nullable(),
-  equippedWeaponId: z.number().int().optional().nullable(), // Deprecated
-  equippedArmorId: z.number().int().optional().nullable(), // Deprecated
   status: z.enum(['active', 'death', 'exit', 'victory']).default('active'),
   mathLog: z.array(z.object({
     timestamp: z.number(),

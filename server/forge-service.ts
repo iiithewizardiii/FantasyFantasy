@@ -53,30 +53,6 @@ export async function forgeItems(
       message: "You don't have all the required items!"
     };
   }
-  
-  // Check if any gear items are locked in active tower runs
-  // First, resolve the actual inventory item IDs (the primary key `id`, not `itemId`)
-  const inventoryItemIds: number[] = [];
-  for (const ing of ingredients) {
-    if (ing.itemType === 'gear') {
-      // Find the actual inventory row - getInventoryItem returns the row matching userId, itemType, itemId
-      const invItem = await storage.getInventoryItem(user.id, ing.itemType, ing.itemId);
-      if (invItem) {
-        inventoryItemIds.push(invItem.id); // Use the actual inventory row ID
-      }
-    }
-  }
-  
-  if (inventoryItemIds.length > 0) {
-    const lockedIds = await storage.getLockedInventoryItemIds(inventoryItemIds);
-    
-    if (lockedIds.length > 0) {
-      return {
-        success: false,
-        message: "Cannot forge items that are currently equipped in an active Tower run. End your Tower run first!"
-      };
-    }
-  }
 
   // If tome is provided, get the recipe from it
   let recipe: Recipe | null = null;
@@ -285,8 +261,6 @@ function calculateElementBonus(user: AuthUser): number {
 async function generateGearPayload(recipe: Recipe): Promise<any> {
   const resultGearPayload = recipe.resultGearPayload as any;
 
-  console.log('[Forge] generateGearPayload - resultGearPayload:', JSON.stringify(resultGearPayload));
-
   if (!resultGearPayload) {
     return null;
   }
@@ -324,12 +298,10 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
 
   // Add random affixes
   const randomAffixCount = resultGearPayload.randomAffixCount || 0;
-  console.log('[Forge] randomAffixCount:', randomAffixCount);
   if (randomAffixCount > 0) {
     const availableAffixes = await storage.getGearEffects(
       resultGearPayload.section
     );
-    console.log('[Forge] availableAffixes for section', resultGearPayload.section, ':', availableAffixes.length);
 
     // Randomly select affixes
     const shuffled = availableAffixes.sort(() => 0.5 - Math.random());
