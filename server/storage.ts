@@ -676,6 +676,9 @@ export interface IStorage {
   createTowerRun(data: InsertTowerRun): Promise<TowerRun>;
   updateTowerRun(id: number, data: Partial<InsertTowerRun>): Promise<TowerRun | undefined>;
   endTowerRun(id: number, status: 'death' | 'exit' | 'victory'): Promise<TowerRun | undefined>;
+  
+  // Check if inventory items are locked (equipped in active tower runs)
+  getLockedInventoryItemIds(inventoryIds: number[]): Promise<number[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -5222,6 +5225,30 @@ export class DatabaseStorage implements IStorage {
       .where(eq(towerRuns.id, id))
       .returning();
     return run;
+  }
+  
+  async getLockedInventoryItemIds(inventoryIds: number[]): Promise<number[]> {
+    if (inventoryIds.length === 0) return [];
+    
+    // Check for inventory items that are equipped in active tower runs (legacy FK fields)
+    const activeRuns = await db.select({
+      equippedWeaponId: towerRuns.equippedWeaponId,
+      equippedArmorId: towerRuns.equippedArmorId,
+    })
+      .from(towerRuns)
+      .where(eq(towerRuns.status, 'active'));
+    
+    const lockedIds: number[] = [];
+    for (const run of activeRuns) {
+      if (run.equippedWeaponId && inventoryIds.includes(run.equippedWeaponId)) {
+        lockedIds.push(run.equippedWeaponId);
+      }
+      if (run.equippedArmorId && inventoryIds.includes(run.equippedArmorId)) {
+        lockedIds.push(run.equippedArmorId);
+      }
+    }
+    
+    return [...new Set(lockedIds)]; // Remove duplicates
   }
 }
 

@@ -53,6 +53,21 @@ export async function forgeItems(
       message: "You don't have all the required items!"
     };
   }
+  
+  // Check if any gear items are locked in active tower runs
+  const gearIngredients = ingredients.filter(ing => ing.itemType === 'gear');
+  if (gearIngredients.length > 0) {
+    // Get inventory IDs for gear items
+    const gearItemIds = gearIngredients.map(ing => ing.itemId);
+    const lockedIds = await storage.getLockedInventoryItemIds(gearItemIds);
+    
+    if (lockedIds.length > 0) {
+      return {
+        success: false,
+        message: "Cannot forge items that are currently equipped in an active Tower run. End your Tower run first!"
+      };
+    }
+  }
 
   // If tome is provided, get the recipe from it
   let recipe: Recipe | null = null;
