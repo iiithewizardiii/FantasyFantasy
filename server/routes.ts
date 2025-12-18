@@ -8225,8 +8225,12 @@ Roleplay as this character. Stay in character, respond based on your personality
         if (!['gear', 'treasure', 'craftingMaterial'].includes(ing.itemType)) {
           return res.status(400).json({ message: "Invalid item type" });
         }
-        if (typeof ing.itemId !== 'number' || ing.itemId <= 0) {
+        if (typeof ing.itemId !== 'number' || ing.itemId < 0) {
           return res.status(400).json({ message: "Invalid item ID" });
+        }
+        // Gear uses itemId 0, but treasure/craftingMaterial must have positive IDs
+        if (ing.itemType !== 'gear' && ing.itemId <= 0) {
+          return res.status(400).json({ message: "Invalid item ID for this item type" });
         }
         if (typeof ing.quantity !== 'number' || ing.quantity <= 0) {
           return res.status(400).json({ message: "Invalid quantity" });
