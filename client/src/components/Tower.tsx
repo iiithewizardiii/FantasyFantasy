@@ -216,11 +216,11 @@ export function Tower({ character }: TowerProps) {
   }, [activeRun, hasInitialized]);
 
   const startRunMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (selectedCharacter: { id: number; currentHp: number; maxHp: number }) => {
       const response = await apiRequest("POST", "/api/tower/runs", {
-        characterId: character.id,
-        currentHp: character.currentHp,
-        maxHp: character.maxHp,
+        characterId: selectedCharacter.id,
+        currentHp: selectedCharacter.currentHp,
+        maxHp: selectedCharacter.maxHp,
       });
       return await response.json();
     },
@@ -525,7 +525,7 @@ export function Tower({ character }: TowerProps) {
         </div>
       );
     }
-    return <TowerStartScreen character={character} onStart={() => startRunMutation.mutate()} isStarting={startRunMutation.isPending} />;
+    return <TowerStartScreen character={character} onStart={(selectedChar) => startRunMutation.mutate(selectedChar)} isStarting={startRunMutation.isPending} />;
   }
 
   const hpPercent = (activeRun.currentHp / activeRun.maxHp) * 100;
@@ -1047,11 +1047,14 @@ export function Tower({ character }: TowerProps) {
 
 interface TowerStartScreenProps {
   character: Character;
-  onStart: () => void;
+  onStart: (character: { id: number; currentHp: number; maxHp: number }) => void;
   isStarting: boolean;
 }
 
 function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenProps) {
+  const [selectedCharacter, setSelectedCharacter] = useState<Character>(character);
+  const [showCharacterSelect, setShowCharacterSelect] = useState(false);
+  
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
   });
@@ -1059,6 +1062,10 @@ function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenPr
   const { data: towerImage } = useQuery<RpgImage | null>({
     queryKey: [`/api/images/${settings?.towerImageId}`],
     enabled: !!settings?.towerImageId,
+  });
+
+  const { data: allCharacters = [] } = useQuery<Character[]>({
+    queryKey: ["/api/characters"],
   });
 
   return (
@@ -1092,23 +1099,28 @@ function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenPr
           </div>
         </div>
 
-        <div className="flex items-center gap-4 mb-6">
+        <div 
+          className="flex items-center gap-4 mb-6 cursor-pointer hover:bg-muted/30 p-2 rounded-lg transition-colors"
+          onClick={() => setShowCharacterSelect(true)}
+          data-testid="tower-character-selector"
+        >
           <img 
-            src={character.portrait || '/placeholder-portrait.png'} 
-            alt={character.name}
+            src={selectedCharacter.portrait || '/placeholder-portrait.png'} 
+            alt={selectedCharacter.name}
             className="w-12 h-12 rounded-full object-cover border-2 border-primary"
           />
           <div>
-            <div className="font-bold">{character.name}</div>
+            <div className="font-bold">{selectedCharacter.name}</div>
             <div className="text-sm text-muted-foreground">
-              HP: {character.currentHp}/{character.maxHp}
+              HP: {selectedCharacter.currentHp}/{selectedCharacter.maxHp}
             </div>
           </div>
+          <ChevronDown className="h-4 w-4 text-muted-foreground" />
         </div>
 
         <Button
           size="lg"
-          onClick={onStart}
+          onClick={() => onStart({ id: selectedCharacter.id, currentHp: selectedCharacter.currentHp, maxHp: selectedCharacter.maxHp })}
           disabled={isStarting}
           data-testid="button-start-tower"
         >
@@ -1120,6 +1132,51 @@ function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenPr
           Begin Ascent
         </Button>
       </CardContent>
+
+      <Dialog open={showCharacterSelect} onOpenChange={setShowCharacterSelect}>
+        <DialogContent className="max-w-md" data-testid="dialog-character-select">
+          <DialogHeader>
+            <DialogTitle>Select Character</DialogTitle>
+            <DialogDescription>
+              Choose a character to enter the Tower
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-[400px]">
+            <div className="space-y-2">
+              {allCharacters.map((char) => (
+                <div
+                  key={char.id}
+                  className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
+                    selectedCharacter.id === char.id 
+                      ? 'bg-primary/20 border-2 border-primary' 
+                      : 'bg-muted/50 hover:bg-muted border-2 border-transparent'
+                  }`}
+                  onClick={() => {
+                    setSelectedCharacter(char);
+                    setShowCharacterSelect(false);
+                  }}
+                  data-testid={`character-option-${char.id}`}
+                >
+                  <img
+                    src={char.portrait || '/placeholder-portrait.png'}
+                    alt={char.name}
+                    className="w-10 h-10 rounded-full object-cover border border-border"
+                  />
+                  <div className="flex-1">
+                    <div className="font-semibold">{char.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      HP: {char.currentHp}/{char.maxHp}
+                    </div>
+                  </div>
+                  {selectedCharacter.id === char.id && (
+                    <Badge variant="default" className="text-xs">Selected</Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
