@@ -8212,6 +8212,8 @@ Roleplay as this character. Stay in character, respond based on your personality
       const user = req.user as AuthUser;
       const { ingredients, tomeId } = req.body;
 
+      console.log("[Forge] Request body:", JSON.stringify(req.body, null, 2));
+
       // Validate ingredients
       if (!Array.isArray(ingredients) || ingredients.length === 0 || ingredients.length > 5) {
         return res.status(400).json({ message: "Must provide 1-5 ingredients" });
@@ -8219,7 +8221,10 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Validate each ingredient
       for (const ing of ingredients) {
-        if (!ing.itemType || !ing.itemId || !ing.quantity) {
+        console.log("[Forge] Validating ingredient:", JSON.stringify(ing));
+        // Check for required fields - itemId can be 0 for gear
+        if (!ing.itemType || ing.itemId === undefined || ing.itemId === null || !ing.quantity) {
+          console.log("[Forge] Failed basic validation - itemType:", ing.itemType, "itemId:", ing.itemId, "quantity:", ing.quantity);
           return res.status(400).json({ message: "Invalid ingredient format" });
         }
         if (!['gear', 'treasure', 'craftingMaterial'].includes(ing.itemType)) {
