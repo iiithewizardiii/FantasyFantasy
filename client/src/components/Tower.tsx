@@ -163,6 +163,15 @@ export function Tower({ character }: TowerProps) {
     enabled: !!settings?.boostImageId,
   });
 
+  // Fetch the character associated with the active run (may differ from the currently selected character)
+  const { data: runCharacter } = useQuery<Character>({
+    queryKey: [`/api/characters/${activeRun?.characterId}`],
+    enabled: isAuthenticated && !!activeRun?.characterId,
+  });
+
+  // Use the run's character when there's an active run, otherwise fall back to the prop
+  const displayCharacter = (activeRun && runCharacter) ? runCharacter : character;
+
   // Track if we've handled the initial load for an existing run
   const [hasInitialized, setHasInitialized] = useState(false);
 
@@ -542,11 +551,11 @@ export function Tower({ character }: TowerProps) {
           <Card className="p-2 flex items-center justify-center flex-1" data-testid="card-portrait">
             <div className="flex flex-col items-center gap-1">
               <img 
-                src={character.portrait || '/placeholder-portrait.png'} 
-                alt={character.name}
+                src={displayCharacter.portrait || '/placeholder-portrait.png'} 
+                alt={displayCharacter.name}
                 className="w-14 h-14 rounded-lg object-cover border-2 border-primary"
               />
-              <span className="text-xs font-medium truncate max-w-full">{character.name}</span>
+              <span className="text-xs font-medium truncate max-w-full">{displayCharacter.name}</span>
             </div>
           </Card>
 
@@ -759,8 +768,8 @@ export function Tower({ character }: TowerProps) {
             <div className="flex justify-center">
               {(lastAction === 'start' || lastAction === 'ascend') ? (
                 <img 
-                  src={character.portrait || '/placeholder-portrait.png'} 
-                  alt={character.name}
+                  src={displayCharacter.portrait || '/placeholder-portrait.png'} 
+                  alt={displayCharacter.name}
                   className="w-[7.5rem] h-[7.5rem] rounded-lg object-cover border-2 border-primary"
                   data-testid="img-character-portrait"
                 />
