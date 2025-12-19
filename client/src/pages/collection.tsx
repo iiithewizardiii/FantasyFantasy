@@ -432,10 +432,8 @@ export default function CollectionPage() {
                 <TableBody>
                   {sortedGearItems.map((item, index) => {
                     const gearPayload = item.gearPayload as any;
-                    // Find thumbnailId from gear payload, base item, or any affix
-                    const gearThumbnailId = gearPayload?.thumbnailId 
-                      ?? gearPayload?.baseItem?.thumbnailId 
-                      ?? gearPayload?.affixes?.find((a: any) => a.thumbnailId)?.thumbnailId;
+                    // Use the base item's thumbnailId
+                    const gearThumbnailId = gearPayload?.baseItem?.thumbnailId;
                     const allEffects = gearPayload?.affixes?.flatMap((a: any) => 
                       a.effects?.map((e: any) => formatEffect(e)).filter(Boolean) || []
                     ) || [];
@@ -449,7 +447,7 @@ export default function CollectionPage() {
                       >
                         <TableCell className="w-14">
                           <LazyThumbnail
-                            imageId={firstAffixThumbnailId}
+                            imageId={gearThumbnailId}
                             alt={getGearName(gearPayload)}
                             className="w-10 h-10 object-cover rounded border"
                             fallback={
