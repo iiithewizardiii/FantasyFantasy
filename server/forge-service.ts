@@ -299,8 +299,14 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
   // Add random affixes
   const randomAffixCount = resultGearPayload.randomAffixCount || 0;
   if (randomAffixCount > 0) {
-    const availableAffixes = await storage.getGearEffects(
+    const allEffects = await storage.getGearEffects(
       resultGearPayload.section
+    );
+
+    // Filter out item, legendary, and radiant subsections - these shouldn't be randomly added
+    // (item is already set as base item, legendary/radiant are special tiers)
+    const availableAffixes = allEffects.filter(
+      e => e.subsection !== 'item' && e.subsection !== 'legendary' && e.subsection !== 'radiant'
     );
 
     // Randomly select affixes
