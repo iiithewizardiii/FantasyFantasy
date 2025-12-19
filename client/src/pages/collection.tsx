@@ -78,7 +78,7 @@ export default function CollectionPage() {
   const { toast } = useToast();
   const [gearFilter, setGearFilter] = useState<string>("all");
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low'>('newest');
-  const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low'>('newest');
+  const [treasureSortOrder, setTreasureSortOrder] = useState<'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low' | 'set'>('name-asc');
   const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
   const [treasureViewMode, setTreasureViewMode] = useState<'card' | 'list'>('card');
   const [selectedGear, setSelectedGear] = useState<InventoryItem | null>(null);
@@ -665,9 +665,9 @@ export default function CollectionPage() {
 
         {/* Treasure Tab */}
         <TabsContent value="treasure" className="space-y-4" data-testid="content-treasure">
-          {/* Collection Progress */}
+          {/* Collection Progress & Sort */}
           <Card>
-            <CardContent className="pt-6">
+            <CardContent className="pt-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Gem className="h-5 w-5 text-primary" />
@@ -680,6 +680,41 @@ export default function CollectionPage() {
                   })()}
                 </div>
               </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                <span className="font-semibold mr-2">Sort by:</span>
+                <ToggleGroup 
+                  type="single" 
+                  value={treasureSortOrder} 
+                  onValueChange={(value: 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low' | 'set') => {
+                    if (value) setTreasureSortOrder(value);
+                  }}
+                >
+                  <ToggleGroupItem 
+                    value={treasureSortOrder === 'name-asc' ? 'name-desc' : 'name-asc'}
+                    aria-label="Sort by name" 
+                    data-testid="sort-name-treasure"
+                    data-state={treasureSortOrder === 'name-asc' || treasureSortOrder === 'name-desc' ? 'on' : 'off'}
+                  >
+                    Name {treasureSortOrder === 'name-asc' ? '(A-Z)' : treasureSortOrder === 'name-desc' ? '(Z-A)' : ''}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem 
+                    value={treasureSortOrder === 'rarity-high' ? 'rarity-low' : 'rarity-high'}
+                    aria-label="Sort by rarity" 
+                    data-testid="sort-rarity-treasure"
+                    data-state={treasureSortOrder === 'rarity-high' || treasureSortOrder === 'rarity-low' ? 'on' : 'off'}
+                  >
+                    Rarity {treasureSortOrder === 'rarity-high' ? '(High)' : treasureSortOrder === 'rarity-low' ? '(Low)' : ''}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem 
+                    value="set"
+                    aria-label="Sort by set" 
+                    data-testid="sort-set-treasure"
+                  >
+                    Set
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
             </CardContent>
           </Card>
 
@@ -691,7 +726,35 @@ export default function CollectionPage() {
             </div>
           ) : (
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
-              {treasureItems.map((treasure) => {
+              {[...treasureItems].sort((a, b) => {
+                const getRarityOrder = (rarity: string | null) => {
+                  const r = rarity as RarityType;
+                  return RARITY_CONFIG[r]?.order ?? 0;
+                };
+                const getSetName = (setId: number | null) => {
+                  if (!setId) return '';
+                  return treasureSetMap.get(setId)?.name ?? '';
+                };
+                
+                switch (treasureSortOrder) {
+                  case 'name-asc':
+                    return a.name.localeCompare(b.name);
+                  case 'name-desc':
+                    return b.name.localeCompare(a.name);
+                  case 'rarity-high':
+                    return getRarityOrder(b.rarity) - getRarityOrder(a.rarity);
+                  case 'rarity-low':
+                    return getRarityOrder(a.rarity) - getRarityOrder(b.rarity);
+                  case 'set':
+                    const setA = getSetName(a.setId);
+                    const setB = getSetName(b.setId);
+                    if (!setA && setB) return 1;
+                    if (setA && !setB) return -1;
+                    return setA.localeCompare(setB) || a.name.localeCompare(b.name);
+                  default:
+                    return 0;
+                }
+              }).map((treasure) => {
                 const ownedItem = inventory.find(i => i.itemType === 'treasure' && i.itemId === treasure.id);
                 const isOwned = !!ownedItem;
                 const treasureSet = treasure.setId ? treasureSetMap.get(treasure.setId) : null;
