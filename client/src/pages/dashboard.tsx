@@ -2,6 +2,7 @@ import { useAuth } from "@/lib/auth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { ChatPanel } from "@/components/chat/ChatPanel";
 import {
   Card,
   CardContent,
@@ -58,6 +59,7 @@ export default function DashboardPage() {
   const [isActiveKeepersDialogOpen, setIsActiveKeepersDialogOpen] = useState(false);
   const [isClaimDialogOpen, setIsClaimDialogOpen] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
+  const [isChatMinimized, setIsChatMinimized] = useState(true);
 
   // Fetch characters with 30-second stale time to reduce refetches
   const { data: characters = [] } = useQuery<Character[]>({
@@ -1158,6 +1160,12 @@ export default function DashboardPage() {
           <Feed />
         </aside>
       </div>
+
+      {/* Live Chat Panel */}
+      <ChatPanel 
+        minimized={isChatMinimized} 
+        onToggleMinimize={() => setIsChatMinimized(!isChatMinimized)} 
+      />
     </div>
   );
 }
