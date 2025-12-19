@@ -280,7 +280,11 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
     ...(baseItemData.thumbnailId && { thumbnailId: baseItemData.thumbnailId })
   });
 
-  // Add fixed affixes
+  // Add fixed affixes (separate legendary/radiant for proper ordering)
+  let legendaryAffix: any = null;
+  let radiantAffix: any = null;
+  const regularAffixes: any[] = [];
+  
   if (resultGearPayload.fixedAffixes) {
     for (const fixedAffix of resultGearPayload.fixedAffixes) {
       const gearEffect = await storage.getGearEffect(fixedAffix.gearEffectId);
@@ -291,9 +295,21 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
           effects: gearEffect.effects,
           thumbnailId: gearEffect.thumbnailId,
         };
-        affixes.push(affixData);
+        
+        if (fixedAffix.subsection === 'legendary') {
+          legendaryAffix = affixData;
+        } else if (fixedAffix.subsection === 'radiant') {
+          radiantAffix = affixData;
+        } else {
+          regularAffixes.push(affixData);
+        }
       }
     }
+  }
+  
+  // Add regular fixed affixes
+  for (const affix of regularAffixes) {
+    affixes.push(affix);
   }
 
   // Add random affixes
@@ -321,6 +337,28 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
         thumbnailId: gearEffect.thumbnailId,
       };
       affixes.push(affixData);
+    }
+  }
+
+  // Add legendary affix if specified (must have at least 4 regular affixes to be legendary tier)
+  // Affix count: item(1) + regular affixes = total; legendary needs 5 total (item + 4 others)
+  if (legendaryAffix) {
+    // Only add legendary if we have enough affixes for legendary tier
+    // Legendary = 5 affixes total (including item)
+    if (affixes.length >= 4) {
+      affixes.push(legendaryAffix);
+    } else {
+      console.warn('[forge] Legendary affix specified but not enough total affixes for legendary tier, skipping');
+    }
+  }
+  
+  // Add radiant affix only if legendary is present (radiant requires legendary)
+  if (radiantAffix) {
+    const hasLegendary = affixes.some(a => a.subsection === 'legendary');
+    if (hasLegendary) {
+      affixes.push(radiantAffix);
+    } else {
+      console.warn('[forge] Radiant affix specified but no legendary affix present, skipping');
     }
   }
 
