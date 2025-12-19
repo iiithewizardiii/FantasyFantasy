@@ -9456,6 +9456,28 @@ Return ONLY valid JSON, no markdown formatting.`;
     console.error('Error initializing default images:', error);
   }
 
+  const httpServer = createServer(app);
+  
+  // ============================================
+  // WEBSOCKET SERVER FOR LIVE CHAT
+  // ============================================
+  
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws/chat' });
+  const chatClients = new Map<WebSocket, { id: number; username: string }>();
+
+  // Broadcast message to all connected WebSocket clients
+  function broadcastChatMessage(message: any) {
+    const broadcastData = JSON.stringify({
+      type: 'message',
+      data: message
+    });
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(broadcastData);
+      }
+    });
+  }
+
   // ============================================
   // CHAT API ROUTES
   // ============================================
@@ -9491,6 +9513,9 @@ Return ONLY valid JSON, no markdown formatting.`;
         message: message.trim()
       });
       
+      // Broadcast to all WebSocket clients
+      broadcastChatMessage(newMessage);
+      
       res.json(newMessage);
     } catch (error) {
       console.error("Error creating chat message:", error);
@@ -9498,16 +9523,7 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
-  const httpServer = createServer(app);
-  
-  // ============================================
-  // WEBSOCKET SERVER FOR LIVE CHAT
-  // ============================================
-  
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws/chat' });
-  const chatClients = new Map<WebSocket, { id: number; username: string }>();
-
-  // Get online users count (must be after chatClients is defined)
+  // Get online users count
   app.get("/api/chat/online", async (req: Request, res: Response) => {
     res.json({ count: chatClients.size });
   });
@@ -9550,16 +9566,7 @@ Return ONLY valid JSON, no markdown formatting.`;
           });
           
           // Broadcast to all connected clients
-          const broadcastMessage = JSON.stringify({
-            type: 'message',
-            data: newMessage
-          });
-          
-          wss.clients.forEach((client) => {
-            if (client.readyState === WebSocket.OPEN) {
-              client.send(broadcastMessage);
-            }
-          });
+          broadcastChatMessage(newMessage);
         }
       } catch (error) {
         console.error('WebSocket message error:', error);
