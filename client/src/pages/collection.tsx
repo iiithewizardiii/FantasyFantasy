@@ -665,265 +665,89 @@ export default function CollectionPage() {
 
         {/* Treasure Tab */}
         <TabsContent value="treasure" className="space-y-4" data-testid="content-treasure">
-          {/* Sort and View Toggle Section */}
+          {/* Collection Progress */}
           <Card>
             <CardContent className="pt-6">
-              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-                  <span className="font-semibold mr-2">Sort by:</span>
-                  {treasureViewMode === 'card' ? (
-                    <ToggleGroup 
-                      type="single" 
-                      value={treasureSortOrder} 
-                      onValueChange={(value: 'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low') => {
-                        if (value) setTreasureSortOrder(value);
-                      }}
-                    >
-                      <ToggleGroupItem value="newest" aria-label="Sort by newest first" data-testid="sort-newest-treasure">
-                        Newest
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value="oldest" aria-label="Sort by oldest first" data-testid="sort-oldest-treasure">
-                        Oldest
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value="set" aria-label="Sort by set" data-testid="sort-set-treasure">
-                        By Set
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value="amount-high" aria-label="Sort by amount (high to low)" data-testid="sort-amount-high-treasure">
-                        Amount (High)
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value="amount-low" aria-label="Sort by amount (low to high)" data-testid="sort-amount-low-treasure">
-                        Amount (Low)
-                      </ToggleGroupItem>
-                      <ToggleGroupItem 
-                        value={treasureSortOrder === 'name-asc' ? 'name-desc' : 'name-asc'}
-                        aria-label="Sort by name" 
-                        data-testid="sort-name-treasure"
-                        data-state={treasureSortOrder === 'name-asc' || treasureSortOrder === 'name-desc' ? 'on' : 'off'}
-                      >
-                        Name {treasureSortOrder === 'name-asc' ? '(A-Z)' : treasureSortOrder === 'name-desc' ? '(Z-A)' : '(A-Z)'}
-                      </ToggleGroupItem>
-                      <ToggleGroupItem 
-                        value={treasureSortOrder === 'rarity-high' ? 'rarity-low' : 'rarity-high'}
-                        aria-label="Sort by rarity" 
-                        data-testid="sort-rarity-treasure"
-                        data-state={treasureSortOrder === 'rarity-high' || treasureSortOrder === 'rarity-low' ? 'on' : 'off'}
-                      >
-                        Rarity {treasureSortOrder === 'rarity-high' ? '(High)' : treasureSortOrder === 'rarity-low' ? '(Low)' : '(High)'}
-                      </ToggleGroupItem>
-                    </ToggleGroup>
-                  ) : (
-                    <span className="text-sm text-muted-foreground">Click column headers to sort</span>
-                  )}
-                </div>
+              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm text-muted-foreground">View:</span>
-                  <ToggleGroup 
-                    type="single" 
-                    value={treasureViewMode} 
-                    onValueChange={(value: 'card' | 'list') => {
-                      if (value) setTreasureViewMode(value);
-                    }}
-                  >
-                    <ToggleGroupItem value="card" aria-label="Card view" data-testid="view-card-treasure">
-                      <LayoutGrid className="h-4 w-4" />
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="list" aria-label="List view" data-testid="view-list-treasure">
-                      <List className="h-4 w-4" />
-                    </ToggleGroupItem>
-                  </ToggleGroup>
+                  <Gem className="h-5 w-5 text-primary" />
+                  <span className="font-semibold">Treasure Collection</span>
+                </div>
+                <div className="text-sm text-muted-foreground">
+                  {(() => {
+                    const ownedCount = new Set(inventory.filter(i => i.itemType === 'treasure').map(i => i.itemId)).size;
+                    return `${ownedCount} / ${treasureItems.length} collected`;
+                  })()}
                 </div>
               </div>
             </CardContent>
           </Card>
 
           {inventoryLoading || treasureLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3].map(i => (
-                <Skeleton key={i} className="h-40" />
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
+                <Skeleton key={i} className="aspect-square" />
               ))}
             </div>
-          ) : sortedTreasureItems.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-12">
-                <Gem className="h-12 w-12 text-muted-foreground mb-4" />
-                <p className="text-muted-foreground text-center">
-                  Your treasure chest is empty. Explore the world to find valuable items!
-                </p>
-              </CardContent>
-            </Card>
-          ) : treasureViewMode === 'card' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {sortedTreasureItems.map((item, index) => {
-                const treasureDetails = treasureMap.get(item.itemId);
-                const treasureSet = treasureDetails?.setId
-                  ? treasureSetMap.get(treasureDetails.setId)
-                  : null;
-                const rawRarity = treasureDetails?.rarity ?? null;
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
+              {treasureItems.map((treasure) => {
+                const ownedItem = inventory.find(i => i.itemType === 'treasure' && i.itemId === treasure.id);
+                const isOwned = !!ownedItem;
+                const treasureSet = treasure.setId ? treasureSetMap.get(treasure.setId) : null;
+                const rawRarity = treasure.rarity ?? null;
                 const treasureRarity: RarityType = (rawRarity !== null && typeof rawRarity === 'string' && rawRarity in RARITY_CONFIG) ? rawRarity as RarityType : 'common';
                 const rarityConfig = RARITY_CONFIG[treasureRarity];
 
+                if (!isOwned) {
+                  return (
+                    <div
+                      key={treasure.id}
+                      className="aspect-square rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/30 flex items-center justify-center"
+                      data-testid={`treasure-unknown-${treasure.id}`}
+                    >
+                      <span className="text-3xl font-bold text-muted-foreground/50">?</span>
+                    </div>
+                  );
+                }
+
                 return (
-                  <Card key={`${item.id}-${index}`} className={`border-2 ${rarityConfig.borderColor}`} data-testid={`treasure-item-${item.itemId}`}>
-                    <CardHeader>
-                      <div className="flex items-start gap-3">
-                        <LazyThumbnail
-                          imageId={treasureDetails?.thumbnailId}
-                          alt={treasureDetails?.name || 'Treasure'}
-                          className={`w-8 h-8 object-cover rounded border-2 ${rarityConfig.borderColor} flex-shrink-0`}
-                        />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="flex flex-col gap-1">
-                              <CardTitle className={`text-lg ${rarityConfig.textColor}`}>{treasureDetails?.name || `Treasure #${item.itemId}`}</CardTitle>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <Badge variant="outline" className={`w-fit text-xs ${rarityConfig.textColor}`}>
-                                  {rarityConfig.label}
-                                </Badge>
-                                {treasureSet && (
-                                  <Badge variant="outline" className="w-fit text-xs">
-                                    <Boxes className="h-3 w-3 mr-1" />
-                                    {treasureSet.name}
-                                  </Badge>
-                                )}
-                              </div>
-                            </div>
-                            <Badge variant="secondary" className="flex-shrink-0">×{item.quantity}</Badge>
+                  <div
+                    key={treasure.id}
+                    className={`aspect-square rounded-lg border-2 ${rarityConfig.borderColor} bg-card p-2 flex flex-col items-center justify-between relative overflow-hidden`}
+                    data-testid={`treasure-item-${treasure.id}`}
+                  >
+                    <div className="flex-1 flex items-center justify-center w-full">
+                      <LazyThumbnail
+                        imageId={treasure.thumbnailId}
+                        alt={treasure.name}
+                        className={`w-12 h-12 sm:w-14 sm:h-14 object-cover rounded border ${rarityConfig.borderColor}`}
+                        fallback={
+                          <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded border ${rarityConfig.borderColor} bg-muted flex items-center justify-center`}>
+                            <Gem className={`h-6 w-6 ${rarityConfig.textColor}`} />
                           </div>
-                          {treasureDetails?.description && (
-                            <CardDescription className="mt-2">
-                              {treasureDetails.description}
-                            </CardDescription>
-                          )}
-                        </div>
-                      </div>
-                    </CardHeader>
-                  </Card>
+                        }
+                      />
+                    </div>
+                    <div className="w-full text-center space-y-1">
+                      <p className={`text-xs font-medium ${rarityConfig.textColor} truncate`} title={treasure.name}>
+                        {treasure.name}
+                      </p>
+                      {treasureSet && (
+                        <p className="text-[10px] text-muted-foreground truncate" title={treasureSet.name}>
+                          {treasureSet.name}
+                        </p>
+                      )}
+                    </div>
+                    {ownedItem && ownedItem.quantity > 1 && (
+                      <Badge variant="secondary" className="absolute top-1 right-1 text-[10px] px-1 py-0">
+                        ×{ownedItem.quantity}
+                      </Badge>
+                    )}
+                  </div>
                 );
               })}
             </div>
-          ) : (
-            /* List View */
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-12"></TableHead>
-                    <TableHead 
-                      className="cursor-pointer hover:bg-muted/50 select-none"
-                      onClick={() => setTreasureSortOrder(treasureSortOrder === 'name-asc' ? 'name-desc' : 'name-asc')}
-                      data-testid="header-name"
-                    >
-                      <div className="flex items-center gap-1">
-                        Name
-                        {treasureSortOrder === 'name-asc' ? (
-                          <ChevronUp className="h-4 w-4" />
-                        ) : treasureSortOrder === 'name-desc' ? (
-                          <ChevronDown className="h-4 w-4" />
-                        ) : (
-                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </div>
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer hover:bg-muted/50 select-none"
-                      onClick={() => setTreasureSortOrder(treasureSortOrder === 'rarity-high' ? 'rarity-low' : 'rarity-high')}
-                      data-testid="header-rarity"
-                    >
-                      <div className="flex items-center gap-1">
-                        Rarity
-                        {treasureSortOrder === 'rarity-high' ? (
-                          <ChevronDown className="h-4 w-4" />
-                        ) : treasureSortOrder === 'rarity-low' ? (
-                          <ChevronUp className="h-4 w-4" />
-                        ) : (
-                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </div>
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer hover:bg-muted/50 select-none"
-                      onClick={() => setTreasureSortOrder('set')}
-                      data-testid="header-set"
-                    >
-                      <div className="flex items-center gap-1">
-                        Set
-                        {treasureSortOrder === 'set' ? (
-                          <ChevronDown className="h-4 w-4" />
-                        ) : (
-                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </div>
-                    </TableHead>
-                    <TableHead 
-                      className="cursor-pointer hover:bg-muted/50 select-none text-right"
-                      onClick={() => setTreasureSortOrder(treasureSortOrder === 'amount-high' ? 'amount-low' : 'amount-high')}
-                      data-testid="header-amount"
-                    >
-                      <div className="flex items-center gap-1 justify-end">
-                        Amount
-                        {treasureSortOrder === 'amount-high' ? (
-                          <ChevronDown className="h-4 w-4" />
-                        ) : treasureSortOrder === 'amount-low' ? (
-                          <ChevronUp className="h-4 w-4" />
-                        ) : (
-                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </div>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sortedTreasureItems.map((item, index) => {
-                    const treasureDetails = treasureMap.get(item.itemId);
-                    const treasureSet = treasureDetails?.setId
-                      ? treasureSetMap.get(treasureDetails.setId)
-                      : null;
-                    const rawRarity = treasureDetails?.rarity ?? null;
-                    const treasureRarity: RarityType = (rawRarity !== null && typeof rawRarity === 'string' && rawRarity in RARITY_CONFIG) ? rawRarity as RarityType : 'common';
-                    const rarityConfig = RARITY_CONFIG[treasureRarity];
-
-                    return (
-                      <TableRow key={`${item.id}-${index}`} data-testid={`treasure-row-${item.itemId}`}>
-                        <TableCell className="w-12">
-                          <LazyThumbnail
-                            imageId={treasureDetails?.thumbnailId}
-                            alt={treasureDetails?.name || 'Treasure'}
-                            className={`w-8 h-8 object-cover rounded border-2 ${rarityConfig.borderColor}`}
-                            fallback={
-                              <div className={`w-8 h-8 rounded border-2 ${rarityConfig.borderColor} bg-muted flex items-center justify-center`}>
-                                <Gem className="h-4 w-4 text-muted-foreground" />
-                              </div>
-                            }
-                          />
-                        </TableCell>
-                        <TableCell className={`font-medium ${rarityConfig.textColor}`}>
-                          {treasureDetails?.name || `Treasure #${item.itemId}`}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className={`${rarityConfig.textColor}`}>
-                            {rarityConfig.label}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {treasureSet ? (
-                            <Badge variant="outline">
-                              <Boxes className="h-3 w-3 mr-1" />
-                              {treasureSet.name}
-                            </Badge>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Badge variant="secondary">×{item.quantity}</Badge>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </Card>
           )}
         </TabsContent>
 
