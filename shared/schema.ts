@@ -3132,3 +3132,23 @@ export const insertGearPercentagesConfigSchema = createInsertSchema(gearPercenta
 
 export type GearPercentagesConfig = typeof gearPercentagesConfig.$inferSelect;
 export type InsertGearPercentagesConfig = z.infer<typeof insertGearPercentagesConfigSchema>;
+
+// =============================================================================
+// CHAT MESSAGES - Live chat for players
+// =============================================================================
+
+export const chatMessages = pgTable("chat_messages", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id).notNull(),
+  username: varchar("username", { length: 100 }).notNull(),
+  message: text("message").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ChatMessage = typeof chatMessages.$inferSelect;
+export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
