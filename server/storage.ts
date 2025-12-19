@@ -86,7 +86,9 @@ import {
   towerLevels, type TowerLevel, type InsertTowerLevel,
   towerRuns, type TowerRun, type InsertTowerRun,
   // Gear Percentages Config imports
-  gearPercentagesConfig, type GearPercentagesConfig, type InsertGearPercentagesConfig
+  gearPercentagesConfig, type GearPercentagesConfig, type InsertGearPercentagesConfig,
+  // Chat imports
+  chatMessages, type ChatMessage, type InsertChatMessage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
@@ -677,6 +679,10 @@ export interface IStorage {
   createTowerRun(data: InsertTowerRun): Promise<TowerRun>;
   updateTowerRun(id: number, data: Partial<InsertTowerRun>): Promise<TowerRun | undefined>;
   endTowerRun(id: number, status: 'death' | 'exit' | 'victory'): Promise<TowerRun | undefined>;
+
+  // Chat methods
+  getChatMessages(limit?: number): Promise<ChatMessage[]>;
+  createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -5232,6 +5238,18 @@ export class DatabaseStorage implements IStorage {
       .where(eq(towerRuns.id, id))
       .returning();
     return run;
+  }
+
+  // Chat methods
+  async getChatMessages(limit: number = 100): Promise<ChatMessage[]> {
+    return await db.select().from(chatMessages)
+      .orderBy(desc(chatMessages.createdAt))
+      .limit(limit);
+  }
+
+  async createChatMessage(message: InsertChatMessage): Promise<ChatMessage> {
+    const [newMessage] = await db.insert(chatMessages).values(message).returning();
+    return newMessage;
   }
   
 }

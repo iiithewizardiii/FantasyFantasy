@@ -1,5 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
 import passport from "passport";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
@@ -9455,6 +9456,135 @@ Return ONLY valid JSON, no markdown formatting.`;
     console.error('Error initializing default images:', error);
   }
 
+  // ============================================
+  // CHAT API ROUTES
+  // ============================================
+  
+  // Get recent chat messages
+  app.get("/api/chat/messages", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 100;
+      const messages = await storage.getChatMessages(limit);
+      // Return in chronological order (oldest first)
+      res.json(messages.reverse());
+    } catch (error) {
+      console.error("Error fetching chat messages:", error);
+      res.status(500).json({ message: "Failed to fetch chat messages" });
+    }
+  });
+
+  // Post a new chat message (fallback for non-WebSocket)
+  app.post("/api/chat/messages", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { message } = req.body;
+      if (!message || typeof message !== 'string' || message.trim().length === 0) {
+        return res.status(400).json({ message: "Message is required" });
+      }
+      if (message.length > 500) {
+        return res.status(400).json({ message: "Message too long (max 500 characters)" });
+      }
+      
+      const user = req.user!;
+      const newMessage = await storage.createChatMessage({
+        userId: user.id,
+        username: user.username,
+        message: message.trim()
+      });
+      
+      res.json(newMessage);
+    } catch (error) {
+      console.error("Error creating chat message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
   const httpServer = createServer(app);
+  
+  // ============================================
+  // WEBSOCKET SERVER FOR LIVE CHAT
+  // ============================================
+  
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws/chat' });
+  const chatClients = new Map<WebSocket, { id: number; username: string }>();
+
+  // Get online users count (must be after chatClients is defined)
+  app.get("/api/chat/online", async (req: Request, res: Response) => {
+    res.json({ count: chatClients.size });
+  });
+
+  wss.on('connection', (ws: WebSocket) => {
+    console.log('New chat WebSocket connection');
+    
+    ws.on('message', async (data: Buffer) => {
+      try {
+        const message = JSON.parse(data.toString());
+        
+        if (message.type === 'auth') {
+          // Authenticate the user
+          const userId = message.userId;
+          const username = message.username;
+          if (userId && username) {
+            chatClients.set(ws, { id: userId, username });
+            // Send online count to all clients
+            broadcastOnlineCount();
+          }
+        } else if (message.type === 'message') {
+          const clientInfo = chatClients.get(ws);
+          if (!clientInfo) {
+            ws.send(JSON.stringify({ type: 'error', message: 'Not authenticated' }));
+            return;
+          }
+          
+          const text = message.text?.trim();
+          if (!text || text.length === 0) return;
+          if (text.length > 500) {
+            ws.send(JSON.stringify({ type: 'error', message: 'Message too long' }));
+            return;
+          }
+          
+          // Save to database
+          const newMessage = await storage.createChatMessage({
+            userId: clientInfo.id,
+            username: clientInfo.username,
+            message: text
+          });
+          
+          // Broadcast to all connected clients
+          const broadcastMessage = JSON.stringify({
+            type: 'message',
+            data: newMessage
+          });
+          
+          wss.clients.forEach((client) => {
+            if (client.readyState === WebSocket.OPEN) {
+              client.send(broadcastMessage);
+            }
+          });
+        }
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+    
+    ws.on('close', () => {
+      chatClients.delete(ws);
+      broadcastOnlineCount();
+    });
+    
+    ws.on('error', (error) => {
+      console.error('WebSocket error:', error);
+      chatClients.delete(ws);
+    });
+  });
+
+  function broadcastOnlineCount() {
+    const countMessage = JSON.stringify({ type: 'online', count: chatClients.size });
+    wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(countMessage);
+      }
+    });
+  }
+
   return httpServer;
 }
