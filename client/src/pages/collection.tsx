@@ -432,7 +432,10 @@ export default function CollectionPage() {
                 <TableBody>
                   {sortedGearItems.map((item, index) => {
                     const gearPayload = item.gearPayload as any;
-                    const firstAffixThumbnailId = gearPayload?.affixes?.[0]?.thumbnailId;
+                    // Find thumbnailId from gear payload, base item, or any affix
+                    const gearThumbnailId = gearPayload?.thumbnailId 
+                      ?? gearPayload?.baseItem?.thumbnailId 
+                      ?? gearPayload?.affixes?.find((a: any) => a.thumbnailId)?.thumbnailId;
                     const allEffects = gearPayload?.affixes?.flatMap((a: any) => 
                       a.effects?.map((e: any) => formatEffect(e)).filter(Boolean) || []
                     ) || [];
