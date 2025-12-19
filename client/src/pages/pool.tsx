@@ -196,11 +196,12 @@ export default function PoolPage() {
 
   const buyRodMutation = useMutation({
     mutationFn: async (rodId: number) => {
-      return await apiRequest("POST", `/api/pool/shop/buy/rod/${rodId}`);
+      const res = await apiRequest("POST", `/api/pool/shop/buy/rod/${rodId}`);
+      return await res.json();
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/pool/player"] });
-      toast({ title: "Rod purchased!", description: `You bought ${data.rod.name}` });
+      toast({ title: "Rod purchased!", description: `You bought ${data.rod?.name || 'a new rod'}` });
     },
     onError: (error: any) => {
       toast({ title: "Purchase failed", description: error.message, variant: "destructive" });
@@ -209,11 +210,12 @@ export default function PoolPage() {
 
   const buyBaitMutation = useMutation({
     mutationFn: async ({ baitId, quantity }: { baitId: number; quantity: number }) => {
-      return await apiRequest("POST", `/api/pool/shop/buy/bait/${baitId}`, { quantity });
+      const res = await apiRequest("POST", `/api/pool/shop/buy/bait/${baitId}`, { quantity });
+      return await res.json();
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/pool/player"] });
-      toast({ title: "Bait purchased!", description: `You bought ${data.quantity}x ${data.bait.name}` });
+      toast({ title: "Bait purchased!", description: `You bought ${data.quantity}x ${data.bait?.name || 'bait'}` });
     },
     onError: (error: any) => {
       toast({ title: "Purchase failed", description: error.message, variant: "destructive" });
