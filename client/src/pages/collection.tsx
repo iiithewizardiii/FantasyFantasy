@@ -35,7 +35,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { InventoryItem, CraftingMaterial, Treasure, TreasureSet, Image } from "@shared/schema";
+import type { InventoryItem, CraftingMaterial, Treasure, TreasureSet } from "@shared/schema";
+import { LazyThumbnail } from "@/components/ui/lazy-thumbnail";
 import { getGearName, getGearColorClass, getGearRarity } from "@shared/gearUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -137,16 +138,11 @@ export default function CollectionPage() {
     queryKey: ["/api/treasure-sets"],
   });
 
-  // Fetch images for thumbnails
-  const { data: images = [] } = useQuery<Image[]>({
-    queryKey: ["/api/images"],
-  });
 
   // Create lookup maps
   const materialMap = new Map(craftingMaterials.map(m => [m.id, m]));
   const treasureMap = new Map(treasureItems.map(t => [t.id, t]));
   const treasureSetMap = new Map(treasureSets.map(s => [s.id, s]));
-  const imageMap = new Map(images.map(i => [i.id, i]));
 
   // Helper function to sort gear items (by date, amount, name, or rarity)
   const sortGear = (items: InventoryItem[]) => {
@@ -436,9 +432,7 @@ export default function CollectionPage() {
                 <TableBody>
                   {sortedGearItems.map((item, index) => {
                     const gearPayload = item.gearPayload as any;
-                    const firstAffixThumbnail = gearPayload?.affixes?.[0]?.thumbnailId 
-                      ? imageMap.get(gearPayload.affixes[0].thumbnailId)
-                      : null;
+                    const firstAffixThumbnailId = gearPayload?.affixes?.[0]?.thumbnailId;
                     const allEffects = gearPayload?.affixes?.flatMap((a: any) => 
                       a.effects?.map((e: any) => formatEffect(e)).filter(Boolean) || []
                     ) || [];
@@ -451,23 +445,22 @@ export default function CollectionPage() {
                         data-testid={`gear-row-${item.id}`}
                       >
                         <TableCell className="w-14">
-                          {firstAffixThumbnail ? (
-                            <img
-                              src={firstAffixThumbnail.imageData}
-                              alt={getGearName(gearPayload)}
-                              className="w-10 h-10 object-cover rounded border"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 rounded border bg-muted flex items-center justify-center">
-                              {gearPayload?.section === 'weapon' ? (
-                                <Sword className="h-5 w-5 text-muted-foreground" />
-                              ) : gearPayload?.section === 'armor' ? (
-                                <Shield className="h-5 w-5 text-muted-foreground" />
-                              ) : (
-                                <Package className="h-5 w-5 text-muted-foreground" />
-                              )}
-                            </div>
-                          )}
+                          <LazyThumbnail
+                            imageId={firstAffixThumbnailId}
+                            alt={getGearName(gearPayload)}
+                            className="w-10 h-10 object-cover rounded border"
+                            fallback={
+                              <div className="w-10 h-10 rounded border bg-muted flex items-center justify-center">
+                                {gearPayload?.section === 'weapon' ? (
+                                  <Sword className="h-5 w-5 text-muted-foreground" />
+                                ) : gearPayload?.section === 'armor' ? (
+                                  <Shield className="h-5 w-5 text-muted-foreground" />
+                                ) : (
+                                  <Package className="h-5 w-5 text-muted-foreground" />
+                                )}
+                              </div>
+                            }
+                          />
                         </TableCell>
                         <TableCell>
                           <span className={`font-medium ${getGearColorClass(gearPayload)}`}>
@@ -542,26 +535,21 @@ export default function CollectionPage() {
                   <div>
                     <p className="text-sm font-semibold mb-2">Affixes:</p>
                     <div className="space-y-2">
-                      {((selectedGear.gearPayload as any)?.affixes || []).map((affix: any, idx: number) => {
-                        const thumbnail = affix.thumbnailId ? imageMap.get(affix.thumbnailId) : null;
-                        return (
-                          <div key={idx} className="flex items-center gap-2">
-                            {thumbnail && (
-                              <img
-                                src={thumbnail.imageData}
-                                alt={affix.name}
-                                className="w-8 h-8 object-cover rounded border"
-                              />
-                            )}
-                            <div>
-                              <Badge variant="outline" className="mr-2 capitalize">
-                                {affix.subsection}
-                              </Badge>
-                              <span className="text-muted-foreground">{affix.name}</span>
-                            </div>
+                      {((selectedGear.gearPayload as any)?.affixes || []).map((affix: any, idx: number) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <LazyThumbnail
+                            imageId={affix.thumbnailId}
+                            alt={affix.name}
+                            className="w-8 h-8 object-cover rounded border"
+                          />
+                          <div>
+                            <Badge variant="outline" className="mr-2 capitalize">
+                              {affix.subsection}
+                            </Badge>
+                            <span className="text-muted-foreground">{affix.name}</span>
                           </div>
-                        );
-                      })}
+                        </div>
+                      ))}
                     </div>
                   </div>
                   {((selectedGear.gearPayload as any)?.affixes || []).some((a: any) => a.effects?.length > 0) && (
@@ -766,9 +754,6 @@ export default function CollectionPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {sortedTreasureItems.map((item, index) => {
                 const treasureDetails = treasureMap.get(item.itemId);
-                const thumbnail = treasureDetails?.thumbnailId
-                  ? imageMap.get(treasureDetails.thumbnailId)
-                  : null;
                 const treasureSet = treasureDetails?.setId
                   ? treasureSetMap.get(treasureDetails.setId)
                   : null;
@@ -780,13 +765,11 @@ export default function CollectionPage() {
                   <Card key={`${item.id}-${index}`} className={`border-2 ${rarityConfig.borderColor}`} data-testid={`treasure-item-${item.itemId}`}>
                     <CardHeader>
                       <div className="flex items-start gap-3">
-                        {thumbnail && (
-                          <img
-                            src={thumbnail.imageData}
-                            alt={treasureDetails?.name || 'Treasure'}
-                            className={`w-8 h-8 object-cover rounded border-2 ${rarityConfig.borderColor} flex-shrink-0`}
-                          />
-                        )}
+                        <LazyThumbnail
+                          imageId={treasureDetails?.thumbnailId}
+                          alt={treasureDetails?.name || 'Treasure'}
+                          className={`w-8 h-8 object-cover rounded border-2 ${rarityConfig.borderColor} flex-shrink-0`}
+                        />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex flex-col gap-1">
@@ -891,9 +874,6 @@ export default function CollectionPage() {
                 <TableBody>
                   {sortedTreasureItems.map((item, index) => {
                     const treasureDetails = treasureMap.get(item.itemId);
-                    const thumbnail = treasureDetails?.thumbnailId
-                      ? imageMap.get(treasureDetails.thumbnailId)
-                      : null;
                     const treasureSet = treasureDetails?.setId
                       ? treasureSetMap.get(treasureDetails.setId)
                       : null;
@@ -904,17 +884,16 @@ export default function CollectionPage() {
                     return (
                       <TableRow key={`${item.id}-${index}`} data-testid={`treasure-row-${item.itemId}`}>
                         <TableCell className="w-12">
-                          {thumbnail ? (
-                            <img
-                              src={thumbnail.imageData}
-                              alt={treasureDetails?.name || 'Treasure'}
-                              className={`w-8 h-8 object-cover rounded border-2 ${rarityConfig.borderColor}`}
-                            />
-                          ) : (
-                            <div className={`w-8 h-8 rounded border-2 ${rarityConfig.borderColor} bg-muted flex items-center justify-center`}>
-                              <Gem className="h-4 w-4 text-muted-foreground" />
-                            </div>
-                          )}
+                          <LazyThumbnail
+                            imageId={treasureDetails?.thumbnailId}
+                            alt={treasureDetails?.name || 'Treasure'}
+                            className={`w-8 h-8 object-cover rounded border-2 ${rarityConfig.borderColor}`}
+                            fallback={
+                              <div className={`w-8 h-8 rounded border-2 ${rarityConfig.borderColor} bg-muted flex items-center justify-center`}>
+                                <Gem className="h-4 w-4 text-muted-foreground" />
+                              </div>
+                            }
+                          />
                         </TableCell>
                         <TableCell className={`font-medium ${rarityConfig.textColor}`}>
                           {treasureDetails?.name || `Treasure #${item.itemId}`}
@@ -1019,9 +998,6 @@ export default function CollectionPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {tomeItems.map((item, index) => {
                         const materialDetails = materialMap.get(item.itemId);
-                        const thumbnail = materialDetails?.thumbnailId
-                          ? imageMap.get(materialDetails.thumbnailId)
-                          : null;
 
                         return (
                           <Card
@@ -1031,13 +1007,11 @@ export default function CollectionPage() {
                           >
                             <CardHeader>
                               <div className="flex items-start gap-3">
-                                {thumbnail && (
-                                  <img
-                                    src={thumbnail.imageData}
-                                    alt={materialDetails?.name || 'Tome'}
-                                    className="w-8 h-8 object-cover rounded border border-purple-500 flex-shrink-0"
-                                  />
-                                )}
+                                <LazyThumbnail
+                                  imageId={materialDetails?.thumbnailId}
+                                  alt={materialDetails?.name || 'Tome'}
+                                  className="w-8 h-8 object-cover rounded border border-purple-500 flex-shrink-0"
+                                />
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-start justify-between gap-2">
                                     <CardTitle className="flex items-center gap-2 text-lg text-purple-900 dark:text-purple-100">
@@ -1081,9 +1055,6 @@ export default function CollectionPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {regularItems.map((item, index) => {
                         const materialDetails = materialMap.get(item.itemId);
-                        const thumbnail = materialDetails?.thumbnailId
-                          ? imageMap.get(materialDetails.thumbnailId)
-                          : null;
 
                         return (
                           <Card
@@ -1092,13 +1063,11 @@ export default function CollectionPage() {
                           >
                             <CardHeader>
                               <div className="flex items-start gap-3">
-                                {thumbnail && (
-                                  <img
-                                    src={thumbnail.imageData}
-                                    alt={materialDetails?.name || 'Material'}
-                                    className="w-8 h-8 object-cover rounded border flex-shrink-0"
-                                  />
-                                )}
+                                <LazyThumbnail
+                                  imageId={materialDetails?.thumbnailId}
+                                  alt={materialDetails?.name || 'Material'}
+                                  className="w-8 h-8 object-cover rounded border flex-shrink-0"
+                                />
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-start justify-between gap-2">
                                     <CardTitle className="text-lg">
