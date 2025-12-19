@@ -8007,16 +8007,39 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // DELETE /api/inventory/:id - Delete inventory item by ID (with ownership check)
+  // DELETE /api/inventory/:id - Delete inventory item by ID (with ownership check and optional quantity)
   app.delete("/api/inventory/:id", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
       const inventoryId = parseInt(req.params.id);
+      const quantityToDelete = req.body?.quantity ? parseInt(req.body.quantity) : undefined;
 
       if (isNaN(inventoryId)) {
         return res.status(400).json({ message: "Invalid inventory ID" });
       }
 
+      // If quantity is specified, handle partial deletion
+      if (quantityToDelete !== undefined && quantityToDelete > 0) {
+        const existingItem = await storage.getInventoryItemById(inventoryId);
+        if (!existingItem || existingItem.userId !== user.id) {
+          return res.status(404).json({ message: "Inventory item not found or you don't have permission to delete it" });
+        }
+
+        if (quantityToDelete >= existingItem.quantity) {
+          // Delete the entire item
+          const success = await storage.deleteInventoryItemById(user.id, inventoryId);
+          if (!success) {
+            return res.status(500).json({ message: "Failed to delete inventory item" });
+          }
+        } else {
+          // Reduce the quantity
+          await storage.updateInventoryItemQuantity(inventoryId, existingItem.quantity - quantityToDelete);
+        }
+
+        return res.json({ message: `${quantityToDelete} item(s) deleted successfully` });
+      }
+
+      // Default behavior: delete entire item
       const success = await storage.deleteInventoryItemById(user.id, inventoryId);
 
       if (!success) {

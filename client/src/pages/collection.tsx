@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,7 +19,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown, LayoutGrid, List, ChevronUp, ChevronDown, BookOpen } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown, LayoutGrid, List, ChevronUp, ChevronDown, BookOpen, Minus, Plus } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -72,18 +80,22 @@ export default function CollectionPage() {
   const [treasureSortOrder, setTreasureSortOrder] = useState<'newest' | 'oldest' | 'set' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc' | 'rarity-high' | 'rarity-low'>('newest');
   const [materialSortOrder, setMaterialSortOrder] = useState<'newest' | 'oldest' | 'amount-high' | 'amount-low' | 'name-asc' | 'name-desc'>('newest');
   const [treasureViewMode, setTreasureViewMode] = useState<'card' | 'list'>('card');
+  const [selectedGear, setSelectedGear] = useState<InventoryItem | null>(null);
+  const [deleteQuantity, setDeleteQuantity] = useState<number>(1);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<InventoryItem | null>(null);
 
   // Fetch inventory
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
     queryKey: ["/api/inventory"],
   });
 
-  // Delete mutation
+  // Delete mutation with quantity support
   const deleteMutation = useMutation({
-    mutationFn: async (inventoryId: number) => {
-      await apiRequest("DELETE", `/api/inventory/${inventoryId}`);
+    mutationFn: async ({ inventoryId, quantity }: { inventoryId: number; quantity: number }) => {
+      await apiRequest("DELETE", `/api/inventory/${inventoryId}`, { quantity });
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       queryClient.invalidateQueries({ 
         predicate: (query) => {
@@ -93,8 +105,13 @@ export default function CollectionPage() {
       });
       toast({
         title: "Gear deleted",
-        description: "The gear has been removed from your collection.",
+        description: variables.quantity > 1 
+          ? `${variables.quantity} items have been removed from your collection.`
+          : "The gear has been removed from your collection.",
       });
+      setDeleteDialogOpen(false);
+      setItemToDelete(null);
+      setDeleteQuantity(1);
     },
     onError: (error: any) => {
       toast({
@@ -228,7 +245,7 @@ export default function CollectionPage() {
   // Filter gear by section (weapon, armor, item)
   const filteredGearItems = gearFilter === "all" 
     ? gearItems 
-    : gearItems.filter(item => item.gearPayload?.section === gearFilter);
+    : gearItems.filter(item => (item.gearPayload as any)?.section === gearFilter);
 
   // Apply sorting to all inventory types
   const sortedGearItems = sortGear(filteredGearItems);
@@ -236,9 +253,9 @@ export default function CollectionPage() {
   const sortedMaterialItems = sortMaterials(materialInventory);
 
   // Count gear by section
-  const weaponCount = gearItems.filter(item => item.gearPayload?.section === 'weapon').length;
-  const armorCount = gearItems.filter(item => item.gearPayload?.section === 'armor').length;
-  const itemCount = gearItems.filter(item => item.gearPayload?.section === 'item').length;
+  const weaponCount = gearItems.filter(item => (item.gearPayload as any)?.section === 'weapon').length;
+  const armorCount = gearItems.filter(item => (item.gearPayload as any)?.section === 'armor').length;
+  const itemCount = gearItems.filter(item => (item.gearPayload as any)?.section === 'item').length;
 
   // Check if an item is a tome
   const isTome = (materialId: number) => {
@@ -353,11 +370,13 @@ export default function CollectionPage() {
           </Card>
 
           {inventoryLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3].map(i => (
-                <Skeleton key={i} className="h-40" />
-              ))}
-            </div>
+            <Card>
+              <CardContent className="py-8">
+                <Skeleton className="h-10 w-full mb-2" />
+                <Skeleton className="h-10 w-full mb-2" />
+                <Skeleton className="h-10 w-full" />
+              </CardContent>
+            </Card>
           ) : sortedGearItems.length === 0 ? (
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
@@ -371,125 +390,287 @@ export default function CollectionPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {sortedGearItems.map((item, index) => {
-                return (
-                  <Card key={`${item.id}-${index}`} data-testid={`gear-item-${item.itemId}`}>
-                    <CardHeader>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex-1">
-                          <CardTitle className="flex items-center gap-2">
-                            <span className={getGearColorClass(item.gearPayload)}>{getGearName(item.gearPayload)}</span>
-                            <Badge variant="secondary">×{item.quantity}</Badge>
-                          </CardTitle>
-                          {item.gearPayload && (
-                            <CardDescription>
-                              {item.gearPayload.section && (
-                                <span className="capitalize">{item.gearPayload.section}</span>
-                              )}
-                            </CardDescription>
-                          )}
-                        </div>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                              disabled={deleteMutation.isPending}
-                              data-testid={`delete-gear-${item.id}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Delete Gear?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                Are you sure you want to delete <span className="font-semibold">{getGearName(item.gearPayload)}</span>?
-                                This action cannot be undone.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel data-testid={`cancel-delete-${item.id}`}>Cancel</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => deleteMutation.mutate(item.id)}
-                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                data-testid={`confirm-delete-${item.id}`}
-                              >
-                                Delete
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </div>
-                    </CardHeader>
-                    {item.gearPayload && item.gearPayload.affixes && item.gearPayload.affixes.length > 0 && (
-                      <CardContent>
-                        <div className="space-y-3">
-                        <div>
-                          <p className="text-sm font-semibold mb-2">Affixes:</p>
-                          <div className="space-y-1">
-                            {item.gearPayload.affixes.map((affix: any, idx: number) => {
-                              const thumbnail = affix.thumbnailId ? imageMap.get(affix.thumbnailId) : null;
-                              
-                              return (
-                                <div key={idx} className="text-sm flex items-center gap-2">
-                                  {thumbnail && (
-                                    <img
-                                      src={thumbnail.imageData}
-                                      alt={affix.name}
-                                      className="w-8 h-8 object-cover rounded border"
-                                    />
-                                  )}
-                                  <div>
-                                    <Badge variant="outline" className="mr-2 capitalize">
-                                      {affix.subsection}
-                                    </Badge>
-                                    <span className="text-muted-foreground">{affix.name}</span>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        
-                        {/* Effects Section */}
-                        {item.gearPayload.affixes.some((a: any) => a.effects && a.effects.length > 0) && (
-                          <div className="pt-2 border-t">
-                            <p className="text-sm font-semibold mb-2 flex items-center gap-1">
-                              <Zap className="h-3 w-3" />
-                              Effects:
-                            </p>
-                            <div className="space-y-1">
-                              {item.gearPayload.affixes.map((affix: any, idx: number) => (
-                                affix.effects && affix.effects.length > 0 && (
-                                  <div key={idx}>
-                                    {affix.effects.map((effect: any, effectIdx: number) => {
-                                      const effectText = formatEffect(effect);
-                                      if (!effectText) return null;
-                                      
-                                      return (
-                                        <div key={effectIdx} className="text-sm flex items-start gap-2">
-                                          <span className="text-primary">•</span>
-                                          <span className="text-foreground font-medium">{effectText}</span>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                )
-                              ))}
-                            </div>
-                          </div>
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-14">Image</TableHead>
+                    <TableHead 
+                      className="cursor-pointer hover:bg-muted/50 select-none"
+                      onClick={() => setSortOrder(sortOrder === 'name-asc' ? 'name-desc' : 'name-asc')}
+                      data-testid="header-gear-name"
+                    >
+                      <div className="flex items-center gap-1">
+                        Name
+                        {sortOrder === 'name-asc' ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : sortOrder === 'name-desc' ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : (
+                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
                         )}
                       </div>
-                    </CardContent>
-                  )}
-                  </Card>
-                );
-              })}
-            </div>
+                    </TableHead>
+                    <TableHead className="w-24">Type</TableHead>
+                    <TableHead className="w-24">Set</TableHead>
+                    <TableHead>Effects</TableHead>
+                    <TableHead 
+                      className="w-20 cursor-pointer hover:bg-muted/50 select-none text-center"
+                      onClick={() => setSortOrder(sortOrder === 'amount-high' ? 'amount-low' : 'amount-high')}
+                      data-testid="header-gear-qty"
+                    >
+                      <div className="flex items-center gap-1 justify-center">
+                        Qty
+                        {sortOrder === 'amount-high' ? (
+                          <ChevronDown className="h-4 w-4" />
+                        ) : sortOrder === 'amount-low' ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
+                        )}
+                      </div>
+                    </TableHead>
+                    <TableHead className="w-16 text-center">Delete</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedGearItems.map((item, index) => {
+                    const gearPayload = item.gearPayload as any;
+                    const firstAffixThumbnail = gearPayload?.affixes?.[0]?.thumbnailId 
+                      ? imageMap.get(gearPayload.affixes[0].thumbnailId)
+                      : null;
+                    const allEffects = gearPayload?.affixes?.flatMap((a: any) => 
+                      a.effects?.map((e: any) => formatEffect(e)).filter(Boolean) || []
+                    ) || [];
+
+                    return (
+                      <TableRow 
+                        key={`${item.id}-${index}`} 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => setSelectedGear(item)}
+                        data-testid={`gear-row-${item.id}`}
+                      >
+                        <TableCell className="w-14">
+                          {firstAffixThumbnail ? (
+                            <img
+                              src={firstAffixThumbnail.imageData}
+                              alt={getGearName(gearPayload)}
+                              className="w-10 h-10 object-cover rounded border"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded border bg-muted flex items-center justify-center">
+                              {gearPayload?.section === 'weapon' ? (
+                                <Sword className="h-5 w-5 text-muted-foreground" />
+                              ) : gearPayload?.section === 'armor' ? (
+                                <Shield className="h-5 w-5 text-muted-foreground" />
+                              ) : (
+                                <Package className="h-5 w-5 text-muted-foreground" />
+                              )}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <span className={`font-medium ${getGearColorClass(gearPayload)}`}>
+                            {getGearName(gearPayload)}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="capitalize">
+                            {gearPayload?.section || 'Unknown'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-xs text-muted-foreground">—</span>
+                        </TableCell>
+                        <TableCell>
+                          {allEffects.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {allEffects.slice(0, 2).map((effect: string, idx: number) => (
+                                <span key={idx} className="text-xs text-muted-foreground">
+                                  {effect}{idx < Math.min(allEffects.length, 2) - 1 ? ',' : ''}
+                                </span>
+                              ))}
+                              {allEffects.length > 2 && (
+                                <span className="text-xs text-muted-foreground">+{allEffects.length - 2} more</span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="secondary">×{item.quantity}</Badge>
+                        </TableCell>
+                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            disabled={deleteMutation.isPending}
+                            onClick={() => {
+                              setItemToDelete(item);
+                              setDeleteQuantity(1);
+                              setDeleteDialogOpen(true);
+                            }}
+                            data-testid={`delete-gear-${item.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Card>
           )}
+
+          {/* Gear Detail Dialog */}
+          <Dialog open={!!selectedGear} onOpenChange={(open) => !open && setSelectedGear(null)}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle className={getGearColorClass(selectedGear?.gearPayload as any)}>
+                  {getGearName(selectedGear?.gearPayload as any)}
+                </DialogTitle>
+                <DialogDescription>
+                  <span className="capitalize">{(selectedGear?.gearPayload as any)?.section || 'Gear'}</span>
+                  {' • '}Quantity: {selectedGear?.quantity}
+                </DialogDescription>
+              </DialogHeader>
+              {selectedGear && (selectedGear.gearPayload as any)?.affixes?.length > 0 && (
+                <div className="space-y-4">
+                  <div>
+                    <p className="text-sm font-semibold mb-2">Affixes:</p>
+                    <div className="space-y-2">
+                      {((selectedGear.gearPayload as any)?.affixes || []).map((affix: any, idx: number) => {
+                        const thumbnail = affix.thumbnailId ? imageMap.get(affix.thumbnailId) : null;
+                        return (
+                          <div key={idx} className="flex items-center gap-2">
+                            {thumbnail && (
+                              <img
+                                src={thumbnail.imageData}
+                                alt={affix.name}
+                                className="w-8 h-8 object-cover rounded border"
+                              />
+                            )}
+                            <div>
+                              <Badge variant="outline" className="mr-2 capitalize">
+                                {affix.subsection}
+                              </Badge>
+                              <span className="text-muted-foreground">{affix.name}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  {((selectedGear.gearPayload as any)?.affixes || []).some((a: any) => a.effects?.length > 0) && (
+                    <div className="pt-2 border-t">
+                      <p className="text-sm font-semibold mb-2 flex items-center gap-1">
+                        <Zap className="h-3 w-3" />
+                        Effects:
+                      </p>
+                      <div className="space-y-1">
+                        {((selectedGear.gearPayload as any)?.affixes || []).map((affix: any, idx: number) => (
+                          affix.effects?.length > 0 && (
+                            <div key={idx}>
+                              {affix.effects.map((effect: any, effectIdx: number) => {
+                                const effectText = formatEffect(effect);
+                                if (!effectText) return null;
+                                return (
+                                  <div key={effectIdx} className="text-sm flex items-start gap-2">
+                                    <span className="text-primary">•</span>
+                                    <span className="text-foreground font-medium">{effectText}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+
+          {/* Delete Confirmation Dialog with Quantity */}
+          <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete Gear?</AlertDialogTitle>
+                <AlertDialogDescription asChild>
+                  <div className="space-y-4">
+                    <p>
+                      Are you sure you want to delete <span className="font-semibold">{getGearName(itemToDelete?.gearPayload as any)}</span>?
+                      This action cannot be undone.
+                    </p>
+                    {itemToDelete && itemToDelete.quantity > 1 && (
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm">Delete quantity:</span>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setDeleteQuantity(Math.max(1, deleteQuantity - 1))}
+                            disabled={deleteQuantity <= 1}
+                          >
+                            <Minus className="h-4 w-4" />
+                          </Button>
+                          <Input
+                            type="number"
+                            className="w-16 h-8 text-center"
+                            value={deleteQuantity}
+                            onChange={(e) => {
+                              const val = parseInt(e.target.value) || 1;
+                              setDeleteQuantity(Math.max(1, Math.min(val, itemToDelete.quantity)));
+                            }}
+                            min={1}
+                            max={itemToDelete.quantity}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => setDeleteQuantity(Math.min(itemToDelete.quantity, deleteQuantity + 1))}
+                            disabled={deleteQuantity >= itemToDelete.quantity}
+                          >
+                            <Plus className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setDeleteQuantity(itemToDelete.quantity)}
+                        >
+                          All ({itemToDelete.quantity})
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="cancel-delete">Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    if (itemToDelete) {
+                      deleteMutation.mutate({ inventoryId: itemToDelete.id, quantity: deleteQuantity });
+                    }
+                  }}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="confirm-delete"
+                >
+                  Delete{itemToDelete && itemToDelete.quantity > 1 ? ` (${deleteQuantity})` : ''}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </TabsContent>
 
         {/* Treasure Tab */}
