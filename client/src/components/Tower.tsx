@@ -115,6 +115,13 @@ interface RewardResult {
   }[];
 }
 
+interface EndRunData {
+  reason: 'exit' | 'death' | 'victory';
+  level: number;
+  moves: number;
+  treasuresCollected: Array<{ name: string; thumbnail?: string; rarity?: string }>;
+}
+
 export function Tower({ character }: TowerProps) {
   const { toast } = useToast();
   const { isAuthenticated, isAdmin, isLoading: authLoading } = useAuth();
@@ -128,6 +135,8 @@ export function Tower({ character }: TowerProps) {
   const [deathLog, setDeathLog] = useState<Array<{ timestamp: number; action: string; details: string }> | null>(null);
   const [deathRunInfo, setDeathRunInfo] = useState<{ level: number; moves: number } | null>(null);
   const [hasBattledOnLevel, setHasBattledOnLevel] = useState(false);
+  const [showEndRunOverlay, setShowEndRunOverlay] = useState(false);
+  const [endRunData, setEndRunData] = useState<EndRunData | null>(null);
 
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
