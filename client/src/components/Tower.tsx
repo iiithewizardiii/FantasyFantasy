@@ -291,6 +291,15 @@ export function Tower({ character }: TowerProps) {
         });
       } else if (result.type === 'trap') {
         if (result.died) {
+          // Show end-of-run overlay for trap death
+          setEndRunData({
+            reason: 'death',
+            level: data.run?.currentLevel ?? 1,
+            moves: data.run?.moves ?? 0,
+            treasuresCollected: [],
+          });
+          setShowEndRunOverlay(true);
+          
           toast({ 
             title: "Trap Sprung!", 
             description: `You took ${result.damage} damage and perished!`,
@@ -350,6 +359,15 @@ export function Tower({ character }: TowerProps) {
           }
         }
       } else {
+        // Show end-of-run overlay for death
+        setEndRunData({
+          reason: 'death',
+          level: data.run.currentLevel,
+          moves: data.run.moves,
+          treasuresCollected: [],
+        });
+        setShowEndRunOverlay(true);
+        
         toast({ 
           title: "Defeated!", 
           description: `Your run ended after ${data.run.moves} moves.`,
@@ -419,6 +437,15 @@ export function Tower({ character }: TowerProps) {
       setLastExploreResult(null);
       setHasBattledOnLevel(false);
       if (data.victory) {
+        // Show end-of-run overlay for victory
+        setEndRunData({
+          reason: 'victory',
+          level: data.run.currentLevel,
+          moves: data.run.moves,
+          treasuresCollected: [],
+        });
+        setShowEndRunOverlay(true);
+        
         toast({ title: "Victory!", description: `You conquered The Tower in ${data.run.moves} moves!` });
       } else {
         toast({ title: "Ascended!", description: `Now on level ${data.run.currentLevel}` });
@@ -444,13 +471,28 @@ export function Tower({ character }: TowerProps) {
       queryClient.invalidateQueries({ queryKey: ["/api/tower/runs/active"] });
       queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       
-      // Build description with treasures if any were awarded
+      // Build treasures list for overlay
+      const treasuresCollected = (data.treasuresAwarded || []).map((t: { name: string; thumbnail?: string; rarity?: string }) => ({
+        name: t.name,
+        thumbnail: t.thumbnail,
+        rarity: t.rarity,
+      }));
+      
+      // Show end-of-run overlay
+      setEndRunData({
+        reason: 'exit',
+        level: activeRun?.currentLevel ?? 1,
+        moves: activeRun?.moves ?? 0,
+        treasuresCollected,
+      });
+      setShowEndRunOverlay(true);
+      
+      // Also show toast
       let description = `You exited after ${activeRun?.moves ?? 0} moves.`;
-      if (data.treasuresAwarded && data.treasuresAwarded.length > 0) {
-        const treasureNames = data.treasuresAwarded.map((t: { name: string }) => t.name).join(", ");
+      if (treasuresCollected.length > 0) {
+        const treasureNames = treasuresCollected.map((t: { name: string }) => t.name).join(", ");
         description += ` Treasures collected: ${treasureNames}`;
       }
-      
       toast({ title: "Exited Tower", description });
     },
     onError: (error: any) => {
@@ -1055,6 +1097,99 @@ export function Tower({ character }: TowerProps) {
               data-testid="button-discard-gear"
             >
               Discard
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* End-of-Run Overlay */}
+      <Dialog open={showEndRunOverlay} onOpenChange={setShowEndRunOverlay}>
+        <DialogContent className="sm:max-w-md" data-testid="dialog-end-run">
+          <DialogHeader>
+            <DialogTitle className="text-center text-2xl flex items-center justify-center gap-2">
+              {endRunData?.reason === 'victory' && (
+                <>
+                  <Trophy className="h-8 w-8 text-yellow-500" />
+                  Victory!
+                </>
+              )}
+              {endRunData?.reason === 'death' && (
+                <>
+                  <Skull className="h-8 w-8 text-red-500" />
+                  Defeated
+                </>
+              )}
+              {endRunData?.reason === 'exit' && (
+                <>
+                  <DoorOpen className="h-8 w-8 text-blue-500" />
+                  Run Ended
+                </>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          
+          {/* Tower Image at half size */}
+          <div className="flex justify-center py-2">
+            {towerImage?.imageData ? (
+              <img 
+                src={towerImage.imageData} 
+                alt="The Tower"
+                className="w-32 h-64 object-cover rounded-lg border-2 border-border"
+                data-testid="img-end-run-tower"
+              />
+            ) : (
+              <div className="w-32 h-64 rounded-lg bg-muted flex items-center justify-center border-2 border-dashed border-muted-foreground">
+                <Building2 className="h-12 w-12 text-muted-foreground" />
+              </div>
+            )}
+          </div>
+
+          {/* Run Stats */}
+          <div className="grid grid-cols-2 gap-4 py-2">
+            <div className="bg-muted/50 p-3 rounded text-center">
+              <div className="text-sm text-muted-foreground">Level Reached</div>
+              <div className="text-2xl font-bold font-medieval" data-testid="text-end-run-level">
+                {endRunData?.level ?? 0}
+              </div>
+            </div>
+            <div className="bg-muted/50 p-3 rounded text-center">
+              <div className="text-sm text-muted-foreground">Total Moves</div>
+              <div className="text-2xl font-bold font-medieval" data-testid="text-end-run-moves">
+                {endRunData?.moves ?? 0}
+              </div>
+            </div>
+          </div>
+
+          {/* Treasures Collected */}
+          {endRunData?.treasuresCollected && endRunData.treasuresCollected.length > 0 && (
+            <div className="py-2">
+              <div className="text-sm text-muted-foreground mb-2 text-center">Treasures Collected</div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {endRunData.treasuresCollected.map((treasure, idx) => (
+                  <div 
+                    key={idx} 
+                    className={`flex items-center gap-2 bg-muted/50 px-3 py-2 rounded border-2 ${TREASURE_RARITY_COLORS[treasure.rarity || 'common'] || 'border-gray-400'}`}
+                    data-testid={`treasure-collected-${idx}`}
+                  >
+                    {treasure.thumbnail ? (
+                      <img src={treasure.thumbnail} alt={treasure.name} className="w-6 h-6 rounded object-cover" />
+                    ) : (
+                      <Gem className="w-5 h-5 text-primary" />
+                    )}
+                    <span className="text-sm font-medium">{treasure.name}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="flex justify-center pt-2">
+            <Button
+              size="lg"
+              onClick={() => setShowEndRunOverlay(false)}
+              data-testid="button-dismiss-end-run"
+            >
+              Continue
             </Button>
           </DialogFooter>
         </DialogContent>
