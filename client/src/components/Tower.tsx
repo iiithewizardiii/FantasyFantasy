@@ -546,46 +546,238 @@ export function Tower({ character }: TowerProps) {
   if (!activeRun || activeRun.status !== 'active') {
     if (isAdmin && deathLog && deathLog.length > 0) {
       return (
-        <div className="space-y-4 max-w-lg mx-auto">
-          <Card className="border-destructive">
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <Skull className="h-6 w-6 text-destructive" />
-                <CardTitle className="text-destructive">Death Analysis</CardTitle>
+        <>
+          <div className="space-y-4 max-w-lg mx-auto">
+            <Card className="border-destructive">
+              <CardHeader className="pb-2">
+                <div className="flex items-center gap-2">
+                  <Skull className="h-6 w-6 text-destructive" />
+                  <CardTitle className="text-destructive">Death Analysis</CardTitle>
+                </div>
+                <CardDescription>
+                  Run ended on Level {deathRunInfo?.level} after {deathRunInfo?.moves} moves
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ScrollArea className="h-64">
+                  <div className="space-y-2">
+                    {[...deathLog].reverse().map((entry, idx) => (
+                      <div key={idx} className="text-sm p-3 bg-muted/50 rounded border">
+                        <Badge variant="outline" className="mr-2">
+                          {entry.action}
+                        </Badge>
+                        <span className="text-muted-foreground">{entry.details}</span>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </CardContent>
+            </Card>
+            <Button 
+              onClick={() => {
+                setDeathLog(null);
+                setDeathRunInfo(null);
+              }}
+              className="w-full"
+              data-testid="button-dismiss-death-log"
+            >
+              Dismiss & Return to Start
+            </Button>
+          </div>
+          
+          {/* End-of-Run Overlay - rendered here to show when returning to start screen */}
+          <Dialog open={showEndRunOverlay} onOpenChange={setShowEndRunOverlay}>
+            <DialogContent className="sm:max-w-md" data-testid="dialog-end-run">
+              <DialogHeader>
+                <DialogTitle className="text-center text-2xl flex items-center justify-center gap-2">
+                  {endRunData?.reason === 'victory' && (
+                    <>
+                      <Trophy className="h-8 w-8 text-yellow-500" />
+                      Victory!
+                    </>
+                  )}
+                  {endRunData?.reason === 'death' && (
+                    <>
+                      <Skull className="h-8 w-8 text-red-500" />
+                      Defeated
+                    </>
+                  )}
+                  {endRunData?.reason === 'exit' && (
+                    <>
+                      <DoorOpen className="h-8 w-8 text-blue-500" />
+                      Run Ended
+                    </>
+                  )}
+                </DialogTitle>
+              </DialogHeader>
+              
+              {/* Tower Image at half size */}
+              <div className="flex justify-center py-2">
+                {towerImage?.imageData ? (
+                  <img 
+                    src={towerImage.imageData} 
+                    alt="The Tower"
+                    className="w-32 h-64 object-cover rounded-lg border-2 border-border"
+                    data-testid="img-end-run-tower"
+                  />
+                ) : (
+                  <div className="w-32 h-64 rounded-lg bg-muted flex items-center justify-center border-2 border-dashed border-muted-foreground">
+                    <Building2 className="h-12 w-12 text-muted-foreground" />
+                  </div>
+                )}
               </div>
-              <CardDescription>
-                Run ended on Level {deathRunInfo?.level} after {deathRunInfo?.moves} moves
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ScrollArea className="h-64">
-                <div className="space-y-2">
-                  {[...deathLog].reverse().map((entry, idx) => (
-                    <div key={idx} className="text-sm p-3 bg-muted/50 rounded border">
-                      <Badge variant="outline" className="mr-2">
-                        {entry.action}
-                      </Badge>
-                      <span className="text-muted-foreground">{entry.details}</span>
+
+              {/* Run Stats */}
+              <div className="grid grid-cols-2 gap-4 py-2">
+                <div className="bg-muted/50 p-3 rounded text-center">
+                  <div className="text-sm text-muted-foreground">Level Reached</div>
+                  <div className="text-2xl font-bold font-medieval" data-testid="text-end-run-level">
+                    {endRunData?.level ?? 0}
+                  </div>
+                </div>
+                <div className="bg-muted/50 p-3 rounded text-center">
+                  <div className="text-sm text-muted-foreground">Total Moves</div>
+                  <div className="text-2xl font-bold font-medieval" data-testid="text-end-run-moves">
+                    {endRunData?.moves ?? 0}
+                  </div>
+                </div>
+              </div>
+
+              {/* Treasures Collected */}
+              {endRunData?.treasuresCollected && endRunData.treasuresCollected.length > 0 && (
+                <div className="py-2">
+                  <div className="text-sm text-muted-foreground mb-2 text-center">Treasures Collected</div>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {endRunData.treasuresCollected.map((treasure, idx) => (
+                      <div 
+                        key={idx} 
+                        className={`flex items-center gap-2 bg-muted/50 px-3 py-2 rounded border-2 ${TREASURE_RARITY_COLORS[treasure.rarity || 'common'] || 'border-gray-400'}`}
+                        data-testid={`treasure-collected-${idx}`}
+                      >
+                        {treasure.thumbnail ? (
+                          <img src={treasure.thumbnail} alt={treasure.name} className="w-6 h-6 rounded object-cover" />
+                        ) : (
+                          <Gem className="w-5 h-5 text-primary" />
+                        )}
+                        <span className="text-sm font-medium">{treasure.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <DialogFooter className="flex justify-center pt-2">
+                <Button
+                  size="lg"
+                  onClick={() => setShowEndRunOverlay(false)}
+                  data-testid="button-dismiss-end-run"
+                >
+                  Continue
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      );
+    }
+    return (
+      <>
+        <TowerStartScreen character={character} onStart={(selectedChar) => startRunMutation.mutate(selectedChar)} isStarting={startRunMutation.isPending} />
+        
+        {/* End-of-Run Overlay - rendered here to show when returning to start screen */}
+        <Dialog open={showEndRunOverlay} onOpenChange={setShowEndRunOverlay}>
+          <DialogContent className="sm:max-w-md" data-testid="dialog-end-run">
+            <DialogHeader>
+              <DialogTitle className="text-center text-2xl flex items-center justify-center gap-2">
+                {endRunData?.reason === 'victory' && (
+                  <>
+                    <Trophy className="h-8 w-8 text-yellow-500" />
+                    Victory!
+                  </>
+                )}
+                {endRunData?.reason === 'death' && (
+                  <>
+                    <Skull className="h-8 w-8 text-red-500" />
+                    Defeated
+                  </>
+                )}
+                {endRunData?.reason === 'exit' && (
+                  <>
+                    <DoorOpen className="h-8 w-8 text-blue-500" />
+                    Run Ended
+                  </>
+                )}
+              </DialogTitle>
+            </DialogHeader>
+            
+            {/* Tower Image at half size */}
+            <div className="flex justify-center py-2">
+              {towerImage?.imageData ? (
+                <img 
+                  src={towerImage.imageData} 
+                  alt="The Tower"
+                  className="w-32 h-64 object-cover rounded-lg border-2 border-border"
+                  data-testid="img-end-run-tower"
+                />
+              ) : (
+                <div className="w-32 h-64 rounded-lg bg-muted flex items-center justify-center border-2 border-dashed border-muted-foreground">
+                  <Building2 className="h-12 w-12 text-muted-foreground" />
+                </div>
+              )}
+            </div>
+
+            {/* Run Stats */}
+            <div className="grid grid-cols-2 gap-4 py-2">
+              <div className="bg-muted/50 p-3 rounded text-center">
+                <div className="text-sm text-muted-foreground">Level Reached</div>
+                <div className="text-2xl font-bold font-medieval" data-testid="text-end-run-level">
+                  {endRunData?.level ?? 0}
+                </div>
+              </div>
+              <div className="bg-muted/50 p-3 rounded text-center">
+                <div className="text-sm text-muted-foreground">Total Moves</div>
+                <div className="text-2xl font-bold font-medieval" data-testid="text-end-run-moves">
+                  {endRunData?.moves ?? 0}
+                </div>
+              </div>
+            </div>
+
+            {/* Treasures Collected */}
+            {endRunData?.treasuresCollected && endRunData.treasuresCollected.length > 0 && (
+              <div className="py-2">
+                <div className="text-sm text-muted-foreground mb-2 text-center">Treasures Collected</div>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {endRunData.treasuresCollected.map((treasure, idx) => (
+                    <div 
+                      key={idx} 
+                      className={`flex items-center gap-2 bg-muted/50 px-3 py-2 rounded border-2 ${TREASURE_RARITY_COLORS[treasure.rarity || 'common'] || 'border-gray-400'}`}
+                      data-testid={`treasure-collected-${idx}`}
+                    >
+                      {treasure.thumbnail ? (
+                        <img src={treasure.thumbnail} alt={treasure.name} className="w-6 h-6 rounded object-cover" />
+                      ) : (
+                        <Gem className="w-5 h-5 text-primary" />
+                      )}
+                      <span className="text-sm font-medium">{treasure.name}</span>
                     </div>
                   ))}
                 </div>
-              </ScrollArea>
-            </CardContent>
-          </Card>
-          <Button 
-            onClick={() => {
-              setDeathLog(null);
-              setDeathRunInfo(null);
-            }}
-            className="w-full"
-            data-testid="button-dismiss-death-log"
-          >
-            Dismiss & Return to Start
-          </Button>
-        </div>
-      );
-    }
-    return <TowerStartScreen character={character} onStart={(selectedChar) => startRunMutation.mutate(selectedChar)} isStarting={startRunMutation.isPending} />;
+              </div>
+            )}
+
+            <DialogFooter className="flex justify-center pt-2">
+              <Button
+                size="lg"
+                onClick={() => setShowEndRunOverlay(false)}
+                data-testid="button-dismiss-end-run"
+              >
+                Continue
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
   }
 
   const hpPercent = (activeRun.currentHp / activeRun.maxHp) * 100;
