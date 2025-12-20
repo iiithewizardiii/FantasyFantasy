@@ -22,7 +22,10 @@ interface CharacterScores {
 }
 
 interface BattleCounts {
-  [characterId: number]: number;
+  [characterId: number]: {
+    season: number;
+    total: number;
+  };
 }
 
 // Define the position order and slots
@@ -159,7 +162,8 @@ export function TeamRosterManager() {
         <div className="w-40">Position</div>
         <div className="w-8" /> {/* Avatar placeholder */}
         <div className="w-72">Name</div>
-        <div className="w-12 text-center">Battles</div>
+        <div className="w-14 text-center">Battles</div>
+        <div className="w-14 text-center">Total</div>
         <div className="w-12 text-center">Last</div>
         <div className="w-14 text-center">Season</div>
       </div>
@@ -202,8 +206,11 @@ export function TeamRosterManager() {
                   disabled={updateRosterMutation.isPending}
                 />
               </div>
-              <div className="w-12 text-center text-sm" data-testid={`battles-${slug}-${slotIndex}`}>
-                {assignedCharacter ? (battleCounts[assignedCharacter.id] ?? 0) : ''}
+              <div className="w-14 text-center text-sm" data-testid={`battles-${slug}-${slotIndex}`}>
+                {assignedCharacter ? (battleCounts[assignedCharacter.id]?.season ?? 0) : ''}
+              </div>
+              <div className="w-14 text-center text-sm" data-testid={`total-battles-${slug}-${slotIndex}`}>
+                {assignedCharacter ? (battleCounts[assignedCharacter.id]?.total ?? 0) : ''}
               </div>
               <div className="w-12 text-center text-sm" data-testid={`score-last-${slug}-${slotIndex}`}>
                 {assignedCharacter ? (scores?.lastScore ?? '-') : ''}

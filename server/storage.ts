@@ -614,6 +614,7 @@ export interface IStorage {
   // Season Score Event methods
   getSeasonScoreEvents(seasonId: number): Promise<SeasonScoreEvent[]>;
   getPlayerSeasonScoreEvents(seasonId: number, playerId: number): Promise<SeasonScoreEvent[]>;
+  getCharacterScoreEventsAllSeasons(characterIds: number[]): Promise<SeasonScoreEvent[]>;
   createSeasonScoreEvent(data: InsertSeasonScoreEvent): Promise<SeasonScoreEvent>;
   
   // Season Score Update methods
@@ -4737,6 +4738,12 @@ export class DatabaseStorage implements IStorage {
         eq(seasonScoreEvents.playerId, playerId)
       ))
       .orderBy(desc(seasonScoreEvents.createdAt));
+  }
+
+  async getCharacterScoreEventsAllSeasons(characterIds: number[]): Promise<SeasonScoreEvent[]> {
+    if (characterIds.length === 0) return [];
+    return await db.select().from(seasonScoreEvents)
+      .where(inArray(seasonScoreEvents.characterId, characterIds));
   }
 
   async createSeasonScoreEvent(data: InsertSeasonScoreEvent): Promise<SeasonScoreEvent> {

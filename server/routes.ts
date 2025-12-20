@@ -2013,7 +2013,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Get character battle counts for roster display (unique scenario executions per season)
+  // Get character battle counts for roster display (unique scenario executions per season and total)
   app.get("/api/team-roster/battle-counts", requireAuth, async (req: Request, res: Response) => {
     try {
       const userId = req.user!.id;
@@ -2022,31 +2022,37 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Get active season
       const activeSeason = await storage.getActiveSeason();
       
-      // Build battle counts map for each character in roster
-      const battleCounts: Record<number, number> = {};
+      // Get character IDs from roster
+      const rosterCharacterIds = roster
+        .filter(entry => entry.characterId !== null)
+        .map(entry => entry.characterId as number);
       
+      // Build battle counts map for each character in roster
+      const battleCounts: Record<number, { season: number; total: number }> = {};
+      
+      // Initialize all roster characters with 0 counts
+      for (const characterId of rosterCharacterIds) {
+        battleCounts[characterId] = { season: 0, total: 0 };
+      }
+      
+      // Get all score events for roster characters across all seasons (for total count)
+      const allTimeEvents = await storage.getCharacterScoreEventsAllSeasons(rosterCharacterIds);
+      
+      // Calculate total battle counts (unique executions across all seasons)
+      for (const characterId of rosterCharacterIds) {
+        const charEvents = allTimeEvents.filter(e => e.characterId === characterId);
+        const uniqueExecutions = new Set(charEvents.map(e => e.scenarioExecutionId));
+        battleCounts[characterId].total = uniqueExecutions.size;
+      }
+      
+      // Calculate season battle counts if there's an active season
       if (activeSeason) {
-        // Fetch all score events once (not per character)
-        const allScoreEvents = await storage.getSeasonScoreEvents(activeSeason.id);
+        const seasonEvents = allTimeEvents.filter(e => e.seasonId === activeSeason.id);
         
-        // Get character IDs from roster
-        const rosterCharacterIds = roster
-          .filter(entry => entry.characterId !== null)
-          .map(entry => entry.characterId as number);
-        
-        // Build battle counts for each roster character
         for (const characterId of rosterCharacterIds) {
-          const charEvents = allScoreEvents.filter(e => e.characterId === characterId);
-          // Count unique scenario execution IDs (each represents a unique battle)
+          const charEvents = seasonEvents.filter(e => e.characterId === characterId);
           const uniqueExecutions = new Set(charEvents.map(e => e.scenarioExecutionId));
-          battleCounts[characterId] = uniqueExecutions.size;
-        }
-      } else {
-        // No active season - all counts are 0
-        for (const entry of roster) {
-          if (entry.characterId) {
-            battleCounts[entry.characterId] = 0;
-          }
+          battleCounts[characterId].season = uniqueExecutions.size;
         }
       }
       
