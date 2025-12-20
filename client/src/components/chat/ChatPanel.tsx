@@ -215,7 +215,7 @@ export function ChatPanel({ minimized = false, onToggleMinimize }: ChatPanelProp
   }
 
   return (
-    <Card className="fixed bottom-4 right-4 w-80 h-96 flex flex-col shadow-xl z-50" data-testid="card-chat-panel">
+    <Card className="fixed bottom-4 right-4 w-[40rem] h-96 flex flex-col shadow-xl z-50" data-testid="card-chat-panel">
       <CardHeader className="py-2 px-3 border-b flex flex-row items-center justify-between space-y-0">
         <div className="flex items-center gap-2">
           <MessageCircle className="h-4 w-4" />
