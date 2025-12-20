@@ -3142,6 +3142,9 @@ export const chatMessages = pgTable("chat_messages", {
   userId: integer("user_id").references(() => authUsers.id).notNull(),
   username: varchar("username", { length: 100 }).notNull(),
   message: text("message").notNull(),
+  replyToId: integer("reply_to_id"),
+  replyToUsername: varchar("reply_to_username", { length: 100 }),
+  replyToMessage: varchar("reply_to_message", { length: 200 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

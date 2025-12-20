@@ -9498,7 +9498,7 @@ Return ONLY valid JSON, no markdown formatting.`;
   // Post a new chat message (fallback for non-WebSocket)
   app.post("/api/chat/messages", requireAuth, async (req: Request, res: Response) => {
     try {
-      const { message } = req.body;
+      const { message, replyToId, replyToUsername, replyToMessage } = req.body;
       if (!message || typeof message !== 'string' || message.trim().length === 0) {
         return res.status(400).json({ message: "Message is required" });
       }
@@ -9510,7 +9510,10 @@ Return ONLY valid JSON, no markdown formatting.`;
       const newMessage = await storage.createChatMessage({
         userId: user.id,
         username: user.username,
-        message: message.trim()
+        message: message.trim(),
+        replyToId: replyToId || null,
+        replyToUsername: replyToUsername || null,
+        replyToMessage: replyToMessage ? replyToMessage.substring(0, 200) : null
       });
       
       // Broadcast to all WebSocket clients
@@ -9558,11 +9561,14 @@ Return ONLY valid JSON, no markdown formatting.`;
             return;
           }
           
-          // Save to database
+          // Save to database with optional reply info
           const newMessage = await storage.createChatMessage({
             userId: clientInfo.id,
             username: clientInfo.username,
-            message: text
+            message: text,
+            replyToId: message.replyToId || null,
+            replyToUsername: message.replyToUsername || null,
+            replyToMessage: message.replyToMessage ? message.replyToMessage.substring(0, 200) : null
           });
           
           // Broadcast to all connected clients

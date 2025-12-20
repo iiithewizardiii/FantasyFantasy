@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { MessageCircle, Send, Users, ChevronDown, AlertCircle } from "lucide-react";
+import { MessageCircle, Send, Users, ChevronDown, AlertCircle, X, Reply } from "lucide-react";
 import { type ChatMessage } from "@shared/schema";
 import { format } from "date-fns";
 import { apiRequest } from "@/lib/queryClient";
@@ -13,6 +13,12 @@ import { apiRequest } from "@/lib/queryClient";
 interface ChatPanelProps {
   minimized?: boolean;
   onToggleMinimize?: () => void;
+}
+
+interface ReplyTo {
+  id: number;
+  username: string;
+  message: string;
 }
 
 export function ChatPanel({ minimized = false, onToggleMinimize }: ChatPanelProps) {
@@ -24,13 +30,15 @@ export function ChatPanel({ minimized = false, onToggleMinimize }: ChatPanelProp
   const [isConnected, setIsConnected] = useState(false);
   const [connectionError, setConnectionError] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [replyTo, setReplyTo] = useState<ReplyTo | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const scrollViewportRef = useRef<HTMLDivElement | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isConnectingRef = useRef(false);
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const { data: initialMessages = [], refetch: refetchMessages } = useQuery<ChatMessage[]>({
+  const { data: initialMessages = [] } = useQuery<ChatMessage[]>({
     queryKey: ["/api/chat/messages"],
     enabled: !!user,
     refetchInterval: connectionError ? 5000 : false,
@@ -164,23 +172,48 @@ export function ChatPanel({ minimized = false, onToggleMinimize }: ChatPanelProp
     };
   }, [connectWebSocket, clearReconnectTimeout]);
 
+  const handleReply = (msg: ChatMessage) => {
+    setReplyTo({
+      id: msg.id,
+      username: msg.username,
+      message: msg.message.length > 50 ? msg.message.substring(0, 50) + '...' : msg.message
+    });
+    inputRef.current?.focus();
+  };
+
+  const cancelReply = () => {
+    setReplyTo(null);
+  };
+
   const sendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputValue.trim() || isSending) return;
 
     const messageText = inputValue.trim();
+    const currentReply = replyTo;
     setInputValue("");
+    setReplyTo(null);
     setIsSending(true);
+
+    const messagePayload = {
+      message: messageText,
+      replyToId: currentReply?.id || null,
+      replyToUsername: currentReply?.username || null,
+      replyToMessage: currentReply?.message || null
+    };
 
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({
         type: "message",
-        text: messageText
+        text: messageText,
+        replyToId: currentReply?.id,
+        replyToUsername: currentReply?.username,
+        replyToMessage: currentReply?.message
       }));
       setIsSending(false);
     } else {
       try {
-        const response = await apiRequest("POST", "/api/chat/messages", { message: messageText });
+        const response = await apiRequest("POST", "/api/chat/messages", messagePayload);
         const newMessage = await response.json();
         setMessages(prev => {
           if (prev.some(m => m.id === newMessage.id)) return prev;
@@ -189,6 +222,7 @@ export function ChatPanel({ minimized = false, onToggleMinimize }: ChatPanelProp
       } catch (error) {
         console.error("Failed to send message:", error);
         setInputValue(messageText);
+        setReplyTo(currentReply);
       } finally {
         setIsSending(false);
       }
@@ -263,16 +297,31 @@ export function ChatPanel({ minimized = false, onToggleMinimize }: ChatPanelProp
                 className={`text-sm ${msg.userId === user.id ? 'text-right' : ''}`}
                 data-testid={`chat-message-${msg.id}`}
               >
-                <div className={`inline-block max-w-[85%] rounded-lg px-3 py-1.5 ${
-                  msg.userId === user.id 
-                    ? 'bg-primary text-primary-foreground' 
-                    : 'bg-muted'
-                }`}>
+                <div 
+                  className={`inline-block max-w-[85%] rounded-lg px-3 py-1.5 cursor-pointer hover:opacity-90 transition-opacity ${
+                    msg.userId === user.id 
+                      ? 'bg-primary text-primary-foreground' 
+                      : 'bg-muted'
+                  }`}
+                  onClick={() => handleReply(msg)}
+                  title="Click to reply"
+                >
+                  {msg.replyToId && (
+                    <div className={`text-[10px] mb-1 px-2 py-0.5 rounded border-l-2 ${
+                      msg.userId === user.id 
+                        ? 'bg-primary-foreground/10 border-primary-foreground/50' 
+                        : 'bg-background/50 border-muted-foreground/50'
+                    }`}>
+                      <span className="font-semibold">@{msg.replyToUsername}</span>
+                      <span className="opacity-70 ml-1">{msg.replyToMessage}</span>
+                    </div>
+                  )}
                   {msg.userId !== user.id && (
                     <div className="font-semibold text-xs opacity-70">{msg.username}</div>
                   )}
                   <div className="break-words">{msg.message}</div>
-                  <div className="text-[10px] opacity-50 mt-0.5">
+                  <div className="text-[10px] opacity-50 mt-0.5 flex items-center gap-1 justify-end">
+                    <Reply className="h-2.5 w-2.5" />
                     {format(new Date(msg.createdAt), 'HH:mm')}
                   </div>
                 </div>
@@ -281,11 +330,31 @@ export function ChatPanel({ minimized = false, onToggleMinimize }: ChatPanelProp
           </div>
         </ScrollArea>
         
+        {replyTo && (
+          <div className="px-2 py-1.5 border-t bg-muted/50 flex items-center gap-2">
+            <Reply className="h-3 w-3 text-muted-foreground" />
+            <div className="flex-1 text-xs truncate">
+              <span className="font-semibold">@{replyTo.username}</span>
+              <span className="text-muted-foreground ml-1">{replyTo.message}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-5 w-5"
+              onClick={cancelReply}
+              data-testid="button-cancel-reply"
+            >
+              <X className="h-3 w-3" />
+            </Button>
+          </div>
+        )}
+        
         <form onSubmit={sendMessage} className="p-2 border-t flex gap-2">
           <Input
+            ref={inputRef}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Type a message..."
+            placeholder={replyTo ? `Reply to @${replyTo.username}...` : "Type a message..."}
             className="flex-1 h-8 text-sm"
             disabled={isSending}
             data-testid="input-chat-message"
