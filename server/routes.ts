@@ -2013,6 +2013,50 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Get character battle counts for roster display (unique scenario executions per season)
+  app.get("/api/team-roster/battle-counts", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const roster = await storage.getTeamRoster(userId);
+      
+      // Get active season
+      const activeSeason = await storage.getActiveSeason();
+      
+      // Build battle counts map for each character in roster
+      const battleCounts: Record<number, number> = {};
+      
+      if (activeSeason) {
+        // Fetch all score events once (not per character)
+        const allScoreEvents = await storage.getSeasonScoreEvents(activeSeason.id);
+        
+        // Get character IDs from roster
+        const rosterCharacterIds = roster
+          .filter(entry => entry.characterId !== null)
+          .map(entry => entry.characterId as number);
+        
+        // Build battle counts for each roster character
+        for (const characterId of rosterCharacterIds) {
+          const charEvents = allScoreEvents.filter(e => e.characterId === characterId);
+          // Count unique scenario execution IDs (each represents a unique battle)
+          const uniqueExecutions = new Set(charEvents.map(e => e.scenarioExecutionId));
+          battleCounts[characterId] = uniqueExecutions.size;
+        }
+      } else {
+        // No active season - all counts are 0
+        for (const entry of roster) {
+          if (entry.characterId) {
+            battleCounts[entry.characterId] = 0;
+          }
+        }
+      }
+      
+      res.json(battleCounts);
+    } catch (error) {
+      console.error("Error fetching roster battle counts:", error);
+      res.status(500).json({ message: "Failed to fetch battle counts" });
+    }
+  });
+
   // Get eligible characters for a position
   app.get("/api/team-roster/eligible-characters/:positionSlug", requireAuth, async (req: Request, res: Response) => {
     try {

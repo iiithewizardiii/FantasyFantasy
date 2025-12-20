@@ -21,6 +21,10 @@ interface CharacterScores {
   };
 }
 
+interface BattleCounts {
+  [characterId: number]: number;
+}
+
 // Define the position order and slots
 const POSITION_ORDER = [
   { slug: "leader", slots: 1, icon: Shield },
@@ -54,6 +58,11 @@ export function TeamRosterManager() {
     queryKey: ["/api/team-roster/character-scores"],
   });
 
+  // Fetch character battle counts for Battles column
+  const { data: battleCounts = {} } = useQuery<BattleCounts>({
+    queryKey: ["/api/team-roster/battle-counts"],
+  });
+
   // Update roster mutation
   const updateRosterMutation = useMutation({
     mutationFn: async ({
@@ -77,6 +86,9 @@ export function TeamRosterManager() {
       
       // Invalidate character scores to refresh Last/Season columns
       queryClient.invalidateQueries({ queryKey: ["/api/team-roster/character-scores"] });
+      
+      // Invalidate battle counts to refresh Battles column
+      queryClient.invalidateQueries({ queryKey: ["/api/team-roster/battle-counts"] });
       
       // Invalidate all eligible-characters queries so dropdowns refresh
       // This ensures assigned characters disappear and unassigned ones reappear
@@ -147,6 +159,7 @@ export function TeamRosterManager() {
         <div className="w-40">Position</div>
         <div className="w-8" /> {/* Avatar placeholder */}
         <div className="w-72">Name</div>
+        <div className="w-12 text-center">Battles</div>
         <div className="w-12 text-center">Last</div>
         <div className="w-14 text-center">Season</div>
       </div>
@@ -188,6 +201,9 @@ export function TeamRosterManager() {
                   }}
                   disabled={updateRosterMutation.isPending}
                 />
+              </div>
+              <div className="w-12 text-center text-sm" data-testid={`battles-${slug}-${slotIndex}`}>
+                {assignedCharacter ? (battleCounts[assignedCharacter.id] ?? 0) : ''}
               </div>
               <div className="w-12 text-center text-sm" data-testid={`score-last-${slug}-${slotIndex}`}>
                 {assignedCharacter ? (scores?.lastScore ?? '-') : ''}
