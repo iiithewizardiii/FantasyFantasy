@@ -31,7 +31,8 @@ import {
   ChevronDown,
   LogIn,
   Zap,
-  Package
+  Package,
+  Share2
 } from "lucide-react";
 
 // Rarity border colors based on affix count
@@ -120,6 +121,20 @@ interface EndRunData {
   level: number;
   moves: number;
   treasuresCollected: Array<{ name: string; thumbnail?: string; rarity?: string }>;
+}
+
+function getShareToXUrl(endRunData: EndRunData | null): string {
+  if (!endRunData) return '';
+  
+  const outcomeText = endRunData.reason === 'victory' 
+    ? 'Claimed Victory' 
+    : endRunData.reason === 'death' 
+      ? 'Died' 
+      : 'Exited';
+  
+  const text = `I just ran the Tower and ${outcomeText} on Level ${endRunData.level} after ${endRunData.moves} moves.`;
+  
+  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
 }
 
 export function Tower({ character }: TowerProps) {
@@ -591,23 +606,15 @@ export function Tower({ character }: TowerProps) {
               <DialogHeader>
                 <DialogTitle className="text-center text-2xl flex items-center justify-center gap-2">
                   {endRunData?.reason === 'victory' && (
-                    <>
-                      <Trophy className="h-8 w-8 text-yellow-500" />
-                      Victory!
-                    </>
+                    <Trophy className="h-8 w-8 text-yellow-500" />
                   )}
                   {endRunData?.reason === 'death' && (
-                    <>
-                      <Skull className="h-8 w-8 text-red-500" />
-                      Defeated
-                    </>
+                    <Skull className="h-8 w-8 text-red-500" />
                   )}
                   {endRunData?.reason === 'exit' && (
-                    <>
-                      <DoorOpen className="h-8 w-8 text-blue-500" />
-                      Run Ended
-                    </>
+                    <DoorOpen className="h-8 w-8 text-blue-500" />
                   )}
+                  Tower Run Ended
                 </DialogTitle>
               </DialogHeader>
               
@@ -666,10 +673,21 @@ export function Tower({ character }: TowerProps) {
                 </div>
               )}
 
-              <DialogFooter className="flex justify-center pt-2">
+              <DialogFooter className="flex flex-col gap-2 pt-2">
+                <Button
+                  variant="outline"
+                  size="lg"
+                  onClick={() => window.open(getShareToXUrl(endRunData), '_blank')}
+                  className="w-full"
+                  data-testid="button-share-to-x"
+                >
+                  <Share2 className="h-4 w-4 mr-2" />
+                  Share to X
+                </Button>
                 <Button
                   size="lg"
                   onClick={() => setShowEndRunOverlay(false)}
+                  className="w-full"
                   data-testid="button-dismiss-end-run"
                 >
                   Continue
@@ -690,23 +708,15 @@ export function Tower({ character }: TowerProps) {
             <DialogHeader>
               <DialogTitle className="text-center text-2xl flex items-center justify-center gap-2">
                 {endRunData?.reason === 'victory' && (
-                  <>
-                    <Trophy className="h-8 w-8 text-yellow-500" />
-                    Victory!
-                  </>
+                  <Trophy className="h-8 w-8 text-yellow-500" />
                 )}
                 {endRunData?.reason === 'death' && (
-                  <>
-                    <Skull className="h-8 w-8 text-red-500" />
-                    Defeated
-                  </>
+                  <Skull className="h-8 w-8 text-red-500" />
                 )}
                 {endRunData?.reason === 'exit' && (
-                  <>
-                    <DoorOpen className="h-8 w-8 text-blue-500" />
-                    Run Ended
-                  </>
+                  <DoorOpen className="h-8 w-8 text-blue-500" />
                 )}
+                Tower Run Ended
               </DialogTitle>
             </DialogHeader>
             
@@ -765,10 +775,21 @@ export function Tower({ character }: TowerProps) {
               </div>
             )}
 
-            <DialogFooter className="flex justify-center pt-2">
+            <DialogFooter className="flex flex-col gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => window.open(getShareToXUrl(endRunData), '_blank')}
+                className="w-full"
+                data-testid="button-share-to-x"
+              >
+                <Share2 className="h-4 w-4 mr-2" />
+                Share to X
+              </Button>
               <Button
                 size="lg"
                 onClick={() => setShowEndRunOverlay(false)}
+                className="w-full"
                 data-testid="button-dismiss-end-run"
               >
                 Continue
@@ -1300,23 +1321,15 @@ export function Tower({ character }: TowerProps) {
           <DialogHeader>
             <DialogTitle className="text-center text-2xl flex items-center justify-center gap-2">
               {endRunData?.reason === 'victory' && (
-                <>
-                  <Trophy className="h-8 w-8 text-yellow-500" />
-                  Victory!
-                </>
+                <Trophy className="h-8 w-8 text-yellow-500" />
               )}
               {endRunData?.reason === 'death' && (
-                <>
-                  <Skull className="h-8 w-8 text-red-500" />
-                  Defeated
-                </>
+                <Skull className="h-8 w-8 text-red-500" />
               )}
               {endRunData?.reason === 'exit' && (
-                <>
-                  <DoorOpen className="h-8 w-8 text-blue-500" />
-                  Run Ended
-                </>
+                <DoorOpen className="h-8 w-8 text-blue-500" />
               )}
+              Tower Run Ended
             </DialogTitle>
           </DialogHeader>
           
@@ -1375,10 +1388,21 @@ export function Tower({ character }: TowerProps) {
             </div>
           )}
 
-          <DialogFooter className="flex justify-center pt-2">
+          <DialogFooter className="flex flex-col gap-2 pt-2">
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => window.open(getShareToXUrl(endRunData), '_blank')}
+              className="w-full"
+              data-testid="button-share-to-x"
+            >
+              <Share2 className="h-4 w-4 mr-2" />
+              Share to X
+            </Button>
             <Button
               size="lg"
               onClick={() => setShowEndRunOverlay(false)}
+              className="w-full"
               data-testid="button-dismiss-end-run"
             >
               Continue
