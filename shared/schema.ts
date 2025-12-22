@@ -2178,6 +2178,8 @@ export const missionConfig = pgTable("mission_config", {
   checkNameAccuracy: text("check_name_accuracy").notNull().default('Default'),
   checkNameXFactor: text("check_name_x_factor").notNull().default('Default'),
   checkNameConstitution: text("check_name_constitution").notNull().default('Default'),
+  // HP penalty for failed checks
+  checkFailHpPenalty: integer("check_fail_hp_penalty").notNull().default(5),
   // Metadata
   updatedAt: timestamp("updated_at").defaultNow(),
   updatedBy: integer("updated_by").references(() => authUsers.id),
@@ -2190,6 +2192,7 @@ export const insertMissionConfigSchema = createInsertSchema(missionConfig).omit(
 }).extend({
   baseChance: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
   statMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  checkFailHpPenalty: z.coerce.number().int().min(1).optional(),
 });
 
 export const updateMissionConfigSchema = insertMissionConfigSchema.partial();
@@ -2215,6 +2218,9 @@ export const activeMissions = pgTable("active_missions", {
     items: Array<{ type: string; name: string; itemId?: number }>;
   }>().notNull().default({ gold: 0, element: 0, xp: 0, items: [] }),
   status: text("status").$type<'active' | 'completed' | 'failed'>().notNull().default('active'),
+  // Track character HP during mission
+  currentHp: integer("current_hp").notNull().default(0),
+  maxHp: integer("max_hp").notNull().default(0),
 }, (table) => ({
   userIdIdx: index('active_missions_user_id_idx').on(table.userId),
   userStatusIdx: index('active_missions_user_status_idx').on(table.userId, table.status),
