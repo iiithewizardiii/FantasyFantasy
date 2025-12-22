@@ -366,6 +366,31 @@ export default function MissionsPage() {
                         />
                       </div>
 
+                      {/* Character HP Display */}
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm">
+                          <span className="flex items-center gap-1">
+                            <Shield className="h-4 w-4 text-red-500" />
+                            Character HP
+                          </span>
+                          <span className={`font-bold ${
+                            currentMission.currentHp <= 0 ? 'text-red-500' : 
+                            currentMission.currentHp <= (currentMission.maxHp || 100) * 0.25 ? 'text-orange-500' : 
+                            'text-green-500'
+                          }`} data-testid="text-mission-hp">
+                            {currentMission.currentHp} / {currentMission.maxHp || 100}
+                          </span>
+                        </div>
+                        <Progress 
+                          value={(currentMission.maxHp || 100) > 0 
+                            ? (currentMission.currentHp / (currentMission.maxHp || 100)) * 100 
+                            : 0
+                          }
+                          className={`[&>div]:bg-red-500 ${currentMission.currentHp <= 0 ? '[&>div]:bg-gray-500' : ''}`}
+                          data-testid="progress-mission-hp"
+                        />
+                      </div>
+
                       <Separator />
 
                       <div className="space-y-2">

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Target, Clock, Percent, Calculator, Package, Tag, Zap, RotateCcw } from "lucide-react";
+import { Target, Clock, Percent, Calculator, Package, Tag, Zap, RotateCcw, Heart } from "lucide-react";
 import type { MissionConfig, LootTable } from "@shared/schema";
 
 // Stats available for mission checks
@@ -58,8 +58,8 @@ export function AdminMissionConfig() {
     } else if (field.startsWith('checkName')) {
       // Handle text fields for check names
       setEditedConfig(prev => ({ ...prev, [field]: value }));
-    } else if (field === 'checkIntervalSeconds') {
-      // Integer field
+    } else if (field === 'checkIntervalSeconds' || field === 'checkFailHpPenalty') {
+      // Integer fields
       const numValue = typeof value === 'string' ? parseInt(value, 10) : value;
       if (typeof numValue === 'number' && !isNaN(numValue)) {
         setEditedConfig(prev => ({ ...prev, [field]: numValue }));
@@ -271,6 +271,46 @@ export function AdminMissionConfig() {
                 <p className="text-sm font-medium mb-2">Success Formula:</p>
                 <code className="text-xs">
                   Success Chance = Base Chance + (Relevant Stat × Stat Multiplier)
+                </code>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* HP Penalty Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Heart className="h-5 w-5" />
+              Check Fail HP Penalty
+            </CardTitle>
+            <CardDescription>
+              How much HP characters lose when they fail a mission check
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 max-w-md">
+              <div className="space-y-2">
+                <Label htmlFor="checkFailHpPenalty">HP Penalty</Label>
+                <Input
+                  id="checkFailHpPenalty"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={getValue('checkFailHpPenalty') || 5}
+                  onChange={(e) => handleInputChange('checkFailHpPenalty', e.target.value)}
+                  data-testid="input-check-fail-hp-penalty"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Default: 5. When a character fails a mission check, they lose this amount of HP. 
+                  Characters die and fail the mission when their HP reaches 0.
+                </p>
+              </div>
+              <div className="p-4 bg-muted rounded-md">
+                <p className="text-sm font-medium mb-2">Death Mechanic:</p>
+                <code className="text-xs">
+                  On Failed Check: Current HP = Current HP - HP Penalty<br />
+                  If Current HP ≤ 0: Character dies, Mission fails
                 </code>
               </div>
             </div>
