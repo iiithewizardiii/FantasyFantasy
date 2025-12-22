@@ -166,10 +166,13 @@ export default function ImagesPage() {
     staleTime: 1000 * 60, // 1 minute
   });
 
+  // Get the current active image ID for dialog fetching
+  const activeImageId = imageToView?.id || imageToReplace?.id || imageToEdit?.id;
+
   // Fetch full image data for dialogs
   const { data: fullImageData } = useQuery<Image>({
-    queryKey: ["/api/images", imageToView?.id || imageToReplace?.id || imageToEdit?.id],
-    enabled: !!(imageToView || imageToReplace || imageToEdit),
+    queryKey: [`/api/images/${activeImageId}`],
+    enabled: !!activeImageId,
   });
 
   // Create image mutation
@@ -333,6 +336,9 @@ export default function ImagesPage() {
 
   // Handle replace image click
   const handleReplaceClick = (image: ImageMetadata) => {
+    // Clear other dialog states to ensure correct image data is fetched
+    setImageToView(null);
+    setImageToEdit(null);
     setImageToReplace(image);
     setReplaceImageData("");
     setIsReplaceDialogOpen(true);
@@ -416,12 +422,18 @@ export default function ImagesPage() {
 
   // Handle full view click
   const handleFullViewClick = (image: ImageMetadata) => {
+    // Clear other dialog states to ensure correct image data is fetched
+    setImageToReplace(null);
+    setImageToEdit(null);
     setImageToView(image);
     setIsFullViewOpen(true);
   };
 
   // Handle edit click
   const handleEditClick = (image: ImageMetadata) => {
+    // Clear other dialog states to ensure correct image data is fetched
+    setImageToView(null);
+    setImageToReplace(null);
     setImageToEdit(image);
     setEditImageName(image.name);
     setEditImageCategory(image.category);
