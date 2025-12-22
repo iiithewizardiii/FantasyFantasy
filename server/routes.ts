@@ -7340,11 +7340,13 @@ Roleplay as this character. Stay in character, respond based on your personality
       const missionConfig = await storage.getMissionConfig();
       const missionMode = missionConfig?.missionMode || 'turns';
       
-      // Create the mission
+      // Create the mission with character's HP
       const mission = await storage.createActiveMission({
         userId: user.id,
         characterId,
         missionMode,
+        currentHp: character.currentHp,
+        maxHp: character.maxHp,
       });
       
       // Create initial event

@@ -3,7 +3,6 @@ import type { ActiveMission, MissionConfig, Character } from '@shared/schema';
 
 interface CheckResult {
   success: boolean;
-  death: boolean;
   checkName: string;
   statUsed: string;
   statAbbrev: string;
@@ -40,51 +39,90 @@ export async function processAutoChecks(
   let currentMission = { ...mission };
   let checksProcessed = 0;
   let death = false;
+  
+  const hpPenalty = config.checkFailHpPenalty || 5;
 
   for (let i = 0; i < intervalsPassed && !death; i++) {
     const result = await processSingleCheck(storage, currentMission, config, character);
     checksProcessed++;
 
-    if (result.death) {
-      death = true;
-      const failedCheckTime = new Date(lastCheck.getTime() + (i + 1) * config.checkIntervalSeconds * 1000);
-      
-      // Update checkCount for the failed check (but not successCount)
-      await storage.updateMissionProgress(mission.id, {
-        checkCount: currentMission.checkCount + 1,
-        lastCheckAt: failedCheckTime,
-      });
-      
-      await storage.endMission(mission.id, 'failed');
-      
-      await storage.createMissionEvent({
-        missionId: mission.id,
-        eventType: 'death',
-        message: `${character.name} has fallen! All accumulated rewards were lost.`,
-        details: {
-          lostRewards: currentMission.accumulatedRewards,
-          mathBreakdown: {
-            checkName: result.checkName,
-            statUsed: result.statUsed,
-            statAbbrev: result.statAbbrev,
-            statValue: result.statValue,
+    const checkTime = new Date(lastCheck.getTime() + (i + 1) * config.checkIntervalSeconds * 1000);
+
+    if (!result.success) {
+      const newHp = Math.max(0, currentMission.currentHp - hpPenalty);
+      const isDead = newHp <= 0;
+
+      if (isDead) {
+        death = true;
+        
+        await storage.updateMissionProgress(mission.id, {
+          checkCount: currentMission.checkCount + 1,
+          lastCheckAt: checkTime,
+          currentHp: 0,
+        });
+        
+        await storage.endMission(mission.id, 'failed');
+        
+        await storage.createMissionEvent({
+          missionId: mission.id,
+          eventType: 'death',
+          message: `${character.name} has fallen! All accumulated rewards were lost.`,
+          details: {
+            lostRewards: currentMission.accumulatedRewards,
+            hpDamage: hpPenalty,
+            hpRemaining: 0,
+            maxHp: currentMission.maxHp,
+            mathBreakdown: {
+              checkName: result.checkName,
+              statUsed: result.statUsed,
+              statAbbrev: result.statAbbrev,
+              statValue: result.statValue,
+            },
+            roll: result.roll,
+            successChance: result.successChance,
           },
-          roll: result.roll,
-          successChance: result.successChance,
-        },
-      });
-      
-      currentMission.checkCount += 1;
-      currentMission.status = 'failed';
+        });
+        
+        currentMission.checkCount += 1;
+        currentMission.currentHp = 0;
+        currentMission.status = 'failed';
+      } else {
+        await storage.updateMissionProgress(mission.id, {
+          checkCount: currentMission.checkCount + 1,
+          lastCheckAt: checkTime,
+          currentHp: newHp,
+        });
+
+        await storage.createMissionEvent({
+          missionId: mission.id,
+          eventType: 'failure',
+          message: `${character.name} failed a ${result.checkName} check and took ${hpPenalty} damage!`,
+          details: {
+            hpDamage: hpPenalty,
+            hpRemaining: newHp,
+            maxHp: currentMission.maxHp,
+            mathBreakdown: {
+              checkName: result.checkName,
+              statUsed: result.statUsed,
+              statAbbrev: result.statAbbrev,
+              statValue: result.statValue,
+            },
+            roll: result.roll,
+            successChance: result.successChance,
+          },
+        });
+
+        currentMission.checkCount += 1;
+        currentMission.currentHp = newHp;
+        currentMission.lastCheckAt = checkTime;
+      }
     } else {
-      const newCheckTime = new Date(lastCheck.getTime() + (i + 1) * config.checkIntervalSeconds * 1000);
-      
       const newRewards = result.rewards || currentMission.accumulatedRewards;
       
       await storage.updateMissionProgress(mission.id, {
         checkCount: currentMission.checkCount + 1,
         successCount: currentMission.successCount + 1,
-        lastCheckAt: newCheckTime,
+        lastCheckAt: checkTime,
         accumulatedRewards: newRewards,
       });
 
@@ -112,7 +150,7 @@ export async function processAutoChecks(
 
       currentMission.checkCount += 1;
       currentMission.successCount += 1;
-      currentMission.lastCheckAt = newCheckTime;
+      currentMission.lastCheckAt = checkTime;
       currentMission.accumulatedRewards = newRewards;
     }
   }
@@ -123,6 +161,129 @@ export async function processAutoChecks(
     checksProcessed, 
     death 
   };
+}
+
+export async function processManualCheck(
+  storage: IStorage,
+  mission: ActiveMission,
+  config: MissionConfig,
+  character: Character
+): Promise<{ updatedMission: ActiveMission; result: CheckResult & { hpDamage?: number; hpRemaining?: number; maxHp?: number }; death: boolean }> {
+  const result = await processSingleCheck(storage, mission, config, character);
+  const checkTime = new Date();
+  const hpPenalty = config.checkFailHpPenalty || 5;
+
+  if (!result.success) {
+    const newHp = Math.max(0, mission.currentHp - hpPenalty);
+    const isDead = newHp <= 0;
+
+    if (isDead) {
+      await storage.updateMissionProgress(mission.id, {
+        checkCount: mission.checkCount + 1,
+        lastCheckAt: checkTime,
+        currentHp: 0,
+      });
+      
+      await storage.endMission(mission.id, 'failed');
+      
+      await storage.createMissionEvent({
+        missionId: mission.id,
+        eventType: 'death',
+        message: `${character.name} has fallen! All accumulated rewards were lost.`,
+        details: {
+          lostRewards: mission.accumulatedRewards,
+          hpDamage: hpPenalty,
+          hpRemaining: 0,
+          maxHp: mission.maxHp,
+          mathBreakdown: {
+            checkName: result.checkName,
+            statUsed: result.statUsed,
+            statAbbrev: result.statAbbrev,
+            statValue: result.statValue,
+          },
+          roll: result.roll,
+          successChance: result.successChance,
+        },
+      });
+
+      const updatedMission = await storage.getActiveMission(mission.id);
+      return { 
+        updatedMission: updatedMission || { ...mission, currentHp: 0, status: 'failed' }, 
+        result: { ...result, hpDamage: hpPenalty, hpRemaining: 0, maxHp: mission.maxHp },
+        death: true 
+      };
+    } else {
+      await storage.updateMissionProgress(mission.id, {
+        checkCount: mission.checkCount + 1,
+        lastCheckAt: checkTime,
+        currentHp: newHp,
+      });
+
+      await storage.createMissionEvent({
+        missionId: mission.id,
+        eventType: 'failure',
+        message: `${character.name} failed a ${result.checkName} check and took ${hpPenalty} damage!`,
+        details: {
+          hpDamage: hpPenalty,
+          hpRemaining: newHp,
+          maxHp: mission.maxHp,
+          mathBreakdown: {
+            checkName: result.checkName,
+            statUsed: result.statUsed,
+            statAbbrev: result.statAbbrev,
+            statValue: result.statValue,
+          },
+          roll: result.roll,
+          successChance: result.successChance,
+        },
+      });
+
+      const updatedMission = await storage.getActiveMission(mission.id);
+      return { 
+        updatedMission: updatedMission || { ...mission, currentHp: newHp }, 
+        result: { ...result, hpDamage: hpPenalty, hpRemaining: newHp, maxHp: mission.maxHp },
+        death: false 
+      };
+    }
+  } else {
+    const newRewards = result.rewards || mission.accumulatedRewards;
+    
+    await storage.updateMissionProgress(mission.id, {
+      checkCount: mission.checkCount + 1,
+      successCount: mission.successCount + 1,
+      lastCheckAt: checkTime,
+      accumulatedRewards: newRewards,
+    });
+
+    await storage.createMissionEvent({
+      missionId: mission.id,
+      eventType: 'success',
+      message: `${character.name} passed a ${result.checkName} check!`,
+      details: {
+        mathBreakdown: {
+          checkName: result.checkName,
+          statUsed: result.statUsed,
+          statAbbrev: result.statAbbrev,
+          statValue: result.statValue,
+        },
+        roll: result.roll,
+        successChance: result.successChance,
+        checkRewards: result.rewards ? {
+          gold: (result.rewards.gold || 0) - (mission.accumulatedRewards?.gold || 0),
+          element: (result.rewards.element || 0) - (mission.accumulatedRewards?.element || 0),
+          xp: (result.rewards.xp || 0) - (mission.accumulatedRewards?.xp || 0),
+        } : undefined,
+        newItems: result.rewards?.items?.slice(mission.accumulatedRewards?.items?.length || 0),
+      },
+    });
+
+    const updatedMission = await storage.getActiveMission(mission.id);
+    return { 
+      updatedMission: updatedMission || mission, 
+      result,
+      death: false 
+    };
+  }
 }
 
 async function processSingleCheck(
@@ -156,7 +317,6 @@ async function processSingleCheck(
   if (!isSuccess) {
     return {
       success: false,
-      death: true,
       checkName: selectedStat.name,
       statUsed: selectedStat.key,
       statAbbrev: selectedStat.abbrev,
@@ -306,7 +466,6 @@ async function processSingleCheck(
 
   return {
     success: true,
-    death: false,
     checkName: selectedStat.name,
     statUsed: selectedStat.key,
     statAbbrev: selectedStat.abbrev,

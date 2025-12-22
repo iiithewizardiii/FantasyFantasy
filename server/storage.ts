@@ -445,7 +445,7 @@ export interface IStorage {
   getActiveMissionByCharacter(characterId: number): Promise<ActiveMission | undefined>;
   createActiveMission(mission: InsertActiveMission): Promise<ActiveMission>;
   updateActiveMission(id: number, data: Partial<ActiveMission>): Promise<ActiveMission | undefined>;
-  updateMissionProgress(id: number, data: { checkCount?: number; successCount?: number; lastCheckAt?: Date; accumulatedRewards?: any }): Promise<ActiveMission | undefined>;
+  updateMissionProgress(id: number, data: { checkCount?: number; successCount?: number; lastCheckAt?: Date; accumulatedRewards?: any; currentHp?: number }): Promise<ActiveMission | undefined>;
   endMission(id: number, status: 'completed' | 'failed'): Promise<ActiveMission | undefined>;
   
   // Mission Events methods
@@ -3956,7 +3956,7 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
   
-  async updateMissionProgress(id: number, data: { checkCount?: number; successCount?: number; lastCheckAt?: Date; accumulatedRewards?: any }): Promise<ActiveMission | undefined> {
+  async updateMissionProgress(id: number, data: { checkCount?: number; successCount?: number; lastCheckAt?: Date; accumulatedRewards?: any; currentHp?: number }): Promise<ActiveMission | undefined> {
     return await this.updateActiveMission(id, data);
   }
   
