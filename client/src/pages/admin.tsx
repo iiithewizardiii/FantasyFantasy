@@ -33,7 +33,8 @@ import {
   Flame,
   Sparkles,
   Award,
-  Building2
+  Building2,
+  Share2
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -98,6 +99,7 @@ import { AdminEmbersConfig } from "@/pages/admin/embers-config";
 import { AdminChaseConfig } from "@/pages/admin/chase-config";
 import { AdminPlatformAchievements } from "@/pages/admin/platform-achievements";
 import AdminTowerPage from "@/pages/admin-tower";
+import AdminShare from "@/pages/admin/share";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -312,6 +314,14 @@ function AdminSidebar() {
                   <Link href="/admin/platform-achievements" data-testid="nav-platform-achievements">
                     <Award className="h-4 w-4" />
                     <span>Achievements</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/share'}>
+                  <Link href="/admin/share" data-testid="nav-share">
+                    <Share2 className="h-4 w-4" />
+                    <span>Share</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -820,6 +830,7 @@ export default function AdminPage() {
             <Route path="/admin/games" component={GamesPage} />
             <Route path="/admin/platform-achievements" component={AdminPlatformAchievements} />
             <Route path="/admin/tower" component={AdminTowerPage} />
+            <Route path="/admin/share" component={AdminShare} />
             <Route path="/admin" component={AdminDashboard} />
           </Switch>
         </main>

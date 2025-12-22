@@ -88,7 +88,9 @@ import {
   // Gear Percentages Config imports
   gearPercentagesConfig, type GearPercentagesConfig, type InsertGearPercentagesConfig,
   // Chat imports
-  chatMessages, type ChatMessage, type InsertChatMessage
+  chatMessages, type ChatMessage, type InsertChatMessage,
+  // Share Config imports
+  shareConfigs, type ShareConfig, type InsertShareConfig
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
@@ -684,6 +686,11 @@ export interface IStorage {
   // Chat methods
   getChatMessages(limit?: number): Promise<ChatMessage[]>;
   createChatMessage(message: InsertChatMessage): Promise<ChatMessage>;
+  
+  // Share Config methods
+  getShareConfigs(): Promise<ShareConfig[]>;
+  getShareConfigByFeature(feature: string): Promise<ShareConfig | undefined>;
+  upsertShareConfig(data: InsertShareConfig): Promise<ShareConfig>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -5257,6 +5264,30 @@ export class DatabaseStorage implements IStorage {
   async createChatMessage(message: InsertChatMessage): Promise<ChatMessage> {
     const [newMessage] = await db.insert(chatMessages).values(message).returning();
     return newMessage;
+  }
+  
+  // Share Config methods
+  async getShareConfigs(): Promise<ShareConfig[]> {
+    return await db.select().from(shareConfigs);
+  }
+
+  async getShareConfigByFeature(feature: string): Promise<ShareConfig | undefined> {
+    const [config] = await db.select().from(shareConfigs).where(eq(shareConfigs.feature, feature));
+    return config;
+  }
+
+  async upsertShareConfig(data: InsertShareConfig): Promise<ShareConfig> {
+    const existing = await this.getShareConfigByFeature(data.feature);
+    if (existing) {
+      const [updated] = await db
+        .update(shareConfigs)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(shareConfigs.feature, data.feature))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(shareConfigs).values(data).returning();
+    return created;
   }
   
 }

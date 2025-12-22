@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
-import type { Character, TowerRun, TowerLevel, TowerSettings, Npc, Image as RpgImage } from "@shared/schema";
+import type { Character, TowerRun, TowerLevel, TowerSettings, Npc, Image as RpgImage, ShareConfig } from "@shared/schema";
 import { getGearRarity } from "@shared/gearUtils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { 
@@ -123,18 +123,30 @@ interface EndRunData {
   treasuresCollected: Array<{ name: string; thumbnail?: string; rarity?: string }>;
 }
 
-function getShareToXUrl(endRunData: EndRunData | null): string {
+function getShareToXUrl(endRunData: EndRunData | null, shareConfig: ShareConfig | null | undefined): string {
   if (!endRunData) return '';
   
   const outcomeText = endRunData.reason === 'victory' 
-    ? 'Claimed Victory' 
+    ? 'won' 
     : endRunData.reason === 'death' 
-      ? 'Died' 
-      : 'Exited';
+      ? 'lost' 
+      : 'exited';
   
-  const text = `I just ran the Tower and ${outcomeText} on Level ${endRunData.level} after ${endRunData.moves} moves.`;
+  const defaultTemplate = "I just ran the Tower and {outcome} on Level {level} after {moves} moves.";
+  const template = shareConfig?.textTemplate || defaultTemplate;
   
-  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+  const text = template
+    .replace('{outcome}', outcomeText)
+    .replace('{level}', String(endRunData.level))
+    .replace('{moves}', String(endRunData.moves));
+  
+  let url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+  
+  if (shareConfig?.linkUrl) {
+    url += `&url=${encodeURIComponent(shareConfig.linkUrl)}`;
+  }
+  
+  return url;
 }
 
 export function Tower({ character }: TowerProps) {
@@ -185,6 +197,16 @@ export function Tower({ character }: TowerProps) {
   const { data: boostImage } = useQuery<RpgImage | null>({
     queryKey: [`/api/images/${settings?.boostImageId}`],
     enabled: !!settings?.boostImageId,
+  });
+
+  const { data: shareConfig } = useQuery<ShareConfig | null>({
+    queryKey: ['/api/share-configs', 'tower'],
+    queryFn: async () => {
+      const response = await fetch('/api/share-configs/tower');
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error('Failed to fetch');
+      return response.json();
+    },
   });
 
   // Fetch the character associated with the active run (may differ from the currently selected character)
@@ -677,7 +699,7 @@ export function Tower({ character }: TowerProps) {
                 <Button
                   variant="outline"
                   size="lg"
-                  onClick={() => window.open(getShareToXUrl(endRunData), '_blank')}
+                  onClick={() => window.open(getShareToXUrl(endRunData, shareConfig), '_blank')}
                   className="w-full"
                   data-testid="button-share-to-x"
                 >
@@ -779,7 +801,7 @@ export function Tower({ character }: TowerProps) {
               <Button
                 variant="outline"
                 size="lg"
-                onClick={() => window.open(getShareToXUrl(endRunData), '_blank')}
+                onClick={() => window.open(getShareToXUrl(endRunData, shareConfig), '_blank')}
                 className="w-full"
                 data-testid="button-share-to-x"
               >
@@ -1392,7 +1414,7 @@ export function Tower({ character }: TowerProps) {
             <Button
               variant="outline"
               size="lg"
-              onClick={() => window.open(getShareToXUrl(endRunData), '_blank')}
+              onClick={() => window.open(getShareToXUrl(endRunData, shareConfig), '_blank')}
               className="w-full"
               data-testid="button-share-to-x"
             >

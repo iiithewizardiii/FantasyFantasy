@@ -66,7 +66,8 @@ import {
   insertAchievementCategorySchema,
   updateAchievementCategorySchema,
   insertAchievementSchema,
-  updateAchievementSchema
+  updateAchievementSchema,
+  insertShareConfigSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -9648,6 +9649,47 @@ Return ONLY valid JSON, no markdown formatting.`;
       }
     });
   }
+
+  // Share Config routes
+  app.get("/api/share-configs", async (req: Request, res: Response) => {
+    try {
+      const configs = await storage.getShareConfigs();
+      res.json(configs);
+    } catch (error) {
+      console.error("Error fetching share configs:", error);
+      res.status(500).json({ message: "Failed to fetch share configs" });
+    }
+  });
+
+  app.get("/api/share-configs/:feature", async (req: Request, res: Response) => {
+    try {
+      const { feature } = req.params;
+      const config = await storage.getShareConfigByFeature(feature);
+      if (!config) {
+        return res.status(404).json({ message: "Share config not found" });
+      }
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching share config:", error);
+      res.status(500).json({ message: "Failed to fetch share config" });
+    }
+  });
+
+  app.put("/api/share-configs/:feature", requireRole("admin"), async (req: Request, res: Response) => {
+    try {
+      const { feature } = req.params;
+      const data = { ...req.body, feature };
+      const validated = insertShareConfigSchema.parse(data);
+      const config = await storage.upsertShareConfig(validated);
+      res.json(config);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error updating share config:", error);
+      res.status(500).json({ message: "Failed to update share config" });
+    }
+  });
 
   return httpServer;
 }
