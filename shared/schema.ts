@@ -3155,3 +3155,24 @@ export const insertChatMessageSchema = createInsertSchema(chatMessages).omit({
 
 export type ChatMessage = typeof chatMessages.$inferSelect;
 export type InsertChatMessage = z.infer<typeof insertChatMessageSchema>;
+
+// =============================================================================
+// SHARE CONFIGS - Configurable share templates for social media
+// =============================================================================
+
+export const shareConfigs = pgTable("share_configs", {
+  id: serial("id").primaryKey(),
+  feature: varchar("feature", { length: 50 }).notNull().unique(),
+  textTemplate: text("text_template").notNull(),
+  imageUrl: text("image_url"),
+  linkUrl: text("link_url"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertShareConfigSchema = createInsertSchema(shareConfigs).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type ShareConfig = typeof shareConfigs.$inferSelect;
+export type InsertShareConfig = z.infer<typeof insertShareConfigSchema>;
