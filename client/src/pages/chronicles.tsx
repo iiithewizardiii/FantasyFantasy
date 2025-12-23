@@ -26,8 +26,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2, Clock, Target, ChevronDown, ChevronUp } from "lucide-react";
-import { type Event, type EventEffect, type Scenario } from "@shared/schema";
+import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2, Clock, Target, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Images } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { type Event, type EventEffect, type Scenario, type EventHighlight } from "@shared/schema";
 
 interface ScenarioExecution {
   id: number;
@@ -69,6 +70,7 @@ export default function ChroniclesPage() {
   const [executionResults, setExecutionResults] = useState<any>(null);
   const [loadingExecution, setLoadingExecution] = useState(false);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
+  const [highlightIndex, setHighlightIndex] = useState(0);
 
   const toggleMatchExpanded = (matchId: string) => {
     setExpandedMatches(prev => {
@@ -114,6 +116,7 @@ export default function ChroniclesPage() {
   };
 
   useEffect(() => {
+    setHighlightIndex(0);
     const fetchExecutionResults = async () => {
       if (!selectedEvent) {
         setExecutionResults(null);
@@ -430,6 +433,69 @@ export default function ChroniclesPage() {
                 <h3 className="font-semibold mb-2">Description</h3>
                 <p className="text-muted-foreground">{selectedEvent.description}</p>
               </div>
+
+              {/* Highlights Slideshow */}
+              {selectedEvent.highlights && selectedEvent.highlights.length > 0 && (
+                <div className="border rounded-lg p-4 bg-muted/30">
+                  <h3 className="font-semibold mb-3 flex items-center gap-2">
+                    <Images className="h-4 w-4" />
+                    Highlights
+                  </h3>
+                  <div className="space-y-4">
+                    {(() => {
+                      const sortedHighlights = [...(selectedEvent.highlights as EventHighlight[])].sort((a, b) => a.order - b.order);
+                      const currentHighlight = sortedHighlights[highlightIndex];
+                      if (!currentHighlight) return null;
+                      
+                      return (
+                        <>
+                          {currentHighlight.imageUrl && (
+                            <div className="rounded-lg overflow-hidden">
+                              <img
+                                src={currentHighlight.imageUrl}
+                                alt={`Highlight ${highlightIndex + 1}`}
+                                className="w-full aspect-[16/9] object-cover"
+                                data-testid={`img-highlight-${highlightIndex}`}
+                              />
+                            </div>
+                          )}
+                          <p className="text-muted-foreground" data-testid={`text-highlight-${highlightIndex}`}>
+                            {currentHighlight.text}
+                          </p>
+                          
+                          {sortedHighlights.length > 1 && (
+                            <div className="flex items-center justify-between">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setHighlightIndex(prev => Math.max(0, prev - 1))}
+                                disabled={highlightIndex === 0}
+                                data-testid="button-highlight-prev"
+                              >
+                                <ChevronLeft className="h-4 w-4 mr-1" />
+                                Previous
+                              </Button>
+                              <span className="text-sm text-muted-foreground">
+                                {highlightIndex + 1} / {sortedHighlights.length}
+                              </span>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setHighlightIndex(prev => Math.min(sortedHighlights.length - 1, prev + 1))}
+                                disabled={highlightIndex === sortedHighlights.length - 1}
+                                data-testid="button-highlight-next"
+                              >
+                                Next
+                                <ChevronRight className="h-4 w-4 ml-1" />
+                              </Button>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+              )}
 
               {selectedEvent.location && (
                 <div>

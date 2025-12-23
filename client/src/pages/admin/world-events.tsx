@@ -47,9 +47,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { PlusCircle, Trash2, Pencil, Sparkles, Calendar, Check, Image as ImageIcon, Swords, Play, Clock } from "lucide-react";
+import { PlusCircle, Trash2, Pencil, Sparkles, Calendar, Check, Image as ImageIcon, Swords, Play, Clock, Images, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { insertEventCategorySchema, insertEventSchema, type InsertEventCategory, type InsertEvent, type EventCategory, type Event, type Scenario } from "@shared/schema";
+import { insertEventCategorySchema, insertEventSchema, type InsertEventCategory, type InsertEvent, type EventCategory, type Event, type Scenario, type EventHighlight } from "@shared/schema";
 
 export default function WorldEventsPage() {
   const { toast } = useToast();
@@ -111,6 +111,7 @@ export default function WorldEventsPage() {
       imageAltText: "",
       participants: [],
       effects: [],
+      highlights: [],
       status: "draft",
       autoShare: false,
       aiAssistance: false,
@@ -119,6 +120,9 @@ export default function WorldEventsPage() {
       aiResponse: null,
     },
   });
+
+  const [highlightImageDialogOpen, setHighlightImageDialogOpen] = useState(false);
+  const [editingHighlightIndex, setEditingHighlightIndex] = useState<number | null>(null);
 
   const createCategoryMutation = useMutation({
     mutationFn: async (data: InsertEventCategory) => {
@@ -309,6 +313,7 @@ export default function WorldEventsPage() {
         imageAltText: event.imageAltText ?? "",
         participants: event.participants ?? [],
         effects: event.effects ?? [],
+        highlights: event.highlights ?? [],
         status: event.status,
         autoShare: event.autoShare,
         aiAssistance: event.aiAssistance,
@@ -338,6 +343,7 @@ export default function WorldEventsPage() {
         imageAltText: "",
         participants: [],
         effects: [],
+        highlights: [],
         status: "draft",
         autoShare: false,
         aiAssistance: false,
@@ -829,6 +835,151 @@ export default function WorldEventsPage() {
                 )}
               />
 
+              {/* Highlights Section */}
+              <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Images className="h-5 w-5" />
+                    <h3 className="font-semibold">Highlights (Optional)</h3>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const currentHighlights = eventForm.getValues("highlights") || [];
+                      const newHighlight: EventHighlight = {
+                        id: crypto.randomUUID(),
+                        imageId: null,
+                        imageUrl: null,
+                        text: "",
+                        order: currentHighlights.length,
+                      };
+                      eventForm.setValue("highlights", [...currentHighlights, newHighlight]);
+                    }}
+                    data-testid="button-add-highlight"
+                  >
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add Highlight
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Add ordered highlights with optional images to create a slideshow viewers can page through.
+                </p>
+                
+                {(eventForm.watch("highlights") || []).length > 0 && (
+                  <div className="space-y-3">
+                    {(eventForm.watch("highlights") || []).map((highlight: EventHighlight, index: number) => (
+                      <div key={highlight.id} className="flex gap-3 items-start p-3 border rounded-lg bg-background">
+                        <div className="flex flex-col gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={index === 0}
+                            onClick={() => {
+                              const highlights = [...(eventForm.getValues("highlights") || [])];
+                              if (index > 0) {
+                                [highlights[index - 1], highlights[index]] = [highlights[index], highlights[index - 1]];
+                                highlights.forEach((h, i) => h.order = i);
+                                eventForm.setValue("highlights", highlights);
+                              }
+                            }}
+                            data-testid={`button-move-highlight-up-${index}`}
+                          >
+                            <ChevronUp className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={index === (eventForm.watch("highlights") || []).length - 1}
+                            onClick={() => {
+                              const highlights = [...(eventForm.getValues("highlights") || [])];
+                              if (index < highlights.length - 1) {
+                                [highlights[index], highlights[index + 1]] = [highlights[index + 1], highlights[index]];
+                                highlights.forEach((h, i) => h.order = i);
+                                eventForm.setValue("highlights", highlights);
+                              }
+                            }}
+                            data-testid={`button-move-highlight-down-${index}`}
+                          >
+                            <ChevronDown className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        
+                        <div className="flex-shrink-0">
+                          {highlight.imageUrl ? (
+                            <div className="relative group">
+                              <img 
+                                src={highlight.imageUrl} 
+                                alt="Highlight" 
+                                className="w-20 h-20 object-cover rounded border"
+                              />
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity w-full h-full"
+                                onClick={() => {
+                                  setEditingHighlightIndex(index);
+                                  setHighlightImageDialogOpen(true);
+                                }}
+                                data-testid={`button-change-highlight-image-${index}`}
+                              >
+                                Change
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="w-20 h-20 flex flex-col items-center justify-center"
+                              onClick={() => {
+                                setEditingHighlightIndex(index);
+                                setHighlightImageDialogOpen(true);
+                              }}
+                              data-testid={`button-add-highlight-image-${index}`}
+                            >
+                              <ImageIcon className="h-6 w-6 mb-1" />
+                              <span className="text-xs">Add Image</span>
+                            </Button>
+                          )}
+                        </div>
+                        
+                        <div className="flex-1">
+                          <Textarea
+                            placeholder="Enter highlight text..."
+                            value={highlight.text}
+                            onChange={(e) => {
+                              const highlights = [...(eventForm.getValues("highlights") || [])];
+                              highlights[index] = { ...highlights[index], text: e.target.value };
+                              eventForm.setValue("highlights", highlights);
+                            }}
+                            rows={3}
+                            data-testid={`input-highlight-text-${index}`}
+                          />
+                        </div>
+                        
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            const highlights = (eventForm.getValues("highlights") || []).filter((_, i) => i !== index);
+                            highlights.forEach((h, i) => h.order = i);
+                            eventForm.setValue("highlights", highlights);
+                          }}
+                          data-testid={`button-remove-highlight-${index}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               {/* Scenario Integration Section */}
               <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
                 <div className="flex items-center gap-2">
@@ -1127,6 +1278,91 @@ export default function WorldEventsPage() {
             </div>
           ) : (
             <p className="text-muted-foreground">No results available yet.</p>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Highlight Image Selector Dialog */}
+      <Dialog open={highlightImageDialogOpen} onOpenChange={setHighlightImageDialogOpen}>
+        <DialogContent className="sm:max-w-[700px]" data-testid="dialog-highlight-image-selector">
+          <DialogHeader>
+            <DialogTitle>Select Highlight Image</DialogTitle>
+            <DialogDescription>
+              Choose an image from the library for this highlight
+            </DialogDescription>
+          </DialogHeader>
+          {images.length === 0 ? (
+            <div className="text-center py-10">
+              <p className="text-muted-foreground">
+                No images found. Upload images via the Image Manager.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-3 max-h-[500px] overflow-y-auto p-1">
+              <div
+                className="cursor-pointer rounded-lg border bg-card hover:ring-2 hover:ring-primary transition-all flex flex-col items-center justify-center aspect-square"
+                onClick={() => {
+                  if (editingHighlightIndex !== null) {
+                    const highlights = [...(eventForm.getValues("highlights") || [])];
+                    highlights[editingHighlightIndex] = {
+                      ...highlights[editingHighlightIndex],
+                      imageId: null,
+                      imageUrl: null,
+                    };
+                    eventForm.setValue("highlights", highlights);
+                    setHighlightImageDialogOpen(false);
+                    setEditingHighlightIndex(null);
+                  }
+                }}
+                data-testid="card-remove-highlight-image"
+              >
+                <Trash2 className="h-8 w-8 text-muted-foreground mb-2" />
+                <span className="text-sm text-muted-foreground">No Image</span>
+              </div>
+              {images.map((image: any) => {
+                const isSelected = editingHighlightIndex !== null && 
+                  (eventForm.getValues("highlights") || [])[editingHighlightIndex]?.imageUrl === image.imageData;
+                return (
+                  <div
+                    key={image.id}
+                    className="cursor-pointer rounded-lg border bg-card hover:ring-2 hover:ring-primary transition-all flex flex-col"
+                    onClick={() => {
+                      if (editingHighlightIndex !== null) {
+                        const highlights = [...(eventForm.getValues("highlights") || [])];
+                        highlights[editingHighlightIndex] = {
+                          ...highlights[editingHighlightIndex],
+                          imageId: image.id,
+                          imageUrl: image.imageData,
+                        };
+                        eventForm.setValue("highlights", highlights);
+                        setHighlightImageDialogOpen(false);
+                        setEditingHighlightIndex(null);
+                      }
+                    }}
+                    data-testid={`card-select-highlight-image-${image.id}`}
+                  >
+                    <div className="relative aspect-square bg-muted overflow-hidden rounded-t-lg">
+                      {isSelected && (
+                        <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1 z-10">
+                          <Check className="h-4 w-4" />
+                        </div>
+                      )}
+                      <img
+                        src={image.imageData}
+                        alt={image.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="p-2">
+                      <h4 className="text-sm font-medium truncate">{image.name}</h4>
+                      <Badge variant="secondary" className="text-xs mt-1">
+                        {image.category}
+                      </Badge>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </DialogContent>
       </Dialog>
