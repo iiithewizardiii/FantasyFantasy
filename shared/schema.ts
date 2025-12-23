@@ -1865,6 +1865,17 @@ export const eventEffectSchema = z.object({
 
 export type EventEffect = z.infer<typeof eventEffectSchema>;
 
+// Highlight schema for events (JSON structure) - ordered slideshow content
+export const eventHighlightSchema = z.object({
+  id: z.string(),
+  imageId: z.number().nullable().optional(),
+  imageUrl: z.string().nullable().optional(),
+  text: z.string().min(1).max(1000),
+  order: z.number(),
+});
+
+export type EventHighlight = z.infer<typeof eventHighlightSchema>;
+
 // Events table - The core of the Lore Engine
 export const events = pgTable("events", {
   id: serial("id").primaryKey(),
@@ -1880,6 +1891,7 @@ export const events = pgTable("events", {
   locationId: integer("location_id").references(() => locations.id),
   participants: json("participants").$type<string[]>(),
   effects: jsonb("effects").$type<EventEffect[]>(),
+  highlights: jsonb("highlights").$type<EventHighlight[]>(),
   autoShare: boolean("auto_share").default(false).notNull(),
   status: eventStatusEnum("status").default('draft').notNull(),
   scheduledPublishAt: timestamp("scheduled_publish_at"),
