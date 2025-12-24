@@ -71,6 +71,8 @@ export default function ChroniclesPage() {
   const [loadingExecution, setLoadingExecution] = useState(false);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
   const [highlightIndex, setHighlightIndex] = useState(0);
+  const [eventImageData, setEventImageData] = useState<{ imageUrl?: string; highlights?: EventHighlight[] } | null>(null);
+  const [loadingImage, setLoadingImage] = useState(false);
 
   const toggleMatchExpanded = (matchId: string) => {
     setExpandedMatches(prev => {
@@ -117,10 +119,26 @@ export default function ChroniclesPage() {
 
   useEffect(() => {
     setHighlightIndex(0);
-    const fetchExecutionResults = async () => {
+    setEventImageData(null);
+    
+    const fetchEventDetails = async () => {
       if (!selectedEvent) {
         setExecutionResults(null);
         return;
+      }
+
+      // Fetch image data on demand for selected event
+      setLoadingImage(true);
+      try {
+        const imageResponse = await fetch(`/api/events/${selectedEvent.id}/image`);
+        if (imageResponse.ok) {
+          const imageData = await imageResponse.json();
+          setEventImageData(imageData);
+        }
+      } catch (error) {
+        console.error('Error fetching event image:', error);
+      } finally {
+        setLoadingImage(false);
       }
 
       if ((selectedEvent as any).scenarioExecutionId) {
@@ -146,7 +164,7 @@ export default function ChroniclesPage() {
       }
     };
 
-    fetchExecutionResults();
+    fetchEventDetails();
   }, [selectedEvent]);
 
   const uniqueLocations = useMemo(() => {
@@ -346,17 +364,6 @@ export default function ChroniclesPage() {
                         {/* Description */}
                         <p className="text-muted-foreground mb-4">{event.description}</p>
 
-                        {/* Event Image */}
-                        {event.imageUrl && (
-                          <div className="mb-4 rounded-lg overflow-hidden max-w-sm">
-                            <img
-                              src={event.imageUrl}
-                              alt={event.imageAltText || event.title}
-                              className="w-full aspect-[16/9] object-cover"
-                            />
-                          </div>
-                        )}
-
                         {/* Effect Badges */}
                         {effectBadges.length > 0 && (
                           <div className="flex flex-wrap gap-2 mb-4">
@@ -419,10 +426,14 @@ export default function ChroniclesPage() {
             </DialogHeader>
 
             <div className="space-y-6 mt-4">
-              {selectedEvent.imageUrl && (
+              {loadingImage ? (
+                <div className="rounded-lg bg-muted/30 aspect-[16/9] flex items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : eventImageData?.imageUrl && (
                 <div className="rounded-lg overflow-hidden">
                   <img
-                    src={selectedEvent.imageUrl}
+                    src={eventImageData.imageUrl}
                     alt={selectedEvent.imageAltText || selectedEvent.title}
                     className="w-full aspect-[16/9] object-cover"
                   />
@@ -434,7 +445,7 @@ export default function ChroniclesPage() {
                 <p className="text-muted-foreground">{selectedEvent.description}</p>
               </div>
 
-              {/* Highlights Slideshow */}
+              {/* Highlights Slideshow - shows text from feed, images loaded on demand */}
               {selectedEvent.highlights && selectedEvent.highlights.length > 0 && (
                 <div className="border rounded-lg p-4 bg-muted/30">
                   <h3 className="font-semibold mb-3 flex items-center gap-2">
@@ -443,16 +454,29 @@ export default function ChroniclesPage() {
                   </h3>
                   <div className="space-y-4">
                     {(() => {
-                      const sortedHighlights = [...(selectedEvent.highlights as EventHighlight[])].sort((a, b) => a.order - b.order);
-                      const currentHighlight = sortedHighlights[highlightIndex];
-                      if (!currentHighlight) return null;
+                      // Use feed highlights for text (immediately available), merge in imageUrl from lazy-loaded data
+                      const feedHighlights = [...(selectedEvent.highlights as EventHighlight[])].sort((a, b) => a.order - b.order);
+                      const lazyHighlightsMap = new Map(
+                        (eventImageData?.highlights || []).map((h: EventHighlight) => [h.id, h])
+                      );
+                      
+                      const currentFeedHighlight = feedHighlights[highlightIndex];
+                      if (!currentFeedHighlight) return null;
+                      
+                      // Get imageUrl from lazy-loaded data if available
+                      const lazyHighlight = lazyHighlightsMap.get(currentFeedHighlight.id);
+                      const imageUrl = lazyHighlight?.imageUrl;
                       
                       return (
                         <>
-                          {currentHighlight.imageUrl && (
+                          {loadingImage && currentFeedHighlight.imageId ? (
+                            <div className="rounded-lg bg-muted/50 aspect-[16/9] flex items-center justify-center">
+                              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                            </div>
+                          ) : imageUrl && (
                             <div className="rounded-lg overflow-hidden">
                               <img
-                                src={currentHighlight.imageUrl}
+                                src={imageUrl}
                                 alt={`Highlight ${highlightIndex + 1}`}
                                 className="w-full aspect-[16/9] object-cover"
                                 data-testid={`img-highlight-${highlightIndex}`}
@@ -460,10 +484,10 @@ export default function ChroniclesPage() {
                             </div>
                           )}
                           <p className="text-muted-foreground" data-testid={`text-highlight-${highlightIndex}`}>
-                            {currentHighlight.text}
+                            {currentFeedHighlight.text}
                           </p>
                           
-                          {sortedHighlights.length > 1 && (
+                          {feedHighlights.length > 1 && (
                             <div className="flex items-center justify-between">
                               <Button
                                 variant="outline"
@@ -476,13 +500,13 @@ export default function ChroniclesPage() {
                                 Previous
                               </Button>
                               <span className="text-sm text-muted-foreground">
-                                {highlightIndex + 1} / {sortedHighlights.length}
+                                {highlightIndex + 1} / {feedHighlights.length}
                               </span>
                               <Button
                                 variant="outline"
                                 size="sm"
-                                onClick={() => setHighlightIndex(prev => Math.min(sortedHighlights.length - 1, prev + 1))}
-                                disabled={highlightIndex === sortedHighlights.length - 1}
+                                onClick={() => setHighlightIndex(prev => Math.min(feedHighlights.length - 1, prev + 1))}
+                                disabled={highlightIndex === feedHighlights.length - 1}
                                 data-testid="button-highlight-next"
                               >
                                 Next
