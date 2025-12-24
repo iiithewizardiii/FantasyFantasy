@@ -61,11 +61,25 @@ export function registerLoreEngineRoutes(app: Express) {
       // Create category lookup map for O(1) access
       const categoryMap = new Map(categories.map(c => [c.id, { id: c.id, name: c.name, color: c.color }]));
 
-      // Enrich events with inline category data
-      const enrichedEvents = feedData.events.map(event => ({
-        ...event,
-        category: categoryMap.get(event.categoryId) || null
-      }));
+      // Enrich events with inline category data and strip imageUrl from highlights
+      const enrichedEvents = feedData.events.map(event => {
+        // Strip imageUrl from highlights to reduce payload size
+        let processedHighlights = event.highlights;
+        if (Array.isArray(event.highlights)) {
+          processedHighlights = event.highlights.map((h: any) => ({
+            id: h.id,
+            imageId: h.imageId,
+            text: h.text,
+            order: h.order,
+            // imageUrl intentionally omitted
+          }));
+        }
+        return {
+          ...event,
+          highlights: processedHighlights,
+          category: categoryMap.get(event.categoryId) || null
+        };
+      });
 
       res.set('Cache-Control', 'private, max-age=60'); // 1 minute cache
       res.json({
@@ -76,6 +90,30 @@ export function registerLoreEngineRoutes(app: Express) {
     } catch (error) {
       console.error("Error fetching feed:", error);
       res.status(500).json({ message: "Failed to fetch feed" });
+    }
+  });
+
+  // Get event image on demand - for lazy loading in Chronicles
+  app.get("/api/events/:id/image", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+
+      const event = await storage.getEvent(id);
+      if (!event) {
+        return res.status(404).json({ message: "Event not found" });
+      }
+
+      res.set('Cache-Control', 'private, max-age=300'); // 5 minutes cache
+      res.json({ 
+        imageUrl: event.imageUrl,
+        highlights: event.highlights // Include full highlights with imageUrl
+      });
+    } catch (error) {
+      console.error("Error fetching event image:", error);
+      res.status(500).json({ message: "Failed to fetch event image" });
     }
   });
 
