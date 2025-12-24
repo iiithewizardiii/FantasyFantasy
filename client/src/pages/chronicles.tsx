@@ -364,6 +364,19 @@ export default function ChroniclesPage() {
                         {/* Description */}
                         <p className="text-muted-foreground mb-4">{event.description}</p>
 
+                        {/* Event Image - uses browser lazy loading for optimization */}
+                        {event.imageUrl && (
+                          <div className="mb-4 rounded-lg overflow-hidden max-w-sm">
+                            <img
+                              src={event.imageUrl}
+                              alt={event.imageAltText || event.title}
+                              className="w-full aspect-[16/9] object-cover"
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </div>
+                        )}
+
                         {/* Effect Badges */}
                         {effectBadges.length > 0 && (
                           <div className="flex flex-wrap gap-2 mb-4">

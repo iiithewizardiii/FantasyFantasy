@@ -2815,6 +2815,7 @@ export class DatabaseStorage implements IStorage {
         autoShare: events.autoShare,
         status: events.status,
         scheduledPublishAt: events.scheduledPublishAt,
+        imageUrl: events.imageUrl,
         imageAltText: events.imageAltText,
         aiAssistance: events.aiAssistance,
         scenarioId: events.scenarioId,
