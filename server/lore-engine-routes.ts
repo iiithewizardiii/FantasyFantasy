@@ -93,6 +93,36 @@ export function registerLoreEngineRoutes(app: Express) {
     }
   });
 
+  // Slim dashboard feed endpoint - minimal payload for fast Dashboard loading
+  app.get("/api/feed/dashboard", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      // Fetch slim events (5 items max) and categories in parallel
+      const [dashboardEvents, categories] = await Promise.all([
+        storage.getPublishedEventsForDashboard(5),
+        storage.getEventCategories()
+      ]);
+
+      // Create category lookup map for O(1) access
+      const categoryMap = new Map(categories.map(c => [c.id, { id: c.id, name: c.name, color: c.color }]));
+
+      // Enrich events with inline category data
+      const enrichedEvents = dashboardEvents.map(event => ({
+        ...event,
+        category: categoryMap.get(event.categoryId) || null
+      }));
+
+      res.set('Cache-Control', 'private, max-age=120'); // 2 minute cache - dashboard doesn't need instant updates
+      res.json({
+        events: enrichedEvents,
+        total: enrichedEvents.length,
+        hasMore: false
+      });
+    } catch (error) {
+      console.error("Error fetching dashboard feed:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard feed" });
+    }
+  });
+
   // Get event image on demand - for lazy loading in Chronicles
   app.get("/api/events/:id/image", requireAuth, async (req: Request, res: Response) => {
     try {
