@@ -47,13 +47,20 @@ const formatEventDate = (event: Event): string => {
   return `${monthNames[event.month - 1]} ${event.day}, ${event.year}`;
 };
 
-export function Feed() {
+interface FeedProps {
+  variant?: 'full' | 'dashboard';
+}
+
+export function Feed({ variant = 'full' }: FeedProps) {
   const [selectedEvent, setSelectedEvent] = useState<FeedEvent | null>(null);
   const [fullEventData, setFullEventData] = useState<Event | null>(null);
   const [loadingFullEvent, setLoadingFullEvent] = useState(false);
   const [executionResults, setExecutionResults] = useState<any>(null);
   const [loadingExecution, setLoadingExecution] = useState(false);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
+  
+  // Use slim endpoint for dashboard, full endpoint otherwise
+  const feedEndpoint = variant === 'dashboard' ? '/api/feed/dashboard' : '/api/feed';
 
   const toggleMatchExpanded = (matchId: string) => {
     setExpandedMatches(prev => {
@@ -68,10 +75,10 @@ export function Feed() {
   };
 
   // Use optimized feed endpoint - single request with inline category data
-  // staleTime of 1 minute prevents unnecessary refetches on navigation
+  // Dashboard uses slim endpoint with longer cache, full uses regular endpoint
   const { data: feedData, isLoading } = useQuery<FeedResponse>({
-    queryKey: ["/api/feed"],
-    staleTime: 60000, // 1 minute
+    queryKey: [feedEndpoint],
+    staleTime: variant === 'dashboard' ? 120000 : 60000, // 2 min for dashboard, 1 min for full
   });
 
   // Scenarios only needed when viewing event details with scenario data
@@ -271,14 +278,14 @@ export function Feed() {
                 </div>
               )}
 
-              {selectedEvent.participants && selectedEvent.participants.length > 0 && (
+              {fullEventData?.participants && fullEventData.participants.length > 0 && (
                 <div>
                   <h3 className="font-semibold mb-2 flex items-center gap-2">
                     <Users className="h-4 w-4" />
                     Participants
                   </h3>
                   <div className="flex flex-wrap gap-2">
-                    {selectedEvent.participants.map((participant: string, idx: number) => (
+                    {fullEventData.participants.map((participant: string, idx: number) => (
                       <Badge key={idx} variant="secondary">
                         {participant}
                       </Badge>
@@ -287,7 +294,7 @@ export function Feed() {
                 </div>
               )}
 
-              {selectedEvent.aiAssistance && (
+              {fullEventData?.aiAssistance && (
                 <div className="pt-4 border-t">
                   <Badge variant="outline">
                     AI Generated Event

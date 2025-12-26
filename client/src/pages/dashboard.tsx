@@ -1157,7 +1157,7 @@ export default function DashboardPage() {
 
         {/* Right Sidebar - Feed */}
         <aside className="flex flex-col">
-          <Feed />
+          <Feed variant="dashboard" />
         </aside>
       </div>
 

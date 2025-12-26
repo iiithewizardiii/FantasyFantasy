@@ -2847,19 +2847,24 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  // Slim feed for dashboard - minimal fields for fast loading
+  // Slim feed for dashboard - essential fields only (no images, participants, effects, highlights)
   async getPublishedEventsForDashboard(limit: number = 5): Promise<any[]> {
     return await db
       .select({
         id: events.id,
         title: events.title,
+        description: events.description,
         categoryId: events.categoryId,
         year: events.year,
         month: events.month,
         day: events.day,
+        hour: events.hour,
+        minute: events.minute,
         location: events.location,
         scenarioId: events.scenarioId,
         scenarioExecutedAt: events.scenarioExecutedAt,
+        scenarioExecutionId: events.scenarioExecutionId,
+        scenarioResults: events.scenarioResults,
       })
       .from(events)
       .where(eq(events.status, 'published'))
