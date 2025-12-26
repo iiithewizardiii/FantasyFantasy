@@ -2847,6 +2847,26 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
+  // Slim feed for dashboard - minimal fields for fast loading
+  async getPublishedEventsForDashboard(limit: number = 5): Promise<any[]> {
+    return await db
+      .select({
+        id: events.id,
+        title: events.title,
+        categoryId: events.categoryId,
+        year: events.year,
+        month: events.month,
+        day: events.day,
+        location: events.location,
+        scenarioId: events.scenarioId,
+        scenarioExecutedAt: events.scenarioExecutedAt,
+      })
+      .from(events)
+      .where(eq(events.status, 'published'))
+      .orderBy(desc(events.year), desc(events.month), desc(events.day))
+      .limit(limit);
+  }
+
   // Get the location ID of the most recently published event (by in-game date)
   async getMostRecentEventLocationId(): Promise<number | null> {
     const [result] = await db
