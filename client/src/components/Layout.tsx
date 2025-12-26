@@ -43,10 +43,10 @@ export function Layout({ children }: LayoutProps) {
       {/* Header */}
       <header className="bg-background border-b border-primary/40 shadow-lg">
         <div className="container mx-auto px-4 py-3 flex justify-between items-center">
-          <div className="flex items-center space-x-2">
+          <Link href="/" className="flex items-center space-x-2 hover:opacity-80 transition" data-testid="link-logo">
             <i className="fas fa-dice-d20 text-secondary text-3xl"></i>
             <h1 className="text-2xl md:text-3xl font-medieval text-primary">Fantasy Fantasy</h1>
-          </div>
+          </Link>
           <nav>
             <ul className="flex space-x-6 font-ui items-center">
               <li>
