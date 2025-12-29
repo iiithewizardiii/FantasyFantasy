@@ -265,9 +265,23 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
     return null;
   }
 
-  const baseItemData = await storage.getGearById(resultGearPayload.baseItemId);
-  if (!baseItemData) {
-    throw new Error(`Base item with id ${resultGearPayload.baseItemId} not found.`);
+  let baseItemData: any = null;
+  
+  // If baseItemId is specified, look it up; otherwise pick a random base item
+  if (resultGearPayload.baseItemId) {
+    baseItemData = await storage.getGearById(resultGearPayload.baseItemId);
+    if (!baseItemData) {
+      throw new Error(`Base item with id ${resultGearPayload.baseItemId} not found.`);
+    }
+  } else {
+    // Pick a random base item (subsection 'item') for the given section
+    const allEffects = await storage.getGearEffects(resultGearPayload.section);
+    const baseItems = allEffects.filter(e => e.subsection === 'item');
+    if (baseItems.length === 0) {
+      throw new Error(`No base items found for section ${resultGearPayload.section}`);
+    }
+    const randomIndex = Math.floor(Math.random() * baseItems.length);
+    baseItemData = baseItems[randomIndex];
   }
 
   const affixes = [];
