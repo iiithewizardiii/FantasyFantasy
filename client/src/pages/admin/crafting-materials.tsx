@@ -27,7 +27,7 @@ interface ImageMetadata {
 
 function LazyThumbnail({ imageId, alt, className }: { imageId: number; alt: string; className?: string }) {
   const { data: image, isLoading } = useQuery<{ id: number; imageData: string }>({
-    queryKey: ["/api/images", imageId],
+    queryKey: [`/api/images/${imageId}`],
     enabled: !!imageId,
     staleTime: 5 * 60 * 1000,
   });
