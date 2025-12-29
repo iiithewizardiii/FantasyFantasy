@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { getGearName } from "@shared/gearUtils";
 
 export interface ForgeIngredient {
+  inventoryId: number;
   itemType: 'gear' | 'treasure' | 'craftingMaterial';
   itemId: number;
   quantity: number;
@@ -37,12 +38,11 @@ export async function forgeItems(
   ingredients: ForgeIngredient[],
   tomeId?: number
 ): Promise<ForgeResult> {
-  // Validate that user has all ingredients
-  const hasItems = await storage.hasInventoryItems(
+  // Validate that user has all ingredients by inventory ID
+  const hasItems = await storage.hasInventoryItemsByIds(
     user.id,
     ingredients.map(ing => ({
-      itemType: ing.itemType,
-      itemId: ing.itemId,
+      inventoryId: ing.inventoryId,
       quantity: ing.quantity
     }))
   );
@@ -96,12 +96,11 @@ export async function forgeItems(
     };
   }
 
-  // Only consume ingredients if successful
-  await storage.consumeInventoryItems(
+  // Only consume ingredients if successful - use inventory IDs for accurate removal
+  await storage.consumeInventoryItemsByIds(
     user.id,
     ingredients.map(ing => ({
-      itemType: ing.itemType,
-      itemId: ing.itemId,
+      inventoryId: ing.inventoryId,
       quantity: ing.quantity
     }))
   );

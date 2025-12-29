@@ -17,6 +17,7 @@ import type { InventoryItem, CraftingMaterial, Treasure, Recipe, Image } from "@
 import { getGearName } from "@shared/gearUtils";
 
 interface IngredientSlot {
+  inventoryId?: number;
   itemType?: 'gear' | 'treasure' | 'craftingMaterial';
   itemId?: number;
   quantity?: number;
@@ -189,6 +190,7 @@ export default function ForgePage() {
     const itemDetails = getItemDetails(item.itemType, item.itemId, item.gearPayload);
     const newSlots = [...ingredientSlots];
     newSlots[slotIndex] = {
+      inventoryId: item.id,
       itemType: item.itemType,
       itemId: item.itemId,
       quantity,
@@ -209,8 +211,9 @@ export default function ForgePage() {
   // Handle forge
   const handleForge = () => {
     const ingredients = ingredientSlots
-      .filter(slot => slot.itemId !== undefined && slot.itemId !== null)
+      .filter(slot => slot.inventoryId !== undefined)
       .map(slot => ({
+        inventoryId: slot.inventoryId!,
         itemType: slot.itemType!,
         itemId: slot.itemId!,
         quantity: slot.quantity || 1,

@@ -8296,7 +8296,10 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Validate each ingredient
       for (const ing of ingredients) {
-        // Check for required fields - itemId can be 0 for gear
+        // Check for required fields - inventoryId is required for proper item tracking
+        if (!ing.inventoryId || typeof ing.inventoryId !== 'number' || ing.inventoryId <= 0) {
+          return res.status(400).json({ message: "Invalid inventory ID" });
+        }
         if (!ing.itemType || ing.itemId === undefined || ing.itemId === null || !ing.quantity) {
           return res.status(400).json({ message: "Invalid ingredient format" });
         }

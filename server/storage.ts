@@ -406,6 +406,8 @@ export interface IStorage {
   deleteGearByGearKey(gearKey: string): Promise<{ analyticsDeleted: boolean; inventoryDeletedCount: number }>;
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
+  hasInventoryItemsByIds(userId: number, items: Array<{ inventoryId: number; quantity: number }>): Promise<boolean>;
+  consumeInventoryItemsByIds(userId: number, items: Array<{ inventoryId: number; quantity: number }>): Promise<boolean>;
   
   // Character Equipped Gear methods
   getCharacterEquippedGear(characterId: number): Promise<CharacterEquippedGear[]>;
@@ -3446,6 +3448,46 @@ export class DatabaseStorage implements IStorage {
     
     for (const item of items) {
       await this.removeInventoryItem(userId, item.itemType, item.itemId, item.quantity);
+    }
+    
+    return true;
+  }
+  
+  async hasInventoryItemsByIds(userId: number, items: Array<{ inventoryId: number; quantity: number }>): Promise<boolean> {
+    for (const item of items) {
+      const inventoryItem = await this.getInventoryItemById(item.inventoryId);
+      
+      if (!inventoryItem || inventoryItem.userId !== userId || inventoryItem.quantity < item.quantity) {
+        return false;
+      }
+    }
+    
+    return true;
+  }
+  
+  async consumeInventoryItemsByIds(userId: number, items: Array<{ inventoryId: number; quantity: number }>): Promise<boolean> {
+    const hasItems = await this.hasInventoryItemsByIds(userId, items);
+    
+    if (!hasItems) {
+      return false;
+    }
+    
+    for (const item of items) {
+      const inventoryItem = await this.getInventoryItemById(item.inventoryId);
+      if (!inventoryItem || inventoryItem.userId !== userId) {
+        continue;
+      }
+      
+      const newQuantity = inventoryItem.quantity - item.quantity;
+      
+      if (newQuantity <= 0) {
+        await db.delete(inventory).where(eq(inventory.id, item.inventoryId));
+      } else {
+        await db
+          .update(inventory)
+          .set({ quantity: newQuantity })
+          .where(eq(inventory.id, item.inventoryId));
+      }
     }
     
     return true;
