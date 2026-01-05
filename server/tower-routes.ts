@@ -820,9 +820,6 @@ export function registerTowerRoutes(app: Express) {
           details: `Victory! Healed ${healAmount} HP${playerHp > run.maxHp ? ` (Max HP increased to ${newMaxHp})` : ''}`,
         });
         
-        // Add influence
-        const influenceGain = Math.floor(Math.random() * 5) + 1;
-        
         // Distribute reward if level has one configured
         // For gear rewards, store in towerInventory (temporary, run-only)
         // For other rewards, distribute normally to player
@@ -946,7 +943,6 @@ export function registerTowerRoutes(app: Express) {
         const updatedRun = await storage.updateTowerRun(id, {
           currentHp: Math.max(0, playerHp),
           maxHp: newMaxHp,
-          influence: run.influence + influenceGain,
           moves: (run.moves || 0) + 1,
           towerInventory: newTowerInventory,
           mathLog: [...(run.mathLog as any[] || []), ...mathLogEntries],
@@ -958,7 +954,6 @@ export function registerTowerRoutes(app: Express) {
             victory: true,
             battleLog,
             healAmount,
-            influenceGain,
             rewardResult,
           },
         });

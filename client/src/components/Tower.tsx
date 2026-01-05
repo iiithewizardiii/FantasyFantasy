@@ -377,7 +377,7 @@ export function Tower({ character }: TowerProps) {
         setHasBattledOnLevel(true);
         toast({ 
           title: "Victory!", 
-          description: `Healed ${data.result.healAmount} HP, gained ${data.result.influenceGain} Influence` 
+          description: `Healed ${data.result.healAmount} HP` 
         });
         if (data.result.rewardResult) {
           setRewardResult(data.result.rewardResult);
@@ -1476,7 +1476,7 @@ function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenPr
         <h2 className="text-4xl font-bold font-medieval text-primary mb-2">The Tower</h2>
         <p className="text-muted-foreground mb-6 text-center max-w-md">
           Ascend 100 levels of increasing danger. Explore for stat boosts, 
-          battle enemies for influence, and try to reach the top!
+          battle enemies for rewards, and try to reach the top!
         </p>
 
         <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
