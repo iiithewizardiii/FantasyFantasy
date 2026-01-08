@@ -709,7 +709,7 @@ export default function DashboardPage() {
                       </div>
                       {rewardStatus.config.influenceAmount > 0 && (
                         <div className="flex items-center justify-between mt-2 pt-2 border-t border-muted">
-                          <span className="text-muted-foreground">Bonus Influence:</span>
+                          <span className="text-muted-foreground">Influence:</span>
                           <span className="font-semibold text-purple-400">+{rewardStatus.config.influenceAmount}</span>
                         </div>
                       )}
