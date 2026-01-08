@@ -1,6 +1,6 @@
 import { db } from "./db";
-import { abilities, abilityEffects, characters, npcs, type BattleConfig } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { abilities, abilityEffects, characters, npcs, characterEquippedGear, inventory, type BattleConfig } from "@shared/schema";
+import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
 
 // Active Effect Interface (buffs/debuffs with duration)
@@ -9,6 +9,23 @@ export interface ActiveEffect {
   effectType: string; // stat name being affected
   value: number; // buff/debuff value
   remainingDuration: number; // rounds remaining
+}
+
+// Gear Trigger Effect - extracted from equipped gear for battle processing
+export interface GearTriggerEffect {
+  gearName: string;
+  gearSlot: 'weapon' | 'armor' | 'item';
+  triggeredEffect: {
+    type: 'stat' | 'damage';
+    // For stat effects
+    stat?: string;
+    value?: number;
+    // For damage effects
+    minDamage?: number;
+    maxDamage?: number;
+    rounds?: number;
+  };
+  target: 'self' | 'enemy';
 }
 
 // Battle Participant (player or NPC)
@@ -31,6 +48,7 @@ export interface BattleParticipant {
   };
   abilities: number[]; // ability IDs
   activeEffects: ActiveEffect[];
+  gearTriggerEffects?: GearTriggerEffect[]; // Trigger effects from equipped gear
 }
 
 // Battle State
@@ -48,11 +66,12 @@ export interface RPGBattleState {
 
 // Combat Event for round results
 export interface CombatEvent {
-  type: 'damage' | 'heal' | 'miss' | 'effect_applied' | 'effect_expired' | 'victory' | 'defeat';
+  type: 'damage' | 'heal' | 'miss' | 'effect_applied' | 'effect_expired' | 'victory' | 'defeat' | 'gear_trigger';
   message: string;
   actorName?: string;
   targetName?: string;
   value?: number;
+  gearName?: string; // For gear trigger events
 }
 
 // Round Result
@@ -188,6 +207,225 @@ export interface TeamBattleResult {
 
 export class RPGBattleService {
   /**
+   * Extract trigger effects from a character's equipped gear
+   * @param characterId - The character ID to load gear for
+   * @returns Array of gear trigger effects
+   */
+  static async loadGearTriggerEffects(characterId: number): Promise<GearTriggerEffect[]> {
+    const triggerEffects: GearTriggerEffect[] = [];
+    
+    // Guard against invalid character IDs
+    if (!characterId || characterId <= 0) {
+      return triggerEffects;
+    }
+    
+    try {
+      // Get equipped gear with inventory items
+      const equippedGear = await db
+        .select()
+        .from(characterEquippedGear)
+        .where(eq(characterEquippedGear.characterId, characterId));
+      
+      if (equippedGear.length === 0) {
+        return triggerEffects;
+      }
+      
+      // Fetch inventory items for equipped gear
+      const inventoryIds = equippedGear.map(g => g.inventoryId);
+      const inventoryItems = await db
+        .select()
+        .from(inventory)
+        .where(inArray(inventory.id, inventoryIds));
+      
+      // Process each equipped gear item
+      for (const gear of equippedGear) {
+        const inventoryItem = inventoryItems.find(item => item.id === gear.inventoryId);
+        if (!inventoryItem || !inventoryItem.gearPayload) continue;
+        
+        const payload = inventoryItem.gearPayload as any;
+        const gearName = payload.name || 'Unknown Gear';
+        const gearSlot = gear.slot as 'weapon' | 'armor' | 'item';
+        
+        // Check affixes for trigger effects
+        if (payload.affixes && Array.isArray(payload.affixes)) {
+          for (const affix of payload.affixes) {
+            if (!affix.effects || !Array.isArray(affix.effects)) continue;
+            
+            for (const effect of affix.effects) {
+              if (effect.type === 'trigger' && effect.triggeredEffect) {
+                const triggered = effect.triggeredEffect;
+                triggerEffects.push({
+                  gearName,
+                  gearSlot,
+                  triggeredEffect: {
+                    type: triggered.type,
+                    stat: triggered.stat,
+                    value: triggered.value,
+                    minDamage: triggered.minDamage,
+                    maxDamage: triggered.maxDamage,
+                    rounds: triggered.rounds || 1,
+                  },
+                  target: effect.target || 'self', // Default to 'self' to match schema
+                });
+              }
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error(`Error loading gear trigger effects for character ${characterId}:`, error);
+    }
+    
+    return triggerEffects;
+  }
+
+  /**
+   * Process trigger effects when an attack successfully hits
+   * This should ONLY be called after a confirmed hit (not on miss)
+   * 
+   * @param attacker - The attacking participant
+   * @param defender - The defending participant (who was hit)
+   * @param events - Combat events array to append to
+   * @param debugMessages - Debug messages array to append to
+   */
+  static processTriggerEffects(
+    attacker: BattleParticipant,
+    defender: BattleParticipant,
+    events: CombatEvent[],
+    debugMessages: string[]
+  ): void {
+    // Process attacker's weapon and item triggers (fire when character hits enemy)
+    if (attacker.gearTriggerEffects && attacker.gearTriggerEffects.length > 0) {
+      const attackTriggers = attacker.gearTriggerEffects.filter(
+        t => t.gearSlot === 'weapon' || t.gearSlot === 'item'
+      );
+      
+      for (const trigger of attackTriggers) {
+        const target = trigger.target === 'self' ? attacker : defender;
+        this.applyTriggerEffect(trigger, attacker, target, events, debugMessages);
+      }
+    }
+    
+    // Process defender's armor triggers (fire when character is hit by enemy)
+    if (defender.gearTriggerEffects && defender.gearTriggerEffects.length > 0) {
+      const defenseTriggers = defender.gearTriggerEffects.filter(
+        t => t.gearSlot === 'armor'
+      );
+      
+      for (const trigger of defenseTriggers) {
+        const target = trigger.target === 'self' ? defender : attacker;
+        this.applyTriggerEffect(trigger, defender, target, events, debugMessages);
+      }
+    }
+  }
+
+  /**
+   * Apply a single trigger effect
+   */
+  private static applyTriggerEffect(
+    trigger: GearTriggerEffect,
+    owner: BattleParticipant,
+    target: BattleParticipant,
+    events: CombatEvent[],
+    debugMessages: string[]
+  ): void {
+    const triggered = trigger.triggeredEffect;
+    
+    if (triggered.type === 'stat' && triggered.stat && triggered.value !== undefined) {
+      // Stat effect - apply as buff/debuff
+      const rounds = trigger.triggeredEffect.rounds || 1;
+      const statName = triggered.stat;
+      const statValue = triggered.value;
+      
+      if (rounds > 1) {
+        // Multi-round effect - add to active effects
+        const effect: ActiveEffect = {
+          abilityName: `${trigger.gearName} (Trigger)`,
+          effectType: statName,
+          value: statValue,
+          remainingDuration: rounds,
+        };
+        target.activeEffects.push(effect);
+        
+        debugMessages.push(`  Gear Trigger: ${trigger.gearName} applies ${statName} ${statValue > 0 ? '+' : ''}${statValue} to ${target.name} for ${rounds} rounds`);
+        
+        events.push({
+          type: 'gear_trigger',
+          message: `${trigger.gearName} triggers! ${target.name} ${statValue > 0 ? 'gains' : 'loses'} ${Math.abs(statValue)} ${statName} for ${rounds} rounds!`,
+          actorName: owner.name,
+          targetName: target.name,
+          gearName: trigger.gearName,
+        });
+      } else {
+        // Immediate single-round stat buff - add to active effects with 1 round duration
+        const effect: ActiveEffect = {
+          abilityName: `${trigger.gearName} (Trigger)`,
+          effectType: statName,
+          value: statValue,
+          remainingDuration: 1,
+        };
+        target.activeEffects.push(effect);
+        
+        debugMessages.push(`  Gear Trigger: ${trigger.gearName} applies ${statName} ${statValue > 0 ? '+' : ''}${statValue} to ${target.name} for 1 round`);
+        
+        events.push({
+          type: 'gear_trigger',
+          message: `${trigger.gearName} triggers! ${target.name} ${statValue > 0 ? 'gains' : 'loses'} ${Math.abs(statValue)} ${statName}!`,
+          actorName: owner.name,
+          targetName: target.name,
+          gearName: trigger.gearName,
+        });
+      }
+    } else if (triggered.type === 'damage' && triggered.minDamage !== undefined && triggered.maxDamage !== undefined) {
+      // Damage effect
+      const minDmg = triggered.minDamage;
+      const maxDmg = triggered.maxDamage;
+      const rounds = triggered.rounds || 1;
+      const damage = Math.floor(Math.random() * (maxDmg - minDmg + 1)) + minDmg;
+      
+      // Apply immediate damage
+      target.currentHp = Math.max(0, target.currentHp - damage);
+      
+      debugMessages.push(`  Gear Trigger: ${trigger.gearName} deals ${damage} damage (${minDmg}-${maxDmg}) to ${target.name}`);
+      
+      events.push({
+        type: 'gear_trigger',
+        message: `${trigger.gearName} triggers! ${target.name} takes ${damage} damage!`,
+        actorName: owner.name,
+        targetName: target.name,
+        value: damage,
+        gearName: trigger.gearName,
+      });
+      
+      // If rounds > 1, add a DoT effect for remaining rounds (first round damage already applied)
+      if (rounds > 1) {
+        const dotDamage = Math.floor((minDmg + maxDmg) / 2);
+        const remainingRounds = rounds - 1; // Subtract 1 since immediate damage counts as first round
+        
+        // Only create DoT if there are remaining rounds to apply
+        if (remainingRounds > 0 && dotDamage > 0) {
+          const dotEffect: ActiveEffect = {
+            abilityName: `${trigger.gearName} (DoT)`,
+            effectType: 'hp',
+            value: -dotDamage,
+            remainingDuration: remainingRounds,
+          };
+          target.activeEffects.push(dotEffect);
+          
+          const roundsText = remainingRounds === 1 ? '1 more round' : `${remainingRounds} more rounds`;
+          debugMessages.push(`  Gear Trigger: ${trigger.gearName} applies ${dotDamage} damage per round to ${target.name} for ${roundsText}`);
+          
+          events.push({
+            type: 'effect_applied',
+            message: `${target.name} is burning from ${trigger.gearName} (-${dotDamage} HP/round for ${roundsText})`,
+            targetName: target.name,
+          });
+        }
+      }
+    }
+  }
+
+  /**
    * Initialize a battle between player character and NPC
    * @param playerId - The player character ID
    * @param npcId - Optional specific NPC ID. If not provided, selects a random NPC
@@ -225,6 +463,9 @@ export class RPGBattleService {
       selectedNpc = allNpcs[Math.floor(Math.random() * allNpcs.length)];
     }
 
+    // Load gear trigger effects for the player character
+    const playerGearTriggers = await this.loadGearTriggerEffects(player.id);
+    
     // Create battle participants
     const playerParticipant: BattleParticipant = {
       id: 'player',
@@ -247,6 +488,7 @@ export class RPGBattleService {
         ? (player.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
         : [],
       activeEffects: [],
+      gearTriggerEffects: playerGearTriggers,
     };
 
     const npcParticipant: BattleParticipant = {
@@ -270,6 +512,7 @@ export class RPGBattleService {
         ? (selectedNpc.abilities as any[]).map(id => typeof id === 'string' ? parseInt(id, 10) : id)
         : [],
       activeEffects: [],
+      gearTriggerEffects: [], // NPCs don't have equipped gear
     };
 
     const battleState: RPGBattleState = {
@@ -485,6 +728,9 @@ export class RPGBattleService {
           targetName: defender.name,
           value: damage,
         });
+        
+        // Process gear trigger effects on successful hit
+        this.processTriggerEffects(attacker, defender, events, debugMessages);
       } else {
         events.push({
           type: 'miss',
@@ -676,6 +922,11 @@ export class RPGBattleService {
         }
       }
     }
+    
+    // Process gear trigger effects after a successful ability hit (if it had damage effects)
+    if (hasDamageEffect && abilityHit) {
+      this.processTriggerEffects(attacker, defender, events, debugMessages);
+    }
   }
 
   /**
@@ -805,10 +1056,18 @@ export class RPGBattleService {
     const debugMessages: string[] = [];
     const events: CombatEvent[] = [];
     
+    // Load gear trigger effects for characters (if they have characterId)
+    const leftGearTriggers = leftState.characterId 
+      ? await RPGBattleService.loadGearTriggerEffects(leftState.characterId)
+      : [];
+    const rightGearTriggers = rightState.characterId
+      ? await RPGBattleService.loadGearTriggerEffects(rightState.characterId)
+      : [];
+    
     // Convert states to BattleParticipant format
     const leftParticipant: BattleParticipant = {
       id: 'left',
-      characterId: 0,
+      characterId: leftState.characterId || 0,
       name: leftState.name,
       portrait: null,
       currentHp: leftState.currentHp,
@@ -820,11 +1079,12 @@ export class RPGBattleService {
       },
       abilities: [],
       activeEffects: leftState.activeEffects || [],
+      gearTriggerEffects: leftGearTriggers,
     };
     
     const rightParticipant: BattleParticipant = {
       id: 'right',
-      characterId: 0,
+      characterId: rightState.characterId || 0,
       name: rightState.name,
       portrait: null,
       currentHp: rightState.currentHp,
@@ -836,6 +1096,7 @@ export class RPGBattleService {
       },
       abilities: [],
       activeEffects: rightState.activeEffects || [],
+      gearTriggerEffects: rightGearTriggers,
     };
     
     // Determine turn order with initiative roll
