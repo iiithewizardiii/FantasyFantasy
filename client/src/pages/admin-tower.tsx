@@ -5,11 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure, Reward } from "@shared/schema";
-import { useState } from "react";
-import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2, Copy } from "lucide-react";
+import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure, Reward, ShareConfig } from "@shared/schema";
+import { useState, useEffect } from "react";
+import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2, Copy, Share2, Info } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export default function AdminTowerPage() {
@@ -46,6 +47,8 @@ export default function AdminTowerPage() {
   );
 }
 
+const DEFAULT_TOWER_SHARE_TEMPLATE = "I just ran the Tower and {outcome} on Level {level} after {moves} moves.";
+
 function TowerSettingsTab() {
   const { toast } = useToast();
   
@@ -61,7 +64,26 @@ function TowerSettingsTab() {
     queryKey: ["/api/loot-tables"],
   });
 
+  const { data: shareConfig } = useQuery<ShareConfig | null>({
+    queryKey: ['/api/share-configs', 'tower'],
+    queryFn: async () => {
+      const response = await fetch('/api/share-configs/tower');
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error('Failed to fetch');
+      return response.json();
+    },
+  });
+
   const [formData, setFormData] = useState<Partial<TowerSettings>>({});
+  const [shareTextTemplate, setShareTextTemplate] = useState(DEFAULT_TOWER_SHARE_TEMPLATE);
+  const [shareLinkUrl, setShareLinkUrl] = useState("");
+
+  useEffect(() => {
+    if (shareConfig) {
+      setShareTextTemplate(shareConfig.textTemplate || DEFAULT_TOWER_SHARE_TEMPLATE);
+      setShareLinkUrl(shareConfig.linkUrl || "");
+    }
+  }, [shareConfig]);
 
   const effectiveData = {
     defaultAf: formData.defaultAf ?? settings?.defaultAf ?? 10,
@@ -113,9 +135,27 @@ function TowerSettingsTab() {
     },
   });
 
+  const shareConfigMutation = useMutation({
+    mutationFn: async (data: { textTemplate: string; linkUrl: string }) => {
+      return apiRequest("PUT", "/api/share-configs/tower", data);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/share-configs', 'tower'] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error saving share config", description: error.message, variant: "destructive" });
+    },
+  });
+
   const handleSave = () => {
     updateMutation.mutate(effectiveData);
+    shareConfigMutation.mutate({ textTemplate: shareTextTemplate, linkUrl: shareLinkUrl });
   };
+
+  const sharePreviewText = shareTextTemplate
+    .replace("{outcome}", "won")
+    .replace("{level}", "5")
+    .replace("{moves}", "12");
 
   if (isLoading) {
     return (
@@ -553,13 +593,71 @@ function TowerSettingsTab() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Share2 className="h-5 w-5 text-primary" />
+            <CardTitle>Share to X Configuration</CardTitle>
+          </div>
+          <CardDescription>Configure the message players see when sharing their Tower results to X (Twitter)</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="shareTextTemplate">Share Text Template</Label>
+            <Textarea
+              id="shareTextTemplate"
+              value={shareTextTemplate}
+              onChange={(e) => setShareTextTemplate(e.target.value)}
+              placeholder="Enter the share text template..."
+              className="min-h-[80px]"
+              data-testid="input-share-text-template"
+            />
+            <div className="flex items-start gap-2 text-sm text-muted-foreground">
+              <Info className="h-4 w-4 mt-0.5 shrink-0" />
+              <div>
+                <p className="font-medium mb-1">Available placeholders:</p>
+                <ul className="list-disc list-inside space-y-1">
+                  <li><code className="bg-muted px-1 rounded">{"{outcome}"}</code> - "won", "lost", or "exited"</li>
+                  <li><code className="bg-muted px-1 rounded">{"{level}"}</code> - The level number reached</li>
+                  <li><code className="bg-muted px-1 rounded">{"{moves}"}</code> - Total moves made</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="shareLinkUrl">Link URL (optional)</Label>
+            <Input
+              id="shareLinkUrl"
+              value={shareLinkUrl}
+              onChange={(e) => setShareLinkUrl(e.target.value)}
+              placeholder="https://fantasyfantasy.com/tower"
+              data-testid="input-share-link-url"
+            />
+            <p className="text-sm text-muted-foreground">
+              URL appended to shares. Users can click through to this page.
+            </p>
+          </div>
+
+          <div className="pt-3 border-t">
+            <Label className="text-sm font-medium">Preview</Label>
+            <div className="mt-2 bg-muted/50 p-3 rounded-lg">
+              <p className="text-sm italic" data-testid="text-share-preview">{sharePreviewText}</p>
+              {shareLinkUrl && (
+                <p className="text-sm text-blue-500 mt-1">{shareLinkUrl}</p>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <Button 
         onClick={handleSave} 
-        disabled={updateMutation.isPending}
+        disabled={updateMutation.isPending || shareConfigMutation.isPending}
         className="w-full"
         data-testid="button-save-settings"
       >
-        {updateMutation.isPending ? (
+        {(updateMutation.isPending || shareConfigMutation.isPending) ? (
           <Loader2 className="h-4 w-4 mr-2 animate-spin" />
         ) : (
           <Save className="h-4 w-4 mr-2" />
