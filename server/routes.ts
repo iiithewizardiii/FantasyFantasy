@@ -6973,24 +6973,38 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(500).json({ message: distributionResult.message });
       }
 
+      // Award influence if configured
+      let influenceAwarded = 0;
+      if (settings.influenceAmount && settings.influenceAmount > 0) {
+        await storage.updateUserInfluence(user.id, settings.influenceAmount);
+        influenceAwarded = settings.influenceAmount;
+      }
+
       // Record the claim with reward snapshot
       const rewardDetails = {
         type: currentReward.type,
         rewardId: currentReward.id,
         rewardName: currentReward.name,
-        itemsGranted: distributionResult.itemsGranted
+        itemsGranted: distributionResult.itemsGranted,
+        influenceAwarded
       };
       await storage.createOrUpdateUserDailyClaim(user.id, rewardDetails);
 
       // Rotate to next reward in the pool for the next claim
       await storage.rotateToNextReward();
 
+      let description = distributionResult.rewardDescription;
+      if (influenceAwarded > 0) {
+        description += ` +${influenceAwarded} Influence`;
+      }
+
       res.json({
         message: "Reward claimed successfully",
         reward: {
           type: currentReward.type,
-          description: distributionResult.rewardDescription
-        }
+          description
+        },
+        influenceAwarded
       });
     } catch (error) {
       console.error("Error claiming daily reward:", error);

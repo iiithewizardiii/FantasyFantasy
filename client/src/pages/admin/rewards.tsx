@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 const settingsSchema = z.object({
   isActive: z.boolean(),
   cooldownMinutes: z.number().min(1, "Cooldown must be at least 1 minute").max(10080, "Cooldown cannot exceed 7 days"),
+  influenceAmount: z.number().min(0, "Influence must be 0 or greater"),
 });
 
 const rewardSchema = z.object({
@@ -32,6 +33,7 @@ type DailyRewardsSettings = {
   isActive: boolean;
   cooldownMinutes: number;
   currentRewardIndex: number;
+  influenceAmount: number;
 };
 
 type Reward = {
@@ -74,6 +76,7 @@ export function AdminRewards() {
     defaultValues: {
       isActive: true,
       cooldownMinutes: 1440,
+      influenceAmount: 0,
     },
   });
 
@@ -82,6 +85,7 @@ export function AdminRewards() {
       settingsForm.reset({
         isActive: settings.isActive,
         cooldownMinutes: settings.cooldownMinutes,
+        influenceAmount: settings.influenceAmount ?? 0,
       });
     }
   }, [settings, settingsForm]);
@@ -309,6 +313,32 @@ export function AdminRewards() {
                       </FormControl>
                       <FormDescription>
                         Time between claims in minutes (1440 = 24 hours, max 10080 = 7 days)
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={settingsForm.control}
+                  name="influenceAmount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Influence Awarded</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={0}
+                          data-testid="input-influence-amount"
+                          {...field}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value);
+                            field.onChange(isNaN(val) ? field.value : val);
+                          }}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Amount of Influence awarded each time a daily reward is claimed (0 = disabled)
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

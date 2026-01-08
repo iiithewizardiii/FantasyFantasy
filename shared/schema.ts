@@ -2082,6 +2082,7 @@ export const dailyRewardsSettings = pgTable("daily_rewards_settings", {
   isActive: boolean("is_active").notNull().default(true),
   cooldownMinutes: integer("cooldown_minutes").notNull().default(1440), // 24 hours = 1440 minutes
   currentRewardIndex: integer("current_reward_index").notNull().default(0),
+  influenceAmount: integer("influence_amount").notNull().default(0), // Influence awarded on each daily reward claim
 });
 
 export const dailyRewardsPool = pgTable("daily_rewards_pool", {
