@@ -323,6 +323,7 @@ export default function DashboardPage() {
         type: string;
       } | null;
       cooldownHours: number;
+      influenceAmount: number;
     };
   }>({
     queryKey: ["/api/daily-rewards/status"],
@@ -706,6 +707,12 @@ export default function DashboardPage() {
                       <div className="text-sm text-muted-foreground mt-2">
                         {rewardStatus.config.reward.description}
                       </div>
+                      {rewardStatus.config.influenceAmount > 0 && (
+                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-muted">
+                          <span className="text-muted-foreground">Bonus Influence:</span>
+                          <span className="font-semibold text-purple-400">+{rewardStatus.config.influenceAmount}</span>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="bg-muted/50 rounded-lg p-4">

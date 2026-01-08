@@ -6884,10 +6884,12 @@ Roleplay as this character. Stay in character, respond based on your personality
           type: currentReward.type,
         },
         cooldownHours: Math.floor(settings.cooldownMinutes / 60), // Convert to hours for display
+        influenceAmount: settings.influenceAmount ?? 0,
       } : {
         isActive: settings.isActive,
         reward: null,
         cooldownHours: Math.floor(settings.cooldownMinutes / 60),
+        influenceAmount: settings.influenceAmount ?? 0,
       };
 
       if (!settings.isActive || !currentReward) {
