@@ -3195,3 +3195,46 @@ export const insertShareConfigSchema = createInsertSchema(shareConfigs).omit({
 
 export type ShareConfig = typeof shareConfigs.$inferSelect;
 export type InsertShareConfig = z.infer<typeof insertShareConfigSchema>;
+
+// =============================================================================
+// AI CHAT CONFIG - Configurable AI chat system prompt template
+// =============================================================================
+
+export const aiChatConfig = pgTable("ai_chat_config", {
+  id: serial("id").primaryKey(),
+  systemPromptTemplate: text("system_prompt_template").notNull(),
+  model: varchar("model", { length: 50 }).notNull().default("gpt-4o"),
+  maxTokens: integer("max_tokens").notNull().default(1000),
+  temperature: real("temperature").notNull().default(0.8),
+  includeBattleHistory: boolean("include_battle_history").notNull().default(true),
+  includeEquippedGear: boolean("include_equipped_gear").notNull().default(true),
+  includeInventory: boolean("include_inventory").notNull().default(false),
+  maxHistoryMessages: integer("max_history_messages").notNull().default(10),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertAiChatConfigSchema = createInsertSchema(aiChatConfig).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type AiChatConfig = typeof aiChatConfig.$inferSelect;
+export type InsertAiChatConfig = z.infer<typeof insertAiChatConfigSchema>;
+
+// Character AI Chat Messages - conversation history with characters
+export const characterChatMessages = pgTable("character_chat_messages", {
+  id: serial("id").primaryKey(),
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  userId: integer("user_id").references(() => authUsers.id).notNull(),
+  role: varchar("role", { length: 20 }).notNull(), // 'user' or 'assistant'
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCharacterChatMessageSchema = createInsertSchema(characterChatMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type CharacterChatMessage = typeof characterChatMessages.$inferSelect;
+export type InsertCharacterChatMessage = z.infer<typeof insertCharacterChatMessageSchema>;

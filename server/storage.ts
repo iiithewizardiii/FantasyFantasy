@@ -90,7 +90,10 @@ import {
   // Chat imports
   chatMessages, type ChatMessage, type InsertChatMessage,
   // Share Config imports
-  shareConfigs, type ShareConfig, type InsertShareConfig
+  shareConfigs, type ShareConfig, type InsertShareConfig,
+  // AI Chat Config imports
+  aiChatConfig, type AiChatConfig, type InsertAiChatConfig,
+  characterChatMessages, type CharacterChatMessage, type InsertCharacterChatMessage
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
@@ -693,6 +696,15 @@ export interface IStorage {
   getShareConfigs(): Promise<ShareConfig[]>;
   getShareConfigByFeature(feature: string): Promise<ShareConfig | undefined>;
   upsertShareConfig(data: InsertShareConfig): Promise<ShareConfig>;
+  
+  // AI Chat Config methods
+  getAiChatConfig(): Promise<AiChatConfig | undefined>;
+  updateAiChatConfig(data: Partial<InsertAiChatConfig>): Promise<AiChatConfig>;
+  
+  // Character Chat Message methods
+  getCharacterChatMessages(characterId: number, userId: number, limit?: number): Promise<CharacterChatMessage[]>;
+  createCharacterChatMessage(message: InsertCharacterChatMessage): Promise<CharacterChatMessage>;
+  clearCharacterChatMessages(characterId: number, userId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -5357,6 +5369,60 @@ export class DatabaseStorage implements IStorage {
     }
     const [created] = await db.insert(shareConfigs).values(data).returning();
     return created;
+  }
+  
+  // AI Chat Config methods
+  async getAiChatConfig(): Promise<AiChatConfig | undefined> {
+    const [config] = await db.select().from(aiChatConfig).limit(1);
+    return config;
+  }
+
+  async updateAiChatConfig(data: Partial<InsertAiChatConfig>): Promise<AiChatConfig> {
+    const existing = await this.getAiChatConfig();
+    if (existing) {
+      const [updated] = await db
+        .update(aiChatConfig)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(aiChatConfig.id, existing.id))
+        .returning();
+      return updated;
+    }
+    // Create new if doesn't exist
+    const [created] = await db.insert(aiChatConfig).values({
+      systemPromptTemplate: data.systemPromptTemplate || 'You are {{character_name}}.',
+      model: data.model || 'gpt-4o',
+      maxTokens: data.maxTokens || 1000,
+      temperature: data.temperature || 0.8,
+      includeBattleHistory: data.includeBattleHistory ?? true,
+      includeEquippedGear: data.includeEquippedGear ?? true,
+      includeInventory: data.includeInventory ?? false,
+      maxHistoryMessages: data.maxHistoryMessages || 10,
+    }).returning();
+    return created;
+  }
+
+  // Character Chat Message methods
+  async getCharacterChatMessages(characterId: number, userId: number, limit: number = 20): Promise<CharacterChatMessage[]> {
+    return await db.select()
+      .from(characterChatMessages)
+      .where(and(
+        eq(characterChatMessages.characterId, characterId),
+        eq(characterChatMessages.userId, userId)
+      ))
+      .orderBy(asc(characterChatMessages.createdAt))
+      .limit(limit);
+  }
+
+  async createCharacterChatMessage(message: InsertCharacterChatMessage): Promise<CharacterChatMessage> {
+    const [newMessage] = await db.insert(characterChatMessages).values(message).returning();
+    return newMessage;
+  }
+
+  async clearCharacterChatMessages(characterId: number, userId: number): Promise<void> {
+    await db.delete(characterChatMessages).where(and(
+      eq(characterChatMessages.characterId, characterId),
+      eq(characterChatMessages.userId, userId)
+    ));
   }
   
 }

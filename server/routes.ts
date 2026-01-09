@@ -917,9 +917,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Character not found" });
       }
 
-      // Check if character has an OpenAI Assistant assigned
-      const assistantMapping = await storage.getCharacterAssistant(id);
-
       // Validate and sanitize conversation history
       let validatedHistory: any[] = [];
       if (conversationHistory && Array.isArray(conversationHistory)) {
@@ -942,6 +939,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }));
       }
 
+      // Load AI chat config for template
+      const chatConfig = await storage.getAiChatConfig();
+      
       // Fetch abilities and traits details by ID - optimized to query only needed IDs
       const abilityIds = (Array.isArray(character.abilities) ? character.abilities : [])
         .map((id: any) => parseInt(String(id)))
@@ -961,15 +961,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const worldResponse = await fetch(process.env.WORLD_DATA_API_URL);
           if (worldResponse.ok) {
             const worldData = await worldResponse.json();
-            worldContext = `\n\nWorld Lore:\n${JSON.stringify(worldData, null, 2)}`;
+            worldContext = `World Lore:\n${JSON.stringify(worldData, null, 2)}`;
           }
         } catch (error) {
           console.log("Could not fetch world data:", error);
         }
       }
 
-      // Build character context for AI
-      const systemPrompt = `You are ${character.name}, a ${character.race} ${character.class} from ${character.faction}.
+      // Fetch battle history if enabled
+      let battleHistory = "";
+      if (chatConfig?.includeBattleHistory) {
+        try {
+          const battles = await storage.getBattlesForCharacter(id);
+          if (battles && battles.length > 0) {
+            const recentBattles = battles.slice(0, 5);
+            battleHistory = `[BATTLE HISTORY]\n${recentBattles.map(b => {
+              const won = b.winnerId === id;
+              return `- ${won ? 'Victory' : 'Defeat'} against ${b.winnerId === id ? 'opponent' : 'opponent'}`;
+            }).join('\n')}`;
+          }
+        } catch (error) {
+          console.log("Could not fetch battle history:", error);
+        }
+      }
+
+      // Fetch equipped gear if enabled
+      let equippedGear = "";
+      if (chatConfig?.includeEquippedGear) {
+        try {
+          const gear = await storage.getCharacterEquippedGear(id);
+          if (gear && gear.length > 0) {
+            equippedGear = `[EQUIPPED GEAR]\n${gear.map(g => {
+              const name = g.inventoryItem?.gearPayload?.name || 'Unknown Item';
+              return `- ${g.slot}: ${name}`;
+            }).join('\n')}`;
+          }
+        } catch (error) {
+          console.log("Could not fetch equipped gear:", error);
+        }
+      }
+
+      // Build system prompt from template or use default
+      let systemPrompt: string;
+      if (chatConfig?.systemPromptTemplate) {
+        systemPrompt = chatConfig.systemPromptTemplate
+          .replace(/\{\{character_name\}\}/g, character.name)
+          .replace(/\{\{race\}\}/g, character.race)
+          .replace(/\{\{class\}\}/g, character.class)
+          .replace(/\{\{faction\}\}/g, character.faction)
+          .replace(/\{\{age\}\}/g, String(character.age || "Unknown"))
+          .replace(/\{\{sex\}\}/g, character.sex || "Unknown")
+          .replace(/\{\{level\}\}/g, String(character.level))
+          .replace(/\{\{current_hp\}\}/g, String(character.currentHp))
+          .replace(/\{\{max_hp\}\}/g, String(character.maxHp))
+          .replace(/\{\{strength\}\}/g, String(character.strength))
+          .replace(/\{\{intelligence\}\}/g, String(character.intelligence))
+          .replace(/\{\{awareness\}\}/g, String(character.awareness))
+          .replace(/\{\{speed\}\}/g, String(character.speed))
+          .replace(/\{\{charisma\}\}/g, String(character.charisma))
+          .replace(/\{\{accuracy\}\}/g, String(character.accuracy))
+          .replace(/\{\{x_factor\}\}/g, String(character.xFactor))
+          .replace(/\{\{constitution\}\}/g, String(character.constitution))
+          .replace(/\{\{abilities\}\}/g, characterAbilities.map(a => `- ${a.name}: ${a.description}`).join('\n') || 'None')
+          .replace(/\{\{traits\}\}/g, characterTraits.map(t => `- ${t.name}: ${t.description}`).join('\n') || 'None')
+          .replace(/\{\{backstory\}\}/g, character.backstory || "No backstory provided yet.")
+          .replace(/\{\{battle_history\}\}/g, battleHistory)
+          .replace(/\{\{equipped_gear\}\}/g, equippedGear)
+          .replace(/\{\{world_context\}\}/g, worldContext);
+      } else {
+        // Fallback default prompt
+        systemPrompt = `You are ${character.name}, a ${character.race} ${character.class} from ${character.faction}.
 
 Character Details:
 - Age: ${character.age || "Unknown"}
@@ -994,9 +1055,14 @@ Traits:
 ${characterTraits.map(t => `- ${t.name}: ${t.description}`).join('\n')}
 
 Backstory:
-${character.backstory || "No backstory provided yet."}${worldContext}
+${character.backstory || "No backstory provided yet."}
+
+${battleHistory}
+${equippedGear}
+${worldContext}
 
 Roleplay as this character. Stay in character, respond based on your personality, backstory, and capabilities. Be engaging and authentic to who you are.`;
+      }
 
       // Set up SSE headers for streaming
       res.setHeader('Content-Type', 'text/event-stream');
@@ -1014,85 +1080,32 @@ Roleplay as this character. Stay in character, respond based on your personality
       });
 
       try {
-        if (assistantMapping && assistantMapping.assistantId) {
-          // Use OpenAI Assistant API
-          let thread;
-          let runCompleted = false;
+        // Use Chat Completions API with configurable model and parameters
+        const model = chatConfig?.model || AI_MODEL;
+        const maxTokens = chatConfig?.maxTokens || 1000;
+        const temperature = chatConfig?.temperature || 0.8;
+        
+        const messages: any[] = [
+          { role: "system", content: systemPrompt }
+        ];
 
-          try {
-            // Create a thread with the character context
-            thread = await openai.beta.threads.create({
-              messages: [
-                {
-                  role: "user",
-                  content: `Character Context:\n${systemPrompt}\n\nConversation History:\n${validatedHistory.map(m => `${m.role}: ${m.content}`).join('\n')}\n\nCurrent Message: ${message}`
-                }
-              ]
-            });
+        messages.push(...validatedHistory);
+        messages.push({ role: "user", content: message });
 
-            // Stream the assistant response
-            const stream = await openai.beta.threads.runs.stream(thread.id, {
-              assistant_id: assistantMapping.assistantId
-            });
+        const stream = await openai.chat.completions.create({
+          model,
+          messages,
+          max_tokens: maxTokens,
+          temperature,
+          stream: true,
+        });
 
-            for await (const event of stream) {
-              if (aborted) break;
+        for await (const chunk of stream) {
+          if (aborted) break;
 
-              if (event.event === 'thread.message.delta') {
-                const delta = event.data.delta.content?.[0];
-                if (delta?.type === 'text' && delta.text?.value) {
-                  res.write(`data: ${JSON.stringify({ content: delta.text.value })}\n\n`);
-                }
-              } else if (event.event === 'thread.run.completed') {
-                runCompleted = true;
-              } else if (event.event === 'thread.run.failed' || event.event === 'thread.run.cancelled') {
-                throw new Error(`Assistant run ${event.event}`);
-              }
-            }
-
-            // Only delete thread if run completed successfully
-            if (runCompleted && thread) {
-              try {
-                await openai.beta.threads.delete(thread.id);
-              } catch (deleteError) {
-                console.error("Error deleting thread (non-critical):", deleteError);
-              }
-            }
-          } catch (assistantError) {
-            console.error("Error in assistant streaming:", assistantError);
-
-            // Try to clean up thread on error
-            if (thread?.id && !runCompleted) {
-              try {
-                await openai.beta.threads.delete(thread.id);
-              } catch (deleteError) {
-                console.error("Error deleting thread after error (non-critical):", deleteError);
-              }
-            }
-            throw assistantError;
-          }
-        } else {
-          // Use standard Chat Completions API with custom system prompt
-          const messages: any[] = [
-            { role: "system", content: systemPrompt }
-          ];
-
-          messages.push(...validatedHistory);
-          messages.push({ role: "user", content: message });
-
-          const stream = await openai.chat.completions.create({
-            model: AI_MODEL,
-            messages,
-            stream: true,
-          });
-
-          for await (const chunk of stream) {
-            if (aborted) break;
-
-            const content = chunk.choices[0]?.delta?.content || '';
-            if (content) {
-              res.write(`data: ${JSON.stringify({ content })}\n\n`);
-            }
+          const content = chunk.choices[0]?.delta?.content || '';
+          if (content) {
+            res.write(`data: ${JSON.stringify({ content })}\n\n`);
           }
         }
 
@@ -3183,7 +3196,148 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // =============================================================================
-  // OPENAI ASSISTANTSROUTES
+  // AI CHAT CONFIG ROUTES
+  // =============================================================================
+
+  // Get AI Chat Config
+  app.get("/api/ai-chat-config", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      if (user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      const config = await storage.getAiChatConfig();
+      res.json(config || null);
+    } catch (error) {
+      console.error("Error fetching AI chat config:", error);
+      res.status(500).json({ message: "Failed to fetch AI chat config" });
+    }
+  });
+
+  // Update AI Chat Config
+  app.put("/api/ai-chat-config", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      if (user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      const config = await storage.updateAiChatConfig(req.body);
+      res.json(config);
+    } catch (error) {
+      console.error("Error updating AI chat config:", error);
+      res.status(500).json({ message: "Failed to update AI chat config" });
+    }
+  });
+
+  // =============================================================================
+  // VOICE API ROUTES (STT & TTS)
+  // =============================================================================
+
+  // Speech-to-Text using OpenAI Whisper
+  app.post("/api/voice/speech-to-text", requireAuth, async (req: Request, res: Response) => {
+    try {
+      // Handle multipart form data with audio file
+      const chunks: Buffer[] = [];
+      
+      req.on('data', (chunk: Buffer) => {
+        chunks.push(chunk);
+      });
+      
+      await new Promise<void>((resolve, reject) => {
+        req.on('end', () => resolve());
+        req.on('error', (err) => reject(err));
+      });
+      
+      const buffer = Buffer.concat(chunks);
+      
+      // Parse the multipart boundary
+      const contentType = req.headers['content-type'] || '';
+      const boundaryMatch = contentType.match(/boundary=(.+)/);
+      if (!boundaryMatch) {
+        return res.status(400).json({ message: "Invalid content type - multipart/form-data required" });
+      }
+      
+      const boundary = boundaryMatch[1];
+      const parts = buffer.toString('binary').split(`--${boundary}`);
+      
+      // Find the audio file part
+      let audioData: Buffer | null = null;
+      let filename = 'audio.webm';
+      
+      for (const part of parts) {
+        if (part.includes('Content-Disposition') && part.includes('name="audio"')) {
+          const filenameMatch = part.match(/filename="([^"]+)"/);
+          if (filenameMatch) {
+            filename = filenameMatch[1];
+          }
+          
+          // Find the binary data after the headers
+          const headerEndIndex = part.indexOf('\r\n\r\n');
+          if (headerEndIndex !== -1) {
+            const dataStart = headerEndIndex + 4;
+            const dataEnd = part.lastIndexOf('\r\n');
+            audioData = Buffer.from(part.substring(dataStart, dataEnd), 'binary');
+          }
+        }
+      }
+      
+      if (!audioData || audioData.length === 0) {
+        return res.status(400).json({ message: "No audio data provided" });
+      }
+      
+      // Use toFile helper for Node.js compatibility
+      const { toFile } = await import('openai/uploads');
+      const file = await toFile(audioData, filename, { type: 'audio/webm' });
+      
+      const transcription = await openai.audio.transcriptions.create({
+        file: file,
+        model: "whisper-1",
+      });
+      
+      res.json({ text: transcription.text });
+    } catch (error) {
+      console.error("Error in speech-to-text:", error);
+      res.status(500).json({ message: "Failed to transcribe audio" });
+    }
+  });
+
+  // Text-to-Speech using OpenAI TTS
+  app.post("/api/voice/text-to-speech", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { text, voice = "alloy" } = req.body;
+      
+      if (!text || typeof text !== 'string') {
+        return res.status(400).json({ message: "Text is required" });
+      }
+      
+      if (text.length > 4096) {
+        return res.status(400).json({ message: "Text too long (max 4096 characters)" });
+      }
+      
+      // Valid voices: alloy, echo, fable, onyx, nova, shimmer
+      const validVoices = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"];
+      const selectedVoice = validVoices.includes(voice) ? voice : "alloy";
+      
+      const response = await openai.audio.speech.create({
+        model: "tts-1",
+        voice: selectedVoice as "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer",
+        input: text,
+      });
+      
+      // Stream the audio response
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Transfer-Encoding', 'chunked');
+      
+      const buffer = Buffer.from(await response.arrayBuffer());
+      res.send(buffer);
+    } catch (error) {
+      console.error("Error in text-to-speech:", error);
+      res.status(500).json({ message: "Failed to generate speech" });
+    }
+  });
+
+  // =============================================================================
+  // OPENAI ASSISTANTSROUTES (DEPRECATED - will be removed)
   // =============================================================================
 
   // Get all available OpenAI Assistants

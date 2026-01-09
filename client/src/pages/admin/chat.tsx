@@ -1,0 +1,682 @@
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useAudioRecorder } from "@/hooks/use-audio-recorder";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Slider } from "@/components/ui/slider";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Save, MessageCircle, Settings, Info, Send, Loader2, User, Bot, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
+import type { AiChatConfig, Character } from "@shared/schema";
+
+const DEFAULT_TEMPLATE = `You are {{character_name}}, a {{race}} {{class}} from {{faction}}.
+
+[CHARACTER DETAILS]
+- Age: {{age}}
+- Sex: {{sex}}
+- Level: {{level}}
+- HP: {{current_hp}}/{{max_hp}}
+
+[STATS]
+- Strength: {{strength}}
+- Intelligence: {{intelligence}}
+- Awareness: {{awareness}}
+- Speed: {{speed}}
+- Charisma: {{charisma}}
+- Accuracy: {{accuracy}}
+- X-Factor: {{x_factor}}
+- Constitution: {{constitution}}
+
+[ABILITIES]
+{{abilities}}
+
+[TRAITS]
+{{traits}}
+
+[BACKSTORY]
+{{backstory}}
+
+{{battle_history}}
+
+{{equipped_gear}}
+
+{{world_context}}
+
+Roleplay as this character. Stay in character, respond based on your personality, backstory, and capabilities. Be engaging and authentic to who you are.`;
+
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export default function AdminChat() {
+  const { toast } = useToast();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  const [systemPromptTemplate, setSystemPromptTemplate] = useState(DEFAULT_TEMPLATE);
+  const [model, setModel] = useState("gpt-4o");
+  const [maxTokens, setMaxTokens] = useState(1000);
+  const [temperature, setTemperature] = useState(0.8);
+  const [includeBattleHistory, setIncludeBattleHistory] = useState(true);
+  const [includeEquippedGear, setIncludeEquippedGear] = useState(true);
+  const [includeInventory, setIncludeInventory] = useState(false);
+  const [maxHistoryMessages, setMaxHistoryMessages] = useState(10);
+  const [hasChanges, setHasChanges] = useState(false);
+  
+  const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [isStreaming, setIsStreaming] = useState(false);
+  
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [ttsVoice, setTtsVoice] = useState("onyx");
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [portraitState, setPortraitState] = useState<'idle' | 'speaking' | 'listening'>('idle');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  
+  const {
+    isRecording,
+    startRecording,
+    stopRecording,
+    error: recordingError,
+  } = useAudioRecorder();
+
+  const { data: config, isLoading } = useQuery<AiChatConfig>({
+    queryKey: ['/api/ai-chat-config'],
+  });
+
+  const { data: characters } = useQuery<Character[]>({
+    queryKey: ['/api/characters'],
+  });
+
+  useEffect(() => {
+    if (config) {
+      setSystemPromptTemplate(config.systemPromptTemplate || DEFAULT_TEMPLATE);
+      setModel(config.model || "gpt-4o");
+      setMaxTokens(config.maxTokens || 1000);
+      setTemperature(config.temperature || 0.8);
+      setIncludeBattleHistory(config.includeBattleHistory ?? true);
+      setIncludeEquippedGear(config.includeEquippedGear ?? true);
+      setIncludeInventory(config.includeInventory ?? false);
+      setMaxHistoryMessages(config.maxHistoryMessages || 10);
+    }
+  }, [config]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages]);
+
+  const saveMutation = useMutation({
+    mutationFn: async (data: Partial<AiChatConfig>) => {
+      return apiRequest("PUT", "/api/ai-chat-config", data);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/ai-chat-config'] });
+      toast({ title: "Success", description: "Chat configuration saved" });
+      setHasChanges(false);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleSave = () => {
+    saveMutation.mutate({
+      systemPromptTemplate,
+      model,
+      maxTokens,
+      temperature,
+      includeBattleHistory,
+      includeEquippedGear,
+      includeInventory,
+      maxHistoryMessages,
+    });
+  };
+
+  const handleSendMessage = async () => {
+    if (!newMessage.trim() || !selectedCharacterId || isStreaming) return;
+
+    const userMessage: ChatMessage = { role: 'user', content: newMessage };
+    setChatMessages(prev => [...prev, userMessage]);
+    setNewMessage("");
+    setIsStreaming(true);
+
+    const assistantMessage: ChatMessage = { role: 'assistant', content: '' };
+    setChatMessages(prev => [...prev, assistantMessage]);
+
+    try {
+      const response = await fetch(`/api/characters/${selectedCharacterId}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: userMessage.content,
+          conversationHistory: chatMessages,
+        }),
+      });
+
+      if (!response.ok) throw new Error('Failed to send message');
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let fullContent = '';
+
+      while (reader) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const text = decoder.decode(value);
+        const lines = text.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const data = line.slice(6);
+            if (data === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(data);
+              if (parsed.content) {
+                fullContent += parsed.content;
+                setChatMessages(prev => {
+                  const updated = [...prev];
+                  updated[updated.length - 1] = { role: 'assistant', content: fullContent };
+                  return updated;
+                });
+              }
+            } catch {
+            }
+          }
+        }
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to send message", variant: "destructive" });
+      setChatMessages(prev => prev.slice(0, -1));
+    } finally {
+      setIsStreaming(false);
+    }
+  };
+
+  const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  const handleMicClick = async () => {
+    if (isRecording) {
+      setPortraitState('idle');
+      const audioBlob = await stopRecording();
+      if (audioBlob) {
+        await transcribeAudio(audioBlob);
+      }
+    } else {
+      try {
+        setPortraitState('listening');
+        await startRecording();
+      } catch (error) {
+        setPortraitState('idle');
+        toast({ title: "Microphone Error", description: "Failed to access microphone", variant: "destructive" });
+      }
+    }
+  };
+
+  const transcribeAudio = async (audioBlob: Blob) => {
+    setIsTranscribing(true);
+    try {
+      const formData = new FormData();
+      formData.append('audio', audioBlob, 'recording.webm');
+      
+      const response = await fetch('/api/voice/speech-to-text', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      if (!response.ok) throw new Error('Transcription failed');
+      
+      const data = await response.json();
+      if (data.text) {
+        setNewMessage(data.text);
+      }
+    } catch (error) {
+      toast({ title: "Error", description: "Failed to transcribe audio", variant: "destructive" });
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
+
+  const playTTS = async (text: string) => {
+    if (!voiceEnabled || !text) return;
+    
+    setIsPlayingAudio(true);
+    setPortraitState('speaking');
+    
+    try {
+      const response = await fetch('/api/voice/text-to-speech', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, voice: ttsVoice }),
+      });
+      
+      if (!response.ok) throw new Error('TTS failed');
+      
+      const audioBlob = await response.blob();
+      const audioUrl = URL.createObjectURL(audioBlob);
+      
+      if (audioRef.current) {
+        audioRef.current.src = audioUrl;
+        audioRef.current.onended = () => {
+          setIsPlayingAudio(false);
+          setPortraitState('idle');
+          URL.revokeObjectURL(audioUrl);
+        };
+        await audioRef.current.play();
+      }
+    } catch (error) {
+      setIsPlayingAudio(false);
+      setPortraitState('idle');
+      toast({ title: "Error", description: "Failed to play audio", variant: "destructive" });
+    }
+  };
+
+  const stopAudio = () => {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.currentTime = 0;
+    }
+    setIsPlayingAudio(false);
+    setPortraitState('idle');
+  };
+
+  useEffect(() => {
+    if (recordingError) {
+      toast({ title: "Microphone Error", description: recordingError, variant: "destructive" });
+    }
+  }, [recordingError, toast]);
+
+  const selectedCharacter = characters?.find(c => c.id === selectedCharacterId);
+
+  if (isLoading) {
+    return (
+      <div className="p-6">
+        <div className="animate-pulse h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
+        <div className="animate-pulse h-64 bg-gray-200 rounded"></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <MessageCircle className="h-8 w-8 text-primary" />
+          <div>
+            <h1 className="text-2xl font-bold">AI Character Chat</h1>
+            <p className="text-muted-foreground">Configure AI chat settings and test character conversations</p>
+          </div>
+        </div>
+        <Button 
+          onClick={handleSave} 
+          disabled={!hasChanges || saveMutation.isPending}
+        >
+          <Save className="h-4 w-4 mr-2" />
+          {saveMutation.isPending ? "Saving..." : "Save Changes"}
+        </Button>
+      </div>
+
+      <Tabs defaultValue="settings" className="w-full">
+        <TabsList>
+          <TabsTrigger value="settings" className="gap-2">
+            <Settings className="h-4 w-4" />
+            Settings
+          </TabsTrigger>
+          <TabsTrigger value="test" className="gap-2">
+            <MessageCircle className="h-4 w-4" />
+            Test Chat
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="settings" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>System Prompt Template</CardTitle>
+              <CardDescription>
+                This template is used to build the AI's context for roleplaying as characters.
+                Use placeholders like {"{{character_name}}"} that will be replaced with actual character data.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Textarea
+                value={systemPromptTemplate}
+                onChange={(e) => {
+                  setSystemPromptTemplate(e.target.value);
+                  setHasChanges(true);
+                }}
+                className="min-h-[400px] font-mono text-sm"
+                placeholder="Enter system prompt template..."
+              />
+              <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted p-4 rounded-lg">
+                <Info className="h-4 w-4 mt-0.5 shrink-0" />
+                <div>
+                  <p className="font-medium mb-2">Available placeholders:</p>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {[
+                      "{{character_name}}", "{{race}}", "{{class}}", "{{faction}}",
+                      "{{age}}", "{{sex}}", "{{level}}", "{{current_hp}}", "{{max_hp}}",
+                      "{{strength}}", "{{intelligence}}", "{{awareness}}", "{{speed}}",
+                      "{{charisma}}", "{{accuracy}}", "{{x_factor}}", "{{constitution}}",
+                      "{{abilities}}", "{{traits}}", "{{backstory}}",
+                      "{{battle_history}}", "{{equipped_gear}}", "{{world_context}}"
+                    ].map(placeholder => (
+                      <code key={placeholder} className="bg-background px-2 py-1 rounded text-xs">
+                        {placeholder}
+                      </code>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Model Settings</CardTitle>
+              <CardDescription>Configure the AI model and generation parameters</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label>Model</Label>
+                  <Select value={model} onValueChange={(v) => { setModel(v); setHasChanges(true); }}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="gpt-4o">GPT-4o (Recommended)</SelectItem>
+                      <SelectItem value="gpt-4o-mini">GPT-4o Mini (Faster)</SelectItem>
+                      <SelectItem value="gpt-4-turbo">GPT-4 Turbo</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Max Tokens: {maxTokens}</Label>
+                  <Slider
+                    value={[maxTokens]}
+                    onValueChange={([v]) => { setMaxTokens(v); setHasChanges(true); }}
+                    min={100}
+                    max={4000}
+                    step={100}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Temperature: {temperature.toFixed(1)}</Label>
+                  <Slider
+                    value={[temperature]}
+                    onValueChange={([v]) => { setTemperature(v); setHasChanges(true); }}
+                    min={0}
+                    max={2}
+                    step={0.1}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Lower = more focused, Higher = more creative
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Max History Messages: {maxHistoryMessages}</Label>
+                  <Slider
+                    value={[maxHistoryMessages]}
+                    onValueChange={([v]) => { setMaxHistoryMessages(v); setHasChanges(true); }}
+                    min={2}
+                    max={20}
+                    step={1}
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Context Options</CardTitle>
+              <CardDescription>Choose what information to include in the character context</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label>Include Battle History</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Include recent battle wins/losses in the character's context
+                  </p>
+                </div>
+                <Switch
+                  checked={includeBattleHistory}
+                  onCheckedChange={(v) => { setIncludeBattleHistory(v); setHasChanges(true); }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label>Include Equipped Gear</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Include the character's currently equipped weapons and armor
+                  </p>
+                </div>
+                <Switch
+                  checked={includeEquippedGear}
+                  onCheckedChange={(v) => { setIncludeEquippedGear(v); setHasChanges(true); }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label>Include Inventory</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Include all items in the character's inventory (may use more tokens)
+                  </p>
+                </div>
+                <Switch
+                  checked={includeInventory}
+                  onCheckedChange={(v) => { setIncludeInventory(v); setHasChanges(true); }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="test" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Test Character Chat</CardTitle>
+              <CardDescription>
+                Select a character and test the AI chat with the current configuration
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label>Select Character</Label>
+                <Select
+                  value={selectedCharacterId?.toString() || ""}
+                  onValueChange={(v) => {
+                    setSelectedCharacterId(parseInt(v));
+                    setChatMessages([]);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Choose a character to chat with..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {characters?.map(char => (
+                      <SelectItem key={char.id} value={char.id.toString()}>
+                        {char.name} - {char.race} {char.class}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {selectedCharacter && (
+                <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
+                  <div className={`relative transition-all duration-300 ${
+                    portraitState === 'speaking' ? 'animate-pulse ring-2 ring-primary ring-offset-2' :
+                    portraitState === 'listening' ? 'ring-2 ring-red-500 ring-offset-2' : ''
+                  }`}>
+                    <Avatar className="h-20 w-20">
+                      <AvatarImage src={selectedCharacter.portrait || undefined} />
+                      <AvatarFallback className="text-2xl">{selectedCharacter.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    {portraitState === 'speaking' && (
+                      <div className="absolute -bottom-1 -right-1 bg-primary rounded-full p-1">
+                        <Volume2 className="h-3 w-3 text-white" />
+                      </div>
+                    )}
+                    {portraitState === 'listening' && (
+                      <div className="absolute -bottom-1 -right-1 bg-red-500 rounded-full p-1 animate-pulse">
+                        <Mic className="h-3 w-3 text-white" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-lg">{selectedCharacter.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      Level {selectedCharacter.level} {selectedCharacter.race} {selectedCharacter.class}
+                    </p>
+                    <div className="flex items-center gap-4 mt-2">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          id="voice-enabled"
+                          checked={voiceEnabled}
+                          onCheckedChange={setVoiceEnabled}
+                        />
+                        <Label htmlFor="voice-enabled" className="text-sm">Voice</Label>
+                      </div>
+                      {voiceEnabled && (
+                        <Select value={ttsVoice} onValueChange={setTtsVoice}>
+                          <SelectTrigger className="w-24 h-7 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="alloy">Alloy</SelectItem>
+                            <SelectItem value="echo">Echo</SelectItem>
+                            <SelectItem value="fable">Fable</SelectItem>
+                            <SelectItem value="onyx">Onyx</SelectItem>
+                            <SelectItem value="nova">Nova</SelectItem>
+                            <SelectItem value="shimmer">Shimmer</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  </div>
+                  <audio ref={audioRef} className="hidden" />
+                </div>
+              )}
+
+              {selectedCharacterId && (
+                <>
+                  <ScrollArea className="h-[400px] border rounded-lg p-4">
+                    {chatMessages.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                        <MessageCircle className="h-12 w-12 mb-4 opacity-50" />
+                        <p>No messages yet.</p>
+                        <p className="text-sm">Start a conversation with {selectedCharacter?.name}!</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {chatMessages.map((msg, idx) => (
+                          <div
+                            key={idx}
+                            className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                          >
+                            {msg.role === 'assistant' && (
+                              <Avatar className="h-8 w-8">
+                                <AvatarImage src={selectedCharacter?.portrait || undefined} />
+                                <AvatarFallback><Bot className="h-4 w-4" /></AvatarFallback>
+                              </Avatar>
+                            )}
+                            <div
+                              className={`max-w-[80%] rounded-lg px-4 py-2 ${
+                                msg.role === 'user'
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'bg-muted'
+                              }`}
+                            >
+                              <p className="whitespace-pre-wrap">{msg.content}</p>
+                              {msg.role === 'assistant' && voiceEnabled && msg.content && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="mt-2 h-6 px-2"
+                                  onClick={() => isPlayingAudio ? stopAudio() : playTTS(msg.content)}
+                                  disabled={isStreaming}
+                                >
+                                  {isPlayingAudio ? (
+                                    <VolumeX className="h-3 w-3 mr-1" />
+                                  ) : (
+                                    <Volume2 className="h-3 w-3 mr-1" />
+                                  )}
+                                  <span className="text-xs">{isPlayingAudio ? 'Stop' : 'Play'}</span>
+                                </Button>
+                              )}
+                            </div>
+                            {msg.role === 'user' && (
+                              <Avatar className="h-8 w-8">
+                                <AvatarFallback><User className="h-4 w-4" /></AvatarFallback>
+                              </Avatar>
+                            )}
+                          </div>
+                        ))}
+                        <div ref={messagesEndRef} />
+                      </div>
+                    )}
+                  </ScrollArea>
+
+                  <div className="flex gap-2">
+                    <Button
+                      variant={isRecording ? "destructive" : "outline"}
+                      size="icon"
+                      onClick={handleMicClick}
+                      disabled={isStreaming || isTranscribing}
+                      title={isRecording ? "Stop recording" : "Start voice input"}
+                    >
+                      {isTranscribing ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : isRecording ? (
+                        <MicOff className="h-4 w-4" />
+                      ) : (
+                        <Mic className="h-4 w-4" />
+                      )}
+                    </Button>
+                    <Input
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyDown={handleKeyPress}
+                      placeholder={isRecording ? "Listening..." : `Say something to ${selectedCharacter?.name}...`}
+                      disabled={isStreaming || isRecording}
+                      className="flex-1"
+                    />
+                    <Button onClick={handleSendMessage} disabled={!newMessage.trim() || isStreaming}>
+                      {isStreaming ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

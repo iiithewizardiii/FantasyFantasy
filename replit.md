@@ -15,7 +15,14 @@ Testing Credentials (CRITICAL):
 - **Frontend**: React 18 (TypeScript), Tailwind CSS, Radix UI, shadcn/ui; Wouter for routing; React Hook Form for local state; TanStack Query for server state; Vite as build tool.
 - **Backend**: Node.js with Express.js (TypeScript, ES modules); Drizzle ORM with PostgreSQL (Neon serverless); RESTful API design.
 - **Authentication**: Role-based access control (Admin, Default) with password hashing (bcrypt) and secure session management.
-- **Character Management**: Full CRUD for characters, abilities, and traits with AI roleplaying assistance (OpenAI Assistant API).
+- **Character Management**: Full CRUD for characters, abilities, and traits with AI roleplaying assistance.
+- **AI Character Chat System**: Configurable character roleplaying chat using OpenAI Chat Completions API with streaming responses. Features:
+  - Database-stored system prompt template with placeholder substitution ({{character_name}}, {{stats}}, {{backstory}}, {{abilities}}, {{traits}}, {{equipped_gear}}, {{battle_history}}, {{world_context}})
+  - Voice input via OpenAI Whisper speech-to-text API
+  - Voice output via OpenAI TTS text-to-speech API (6 voices: alloy, echo, fable, onyx, nova, shimmer)
+  - Animated portrait with speaking/listening visual states
+  - Admin CMS "Chat" page for configuration and testing
+  - Configurable model (GPT-4o, GPT-4o-mini, GPT-4-turbo), temperature, max tokens, and history length
 - **Admin CMS**: Manages game assets (Abilities, Traits, Classes, NPCs, Loot Tables, RPG Images, Explore Branches, Levels, Quests, Gear Effects, Crafting, Treasure Sets). Includes a Battle Tester, configuration for Battle System parameters, Daily Rewards, and LoreEngine. Features a comprehensive Rewards Management system with 7 reward types (Currency, Gear, Treasure, Crafting Materials, XP, Fishing, Influence) and a Reward Distribution Service. An Admin Dashboard provides analytics and quick navigation to key sections.
 - **Gear Generator**: Dynamically creates random fantasy gear based on Admin CMS configurations, with configurable affix percentages and rarity.
 - **Tavern Games**: Casino-style mini-games ("Embers", "Chase") with a persistent gold economy and an interactive "Chat with the Barkeep" (OpenAI Assistant API). Configurable via Admin CMS.

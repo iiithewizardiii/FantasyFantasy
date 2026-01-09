@@ -34,7 +34,8 @@ import {
   Sparkles,
   Award,
   Building2,
-  Share2
+  Share2,
+  MessageCircle
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -100,6 +101,7 @@ import { AdminChaseConfig } from "@/pages/admin/chase-config";
 import { AdminPlatformAchievements } from "@/pages/admin/platform-achievements";
 import AdminTowerPage from "@/pages/admin-tower";
 import AdminShare from "@/pages/admin/share";
+import AdminChat from "@/pages/admin/chat";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -322,6 +324,14 @@ function AdminSidebar() {
                   <Link href="/admin/share" data-testid="nav-share">
                     <Share2 className="h-4 w-4" />
                     <span>Share</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/chat'}>
+                  <Link href="/admin/chat" data-testid="nav-chat">
+                    <MessageCircle className="h-4 w-4" />
+                    <span>Chat</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -831,6 +841,7 @@ export default function AdminPage() {
             <Route path="/admin/platform-achievements" component={AdminPlatformAchievements} />
             <Route path="/admin/tower" component={AdminTowerPage} />
             <Route path="/admin/share" component={AdminShare} />
+            <Route path="/admin/chat" component={AdminChat} />
             <Route path="/admin" component={AdminDashboard} />
           </Switch>
         </main>

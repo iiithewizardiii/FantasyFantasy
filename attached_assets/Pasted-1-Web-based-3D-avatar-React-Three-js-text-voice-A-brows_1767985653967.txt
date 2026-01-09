@@ -1,0 +1,89 @@
+1) Web‑based 3D avatar (React/Three.js, text + voice)
+A browser client shows a real‑time 3D avatar you can talk to either by typing or speaking; both paths feed the same character “brain” and the avatar always replies with voice and animation.
+​
+
+Client tech
+
+Next.js/Vite + React for UI chat pane, mic button, and controls.
+​
+
+Three.js + a VRM/GLTF avatar (e.g., from Ready Player Me) for real‑time 3D character rendering.
+​
+
+WebSocket/WebRTC for low‑latency streams; WebAudio for mic capture and audio playback.
+​
+
+Input: text and voice
+
+Text:
+
+A chat bar lets the user type messages; hitting Enter sends the text to a /character/turn endpoint.
+​
+
+The server treats typed text exactly like transcribed speech once received.
+
+Voice:
+
+Mic button starts streaming audio to your backend.
+
+Streaming STT converts audio to text, then passes text into the same /character/turn logic as above.
+​
+
+LLM + personality + knowledge
+
+Backend maintains:
+
+Static character profile (traits, backstory, speaking style).
+
+Long‑term memory (summarized key events from past sessions).
+
+World/game docs in a vector store for retrieval.
+
+For every turn (whether started from text or speech):
+
+Take the user text (typed or STT output).
+
+Retrieve relevant lore and character memories.
+
+Call the LLM with:
+
+System prompt describing persona and constraints.
+
+Sections like [Character Profile], [Key Memories], [Scene], [Relevant Lore].
+
+Return structured output, for example:
+
+json
+{
+  "reply": "…spoken line…",
+  "emotion": "amused",
+  "actions": ["look_at_player", "shrug"]
+}
+Voice + animation output
+
+Take reply and send it to a low‑latency TTS service that supports streaming and viseme/phoneme timings.
+​
+
+Use viseme timings to drive lip‑sync on the avatar’s blendshapes; use emotion and actions to select facial expressions and body animations.
+​
+
+Stream audio chunks back to the client; the client:
+
+Plays audio as it arrives.
+
+Updates avatar mouth and gestures in sync with timestamps.
+
+Conversation loop
+
+Turn from text:
+
+User types → backend LLM flow → TTS audio + animation cues → client plays voice and animates avatar.
+​
+
+Turn from speech:
+
+User speaks → STT → same LLM + TTS + animation pipeline → client playback.
+​
+
+Both modes append to a unified chat history on the client and server so the character’s memory and context are consistent regardless of how the user inputs messages.
+​
