@@ -93,7 +93,9 @@ import {
   shareConfigs, type ShareConfig, type InsertShareConfig,
   // AI Chat Config imports
   aiChatConfig, type AiChatConfig, type InsertAiChatConfig,
-  characterChatMessages, type CharacterChatMessage, type InsertCharacterChatMessage
+  characterChatMessages, type CharacterChatMessage, type InsertCharacterChatMessage,
+  // Character Conversations imports
+  characterConversations, type CharacterConversation, type InsertCharacterConversation
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
@@ -705,6 +707,16 @@ export interface IStorage {
   getCharacterChatMessages(characterId: number, userId: number, limit?: number): Promise<CharacterChatMessage[]>;
   createCharacterChatMessage(message: InsertCharacterChatMessage): Promise<CharacterChatMessage>;
   clearCharacterChatMessages(characterId: number, userId: number): Promise<void>;
+  
+  // Character Conversation methods (OpenAI Conversations API)
+  getCharacterConversations(characterId: number, userId: number): Promise<CharacterConversation[]>;
+  getCharacterConversation(id: number): Promise<CharacterConversation | undefined>;
+  getCharacterConversationByOpenAIId(openaiConversationId: string): Promise<CharacterConversation | undefined>;
+  getActiveCharacterConversation(characterId: number, userId: number): Promise<CharacterConversation | undefined>;
+  createCharacterConversation(data: InsertCharacterConversation): Promise<CharacterConversation>;
+  updateCharacterConversation(id: number, data: Partial<CharacterConversation>): Promise<CharacterConversation | undefined>;
+  archiveCharacterConversation(id: number): Promise<CharacterConversation | undefined>;
+  deleteCharacterConversation(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -5397,6 +5409,7 @@ export class DatabaseStorage implements IStorage {
       includeEquippedGear: data.includeEquippedGear ?? true,
       includeInventory: data.includeInventory ?? false,
       maxHistoryMessages: data.maxHistoryMessages || 10,
+      useConversationsApi: data.useConversationsApi ?? false,
     }).returning();
     return created;
   }
@@ -5423,6 +5436,74 @@ export class DatabaseStorage implements IStorage {
       eq(characterChatMessages.characterId, characterId),
       eq(characterChatMessages.userId, userId)
     ));
+  }
+
+  // Character Conversation methods (OpenAI Conversations API)
+  async getCharacterConversations(characterId: number, userId: number): Promise<CharacterConversation[]> {
+    return await db.select()
+      .from(characterConversations)
+      .where(and(
+        eq(characterConversations.characterId, characterId),
+        eq(characterConversations.userId, userId)
+      ))
+      .orderBy(desc(characterConversations.lastMessageAt));
+  }
+
+  async getCharacterConversation(id: number): Promise<CharacterConversation | undefined> {
+    const [conversation] = await db.select()
+      .from(characterConversations)
+      .where(eq(characterConversations.id, id));
+    return conversation;
+  }
+
+  async getCharacterConversationByOpenAIId(openaiConversationId: string): Promise<CharacterConversation | undefined> {
+    const [conversation] = await db.select()
+      .from(characterConversations)
+      .where(eq(characterConversations.openaiConversationId, openaiConversationId));
+    return conversation;
+  }
+
+  async getActiveCharacterConversation(characterId: number, userId: number): Promise<CharacterConversation | undefined> {
+    const [conversation] = await db.select()
+      .from(characterConversations)
+      .where(and(
+        eq(characterConversations.characterId, characterId),
+        eq(characterConversations.userId, userId),
+        eq(characterConversations.status, 'active')
+      ))
+      .orderBy(desc(characterConversations.lastMessageAt))
+      .limit(1);
+    return conversation;
+  }
+
+  async createCharacterConversation(data: InsertCharacterConversation): Promise<CharacterConversation> {
+    const [conversation] = await db.insert(characterConversations)
+      .values(data)
+      .returning();
+    return conversation;
+  }
+
+  async updateCharacterConversation(id: number, data: Partial<CharacterConversation>): Promise<CharacterConversation | undefined> {
+    const [updated] = await db.update(characterConversations)
+      .set(data)
+      .where(eq(characterConversations.id, id))
+      .returning();
+    return updated;
+  }
+
+  async archiveCharacterConversation(id: number): Promise<CharacterConversation | undefined> {
+    const [archived] = await db.update(characterConversations)
+      .set({ status: 'archived' })
+      .where(eq(characterConversations.id, id))
+      .returning();
+    return archived;
+  }
+
+  async deleteCharacterConversation(id: number): Promise<boolean> {
+    const result = await db.delete(characterConversations)
+      .where(eq(characterConversations.id, id))
+      .returning();
+    return result.length > 0;
   }
   
 }

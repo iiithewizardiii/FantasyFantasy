@@ -3210,6 +3210,7 @@ export const aiChatConfig = pgTable("ai_chat_config", {
   includeEquippedGear: boolean("include_equipped_gear").notNull().default(true),
   includeInventory: boolean("include_inventory").notNull().default(false),
   maxHistoryMessages: integer("max_history_messages").notNull().default(10),
+  useConversationsApi: boolean("use_conversations_api").notNull().default(false),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
@@ -3238,3 +3239,35 @@ export const insertCharacterChatMessageSchema = createInsertSchema(characterChat
 
 export type CharacterChatMessage = typeof characterChatMessages.$inferSelect;
 export type InsertCharacterChatMessage = z.infer<typeof insertCharacterChatMessageSchema>;
+
+// =============================================================================
+// CHARACTER CONVERSATIONS - OpenAI Conversations API tracking
+// =============================================================================
+
+export const conversationStatusEnum = pgEnum('conversation_status', ['active', 'archived']);
+
+export const characterConversations = pgTable("character_conversations", {
+  id: serial("id").primaryKey(),
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  openaiConversationId: varchar("openai_conversation_id", { length: 255 }).notNull(),
+  title: varchar("title", { length: 255 }),
+  status: conversationStatusEnum("status").notNull().default('active'),
+  messageCount: integer("message_count").notNull().default(0),
+  lastMessageAt: timestamp("last_message_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("character_conversations_character_id_idx").on(table.characterId),
+  index("character_conversations_user_id_idx").on(table.userId),
+  index("character_conversations_openai_id_idx").on(table.openaiConversationId),
+]);
+
+export const insertCharacterConversationSchema = createInsertSchema(characterConversations).omit({
+  id: true,
+  messageCount: true,
+  lastMessageAt: true,
+  createdAt: true,
+});
+
+export type CharacterConversation = typeof characterConversations.$inferSelect;
+export type InsertCharacterConversation = z.infer<typeof insertCharacterConversationSchema>;

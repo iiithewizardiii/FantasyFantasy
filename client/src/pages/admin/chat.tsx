@@ -76,6 +76,9 @@ export default function AdminChat() {
   const [newMessage, setNewMessage] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   
+  const [useConversationsApi, setUseConversationsApi] = useState(false);
+  const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
+  
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [ttsVoice, setTtsVoice] = useState("onyx");
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -108,6 +111,7 @@ export default function AdminChat() {
       setIncludeEquippedGear(config.includeEquippedGear ?? true);
       setIncludeInventory(config.includeInventory ?? false);
       setMaxHistoryMessages(config.maxHistoryMessages || 10);
+      setUseConversationsApi(config.useConversationsApi ?? false);
     }
   }, [config]);
 
@@ -139,6 +143,7 @@ export default function AdminChat() {
       includeEquippedGear,
       includeInventory,
       maxHistoryMessages,
+      useConversationsApi,
     });
   };
 
@@ -154,13 +159,19 @@ export default function AdminChat() {
     setChatMessages(prev => [...prev, assistantMessage]);
 
     try {
-      const response = await fetch(`/api/characters/${selectedCharacterId}/chat`, {
+      // Use v2 endpoint if Conversations API is enabled
+      const endpoint = useConversationsApi 
+        ? `/api/characters/${selectedCharacterId}/chat-v2`
+        : `/api/characters/${selectedCharacterId}/chat`;
+      
+      const requestBody = useConversationsApi
+        ? { message: userMessage.content, conversationId: currentConversationId }
+        : { message: userMessage.content, conversationHistory: chatMessages };
+
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: userMessage.content,
-          conversationHistory: chatMessages,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) throw new Error('Failed to send message');
@@ -189,6 +200,10 @@ export default function AdminChat() {
                   updated[updated.length - 1] = { role: 'assistant', content: fullContent };
                   return updated;
                 });
+              }
+              // Track conversation ID from v2 response
+              if (parsed.conversationId && useConversationsApi) {
+                setCurrentConversationId(parsed.conversationId);
               }
             } catch {
             }
@@ -491,6 +506,41 @@ export default function AdminChat() {
               </div>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>API Mode</CardTitle>
+              <CardDescription>Choose which OpenAI API to use for character conversations</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label>Use Conversations + Responses API</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Enable persistent conversation memory. Characters will remember past conversations.
+                  </p>
+                </div>
+                <Switch
+                  checked={useConversationsApi}
+                  onCheckedChange={(v) => { setUseConversationsApi(v); setHasChanges(true); }}
+                />
+              </div>
+              {useConversationsApi && (
+                <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted p-4 rounded-lg">
+                  <Info className="h-4 w-4 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-medium mb-1">Conversations API Features:</p>
+                    <ul className="list-disc list-inside space-y-1">
+                      <li>Persistent conversation history managed by OpenAI</li>
+                      <li>Characters remember context across chat sessions</li>
+                      <li>Better cache utilization and lower latency</li>
+                      <li>Automatic conversation state management</li>
+                    </ul>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
 
         <TabsContent value="test" className="space-y-4">
@@ -509,6 +559,7 @@ export default function AdminChat() {
                   onValueChange={(v) => {
                     setSelectedCharacterId(parseInt(v));
                     setChatMessages([]);
+                    setCurrentConversationId(null);
                   }}
                 >
                   <SelectTrigger>

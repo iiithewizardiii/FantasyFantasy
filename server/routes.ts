@@ -1130,6 +1130,366 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // =============================================================================
+  // CHARACTER CONVERSATION ROUTES (OpenAI Conversations API)
+  // =============================================================================
+
+  // List conversations for a character
+  app.get("/api/characters/:id/conversations", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.id);
+
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const conversations = await storage.getCharacterConversations(characterId, user.id);
+      res.json(conversations);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  // Create a new conversation for a character
+  app.post("/api/characters/:id/conversations", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.id);
+      const { title } = req.body;
+
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const character = await storage.getCharacter(characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Create OpenAI conversation
+      const openaiConversation = await openai.conversations.create();
+
+      // Store in database
+      const conversation = await storage.createCharacterConversation({
+        characterId,
+        userId: user.id,
+        openaiConversationId: openaiConversation.id,
+        title: title || `Chat with ${character.name}`,
+        status: 'active',
+      });
+
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      res.status(500).json({ message: "Failed to create conversation" });
+    }
+  });
+
+  // Get a specific conversation
+  app.get("/api/conversations/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const conversationId = parseInt(req.params.id);
+
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      const conversation = await storage.getCharacterConversation(conversationId);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      // Check ownership
+      if (conversation.userId !== user.id && user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error fetching conversation:", error);
+      res.status(500).json({ message: "Failed to fetch conversation" });
+    }
+  });
+
+  // Get conversation items/history from OpenAI
+  app.get("/api/conversations/:id/items", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const conversationId = parseInt(req.params.id);
+
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      const conversation = await storage.getCharacterConversation(conversationId);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      if (conversation.userId !== user.id && user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Fetch items from OpenAI
+      const items = await openai.conversations.items.list(conversation.openaiConversationId);
+      res.json(items.data);
+    } catch (error) {
+      console.error("Error fetching conversation items:", error);
+      res.status(500).json({ message: "Failed to fetch conversation items" });
+    }
+  });
+
+  // Archive a conversation
+  app.post("/api/conversations/:id/archive", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const conversationId = parseInt(req.params.id);
+
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      const conversation = await storage.getCharacterConversation(conversationId);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      if (conversation.userId !== user.id && user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const archived = await storage.archiveCharacterConversation(conversationId);
+      res.json(archived);
+    } catch (error) {
+      console.error("Error archiving conversation:", error);
+      res.status(500).json({ message: "Failed to archive conversation" });
+    }
+  });
+
+  // Delete a conversation
+  app.delete("/api/conversations/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const conversationId = parseInt(req.params.id);
+
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      const conversation = await storage.getCharacterConversation(conversationId);
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      if (conversation.userId !== user.id && user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Delete from OpenAI
+      try {
+        await openai.conversations.del(conversation.openaiConversationId);
+      } catch (e) {
+        console.log("OpenAI conversation may already be deleted:", e);
+      }
+
+      // Delete from database
+      await storage.deleteCharacterConversation(conversationId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting conversation:", error);
+      res.status(500).json({ message: "Failed to delete conversation" });
+    }
+  });
+
+  // Chat with character using Conversations + Responses API
+  app.post("/api/characters/:id/chat-v2", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const characterId = parseInt(req.params.id);
+      
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const { message, conversationId } = req.body;
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      if (message.length > 2000) {
+        return res.status(400).json({ message: "Message too long (max 2000 characters)" });
+      }
+
+      const character = await storage.getCharacter(characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Get or create conversation
+      let conversation = conversationId 
+        ? await storage.getCharacterConversation(conversationId)
+        : await storage.getActiveCharacterConversation(characterId, user.id);
+
+      if (!conversation) {
+        // Create new OpenAI conversation
+        const openaiConversation = await openai.conversations.create();
+        conversation = await storage.createCharacterConversation({
+          characterId,
+          userId: user.id,
+          openaiConversationId: openaiConversation.id,
+          title: `Chat with ${character.name}`,
+          status: 'active',
+        });
+      }
+
+      // Check ownership
+      if (conversation.userId !== user.id && user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Load AI chat config for model settings and system prompt
+      const chatConfig = await storage.getAiChatConfig();
+      
+      // Build system instructions from template
+      const abilityIds = (Array.isArray(character.abilities) ? character.abilities : [])
+        .map((id: any) => parseInt(String(id)))
+        .filter((id: number) => !isNaN(id));
+      const traitIds = (Array.isArray(character.traits) ? character.traits : [])
+        .map((id: any) => parseInt(String(id)))
+        .filter((id: number) => !isNaN(id));
+
+      const characterAbilities = await storage.getAbilitiesByIds(abilityIds);
+      const characterTraits = await storage.getTraitsByIds(traitIds);
+
+      let battleHistory = "";
+      if (chatConfig?.includeBattleHistory) {
+        try {
+          const battles = await storage.getBattlesForCharacter(characterId);
+          if (battles && battles.length > 0) {
+            const recentBattles = battles.slice(0, 5);
+            battleHistory = `[BATTLE HISTORY]\n${recentBattles.map(b => {
+              const won = b.winnerId === characterId;
+              return `- ${won ? 'Victory' : 'Defeat'}`;
+            }).join('\n')}`;
+          }
+        } catch (error) {
+          console.log("Could not fetch battle history:", error);
+        }
+      }
+
+      let equippedGear = "";
+      if (chatConfig?.includeEquippedGear) {
+        try {
+          const gear = await storage.getCharacterEquippedGear(characterId);
+          if (gear && gear.length > 0) {
+            equippedGear = `[EQUIPPED GEAR]\n${gear.map(g => {
+              const name = g.inventoryItem?.gearPayload?.name || 'Unknown Item';
+              return `- ${g.slot}: ${name}`;
+            }).join('\n')}`;
+          }
+        } catch (error) {
+          console.log("Could not fetch equipped gear:", error);
+        }
+      }
+
+      // Build instructions from template
+      let instructions = chatConfig?.systemPromptTemplate || `You are ${character.name}, a ${character.race} ${character.class}.`;
+      instructions = instructions
+        .replace(/\{\{character_name\}\}/g, character.name)
+        .replace(/\{\{race\}\}/g, character.race)
+        .replace(/\{\{class\}\}/g, character.class)
+        .replace(/\{\{faction\}\}/g, character.faction)
+        .replace(/\{\{age\}\}/g, String(character.age || "Unknown"))
+        .replace(/\{\{sex\}\}/g, character.sex || "Unknown")
+        .replace(/\{\{level\}\}/g, String(character.level))
+        .replace(/\{\{current_hp\}\}/g, String(character.currentHp))
+        .replace(/\{\{max_hp\}\}/g, String(character.maxHp))
+        .replace(/\{\{strength\}\}/g, String(character.strength))
+        .replace(/\{\{intelligence\}\}/g, String(character.intelligence))
+        .replace(/\{\{awareness\}\}/g, String(character.awareness))
+        .replace(/\{\{speed\}\}/g, String(character.speed))
+        .replace(/\{\{charisma\}\}/g, String(character.charisma))
+        .replace(/\{\{accuracy\}\}/g, String(character.accuracy))
+        .replace(/\{\{x_factor\}\}/g, String(character.xFactor))
+        .replace(/\{\{constitution\}\}/g, String(character.constitution))
+        .replace(/\{\{abilities\}\}/g, characterAbilities.map(a => `- ${a.name}: ${a.description}`).join('\n') || 'None')
+        .replace(/\{\{traits\}\}/g, characterTraits.map(t => `- ${t.name}: ${t.description}`).join('\n') || 'None')
+        .replace(/\{\{backstory\}\}/g, character.backstory || "No backstory provided yet.")
+        .replace(/\{\{battle_history\}\}/g, battleHistory)
+        .replace(/\{\{equipped_gear\}\}/g, equippedGear)
+        .replace(/\{\{world_context\}\}/g, "");
+
+      // Set up SSE headers for streaming
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders();
+
+      let aborted = false;
+      req.on('close', () => {
+        aborted = true;
+      });
+
+      try {
+        const model = chatConfig?.model || 'gpt-4o';
+        const maxTokens = chatConfig?.maxTokens || 1000;
+        const temperature = chatConfig?.temperature || 0.8;
+
+        // Use Responses API with conversation
+        const response = await openai.responses.create({
+          model,
+          input: message,
+          instructions,
+          conversation: conversation.openaiConversationId,
+          max_output_tokens: maxTokens,
+          temperature,
+          stream: true,
+        } as any);
+
+        // Stream the response
+        for await (const event of response as any) {
+          if (aborted) break;
+
+          if (event.type === 'response.output_text.delta') {
+            const content = event.delta || '';
+            if (content) {
+              res.write(`data: ${JSON.stringify({ content })}\n\n`);
+            }
+          }
+        }
+
+        // Update conversation metadata
+        await storage.updateCharacterConversation(conversation.id, {
+          messageCount: (conversation.messageCount || 0) + 2,
+          lastMessageAt: new Date(),
+        });
+
+        if (!aborted) {
+          res.write(`data: ${JSON.stringify({ conversationId: conversation.id })}\n\n`);
+          res.write('data: [DONE]\n\n');
+        }
+      } catch (streamError) {
+        console.error("Error during streaming:", streamError);
+        if (!aborted) {
+          res.write(`data: ${JSON.stringify({ error: "Stream error occurred" })}\n\n`);
+        }
+      }
+
+      res.end();
+    } catch (error) {
+      console.error("Error in character chat v2:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to process chat" });
+      } else {
+        res.end();
+      }
+    }
+  });
+
   // Character Gear Equipment routes
 
   // Get equipped gear for a character
