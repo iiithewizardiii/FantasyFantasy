@@ -209,31 +209,27 @@ export function MapRevealCanvas({
     
     ctx.clearRect(0, 0, displayWidth, displayHeight);
     
-    const margin = 20;
-    const availableWidth = displayWidth - margin * 2;
-    const availableHeight = displayHeight - margin * 2;
-    
-    if (availableWidth <= 0 || availableHeight <= 0) {
+    if (displayWidth <= 0 || displayHeight <= 0) {
       animationFrameRef.current = requestAnimationFrame(render);
       return;
     }
     
     const imageAspect = baseImage.naturalWidth / baseImage.naturalHeight;
-    const containerAspect = availableWidth / availableHeight;
+    const containerAspect = displayWidth / displayHeight;
     
     let drawWidth: number, drawHeight: number;
     if (imageAspect > containerAspect) {
-      drawWidth = availableWidth;
-      drawHeight = availableWidth / imageAspect;
+      drawWidth = displayWidth;
+      drawHeight = displayWidth / imageAspect;
     } else {
-      drawHeight = availableHeight;
-      drawWidth = availableHeight * imageAspect;
+      drawHeight = displayHeight;
+      drawWidth = displayHeight * imageAspect;
     }
     
     const scaledWidth = drawWidth * zoom;
     const scaledHeight = drawHeight * zoom;
-    const offsetX = margin + (availableWidth - drawWidth) / 2 + panOffset.x;
-    const offsetY = margin + (availableHeight - drawHeight) / 2 + panOffset.y;
+    const offsetX = (displayWidth - drawWidth) / 2 + panOffset.x;
+    const offsetY = (displayHeight - drawHeight) / 2 + panOffset.y;
     
     ctx.drawImage(baseImage, offsetX, offsetY, scaledWidth, scaledHeight);
     
