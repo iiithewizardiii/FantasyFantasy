@@ -5579,6 +5579,35 @@ Roleplay as this character. Stay in character, respond based on your personality
         });
       }
       
+      // Backfill URLs if they're missing but IDs exist (legacy data migration)
+      let needsUpdate = false;
+      let baseImageUrl = settings.baseImageUrl;
+      let topImageUrl = settings.topImageUrl;
+      
+      if (settings.baseImageId && !settings.baseImageUrl) {
+        const baseImg = await storage.getImage(settings.baseImageId);
+        if (baseImg?.imageData) {
+          baseImageUrl = baseImg.imageData;
+          needsUpdate = true;
+        }
+      }
+      
+      if (settings.topImageId && !settings.topImageUrl) {
+        const topImg = await storage.getImage(settings.topImageId);
+        if (topImg?.imageData) {
+          topImageUrl = topImg.imageData;
+          needsUpdate = true;
+        }
+      }
+      
+      // Persist backfilled URLs for future fast loads
+      if (needsUpdate) {
+        settings = await storage.updateMapRevealSettings({
+          baseImageUrl,
+          topImageUrl,
+        });
+      }
+      
       res.json(settings);
     } catch (error) {
       console.error("Error fetching map reveal settings:", error);
@@ -5591,13 +5620,40 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const validatedData = insertMapRevealSettingsSchema.partial().parse(req.body);
       
-      const settings = await storage.updateMapRevealSettings({
-        baseImageId: validatedData.baseImageId ?? null,
-        topImageId: validatedData.topImageId ?? null,
-        revealRadius: validatedData.revealRadius ?? 150,
-        edgeSoftness: validatedData.edgeSoftness ?? 50,
-        defaultZoom: validatedData.defaultZoom ?? 1,
-      });
+      // Get existing settings to preserve URLs when IDs aren't changing
+      const existing = await storage.getMapRevealSettings();
+      
+      // Build update object, only updating what's provided
+      const updateData: Partial<typeof validatedData & { baseImageUrl?: string | null; topImageUrl?: string | null }> = {};
+      
+      // Handle base image: resolve URL only if ID is changing
+      if (validatedData.baseImageId !== undefined) {
+        updateData.baseImageId = validatedData.baseImageId;
+        if (validatedData.baseImageId) {
+          const baseImg = await storage.getImage(validatedData.baseImageId);
+          updateData.baseImageUrl = baseImg?.imageData || null;
+        } else {
+          updateData.baseImageUrl = null;
+        }
+      }
+      
+      // Handle top image: resolve URL only if ID is changing
+      if (validatedData.topImageId !== undefined) {
+        updateData.topImageId = validatedData.topImageId;
+        if (validatedData.topImageId) {
+          const topImg = await storage.getImage(validatedData.topImageId);
+          updateData.topImageUrl = topImg?.imageData || null;
+        } else {
+          updateData.topImageUrl = null;
+        }
+      }
+      
+      // Pass through other fields if provided
+      if (validatedData.revealRadius !== undefined) updateData.revealRadius = validatedData.revealRadius;
+      if (validatedData.edgeSoftness !== undefined) updateData.edgeSoftness = validatedData.edgeSoftness;
+      if (validatedData.defaultZoom !== undefined) updateData.defaultZoom = validatedData.defaultZoom;
+      
+      const settings = await storage.updateMapRevealSettings(updateData);
       
       res.json(settings);
     } catch (error) {

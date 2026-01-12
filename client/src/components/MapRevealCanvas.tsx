@@ -54,8 +54,10 @@ export function MapRevealCanvas({
     queryKey: ["/api/map-settings"],
   });
   
+  // Only load images for admin panel (local storage selections need image lookup)
   const { data: images = [] } = useQuery<Image[]>({
     queryKey: ["/api/images"],
+    enabled: showAdminPanel, // Only needed for admin panel image selection
   });
   
   const mapImages = images.filter((img) => img.category === "map" || img.category === "MapReveal");
@@ -63,6 +65,7 @@ export function MapRevealCanvas({
   const settings = propSettings || fetchedSettings;
   
   const getLocalSelection = useCallback(() => {
+    if (!showAdminPanel) return null; // Only use local storage for admin
     try {
       const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (stored) {
@@ -71,31 +74,36 @@ export function MapRevealCanvas({
     } catch {
     }
     return null;
-  }, []);
+  }, [showAdminPanel]);
   
+  // Optimized URL resolution: use stored URLs directly, fall back to image lookup only for admin
   const baseImageUrl = propBaseUrl || (() => {
+    // Priority 1: Local admin selection (admin only)
     const localSelection = getLocalSelection();
     if (localSelection?.baseImageId && mapImages.length > 0) {
       const img = mapImages.find((i) => i.id === localSelection.baseImageId);
       if (img) return img.imageData;
     }
-    if (settings?.baseImageId && mapImages.length > 0) {
-      const img = mapImages.find((i) => i.id === settings.baseImageId);
-      if (img) return img.imageData;
+    // Priority 2: Stored URL from settings (fast path - no image query needed)
+    if (settings?.baseImageUrl) {
+      return settings.baseImageUrl;
     }
+    // Priority 3: Fall back to map settings
     return mapSettings?.mapImage || null;
   })();
   
   const topImageUrl = propTopUrl || (() => {
+    // Priority 1: Local admin selection (admin only)
     const localSelection = getLocalSelection();
     if (localSelection?.topImageId && mapImages.length > 0) {
       const img = mapImages.find((i) => i.id === localSelection.topImageId);
       if (img) return img.imageData;
     }
-    if (settings?.topImageId && mapImages.length > 0) {
-      const img = mapImages.find((i) => i.id === settings.topImageId);
-      if (img) return img.imageData;
+    // Priority 2: Stored URL from settings (fast path - no image query needed)
+    if (settings?.topImageUrl) {
+      return settings.topImageUrl;
     }
+    // Priority 3: Fall back to map settings
     return mapSettings?.mapImage || null;
   })();
   

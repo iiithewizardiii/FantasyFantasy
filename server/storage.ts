@@ -2165,6 +2165,8 @@ export class DatabaseStorage implements IStorage {
         .values({
           baseImageId: settingsData.baseImageId ?? null,
           topImageId: settingsData.topImageId ?? null,
+          baseImageUrl: settingsData.baseImageUrl ?? null,
+          topImageUrl: settingsData.topImageUrl ?? null,
           revealRadius: settingsData.revealRadius ?? 150,
           edgeSoftness: settingsData.edgeSoftness ?? 50,
           defaultZoom: settingsData.defaultZoom ?? 1,

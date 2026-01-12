@@ -1166,6 +1166,8 @@ export const mapRevealSettings = pgTable("map_reveal_settings", {
   id: serial("id").primaryKey(),
   baseImageId: integer("base_image_id").references(() => images.id, { onDelete: 'set null' }),
   topImageId: integer("top_image_id").references(() => images.id, { onDelete: 'set null' }),
+  baseImageUrl: text("base_image_url"),
+  topImageUrl: text("top_image_url"),
   revealRadius: integer("reveal_radius").notNull().default(150),
   edgeSoftness: integer("edge_softness").notNull().default(50),
   defaultZoom: real("default_zoom").notNull().default(1),
