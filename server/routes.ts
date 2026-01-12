@@ -67,7 +67,8 @@ import {
   updateAchievementCategorySchema,
   insertAchievementSchema,
   updateAchievementSchema,
-  insertShareConfigSchema
+  insertShareConfigSchema,
+  insertMapRevealSettingsSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -5559,6 +5560,53 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
       console.error("Error updating map settings:", error);
       res.status(500).json({ message: "Failed to update map settings" });
+    }
+  });
+
+  // Map Reveal Settings routes
+
+  // Get current map reveal settings
+  app.get("/api/map-reveal-settings", cacheMedium, async (_req: Request, res: Response) => {
+    try {
+      let settings = await storage.getMapRevealSettings();
+      
+      // If no settings exist, create defaults
+      if (!settings) {
+        settings = await storage.updateMapRevealSettings({
+          revealRadius: 150,
+          edgeSoftness: 50,
+          defaultZoom: 1,
+        });
+      }
+      
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching map reveal settings:", error);
+      res.status(500).json({ message: "Failed to fetch map reveal settings" });
+    }
+  });
+
+  // Update map reveal settings (admin only)
+  app.post("/api/map-reveal-settings", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = insertMapRevealSettingsSchema.partial().parse(req.body);
+      
+      const settings = await storage.updateMapRevealSettings({
+        baseImageId: validatedData.baseImageId ?? null,
+        topImageId: validatedData.topImageId ?? null,
+        revealRadius: validatedData.revealRadius ?? 150,
+        edgeSoftness: validatedData.edgeSoftness ?? 50,
+        defaultZoom: validatedData.defaultZoom ?? 1,
+      });
+      
+      res.json(settings);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating map reveal settings:", error);
+      res.status(500).json({ message: "Failed to update map reveal settings" });
     }
   });
 

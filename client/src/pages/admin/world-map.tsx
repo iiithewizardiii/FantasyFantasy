@@ -43,8 +43,10 @@ import { MapPin as MapPinIcon, Upload, X, Pencil, Trash2, Calendar } from "lucid
 import { useToast } from "@/hooks/use-toast";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { insertImageSchema, insertLocationSchema, type InsertImage, type InsertLocation, type Image, type Location, type MapSettings, type Event } from "@shared/schema";
+import { insertImageSchema, insertLocationSchema, type InsertImage, type InsertLocation, type Image, type Location, type MapSettings, type Event, type MapRevealSettings } from "@shared/schema";
 import { ImageSelector } from "@/components/ImageSelector";
+import { MapRevealCanvas } from "@/components/MapRevealCanvas";
+import { MapRevealAdminPanel } from "@/components/MapRevealAdminPanel";
 
 // Component to display published events for a location
 function LocationEvents({ locationId }: { locationId: number }) {
@@ -443,6 +445,8 @@ export default function WorldMapPage() {
                     alt="World Map"
                     className="w-full h-full object-contain"
                   />
+                  
+                  <MapRevealAdminPanel />
                   
                   {/* Render location pins */}
                   <TooltipProvider>

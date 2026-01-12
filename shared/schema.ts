@@ -1161,6 +1161,25 @@ export type MapSettings = typeof mapSettings.$inferSelect;
 export type InsertMapSettings = z.infer<typeof insertMapSettingsSchema>;
 export type MapSettingsFormValues = z.infer<typeof mapSettingsSchema>;
 
+// Map Reveal Settings table - stores reveal effect configuration
+export const mapRevealSettings = pgTable("map_reveal_settings", {
+  id: serial("id").primaryKey(),
+  baseImageId: integer("base_image_id").references(() => images.id, { onDelete: 'set null' }),
+  topImageId: integer("top_image_id").references(() => images.id, { onDelete: 'set null' }),
+  revealRadius: integer("reveal_radius").notNull().default(150),
+  edgeSoftness: integer("edge_softness").notNull().default(50),
+  defaultZoom: real("default_zoom").notNull().default(1),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertMapRevealSettingsSchema = createInsertSchema(mapRevealSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type MapRevealSettings = typeof mapRevealSettings.$inferSelect;
+export type InsertMapRevealSettings = z.infer<typeof insertMapRevealSettingsSchema>;
+
 // RPG Page Settings table - stores the RPG page hero image, treasure image, and placeholder image
 export const rpgPageSettings = pgTable("rpg_page_settings", {
   id: serial("id").primaryKey(),

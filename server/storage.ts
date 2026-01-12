@@ -17,6 +17,7 @@ import {
   factions, type Faction, type InsertFaction,
   images, type Image, type InsertImage,
   mapSettings, type MapSettings, type InsertMapSettings,
+  mapRevealSettings, type MapRevealSettings, type InsertMapRevealSettings,
   rpgPageSettings, type RpgPageSettings, type InsertRpgPageSettings,
   exploreBranches, type ExploreBranch, type InsertExploreBranch,
   exploreOptions, type ExploreOption, type InsertExploreOption,
@@ -243,6 +244,10 @@ export interface IStorage {
   // Map Settings methods
   getMapSettings(): Promise<MapSettings | null>;
   updateMapSettings(settings: InsertMapSettings): Promise<MapSettings>;
+  
+  // Map Reveal Settings methods
+  getMapRevealSettings(): Promise<MapRevealSettings | null>;
+  updateMapRevealSettings(settings: Partial<InsertMapRevealSettings>): Promise<MapRevealSettings>;
   
   // RPG Page Settings methods
   getRpgPageSettings(): Promise<RpgPageSettings | null>;
@@ -2130,6 +2135,40 @@ export class DatabaseStorage implements IStorage {
       const [created] = await db
         .insert(mapSettings)
         .values(settingsData)
+        .returning();
+      return created;
+    }
+  }
+
+  // Map Reveal Settings methods
+  async getMapRevealSettings(): Promise<MapRevealSettings | null> {
+    const [settings] = await db
+      .select()
+      .from(mapRevealSettings)
+      .limit(1);
+    return settings || null;
+  }
+
+  async updateMapRevealSettings(settingsData: Partial<InsertMapRevealSettings>): Promise<MapRevealSettings> {
+    const existing = await this.getMapRevealSettings();
+    
+    if (existing) {
+      const [updated] = await db
+        .update(mapRevealSettings)
+        .set({ ...settingsData, updatedAt: new Date() })
+        .where(eq(mapRevealSettings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(mapRevealSettings)
+        .values({
+          baseImageId: settingsData.baseImageId ?? null,
+          topImageId: settingsData.topImageId ?? null,
+          revealRadius: settingsData.revealRadius ?? 150,
+          edgeSoftness: settingsData.edgeSoftness ?? 50,
+          defaultZoom: settingsData.defaultZoom ?? 1,
+        })
         .returning();
       return created;
     }

@@ -26,6 +26,8 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { WorldMapViewer } from "@/components/WorldMapViewer";
+import { MapRevealCanvas } from "@/components/MapRevealCanvas";
+import { MapLocationLayer } from "@/components/MapLocationLayer";
 import { Feed } from "@/components/Feed";
 import { TeamRosterManager } from "@/components/TeamRosterManager";
 import { 
@@ -106,6 +108,13 @@ export default function DashboardPage() {
     queryKey: ["/api/locations"],
     staleTime: 1000 * 60 * 2, // Cache for 2 minutes
   });
+  
+  // Fetch latest event location for map highlighting
+  const { data: latestEventData } = useQuery<{ locationId: number | null }>({
+    queryKey: ["/api/latest-event-location"],
+    staleTime: 1000 * 60 * 2,
+  });
+  const latestEventLocationId = latestEventData?.locationId;
 
   // Fetch active keepers count
   const { data: activeKeepersData } = useQuery<{ count: number }>({
@@ -994,10 +1003,15 @@ export default function DashboardPage() {
                       <p className="text-muted-foreground">Loading map...</p>
                     </div>
                   ) : mapSettings?.mapImage ? (
-                    <WorldMapViewer 
-                      map={{ id: mapSettings.id, imageData: mapSettings.mapImage, name: "World Map", description: "", category: "map" }} 
-                      locations={locations.filter((loc) => loc.visible !== false)}
-                    />
+                    <MapRevealCanvas 
+                      className="h-[500px] border-2 border-dashed rounded-lg"
+                      showAdminPanel={false}
+                    >
+                      <MapLocationLayer 
+                        locations={locations.filter((loc) => loc.visible !== false)}
+                        latestEventLocationId={latestEventLocationId}
+                      />
+                    </MapRevealCanvas>
                   ) : (
                     <div className="h-96 flex items-center justify-center border-2 border-dashed rounded-lg">
                       <p className="text-muted-foreground">No map available yet</p>
