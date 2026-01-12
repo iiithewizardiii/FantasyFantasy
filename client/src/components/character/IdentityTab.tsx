@@ -233,6 +233,35 @@ export function IdentityTab({ form, portraitPreview, setPortraitPreview }: Ident
         />
       )}
 
+      {/* Voice Selection - Admin Only */}
+      {isAdmin && (
+        <FormField
+          control={form.control}
+          name="voice"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel className="text-secondary font-ui text-sm">Voice (for AI Chat)</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value || 'nova'}>
+                <FormControl>
+                  <SelectTrigger className="w-full px-3 py-2 rounded fantasy-input font-ui" data-testid="select-voice">
+                    <SelectValue placeholder="Select a voice" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="alloy">Alloy (neutral, balanced)</SelectItem>
+                  <SelectItem value="echo">Echo (warm, deep)</SelectItem>
+                  <SelectItem value="fable">Fable (expressive, storytelling)</SelectItem>
+                  <SelectItem value="onyx">Onyx (authoritative, deep)</SelectItem>
+                  <SelectItem value="nova">Nova (friendly, conversational)</SelectItem>
+                  <SelectItem value="shimmer">Shimmer (soft, gentle)</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <FormField
           control={form.control}
