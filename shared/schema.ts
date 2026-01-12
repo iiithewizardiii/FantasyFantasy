@@ -82,6 +82,8 @@ export const characters = pgTable("characters", {
   traits: json("traits").default([]).notNull(),
   // Backstory
   backstory: text("backstory").default(""),
+  // Voice for TTS (alloy, echo, fable, onyx, nova, shimmer)
+  voice: text("voice").default("nova"),
   // Ownership tracking
   createdBy: integer("created_by").references(() => authUsers.id),
   // Character type - distinguishes admin characters from player characters
@@ -153,6 +155,7 @@ export const characterSchema = z.object({
   abilities: z.array(z.string()).default([]),
   traits: z.array(z.string()).default([]),
   backstory: z.string().default(""),
+  voice: z.enum(['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer']).default('nova').optional(),
   characterType: z.enum(['admin', 'player']).default('player').optional(),
 });
 
