@@ -1004,7 +1004,7 @@ export default function DashboardPage() {
                     </div>
                   ) : mapSettings?.mapImage ? (
                     <MapRevealCanvas 
-                      className="h-[500px] border-2 border-dashed rounded-lg"
+                      className="border-2 border-dashed rounded-lg"
                       showAdminPanel={false}
                     >
                       <MapLocationLayer 

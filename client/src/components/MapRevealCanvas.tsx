@@ -372,11 +372,18 @@ export function MapRevealCanvas({
   
   const cursorClass = isDragging ? "cursor-grabbing" : zoom > 1 ? "cursor-grab" : "cursor-crosshair";
   
+  // Calculate container height based on image aspect ratio to prevent shrinking
+  const containerStyle: React.CSSProperties = {};
+  if (baseImage && canvasSize.width > 0) {
+    const imageAspect = baseImage.naturalWidth / baseImage.naturalHeight;
+    containerStyle.height = canvasSize.width / imageAspect;
+  }
+  
   return (
     <div
       ref={containerRef}
       className={`relative overflow-hidden ${cursorClass} ${className}`}
-      style={{ minHeight: "400px" }}
+      style={containerStyle}
     >
       {isLoading && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-10">
