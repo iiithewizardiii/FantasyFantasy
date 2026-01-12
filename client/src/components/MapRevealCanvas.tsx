@@ -6,6 +6,7 @@ import type { MapRevealSettings, Image } from "@shared/schema";
 interface MapRevealCanvasProps {
   className?: string;
   showAdminPanel?: boolean;
+  enableZoom?: boolean;
   onSettingsChange?: (settings: Partial<MapRevealSettings>) => void;
   settings?: MapRevealSettings | null;
   baseImageUrl?: string | null;
@@ -19,6 +20,7 @@ const LOCAL_STORAGE_KEY = "mapRevealSelection";
 export function MapRevealCanvas({
   className = "",
   showAdminPanel = false,
+  enableZoom = false,
   onSettingsChange,
   settings: propSettings,
   baseImageUrl: propBaseUrl,
@@ -322,7 +324,7 @@ export function MapRevealCanvas({
   }, []);
   
   const handleWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
-    if (!showAdminPanel) return;
+    if (!showAdminPanel && !enableZoom) return;
     
     e.preventDefault();
     
@@ -356,7 +358,7 @@ export function MapRevealCanvas({
     if (onSettingsChange) {
       onSettingsChange({ defaultZoom: newZoom });
     }
-  }, [showAdminPanel, zoom, panOffset, onSettingsChange]);
+  }, [showAdminPanel, enableZoom, zoom, panOffset, onSettingsChange]);
   
   if (!baseImageUrl) {
     return (
@@ -414,7 +416,7 @@ export function MapRevealCanvas({
         onClick={onCanvasClick}
       />
       
-      {showAdminPanel && zoom > 1 && (
+      {(showAdminPanel || enableZoom) && zoom > 1 && (
         <div className="absolute bottom-2 left-2 bg-black/80 text-white px-3 py-1 rounded text-xs pointer-events-none">
           Zoom: {Math.round(zoom * 100)}% • Drag to pan
         </div>

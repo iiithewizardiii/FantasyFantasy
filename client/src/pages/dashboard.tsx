@@ -1006,6 +1006,7 @@ export default function DashboardPage() {
                     <MapRevealCanvas 
                       className="border-2 border-dashed rounded-lg"
                       showAdminPanel={false}
+                      enableZoom={true}
                     >
                       <MapLocationLayer 
                         locations={locations.filter((loc) => loc.visible !== false)}
