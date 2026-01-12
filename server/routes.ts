@@ -3662,7 +3662,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Text-to-Speech using OpenAI TTS
+  // Text-to-Speech using OpenAI TTS with true streaming
   app.post("/api/voice/text-to-speech", requireAuth, async (req: Request, res: Response) => {
     try {
       const { text, voice = "alloy" } = req.body;
@@ -3685,15 +3685,43 @@ Roleplay as this character. Stay in character, respond based on your personality
         input: text,
       });
       
-      // Stream the audio response
+      // Set headers for true streaming response
       res.setHeader('Content-Type', 'audio/mpeg');
       res.setHeader('Transfer-Encoding', 'chunked');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('X-Accel-Buffering', 'no'); // Disable nginx buffering
       
-      const buffer = Buffer.from(await response.arrayBuffer());
-      res.send(buffer);
+      // Stream the response body directly to the client
+      const reader = response.body?.getReader();
+      if (!reader) {
+        return res.status(500).json({ message: "Failed to get audio stream" });
+      }
+      
+      // Handle client disconnect
+      let aborted = false;
+      req.on('close', () => {
+        aborted = true;
+        reader.cancel();
+      });
+      
+      // Stream chunks as they arrive
+      while (!aborted) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        
+        if (value && !aborted) {
+          res.write(Buffer.from(value));
+        }
+      }
+      
+      res.end();
     } catch (error) {
       console.error("Error in text-to-speech:", error);
-      res.status(500).json({ message: "Failed to generate speech" });
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to generate speech" });
+      } else {
+        res.end();
+      }
     }
   });
 

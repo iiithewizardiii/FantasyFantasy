@@ -51,6 +51,61 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
     }
   }, [autoPlayVoice]);
 
+  const audioQueueRef = useRef<string[]>([]);
+  const isProcessingQueueRef = useRef(false);
+  
+  const processAudioQueue = useCallback(async () => {
+    if (isProcessingQueueRef.current || audioQueueRef.current.length === 0) return;
+    
+    isProcessingQueueRef.current = true;
+    setIsPlayingAudio(true);
+    
+    while (audioQueueRef.current.length > 0) {
+      const text = audioQueueRef.current.shift();
+      if (!text?.trim()) continue;
+      
+      try {
+        const response = await fetch("/api/voice/text-to-speech", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, voice: "nova" }),
+        });
+
+        if (!response.ok) continue;
+
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+        
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(audioUrl);
+          audioRef.current = audio;
+          
+          audio.onended = () => {
+            URL.revokeObjectURL(audioUrl);
+            resolve();
+          };
+          
+          audio.onerror = () => {
+            URL.revokeObjectURL(audioUrl);
+            resolve();
+          };
+          
+          audio.play().catch(() => resolve());
+        });
+      } catch (error) {
+        console.error("Error playing TTS chunk:", error);
+      }
+    }
+    
+    isProcessingQueueRef.current = false;
+    setIsPlayingAudio(false);
+  }, []);
+  
+  const queueTextForSpeech = useCallback((text: string) => {
+    audioQueueRef.current.push(text);
+    processAudioQueue();
+  }, [processAudioQueue]);
+
   const playTextToSpeech = useCallback(async (text: string) => {
     if (!text.trim()) return;
     
@@ -123,6 +178,8 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
       let assistantMessage = "";
+      let pendingSentence = "";
+      const sentenceEndRegex = /[.!?]+\s*/;
 
       setMessages(prev => [...prev, { role: "assistant", content: "" }]);
 
@@ -143,6 +200,8 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
               try {
                 const parsed = JSON.parse(data);
                 assistantMessage += parsed.content;
+                pendingSentence += parsed.content;
+                
                 setMessages(prev => {
                   const newMessages = [...prev];
                   newMessages[newMessages.length - 1] = {
@@ -151,6 +210,20 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
                   };
                   return newMessages;
                 });
+                
+                // Check for complete sentences and queue them for TTS (sentence-level chunking)
+                if (autoPlayVoice) {
+                  const match = pendingSentence.match(sentenceEndRegex);
+                  if (match) {
+                    const splitIndex = pendingSentence.search(sentenceEndRegex) + match[0].length;
+                    const completeSentence = pendingSentence.slice(0, splitIndex).trim();
+                    pendingSentence = pendingSentence.slice(splitIndex);
+                    
+                    if (completeSentence.length > 10) {
+                      queueTextForSpeech(completeSentence);
+                    }
+                  }
+                }
               } catch (e) {
                 console.error("Failed to parse chunk:", e);
               }
@@ -158,9 +231,9 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
           }
         }
         
-        // Auto-play voice if enabled and we have a complete message
-        if (autoPlayVoice && assistantMessage.trim()) {
-          playTextToSpeech(assistantMessage);
+        // Queue any remaining text that didn't end with punctuation
+        if (autoPlayVoice && pendingSentence.trim().length > 10) {
+          queueTextForSpeech(pendingSentence.trim());
         }
       }
     } catch (error) {
