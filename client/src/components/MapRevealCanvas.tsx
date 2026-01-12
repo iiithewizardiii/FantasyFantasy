@@ -11,6 +11,7 @@ interface MapRevealCanvasProps {
   baseImageUrl?: string | null;
   topImageUrl?: string | null;
   children?: React.ReactNode;
+  onCanvasClick?: (e: React.MouseEvent<HTMLCanvasElement>) => void;
 }
 
 const LOCAL_STORAGE_KEY = "mapRevealSelection";
@@ -23,6 +24,7 @@ export function MapRevealCanvas({
   baseImageUrl: propBaseUrl,
   topImageUrl: propTopUrl,
   children,
+  onCanvasClick,
 }: MapRevealCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -406,6 +408,7 @@ export function MapRevealCanvas({
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
         onWheel={handleWheel}
+        onClick={onCanvasClick}
       />
       
       {showAdminPanel && zoom > 1 && (

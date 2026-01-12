@@ -112,6 +112,25 @@ export default function WorldMapPage() {
     queryKey: ["/api/locations"],
   });
 
+  // Fetch map reveal settings for the reveal effect
+  const { data: mapRevealSettings } = useQuery<MapRevealSettings>({
+    queryKey: ["/api/map-reveal-settings"],
+  });
+
+  // Fetch images to get URLs for base and top images
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
+  });
+
+  // Get URLs for base and top images from reveal settings
+  const baseRevealImageUrl = mapRevealSettings?.baseImageId
+    ? images.find((img) => img.id === mapRevealSettings.baseImageId)?.imageUrl
+    : mapSettings?.mapImage;
+  
+  const topRevealImageUrl = mapRevealSettings?.topImageId
+    ? images.find((img) => img.id === mapRevealSettings.topImageId)?.imageUrl
+    : undefined;
+
   // Use the map image from settings - this ensures we show the same map as Dashboard
   const currentMapImageUrl = mapSettings?.mapImage || null;
   const mapsLoading = mapSettingsLoading;
@@ -315,7 +334,7 @@ export default function WorldMapPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleMapClick = (event: React.MouseEvent<HTMLDivElement>) => {
+  const handleMapClick = (event: React.MouseEvent<HTMLElement>) => {
     if (!currentMapImageUrl || !placementMode) return;
 
     const rect = mapRef.current?.getBoundingClientRect();
@@ -433,52 +452,80 @@ export default function WorldMapPage() {
                 <div
                   ref={mapRef}
                   className="relative border-2 border-dashed rounded-lg overflow-hidden"
-                  onClick={handleMapClick}
                   style={{ 
                     width: '100%', 
                     cursor: getCursorStyle()
                   }}
                   data-testid="interactive-map"
                 >
-                  <img
-                    src={currentMapImageUrl}
-                    alt="World Map"
-                    className="w-full h-full object-contain"
-                  />
-                  
-                  <MapRevealAdminPanel />
-                  
-                  {/* Render location pins */}
-                  <TooltipProvider>
-                    {locations.map((location: Location) => {
-                      const isDragging = draggingLocation?.id === location.id;
-                      const pinX = isDragging && dragPosition ? dragPosition.x : location.x;
-                      const pinY = isDragging && dragPosition ? dragPosition.y : location.y;
-                      
-                      return (
-                      <Popover key={location.id} open={isDragging ? false : undefined}>
-                        <Tooltip open={isDragging ? false : undefined}>
-                          <TooltipTrigger asChild>
-                            <PopoverTrigger asChild>
-                              <div
-                                className={`absolute transform -translate-x-1/2 -translate-y-full group ${isDragging ? 'cursor-grabbing z-50' : 'cursor-grab'}`}
-                                style={{ left: `${pinX}%`, top: `${pinY}%` }}
-                                data-testid={`location-pin-${location.id}`}
-                                onMouseDown={(e) => handleLocationDragStart(e, location)}
-                              >
-                                <div className="flex flex-col items-center">
-                                  <MapPinIcon className={`h-8 w-8 drop-shadow-[0_2px_8px_rgba(34,197,94,0.6)] group-hover:scale-110 transition-transform ${isDragging ? 'text-amber-500 scale-125' : 'text-green-500'}`} />
-                                  <div className={`mt-1 text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap ${isDragging ? 'bg-amber-500' : 'bg-green-500'}`}>
-                                    {location.name}
+                  <MapRevealCanvas
+                    baseImageUrl={baseRevealImageUrl || currentMapImageUrl}
+                    topImageUrl={topRevealImageUrl}
+                    settings={mapRevealSettings}
+                    showAdminPanel={true}
+                    className="w-full"
+                    onCanvasClick={handleMapClick}
+                  >
+                    {/* Render location pins as children for proper positioning */}
+                    <TooltipProvider>
+                      {locations.map((location: Location) => {
+                        const isDragging = draggingLocation?.id === location.id;
+                        const pinX = isDragging && dragPosition ? dragPosition.x : location.x;
+                        const pinY = isDragging && dragPosition ? dragPosition.y : location.y;
+                        
+                        return (
+                        <Popover key={location.id} open={isDragging ? false : undefined}>
+                          <Tooltip open={isDragging ? false : undefined}>
+                            <TooltipTrigger asChild>
+                              <PopoverTrigger asChild>
+                                <div
+                                  className={`absolute transform -translate-x-1/2 -translate-y-full group pointer-events-auto ${isDragging ? 'cursor-grabbing z-50' : 'cursor-grab'}`}
+                                  style={{ left: `${pinX}%`, top: `${pinY}%` }}
+                                  data-testid={`location-pin-${location.id}`}
+                                  onMouseDown={(e) => handleLocationDragStart(e, location)}
+                                >
+                                  <div className="flex flex-col items-center">
+                                    <MapPinIcon className={`h-8 w-8 drop-shadow-[0_2px_8px_rgba(34,197,94,0.6)] group-hover:scale-110 transition-transform ${isDragging ? 'text-amber-500 scale-125' : 'text-green-500'}`} />
+                                    <div className={`mt-1 text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap ${isDragging ? 'bg-amber-500' : 'bg-green-500'}`}>
+                                      {location.name}
+                                    </div>
                                   </div>
                                 </div>
+                              </PopoverTrigger>
+                            </TooltipTrigger>
+                            <TooltipContent 
+                              side="top" 
+                              className="w-80 p-0 overflow-hidden"
+                              data-testid={`location-tooltip-${location.id}`}
+                            >
+                              {location.imageUrl && (
+                                <div className="w-full h-48 bg-black">
+                                  <img
+                                    src={location.imageUrl}
+                                    alt={location.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                              )}
+                              <div className="p-4 space-y-2">
+                                <div>
+                                  <h3 className="font-bold text-lg">{location.name}</h3>
+                                  {location.description && (
+                                    <p className="text-sm text-muted-foreground mt-1">{location.description}</p>
+                                  )}
+                                </div>
+                                <div className="text-xs text-muted-foreground flex items-center gap-1">
+                                  <MapPinIcon className="h-3 w-3 text-green-500" />
+                                  <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
+                                </div>
+                                <LocationEvents locationId={location.id} />
                               </div>
-                            </PopoverTrigger>
-                          </TooltipTrigger>
-                          <TooltipContent 
-                            side="top" 
-                            className="w-80 p-0 overflow-hidden"
-                            data-testid={`location-tooltip-${location.id}`}
+                            </TooltipContent>
+                          </Tooltip>
+                          <PopoverContent 
+                            className="w-80 p-0 overflow-hidden" 
+                            side="top"
+                            data-testid={`location-popover-${location.id}`}
                           >
                             {location.imageUrl && (
                               <div className="w-full h-48 bg-black">
@@ -489,7 +536,7 @@ export default function WorldMapPage() {
                                 />
                               </div>
                             )}
-                            <div className="p-4 space-y-2">
+                            <div className="p-4 space-y-3">
                               <div>
                                 <h3 className="font-bold text-lg">{location.name}</h3>
                                 {location.description && (
@@ -501,63 +548,37 @@ export default function WorldMapPage() {
                                 <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
                               </div>
                               <LocationEvents locationId={location.id} />
+                              <div className="flex gap-2 pt-2 border-t">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1"
+                                  onClick={() => openLocationDialog(location)}
+                                  data-testid={`button-edit-location-${location.id}`}
+                                >
+                                  <Pencil className="h-3 w-3 mr-1" />
+                                  Edit
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  className="flex-1"
+                                  onClick={() => deleteLocationMutation.mutate(location.id)}
+                                  data-testid={`button-delete-location-${location.id}`}
+                                >
+                                  <Trash2 className="h-3 w-3 mr-1" />
+                                  Delete
+                                </Button>
+                              </div>
                             </div>
-                          </TooltipContent>
-                        </Tooltip>
-                        <PopoverContent 
-                          className="w-80 p-0 overflow-hidden" 
-                          side="top"
-                          data-testid={`location-popover-${location.id}`}
-                        >
-                          {location.imageUrl && (
-                            <div className="w-full h-48 bg-black">
-                              <img
-                                src={location.imageUrl}
-                                alt={location.name}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                          )}
-                          <div className="p-4 space-y-3">
-                            <div>
-                              <h3 className="font-bold text-lg">{location.name}</h3>
-                              {location.description && (
-                                <p className="text-sm text-muted-foreground mt-1">{location.description}</p>
-                              )}
-                            </div>
-                            <div className="text-xs text-muted-foreground flex items-center gap-1">
-                              <MapPinIcon className="h-3 w-3 text-green-500" />
-                              <span>X: {location.x.toFixed(2)}%, Y: {location.y.toFixed(2)}%</span>
-                            </div>
-                            <LocationEvents locationId={location.id} />
-                            <div className="flex gap-2 pt-2 border-t">
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="flex-1"
-                                onClick={() => openLocationDialog(location)}
-                                data-testid={`button-edit-location-${location.id}`}
-                              >
-                                <Pencil className="h-3 w-3 mr-1" />
-                                Edit
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="destructive"
-                                className="flex-1"
-                                onClick={() => deleteLocationMutation.mutate(location.id)}
-                                data-testid={`button-delete-location-${location.id}`}
-                              >
-                                <Trash2 className="h-3 w-3 mr-1" />
-                                Delete
-                              </Button>
-                            </div>
-                          </div>
-                        </PopoverContent>
-                      </Popover>
-                      );
-                    })}
-                  </TooltipProvider>
+                          </PopoverContent>
+                        </Popover>
+                        );
+                      })}
+                    </TooltipProvider>
+                  </MapRevealCanvas>
+                  
+                  <MapRevealAdminPanel />
                 </div>
               </CardContent>
             </Card>
