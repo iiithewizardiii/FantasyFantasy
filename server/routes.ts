@@ -3664,6 +3664,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
   // Text-to-Speech using OpenAI TTS with true streaming
   app.post("/api/voice/text-to-speech", requireAuth, async (req: Request, res: Response) => {
+    const startTime = Date.now();
     try {
       const { text, voice = "alloy" } = req.body;
       
@@ -3679,11 +3680,13 @@ Roleplay as this character. Stay in character, respond based on your personality
       const validVoices = ["alloy", "echo", "fable", "onyx", "nova", "shimmer"];
       const selectedVoice = validVoices.includes(voice) ? voice : "alloy";
       
+      const apiStartTime = Date.now();
       const response = await openai.audio.speech.create({
         model: "tts-1",
         voice: selectedVoice as "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer",
         input: text,
       });
+      console.log(`[TTS] OpenAI API responded in ${Date.now() - apiStartTime}ms for ${text.length} chars`);
       
       // Set headers for true streaming response
       res.setHeader('Content-Type', 'audio/mpeg');
@@ -3705,15 +3708,21 @@ Roleplay as this character. Stay in character, respond based on your personality
       });
       
       // Stream chunks as they arrive
+      let firstChunkTime = 0;
       while (!aborted) {
         const { done, value } = await reader.read();
         if (done) break;
         
         if (value && !aborted) {
+          if (!firstChunkTime) {
+            firstChunkTime = Date.now();
+            console.log(`[TTS] First audio chunk sent in ${firstChunkTime - startTime}ms`);
+          }
           res.write(Buffer.from(value));
         }
       }
       
+      console.log(`[TTS] Complete in ${Date.now() - startTime}ms`);
       res.end();
     } catch (error) {
       console.error("Error in text-to-speech:", error);
