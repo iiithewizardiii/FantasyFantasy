@@ -68,7 +68,7 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
         const response = await fetch("/api/voice/text-to-speech", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text, voice: "nova" }),
+          body: JSON.stringify({ text, voice: character.voice || "nova" }),
         });
 
         if (!response.ok) continue;
@@ -99,7 +99,7 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
     
     isProcessingQueueRef.current = false;
     setIsPlayingAudio(false);
-  }, []);
+  }, [character.voice]);
   
   const queueTextForSpeech = useCallback((text: string) => {
     audioQueueRef.current.push(text);
@@ -114,7 +114,7 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
       const response = await fetch("/api/voice/text-to-speech", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, voice: "nova" }),
+        body: JSON.stringify({ text, voice: character.voice || "nova" }),
       });
 
       if (!response.ok) {
@@ -147,7 +147,7 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
       console.error("Error playing TTS:", error);
       setIsPlayingAudio(false);
     }
-  }, []);
+  }, [character.voice]);
 
   const handleSendMessage = async () => {
     if (!input.trim() || isLoading) return;
