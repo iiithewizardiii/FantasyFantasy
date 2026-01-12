@@ -1,10 +1,12 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Character } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, Bot, User, Loader2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Send, Bot, User, Loader2, Volume2, VolumeX } from "lucide-react";
 
 interface Message {
   role: "user" | "assistant";
@@ -15,12 +17,24 @@ interface CharacterChatTabProps {
   character: Character;
 }
 
+const AUTO_VOICE_STORAGE_KEY = "characterChatAutoVoice";
+
 export function CharacterChatTab({ character }: CharacterChatTabProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [autoPlayVoice, setAutoPlayVoice] = useState(() => {
+    try {
+      const stored = localStorage.getItem(AUTO_VOICE_STORAGE_KEY);
+      return stored === "true";
+    } catch {
+      return false;
+    }
+  });
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -29,6 +43,56 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(AUTO_VOICE_STORAGE_KEY, autoPlayVoice.toString());
+    } catch {
+    }
+  }, [autoPlayVoice]);
+
+  const playTextToSpeech = useCallback(async (text: string) => {
+    if (!text.trim()) return;
+    
+    try {
+      setIsPlayingAudio(true);
+      const response = await fetch("/api/voice/text-to-speech", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, voice: "nova" }),
+      });
+
+      if (!response.ok) {
+        throw new Error("TTS request failed");
+      }
+
+      const audioBlob = await response.blob();
+      const audioUrl = URL.createObjectURL(audioBlob);
+      
+      if (audioRef.current) {
+        audioRef.current.pause();
+        URL.revokeObjectURL(audioRef.current.src);
+      }
+      
+      const audio = new Audio(audioUrl);
+      audioRef.current = audio;
+      
+      audio.onended = () => {
+        setIsPlayingAudio(false);
+        URL.revokeObjectURL(audioUrl);
+      };
+      
+      audio.onerror = () => {
+        setIsPlayingAudio(false);
+        URL.revokeObjectURL(audioUrl);
+      };
+      
+      await audio.play();
+    } catch (error) {
+      console.error("Error playing TTS:", error);
+      setIsPlayingAudio(false);
+    }
+  }, []);
 
   const handleSendMessage = async () => {
     if (!input.trim() || isLoading) return;
@@ -93,6 +157,11 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
             }
           }
         }
+        
+        // Auto-play voice if enabled and we have a complete message
+        if (autoPlayVoice && assistantMessage.trim()) {
+          playTextToSpeech(assistantMessage);
+        }
       }
     } catch (error) {
       console.error("Error sending message:", error);
@@ -118,11 +187,33 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
   return (
     <div className="space-y-4 h-[600px] flex flex-col">
       <Card className="flex-1 flex flex-col">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bot className="h-5 w-5 text-primary" />
-            Chat with {character.name}
-          </CardTitle>
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Bot className="h-5 w-5 text-primary" />
+              Chat with {character.name}
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              {isPlayingAudio && (
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Volume2 className="h-3 w-3 animate-pulse" />
+                  <span>Playing...</span>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="auto-voice"
+                  checked={autoPlayVoice}
+                  onCheckedChange={setAutoPlayVoice}
+                  data-testid="switch-auto-voice"
+                />
+                <Label htmlFor="auto-voice" className="text-sm flex items-center gap-1 cursor-pointer">
+                  {autoPlayVoice ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                  <span className="hidden sm:inline">Voice</span>
+                </Label>
+              </div>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="flex-1 flex flex-col space-y-4">
           <ScrollArea className="flex-1 pr-4" ref={scrollAreaRef}>
