@@ -671,6 +671,7 @@ export interface IStorage {
   getAchievementAnalytics(): Promise<{
     achievementId: number;
     achievementName: string;
+    achievementLevel: number;
     awardedCount: number;
     lastAwardedAt: Date | null;
     lastPlayerUsername: string | null;
@@ -5171,6 +5172,7 @@ export class DatabaseStorage implements IStorage {
   async getAchievementAnalytics(): Promise<{
     achievementId: number;
     achievementName: string;
+    achievementLevel: number;
     awardedCount: number;
     lastAwardedAt: Date | null;
     lastPlayerUsername: string | null;
@@ -5203,6 +5205,7 @@ export class DatabaseStorage implements IStorage {
       return {
         achievementId: achievement.id,
         achievementName: achievement.name,
+        achievementLevel: achievement.level,
         awardedCount,
         lastAwardedAt,
         lastPlayerUsername,
