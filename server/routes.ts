@@ -10069,6 +10069,13 @@ Return ONLY valid JSON, no markdown formatting.`;
       if (isNaN(achievementId)) {
         return res.status(400).json({ message: "Invalid achievement ID" });
       }
+      
+      // Validate achievement exists
+      const achievement = await storage.getAchievement(achievementId);
+      if (!achievement) {
+        return res.status(404).json({ message: "Achievement not found" });
+      }
+      
       const { success, data, error } = insertAchievementLevelSchema.safeParse({
         ...req.body,
         achievementId
@@ -10076,6 +10083,13 @@ Return ONLY valid JSON, no markdown formatting.`;
       if (!success) {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
+      
+      // Check for duplicate levelNumber within the same achievement
+      const existingLevels = await storage.getAchievementLevels(achievementId);
+      if (existingLevels.some(l => l.levelNumber === data.levelNumber)) {
+        return res.status(409).json({ message: `Level ${data.levelNumber} already exists for this achievement` });
+      }
+      
       const level = await storage.createAchievementLevel(data);
       res.status(201).json(level);
     } catch (error) {
@@ -10090,14 +10104,23 @@ Return ONLY valid JSON, no markdown formatting.`;
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid level ID" });
       }
-      const { success, data, error } = updateAchievementLevelSchema.safeParse(req.body);
+      
+      // Get existing level to ensure it exists
+      const existingLevel = await storage.getAchievementLevel(id);
+      if (!existingLevel) {
+        return res.status(404).json({ message: "Achievement level not found" });
+      }
+      
+      // Strip out fields that shouldn't be changed (achievementId, levelNumber)
+      // to prevent moving levels between achievements or renumbering
+      const { achievementId, levelNumber, ...allowedFields } = req.body;
+      
+      const { success, data, error } = updateAchievementLevelSchema.safeParse(allowedFields);
       if (!success) {
         return res.status(400).json({ message: "Invalid data", errors: error.errors });
       }
+      
       const level = await storage.updateAchievementLevel(id, data);
-      if (!level) {
-        return res.status(404).json({ message: "Achievement level not found" });
-      }
       res.json(level);
     } catch (error) {
       console.error("Error updating achievement level:", error);
