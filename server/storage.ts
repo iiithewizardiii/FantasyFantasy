@@ -5196,8 +5196,10 @@ export class DatabaseStorage implements IStorage {
 
     // Check if achievement level exists
     const level = await this.getAchievementLevel(achievementLevelId);
+    console.log('[awardAchievementLevel] level:', JSON.stringify(level));
     if (!level) return undefined;
 
+    console.log('[awardAchievementLevel] Inserting with achievementId:', level.achievementId);
     const [userAchievement] = await db.insert(userAchievements)
       .values({ userId, achievementId: level.achievementId, achievementLevelId })
       .returning();
