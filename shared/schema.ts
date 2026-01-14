@@ -2904,9 +2904,10 @@ export type UpdateAchievementLevel = z.infer<typeof updateAchievementLevelSchema
 export const userAchievements = pgTable("user_achievements", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
-  achievementLevelId: integer("achievement_level_id").references(() => achievementLevels.id, { onDelete: 'cascade' }).notNull(),
+  achievementId: integer("achievement_id").references(() => achievements.id, { onDelete: 'cascade' }).notNull(),
   earnedAt: timestamp("earned_at").defaultNow().notNull(),
   rewardsClaimed: boolean("rewards_claimed").default(false),
+  achievementLevelId: integer("achievement_level_id").references(() => achievementLevels.id, { onDelete: 'cascade' }),
 }, (table) => ({
   uniqueUserAchievementLevel: unique("unique_user_achievement_level").on(table.userId, table.achievementLevelId),
 }));
