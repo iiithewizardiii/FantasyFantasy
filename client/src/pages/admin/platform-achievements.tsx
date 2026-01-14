@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Edit, Trash2, Award, FolderOpen, Trophy, Gift, Package, BarChart3 } from "lucide-react";
+import { Plus, Edit, Trash2, Award, FolderOpen, Trophy, Gift, Package, BarChart3, Layers } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AchievementCategory, Achievement, LootTable, Reward, Image } from "@shared/schema";
 import { STAT_TYPES } from "@shared/schema";
@@ -40,6 +40,7 @@ const achievementFormSchema = z.object({
   rewardId: z.number().nullable(),
   statType: z.string().nullable(),
   targetValue: z.number().nullable(),
+  level: z.number().min(1).max(10).default(1),
   isActive: z.boolean().default(true),
 });
 
@@ -76,6 +77,7 @@ export function AdminPlatformAchievements() {
   interface AchievementAnalytic {
     achievementId: number;
     achievementName: string;
+    achievementLevel: number;
     awardedCount: number;
     lastAwardedAt: string | null;
     lastPlayerUsername: string | null;
@@ -107,6 +109,7 @@ export function AdminPlatformAchievements() {
       rewardId: null,
       statType: null,
       targetValue: null,
+      level: 1,
       isActive: true,
     },
   });
@@ -222,6 +225,7 @@ export function AdminPlatformAchievements() {
       rewardId: achievement.rewardId,
       statType: achievement.statType || null,
       targetValue: achievement.targetValue || null,
+      level: achievement.level ?? 1,
       isActive: achievement.isActive ?? true,
     });
     setIsAchievementFormOpen(true);
@@ -334,10 +338,14 @@ export function AdminPlatformAchievements() {
                             <Badge variant="secondary">Inactive</Badge>
                           )}
                         </CardTitle>
-                        <CardDescription className="mt-1">
+                        <CardDescription className="mt-1 flex gap-2">
                           <Badge variant="outline">
                             <FolderOpen className="h-3 w-3 mr-1" />
                             {getCategoryName(achievement.categoryId)}
+                          </Badge>
+                          <Badge variant="outline" className="bg-purple-500/10 border-purple-500/50">
+                            <Layers className="h-3 w-3 mr-1" />
+                            Level {achievement.level ?? 1}
                           </Badge>
                         </CardDescription>
                       </div>
@@ -549,16 +557,29 @@ export function AdminPlatformAchievements() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Achievement</TableHead>
+                      <TableHead className="text-center">Level</TableHead>
                       <TableHead className="text-center">Achieved</TableHead>
                       <TableHead>Last</TableHead>
                       <TableHead>Last Player</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {analytics.map(analytic => (
+                    {analytics
+                      .sort((a, b) => {
+                        if (a.achievementName !== b.achievementName) {
+                          return a.achievementName.localeCompare(b.achievementName);
+                        }
+                        return a.achievementLevel - b.achievementLevel;
+                      })
+                      .map(analytic => (
                       <TableRow key={analytic.achievementId}>
                         <TableCell className="font-medium">
                           {analytic.achievementName}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className="bg-purple-500/10 border-purple-500/50">
+                            {analytic.achievementLevel}
+                          </Badge>
                         </TableCell>
                         <TableCell className="text-center">
                           <Badge variant={analytic.awardedCount > 0 ? "default" : "secondary"}>
@@ -715,34 +736,66 @@ export function AdminPlatformAchievements() {
                   </FormItem>
                 )}
               />
-              <FormField
-                control={achievementForm.control}
-                name="categoryId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Category</FormLabel>
-                    <Select
-                      value={field.value?.toString() || "none"}
-                      onValueChange={val => field.onChange(val === "none" ? null : parseInt(val))}
-                    >
-                      <FormControl>
-                        <SelectTrigger data-testid="select-achievement-category">
-                          <SelectValue placeholder="Select category" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">Uncategorized</SelectItem>
-                        {categories.map(category => (
-                          <SelectItem key={category.id} value={category.id.toString()}>
-                            {category.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={achievementForm.control}
+                  name="categoryId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Category</FormLabel>
+                      <Select
+                        value={field.value?.toString() || "none"}
+                        onValueChange={val => field.onChange(val === "none" ? null : parseInt(val))}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-achievement-category">
+                            <SelectValue placeholder="Select category" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="none">Uncategorized</SelectItem>
+                          {categories.map(category => (
+                            <SelectItem key={category.id} value={category.id.toString()}>
+                              {category.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={achievementForm.control}
+                  name="level"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Level</FormLabel>
+                      <Select
+                        value={field.value?.toString() || "1"}
+                        onValueChange={val => field.onChange(parseInt(val))}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-achievement-level">
+                            <SelectValue placeholder="Select level" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(level => (
+                            <SelectItem key={level} value={level.toString()}>
+                              Level {level}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        1-10 progression levels
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
               <FormField
                 control={achievementForm.control}
                 name="lootTableId"
