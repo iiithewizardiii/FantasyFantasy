@@ -5199,7 +5199,7 @@ export class DatabaseStorage implements IStorage {
     if (!level) return undefined;
 
     const [userAchievement] = await db.insert(userAchievements)
-      .values({ userId, achievementLevelId })
+      .values({ userId, achievementId: level.achievementId, achievementLevelId })
       .returning();
     return userAchievement;
   }
