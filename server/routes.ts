@@ -9939,6 +9939,17 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // Achievement Analytics - Admin endpoint (must be before :id route)
+  app.get("/api/achievements/analytics", requireRole("admin"), async (req, res) => {
+    try {
+      const analytics = await storage.getAchievementAnalytics();
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching achievement analytics:", error);
+      res.status(500).json({ message: "Failed to fetch achievement analytics" });
+    }
+  });
+
   app.get("/api/achievements/:id", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -10005,17 +10016,6 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error deleting achievement:", error);
       res.status(500).json({ message: "Failed to delete achievement" });
-    }
-  });
-
-  // Achievement Analytics - Admin endpoint
-  app.get("/api/achievements/analytics", requireRole("admin"), async (req, res) => {
-    try {
-      const analytics = await storage.getAchievementAnalytics();
-      res.json(analytics);
-    } catch (error) {
-      console.error("Error fetching achievement analytics:", error);
-      res.status(500).json({ message: "Failed to fetch achievement analytics" });
     }
   });
 
