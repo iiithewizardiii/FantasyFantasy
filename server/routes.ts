@@ -7650,10 +7650,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         influenceAwarded: settings.influenceAmount || 0
       };
 
-      // Parallel: influence update, claim recording, and rotation
+      // Parallel: influence update and claim recording (rotation must be atomic/sequential)
       const parallelOps: Promise<any>[] = [
-        storage.createOrUpdateUserDailyClaim(user.id, rewardDetails),
-        storage.rotateToNextRewardOptimized(currentIndex, pool.length)
+        storage.createOrUpdateUserDailyClaim(user.id, rewardDetails)
       ];
       
       if (settings.influenceAmount && settings.influenceAmount > 0) {
@@ -7662,6 +7661,9 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       await Promise.all(parallelOps);
+      
+      // Rotation must be atomic to prevent race conditions with concurrent claims
+      await storage.rotateToNextReward();
 
       let description = distributionResult.rewardDescription;
       if (influenceAwarded > 0) {
