@@ -2850,21 +2850,14 @@ export type AchievementCategory = typeof achievementCategories.$inferSelect;
 export type InsertAchievementCategory = z.infer<typeof insertAchievementCategorySchema>;
 export type UpdateAchievementCategory = z.infer<typeof updateAchievementCategorySchema>;
 
-// Achievements - individual achievement definitions
+// Achievements - parent achievement definitions (container for levels)
 export const achievements = pgTable("achievements", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 100 }).notNull(),
   description: text("description"),
   categoryId: integer("category_id").references(() => achievementCategories.id, { onDelete: 'set null' }),
   thumbnailId: integer("thumbnail_id").references(() => images.id),
-  lootTableId: integer("loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
-  rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'set null' }),
   isActive: boolean("is_active").default(true),
-  // Achievement criteria - what stat to track and target value
-  statType: varchar("stat_type", { length: 50 }),
-  targetValue: integer("target_value"),
-  // Level system - allows up to 10 levels per achievement type (1-10)
-  level: integer("level").default(1).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -2879,15 +2872,43 @@ export type Achievement = typeof achievements.$inferSelect;
 export type InsertAchievement = z.infer<typeof insertAchievementSchema>;
 export type UpdateAchievement = z.infer<typeof updateAchievementSchema>;
 
-// User Achievements - tracks which achievements users have earned
+// Achievement Levels - individual level definitions within an achievement (1-10)
+export const achievementLevels = pgTable("achievement_levels", {
+  id: serial("id").primaryKey(),
+  achievementId: integer("achievement_id").references(() => achievements.id, { onDelete: 'cascade' }).notNull(),
+  levelNumber: integer("level_number").notNull(), // 1-10
+  // Level-specific criteria
+  statType: varchar("stat_type", { length: 50 }),
+  targetValue: integer("target_value"),
+  // Level-specific rewards
+  lootTableId: integer("loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'set null' }),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  uniqueAchievementLevel: unique("unique_achievement_level").on(table.achievementId, table.levelNumber),
+}));
+
+export const insertAchievementLevelSchema = createInsertSchema(achievementLevels).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const updateAchievementLevelSchema = insertAchievementLevelSchema.partial();
+
+export type AchievementLevel = typeof achievementLevels.$inferSelect;
+export type InsertAchievementLevel = z.infer<typeof insertAchievementLevelSchema>;
+export type UpdateAchievementLevel = z.infer<typeof updateAchievementLevelSchema>;
+
+// User Achievements - tracks which achievement levels users have earned
 export const userAchievements = pgTable("user_achievements", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
-  achievementId: integer("achievement_id").references(() => achievements.id, { onDelete: 'cascade' }).notNull(),
+  achievementLevelId: integer("achievement_level_id").references(() => achievementLevels.id, { onDelete: 'cascade' }).notNull(),
   earnedAt: timestamp("earned_at").defaultNow().notNull(),
   rewardsClaimed: boolean("rewards_claimed").default(false),
 }, (table) => ({
-  uniqueUserAchievement: unique("unique_user_achievement").on(table.userId, table.achievementId),
+  uniqueUserAchievementLevel: unique("unique_user_achievement_level").on(table.userId, table.achievementLevelId),
 }));
 
 export const insertUserAchievementSchema = createInsertSchema(userAchievements).omit({
