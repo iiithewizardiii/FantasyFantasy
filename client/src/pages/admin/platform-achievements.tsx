@@ -151,6 +151,7 @@ function AchievementLevelsManager({ achievementId, levels, lootTables, rewards }
               </div>
               <div className="flex gap-1">
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7"
@@ -160,7 +161,7 @@ function AchievementLevelsManager({ achievementId, levels, lootTables, rewards }
                 </Button>
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7">
+                    <Button type="button" variant="ghost" size="icon" className="h-7 w-7">
                       <Trash2 className="h-3 w-3" />
                     </Button>
                   </AlertDialogTrigger>
@@ -188,7 +189,7 @@ function AchievementLevelsManager({ achievementId, levels, lootTables, rewards }
       )}
 
       {availableLevelNumbers.length > 0 && !isAddingLevel && (
-        <Button variant="outline" size="sm" className="w-full" onClick={() => setIsAddingLevel(true)}>
+        <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setIsAddingLevel(true)}>
           <Plus className="h-3 w-3 mr-1" /> Add Level
         </Button>
       )}
@@ -269,10 +270,10 @@ function AchievementLevelsManager({ achievementId, levels, lootTables, rewards }
             </div>
           </div>
           <div className="flex gap-2">
-            <Button size="sm" onClick={handleCreateLevel} disabled={createLevelMutation.isPending}>
+            <Button type="button" size="sm" onClick={handleCreateLevel} disabled={createLevelMutation.isPending}>
               {createLevelMutation.isPending ? "Creating..." : "Create"}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => { setIsAddingLevel(false); resetNewLevelForm(); }}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => { setIsAddingLevel(false); resetNewLevelForm(); }}>
               Cancel
             </Button>
           </div>
@@ -280,7 +281,7 @@ function AchievementLevelsManager({ achievementId, levels, lootTables, rewards }
       )}
 
       {editingLevel && (
-        <Dialog open={!!editingLevel} onOpenChange={() => setEditingLevel(null)}>
+        <Dialog open={!!editingLevel} onOpenChange={(open) => !open && setEditingLevel(null)}>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>Edit Level {editingLevel.levelNumber}</DialogTitle>
@@ -352,6 +353,7 @@ function AchievementLevelsManager({ achievementId, levels, lootTables, rewards }
             </div>
             <DialogFooter>
               <Button
+                type="button"
                 onClick={() => {
                   updateLevelMutation.mutate({
                     id: editingLevel.id,
