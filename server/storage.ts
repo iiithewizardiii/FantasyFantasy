@@ -442,6 +442,7 @@ export interface IStorage {
   reorderDailyRewardsPool(orderedIds: number[]): Promise<void>;
   getCurrentReward(): Promise<Reward | undefined>;
   rotateToNextReward(): Promise<void>;
+  rotateToNextRewardOptimized(currentIndex: number, poolLength: number): Promise<void>;
   
   // Battle Config methods
   getBattleConfig(): Promise<BattleConfig>;
@@ -3979,6 +3980,14 @@ export class DatabaseStorage implements IStorage {
     console.log(`[rotateToNextReward] AFTER rotation - New index: ${nextIndex}`);
     console.log(`[rotateToNextReward] Next reward will be: ${pool[nextIndex]?.reward.name} (ID: ${pool[nextIndex]?.id}, Position: ${pool[nextIndex]?.position})`);
     
+    await this.updateDailyRewardsSettings({ currentRewardIndex: nextIndex });
+  }
+  
+  async rotateToNextRewardOptimized(currentIndex: number, poolLength: number): Promise<void> {
+    if (poolLength === 0) {
+      return;
+    }
+    const nextIndex = (currentIndex + 1) % poolLength;
     await this.updateDailyRewardsSettings({ currentRewardIndex: nextIndex });
   }
   

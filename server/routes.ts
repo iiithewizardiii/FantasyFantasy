@@ -7585,23 +7585,33 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // POST /api/daily-rewards/claim - Claim daily reward
+  // POST /api/daily-rewards/claim - Claim daily reward (optimized with parallel fetches)
   app.post("/api/daily-rewards/claim", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
-      const settings = await storage.getDailyRewardsSettings();
-      const currentReward = await storage.getCurrentReward();
+      
+      // Parallel fetch: settings, pool, and user claim
+      const [settings, pool, userClaim] = await Promise.all([
+        storage.getDailyRewardsSettings(),
+        storage.getDailyRewardsPool(),
+        storage.getUserDailyClaim(user.id)
+      ]);
 
       if (!settings.isActive) {
         return res.status(400).json({ message: "Daily rewards are currently disabled" });
       }
 
-      if (!currentReward) {
+      if (pool.length === 0) {
         return res.status(400).json({ message: "No rewards configured in the pool" });
       }
 
-      // Check if user can claim
-      const userClaim = await storage.getUserDailyClaim(user.id);
+      // Compute current reward inline (avoid redundant getCurrentReward call)
+      const currentIndex = settings.currentRewardIndex % pool.length;
+      const currentReward = pool[currentIndex]?.reward;
+
+      if (!currentReward) {
+        return res.status(400).json({ message: "No rewards configured in the pool" });
+      }
 
       if (userClaim) {
         const lastClaimTime = new Date(userClaim.lastClaimAt).getTime();
@@ -7630,25 +7640,28 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(500).json({ message: distributionResult.message });
       }
 
-      // Award influence if configured
+      // Award influence if configured (parallel with claim recording and rotation)
       let influenceAwarded = 0;
-      if (settings.influenceAmount && settings.influenceAmount > 0) {
-        await storage.updateUserInfluence(user.id, settings.influenceAmount);
-        influenceAwarded = settings.influenceAmount;
-      }
-
-      // Record the claim with reward snapshot
       const rewardDetails = {
         type: currentReward.type,
         rewardId: currentReward.id,
         rewardName: currentReward.name,
         itemsGranted: distributionResult.itemsGranted,
-        influenceAwarded
+        influenceAwarded: settings.influenceAmount || 0
       };
-      await storage.createOrUpdateUserDailyClaim(user.id, rewardDetails);
 
-      // Rotate to next reward in the pool for the next claim
-      await storage.rotateToNextReward();
+      // Parallel: influence update, claim recording, and rotation
+      const parallelOps: Promise<any>[] = [
+        storage.createOrUpdateUserDailyClaim(user.id, rewardDetails),
+        storage.rotateToNextRewardOptimized(currentIndex, pool.length)
+      ];
+      
+      if (settings.influenceAmount && settings.influenceAmount > 0) {
+        parallelOps.push(storage.updateUserInfluence(user.id, settings.influenceAmount));
+        influenceAwarded = settings.influenceAmount;
+      }
+
+      await Promise.all(parallelOps);
 
       let description = distributionResult.rewardDescription;
       if (influenceAwarded > 0) {
