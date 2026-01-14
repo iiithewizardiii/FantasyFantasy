@@ -80,6 +80,7 @@ import {
   // Achievements System imports
   achievementCategories, type AchievementCategory, type InsertAchievementCategory, type UpdateAchievementCategory,
   achievements, type Achievement, type InsertAchievement, type UpdateAchievement,
+  achievementLevels, type AchievementLevel, type InsertAchievementLevel, type UpdateAchievementLevel,
   userAchievements, type UserAchievement, type InsertUserAchievement,
   playerStats, type PlayerStats, type InsertPlayerStats,
   // Tower imports
@@ -663,15 +664,23 @@ export interface IStorage {
   updateAchievement(id: number, data: UpdateAchievement): Promise<Achievement | undefined>;
   deleteAchievement(id: number): Promise<boolean>;
   
+  // Achievement Levels methods
+  getAchievementLevels(achievementId: number): Promise<AchievementLevel[]>;
+  getAchievementLevel(id: number): Promise<AchievementLevel | undefined>;
+  createAchievementLevel(data: InsertAchievementLevel): Promise<AchievementLevel>;
+  updateAchievementLevel(id: number, data: UpdateAchievementLevel): Promise<AchievementLevel | undefined>;
+  deleteAchievementLevel(id: number): Promise<boolean>;
+  getAllAchievementLevels(): Promise<AchievementLevel[]>;
+  
   // User Achievements methods
   getUserAchievements(userId: number): Promise<UserAchievement[]>;
-  getUserAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
-  awardAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
-  markAchievementRewardsClaimed(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
+  getUserAchievementByLevel(userId: number, achievementLevelId: number): Promise<UserAchievement | undefined>;
+  awardAchievementLevel(userId: number, achievementLevelId: number): Promise<UserAchievement | undefined>;
+  markAchievementRewardsClaimed(userId: number, achievementLevelId: number): Promise<UserAchievement | undefined>;
   getAchievementAnalytics(): Promise<{
     achievementId: number;
     achievementName: string;
-    achievementLevel: number;
+    levelNumber: number;
     awardedCount: number;
     lastAwardedAt: Date | null;
     lastPlayerUsername: string | null;
@@ -5125,6 +5134,43 @@ export class DatabaseStorage implements IStorage {
   }
 
   // =============================================================================
+  // ACHIEVEMENT LEVELS
+  // =============================================================================
+
+  async getAchievementLevels(achievementId: number): Promise<AchievementLevel[]> {
+    return await db.select().from(achievementLevels)
+      .where(eq(achievementLevels.achievementId, achievementId))
+      .orderBy(asc(achievementLevels.levelNumber));
+  }
+
+  async getAchievementLevel(id: number): Promise<AchievementLevel | undefined> {
+    const [level] = await db.select().from(achievementLevels).where(eq(achievementLevels.id, id));
+    return level;
+  }
+
+  async createAchievementLevel(data: InsertAchievementLevel): Promise<AchievementLevel> {
+    const [level] = await db.insert(achievementLevels).values(data).returning();
+    return level;
+  }
+
+  async updateAchievementLevel(id: number, data: UpdateAchievementLevel): Promise<AchievementLevel | undefined> {
+    const [level] = await db.update(achievementLevels)
+      .set(data)
+      .where(eq(achievementLevels.id, id))
+      .returning();
+    return level;
+  }
+
+  async deleteAchievementLevel(id: number): Promise<boolean> {
+    const result = await db.delete(achievementLevels).where(eq(achievementLevels.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async getAllAchievementLevels(): Promise<AchievementLevel[]> {
+    return await db.select().from(achievementLevels).orderBy(asc(achievementLevels.achievementId), asc(achievementLevels.levelNumber));
+  }
+
+  // =============================================================================
   // USER ACHIEVEMENTS
   // =============================================================================
 
@@ -5134,36 +5180,36 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(userAchievements.earnedAt));
   }
 
-  async getUserAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined> {
+  async getUserAchievementByLevel(userId: number, achievementLevelId: number): Promise<UserAchievement | undefined> {
     const [userAchievement] = await db.select().from(userAchievements)
       .where(and(
         eq(userAchievements.userId, userId),
-        eq(userAchievements.achievementId, achievementId)
+        eq(userAchievements.achievementLevelId, achievementLevelId)
       ));
     return userAchievement;
   }
 
-  async awardAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined> {
-    // Check if user already has this achievement
-    const existing = await this.getUserAchievement(userId, achievementId);
+  async awardAchievementLevel(userId: number, achievementLevelId: number): Promise<UserAchievement | undefined> {
+    // Check if user already has this achievement level
+    const existing = await this.getUserAchievementByLevel(userId, achievementLevelId);
     if (existing) return existing;
 
-    // Check if achievement exists
-    const achievement = await this.getAchievement(achievementId);
-    if (!achievement) return undefined;
+    // Check if achievement level exists
+    const level = await this.getAchievementLevel(achievementLevelId);
+    if (!level) return undefined;
 
     const [userAchievement] = await db.insert(userAchievements)
-      .values({ userId, achievementId })
+      .values({ userId, achievementLevelId })
       .returning();
     return userAchievement;
   }
 
-  async markAchievementRewardsClaimed(userId: number, achievementId: number): Promise<UserAchievement | undefined> {
+  async markAchievementRewardsClaimed(userId: number, achievementLevelId: number): Promise<UserAchievement | undefined> {
     const [userAchievement] = await db.update(userAchievements)
       .set({ rewardsClaimed: true })
       .where(and(
         eq(userAchievements.userId, userId),
-        eq(userAchievements.achievementId, achievementId)
+        eq(userAchievements.achievementLevelId, achievementLevelId)
       ))
       .returning();
     return userAchievement;
@@ -5172,20 +5218,24 @@ export class DatabaseStorage implements IStorage {
   async getAchievementAnalytics(): Promise<{
     achievementId: number;
     achievementName: string;
-    achievementLevel: number;
+    levelNumber: number;
     awardedCount: number;
     lastAwardedAt: Date | null;
     lastPlayerUsername: string | null;
   }[]> {
     const allAchievements = await this.getAchievements();
+    const allLevels = await this.getAllAchievementLevels();
     
-    const results = await Promise.all(allAchievements.map(async (achievement) => {
+    const results = await Promise.all(allLevels.map(async (level) => {
+      const achievement = allAchievements.find(a => a.id === level.achievementId);
+      if (!achievement) return null;
+
       const awards = await db.select({
         earnedAt: userAchievements.earnedAt,
         userId: userAchievements.userId,
       })
         .from(userAchievements)
-        .where(eq(userAchievements.achievementId, achievement.id))
+        .where(eq(userAchievements.achievementLevelId, level.id))
         .orderBy(desc(userAchievements.earnedAt));
 
       const awardedCount = awards.length;
@@ -5205,14 +5255,14 @@ export class DatabaseStorage implements IStorage {
       return {
         achievementId: achievement.id,
         achievementName: achievement.name,
-        achievementLevel: achievement.level,
+        levelNumber: level.levelNumber,
         awardedCount,
         lastAwardedAt,
         lastPlayerUsername,
       };
     }));
 
-    return results;
+    return results.filter((r): r is NonNullable<typeof r> => r !== null);
   }
 
   // =============================================================================
