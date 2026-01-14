@@ -67,6 +67,8 @@ import {
   updateAchievementCategorySchema,
   insertAchievementSchema,
   updateAchievementSchema,
+  insertAchievementLevelSchema,
+  updateAchievementLevelSchema,
   insertShareConfigSchema,
   insertMapRevealSettingsSchema
 } from "@shared/schema";
@@ -10016,6 +10018,107 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error deleting achievement:", error);
       res.status(500).json({ message: "Failed to delete achievement" });
+    }
+  });
+
+  // Achievement Levels routes
+  app.get("/api/achievements/:achievementId/levels", async (req, res) => {
+    try {
+      const achievementId = parseInt(req.params.achievementId);
+      if (isNaN(achievementId)) {
+        return res.status(400).json({ message: "Invalid achievement ID" });
+      }
+      const levels = await storage.getAchievementLevels(achievementId);
+      res.json(levels);
+    } catch (error) {
+      console.error("Error fetching achievement levels:", error);
+      res.status(500).json({ message: "Failed to fetch achievement levels" });
+    }
+  });
+
+  app.get("/api/achievement-levels", async (req, res) => {
+    try {
+      const levels = await storage.getAllAchievementLevels();
+      res.json(levels);
+    } catch (error) {
+      console.error("Error fetching all achievement levels:", error);
+      res.status(500).json({ message: "Failed to fetch achievement levels" });
+    }
+  });
+
+  app.get("/api/achievement-levels/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid level ID" });
+      }
+      const level = await storage.getAchievementLevel(id);
+      if (!level) {
+        return res.status(404).json({ message: "Achievement level not found" });
+      }
+      res.json(level);
+    } catch (error) {
+      console.error("Error fetching achievement level:", error);
+      res.status(500).json({ message: "Failed to fetch achievement level" });
+    }
+  });
+
+  app.post("/api/achievements/:achievementId/levels", requireRole("admin"), async (req, res) => {
+    try {
+      const achievementId = parseInt(req.params.achievementId);
+      if (isNaN(achievementId)) {
+        return res.status(400).json({ message: "Invalid achievement ID" });
+      }
+      const { success, data, error } = insertAchievementLevelSchema.safeParse({
+        ...req.body,
+        achievementId
+      });
+      if (!success) {
+        return res.status(400).json({ message: "Invalid data", errors: error.errors });
+      }
+      const level = await storage.createAchievementLevel(data);
+      res.status(201).json(level);
+    } catch (error) {
+      console.error("Error creating achievement level:", error);
+      res.status(500).json({ message: "Failed to create achievement level" });
+    }
+  });
+
+  app.patch("/api/achievement-levels/:id", requireRole("admin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid level ID" });
+      }
+      const { success, data, error } = updateAchievementLevelSchema.safeParse(req.body);
+      if (!success) {
+        return res.status(400).json({ message: "Invalid data", errors: error.errors });
+      }
+      const level = await storage.updateAchievementLevel(id, data);
+      if (!level) {
+        return res.status(404).json({ message: "Achievement level not found" });
+      }
+      res.json(level);
+    } catch (error) {
+      console.error("Error updating achievement level:", error);
+      res.status(500).json({ message: "Failed to update achievement level" });
+    }
+  });
+
+  app.delete("/api/achievement-levels/:id", requireRole("admin"), async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid level ID" });
+      }
+      const deleted = await storage.deleteAchievementLevel(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Achievement level not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting achievement level:", error);
+      res.status(500).json({ message: "Failed to delete achievement level" });
     }
   });
 
