@@ -17,7 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Edit, Trash2, Award, FolderOpen, Trophy, Gift, Package } from "lucide-react";
+import { Plus, Edit, Trash2, Award, FolderOpen, Trophy, Gift, Package, BarChart3 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { AchievementCategory, Achievement, LootTable, Reward, Image } from "@shared/schema";
 import { STAT_TYPES } from "@shared/schema";
 
@@ -70,6 +71,19 @@ export function AdminPlatformAchievements() {
 
   const { data: images = [] } = useQuery<Image[]>({
     queryKey: ['/api/images'],
+  });
+
+  interface AchievementAnalytic {
+    achievementId: number;
+    achievementName: string;
+    awardedCount: number;
+    lastAwardedAt: string | null;
+    lastPlayerUsername: string | null;
+  }
+
+  const { data: analytics = [], isLoading: analyticsLoading } = useQuery<AchievementAnalytic[]>({
+    queryKey: ['/api/achievements/analytics'],
+    enabled: activeTab === 'analytics',
   });
 
   const categoryForm = useForm<CategoryFormValues>({
@@ -270,6 +284,10 @@ export function AdminPlatformAchievements() {
           <TabsTrigger value="categories" data-testid="tab-categories">
             <FolderOpen className="h-4 w-4 mr-2" />
             Categories ({categories.length})
+          </TabsTrigger>
+          <TabsTrigger value="analytics" data-testid="tab-analytics">
+            <BarChart3 className="h-4 w-4 mr-2" />
+            Analytics
           </TabsTrigger>
         </TabsList>
 
@@ -499,6 +517,70 @@ export function AdminPlatformAchievements() {
               })}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="analytics" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <BarChart3 className="h-5 w-5" />
+                Achievement Analytics
+              </CardTitle>
+              <CardDescription>
+                Track how often achievements are awarded and who earned them most recently
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {analyticsLoading ? (
+                <div className="space-y-2">
+                  {[1, 2, 3, 4, 5].map(i => (
+                    <Skeleton key={i} className="h-12 w-full" />
+                  ))}
+                </div>
+              ) : analytics.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12">
+                  <BarChart3 className="h-12 w-12 text-muted-foreground mb-4" />
+                  <p className="text-muted-foreground text-center">
+                    No achievement data yet. Create some achievements first!
+                  </p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Achievement</TableHead>
+                      <TableHead className="text-center">Achieved</TableHead>
+                      <TableHead>Last</TableHead>
+                      <TableHead>Last Player</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {analytics.map(analytic => (
+                      <TableRow key={analytic.achievementId}>
+                        <TableCell className="font-medium">
+                          {analytic.achievementName}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant={analytic.awardedCount > 0 ? "default" : "secondary"}>
+                            {analytic.awardedCount}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {analytic.lastAwardedAt 
+                            ? new Date(analytic.lastAwardedAt).toLocaleString()
+                            : "-"
+                          }
+                        </TableCell>
+                        <TableCell>
+                          {analytic.lastPlayerUsername || "-"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 

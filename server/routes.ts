@@ -10008,6 +10008,17 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // Achievement Analytics - Admin endpoint
+  app.get("/api/achievements/analytics", requireRole("admin"), async (req, res) => {
+    try {
+      const analytics = await storage.getAchievementAnalytics();
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching achievement analytics:", error);
+      res.status(500).json({ message: "Failed to fetch achievement analytics" });
+    }
+  });
+
   // User Achievements - Player routes
   app.get("/api/user/achievements", requireAuth, async (req, res) => {
     try {

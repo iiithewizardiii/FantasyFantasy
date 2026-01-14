@@ -668,6 +668,13 @@ export interface IStorage {
   getUserAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
   awardAchievement(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
   markAchievementRewardsClaimed(userId: number, achievementId: number): Promise<UserAchievement | undefined>;
+  getAchievementAnalytics(): Promise<{
+    achievementId: number;
+    achievementName: string;
+    awardedCount: number;
+    lastAwardedAt: Date | null;
+    lastPlayerUsername: string | null;
+  }[]>;
   
   // Player Stats methods
   getPlayerStats(userId: number): Promise<PlayerStats | undefined>;
@@ -5159,6 +5166,50 @@ export class DatabaseStorage implements IStorage {
       ))
       .returning();
     return userAchievement;
+  }
+
+  async getAchievementAnalytics(): Promise<{
+    achievementId: number;
+    achievementName: string;
+    awardedCount: number;
+    lastAwardedAt: Date | null;
+    lastPlayerUsername: string | null;
+  }[]> {
+    const allAchievements = await this.getAchievements();
+    
+    const results = await Promise.all(allAchievements.map(async (achievement) => {
+      const awards = await db.select({
+        earnedAt: userAchievements.earnedAt,
+        userId: userAchievements.userId,
+      })
+        .from(userAchievements)
+        .where(eq(userAchievements.achievementId, achievement.id))
+        .orderBy(desc(userAchievements.earnedAt));
+
+      const awardedCount = awards.length;
+      let lastAwardedAt: Date | null = null;
+      let lastPlayerUsername: string | null = null;
+
+      if (awards.length > 0) {
+        lastAwardedAt = awards[0].earnedAt;
+        const lastUser = await db.select({ username: authUsers.username })
+          .from(authUsers)
+          .where(eq(authUsers.id, awards[0].userId));
+        if (lastUser.length > 0) {
+          lastPlayerUsername = lastUser[0].username;
+        }
+      }
+
+      return {
+        achievementId: achievement.id,
+        achievementName: achievement.name,
+        awardedCount,
+        lastAwardedAt,
+        lastPlayerUsername,
+      };
+    }));
+
+    return results;
   }
 
   // =============================================================================
