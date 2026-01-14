@@ -96,9 +96,9 @@ export function registerLoreEngineRoutes(app: Express) {
   // Slim dashboard feed endpoint - minimal payload for fast Dashboard loading
   app.get("/api/feed/dashboard", requireAuth, async (_req: Request, res: Response) => {
     try {
-      // Fetch slim events (5 items max) and categories in parallel
+      // Fetch slim events (8 items max) and categories in parallel
       const [dashboardEvents, categories] = await Promise.all([
-        storage.getPublishedEventsForDashboard(5),
+        storage.getPublishedEventsForDashboard(8),
         storage.getEventCategories()
       ]);
 
