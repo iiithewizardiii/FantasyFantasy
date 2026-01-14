@@ -2863,6 +2863,8 @@ export const achievements = pgTable("achievements", {
   // Achievement criteria - what stat to track and target value
   statType: varchar("stat_type", { length: 50 }),
   targetValue: integer("target_value"),
+  // Level system - allows up to 10 levels per achievement type (1-10)
+  level: integer("level").default(1).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
