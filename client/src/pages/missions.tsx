@@ -676,7 +676,7 @@ export default function MissionsPage() {
             </CardHeader>
             <CardContent>
               {selectedMission && missionDetails ? (
-                <ScrollArea className="h-[500px] pr-4">
+                <ScrollArea className="h-[1000px] pr-4">
                   <div className="space-y-4">
                     {(missionDetails.events?.length ?? 0) > 0 ? (
                       missionDetails.events?.map((event) => (
