@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Plus, Edit, Trash2, Award, FolderOpen, Trophy, Gift, Package, BarChart3, Layers } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { AchievementCategory, Achievement, LootTable, Reward, Image } from "@shared/schema";
+import type { AchievementCategory, Achievement, AchievementLevel, LootTable, Reward, Image } from "@shared/schema";
 import { STAT_TYPES } from "@shared/schema";
 
 const categoryFormSchema = z.object({
@@ -36,15 +36,344 @@ const achievementFormSchema = z.object({
   description: z.string().optional(),
   categoryId: z.number().nullable(),
   thumbnailId: z.number().nullable(),
-  lootTableId: z.number().nullable(),
-  rewardId: z.number().nullable(),
-  statType: z.string().nullable(),
-  targetValue: z.number().nullable(),
-  level: z.number().min(1).max(10).default(1),
   isActive: z.boolean().default(true),
 });
 
 type AchievementFormValues = z.infer<typeof achievementFormSchema>;
+
+const levelFormSchema = z.object({
+  levelNumber: z.number().min(1).max(10),
+  statType: z.string().nullable(),
+  targetValue: z.number().nullable(),
+  lootTableId: z.number().nullable(),
+  rewardId: z.number().nullable(),
+  isActive: z.boolean().default(true),
+});
+
+type LevelFormValues = z.infer<typeof levelFormSchema>;
+
+interface AchievementLevelsManagerProps {
+  achievementId: number;
+  levels: AchievementLevel[];
+  lootTables: LootTable[];
+  rewards: Reward[];
+}
+
+function AchievementLevelsManager({ achievementId, levels, lootTables, rewards }: AchievementLevelsManagerProps) {
+  const { toast } = useToast();
+  const [editingLevel, setEditingLevel] = useState<AchievementLevel | null>(null);
+  const [isAddingLevel, setIsAddingLevel] = useState(false);
+  const [newLevelNumber, setNewLevelNumber] = useState<number>(1);
+  const [newStatType, setNewStatType] = useState<string | null>(null);
+  const [newTargetValue, setNewTargetValue] = useState<number | null>(null);
+  const [newLootTableId, setNewLootTableId] = useState<number | null>(null);
+  const [newRewardId, setNewRewardId] = useState<number | null>(null);
+
+  const usedLevelNumbers = levels.map(l => l.levelNumber);
+  const availableLevelNumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter(n => !usedLevelNumbers.includes(n));
+
+  const createLevelMutation = useMutation({
+    mutationFn: async (data: { levelNumber: number; statType: string | null; targetValue: number | null; lootTableId: number | null; rewardId: number | null }) => {
+      return apiRequest("POST", `/api/achievements/${achievementId}/levels`, data);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/achievement-levels'] });
+      toast({ title: "Success", description: "Level created successfully" });
+      setIsAddingLevel(false);
+      resetNewLevelForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateLevelMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<LevelFormValues> }) => {
+      return apiRequest("PATCH", `/api/achievement-levels/${id}`, data);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/achievement-levels'] });
+      toast({ title: "Success", description: "Level updated successfully" });
+      setEditingLevel(null);
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteLevelMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/achievement-levels/${id}`);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/achievement-levels'] });
+      toast({ title: "Success", description: "Level deleted successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resetNewLevelForm = () => {
+    setNewLevelNumber(availableLevelNumbers[0] || 1);
+    setNewStatType(null);
+    setNewTargetValue(null);
+    setNewLootTableId(null);
+    setNewRewardId(null);
+  };
+
+  const handleCreateLevel = () => {
+    createLevelMutation.mutate({
+      levelNumber: newLevelNumber,
+      statType: newStatType,
+      targetValue: newTargetValue,
+      lootTableId: newLootTableId,
+      rewardId: newRewardId,
+    });
+  };
+
+  const sortedLevels = [...levels].sort((a, b) => a.levelNumber - b.levelNumber);
+
+  return (
+    <div className="space-y-3">
+      {sortedLevels.length > 0 ? (
+        <div className="space-y-2">
+          {sortedLevels.map(level => (
+            <div key={level.id} className="flex items-center justify-between p-2 bg-muted/50 rounded text-sm">
+              <div className="flex items-center gap-2">
+                <Badge variant="secondary">Lv. {level.levelNumber}</Badge>
+                {level.statType && level.targetValue && (
+                  <span className="text-muted-foreground">
+                    {level.statType.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} ≥ {level.targetValue}
+                  </span>
+                )}
+                {!level.statType && <span className="text-muted-foreground italic">Manual award</span>}
+              </div>
+              <div className="flex gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => setEditingLevel(level)}
+                >
+                  <Edit className="h-3 w-3" />
+                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-7 w-7">
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete Level {level.levelNumber}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        Are you sure? Players who earned this level will lose their progress record.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => deleteLevelMutation.mutate(level.id)}>
+                        Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground text-center py-2">No levels configured yet</p>
+      )}
+
+      {availableLevelNumbers.length > 0 && !isAddingLevel && (
+        <Button variant="outline" size="sm" className="w-full" onClick={() => setIsAddingLevel(true)}>
+          <Plus className="h-3 w-3 mr-1" /> Add Level
+        </Button>
+      )}
+
+      {isAddingLevel && (
+        <div className="space-y-3 p-3 border rounded-lg bg-background">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs font-medium">Level Number</label>
+              <Select value={newLevelNumber.toString()} onValueChange={v => setNewLevelNumber(parseInt(v))}>
+                <SelectTrigger className="h-8">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableLevelNumbers.map(n => (
+                    <SelectItem key={n} value={n.toString()}>Level {n}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs font-medium">Stat Type</label>
+              <Select value={newStatType || "none"} onValueChange={v => setNewStatType(v === "none" ? null : v)}>
+                <SelectTrigger className="h-8">
+                  <SelectValue placeholder="Manual" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Manual Award</SelectItem>
+                  {STAT_TYPES.map(stat => (
+                    <SelectItem key={stat} value={stat}>
+                      {stat.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          {newStatType && (
+            <div>
+              <label className="text-xs font-medium">Target Value</label>
+              <Input
+                type="number"
+                className="h-8"
+                value={newTargetValue ?? ""}
+                onChange={e => setNewTargetValue(e.target.value ? parseInt(e.target.value) : null)}
+                placeholder="e.g., 10"
+              />
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="text-xs font-medium">Loot Table</label>
+              <Select value={newLootTableId?.toString() || "none"} onValueChange={v => setNewLootTableId(v === "none" ? null : parseInt(v))}>
+                <SelectTrigger className="h-8">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {lootTables.map(t => (
+                    <SelectItem key={t.id} value={t.id.toString()}>{t.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-xs font-medium">Reward</label>
+              <Select value={newRewardId?.toString() || "none"} onValueChange={v => setNewRewardId(v === "none" ? null : parseInt(v))}>
+                <SelectTrigger className="h-8">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {rewards.map(r => (
+                    <SelectItem key={r.id} value={r.id.toString()}>{r.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={handleCreateLevel} disabled={createLevelMutation.isPending}>
+              {createLevelMutation.isPending ? "Creating..." : "Create"}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => { setIsAddingLevel(false); resetNewLevelForm(); }}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {editingLevel && (
+        <Dialog open={!!editingLevel} onOpenChange={() => setEditingLevel(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Edit Level {editingLevel.levelNumber}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-medium">Stat Type</label>
+                <Select
+                  value={editingLevel.statType || "none"}
+                  onValueChange={v => setEditingLevel({ ...editingLevel, statType: v === "none" ? null : v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Manual Award</SelectItem>
+                    {STAT_TYPES.map(stat => (
+                      <SelectItem key={stat} value={stat}>
+                        {stat.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {editingLevel.statType && (
+                <div>
+                  <label className="text-xs font-medium">Target Value</label>
+                  <Input
+                    type="number"
+                    value={editingLevel.targetValue ?? ""}
+                    onChange={e => setEditingLevel({ ...editingLevel, targetValue: e.target.value ? parseInt(e.target.value) : null })}
+                  />
+                </div>
+              )}
+              <div>
+                <label className="text-xs font-medium">Loot Table</label>
+                <Select
+                  value={editingLevel.lootTableId?.toString() || "none"}
+                  onValueChange={v => setEditingLevel({ ...editingLevel, lootTableId: v === "none" ? null : parseInt(v) })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {lootTables.map(t => (
+                      <SelectItem key={t.id} value={t.id.toString()}>{t.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs font-medium">Reward</label>
+                <Select
+                  value={editingLevel.rewardId?.toString() || "none"}
+                  onValueChange={v => setEditingLevel({ ...editingLevel, rewardId: v === "none" ? null : parseInt(v) })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    {rewards.map(r => (
+                      <SelectItem key={r.id} value={r.id.toString()}>{r.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                onClick={() => {
+                  updateLevelMutation.mutate({
+                    id: editingLevel.id,
+                    data: {
+                      statType: editingLevel.statType,
+                      targetValue: editingLevel.targetValue,
+                      lootTableId: editingLevel.lootTableId,
+                      rewardId: editingLevel.rewardId,
+                    },
+                  });
+                }}
+                disabled={updateLevelMutation.isPending}
+              >
+                {updateLevelMutation.isPending ? "Saving..." : "Save"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}
 
 export function AdminPlatformAchievements() {
   const [activeTab, setActiveTab] = useState("achievements");
@@ -74,10 +403,14 @@ export function AdminPlatformAchievements() {
     queryKey: ['/api/images'],
   });
 
+  const { data: allAchievementLevels = [] } = useQuery<AchievementLevel[]>({
+    queryKey: ['/api/achievement-levels'],
+  });
+
   interface AchievementAnalytic {
     achievementId: number;
     achievementName: string;
-    achievementLevel: number;
+    levelNumber: number;
     awardedCount: number;
     lastAwardedAt: string | null;
     lastPlayerUsername: string | null;
@@ -105,11 +438,6 @@ export function AdminPlatformAchievements() {
       description: "",
       categoryId: null,
       thumbnailId: null,
-      lootTableId: null,
-      rewardId: null,
-      statType: null,
-      targetValue: null,
-      level: 1,
       isActive: true,
     },
   });
@@ -221,14 +549,13 @@ export function AdminPlatformAchievements() {
       description: achievement.description || "",
       categoryId: achievement.categoryId,
       thumbnailId: achievement.thumbnailId,
-      lootTableId: achievement.lootTableId,
-      rewardId: achievement.rewardId,
-      statType: achievement.statType || null,
-      targetValue: achievement.targetValue || null,
-      level: achievement.level ?? 1,
       isActive: achievement.isActive ?? true,
     });
     setIsAchievementFormOpen(true);
+  };
+
+  const getLevelsCount = (achievementId: number): number => {
+    return allAchievementLevels.filter(level => level.achievementId === achievementId).length;
   };
 
   const onCategorySubmit = (data: CategoryFormValues) => {
@@ -345,7 +672,7 @@ export function AdminPlatformAchievements() {
                           </Badge>
                           <Badge variant="outline" className="bg-purple-500/10 border-purple-500/50">
                             <Layers className="h-3 w-3 mr-1" />
-                            Level {achievement.level ?? 1}
+                            Levels {getLevelsCount(achievement.id)}/10
                           </Badge>
                         </CardDescription>
                       </div>
@@ -395,25 +722,19 @@ export function AdminPlatformAchievements() {
                         {achievement.description}
                       </p>
                     )}
-                    <div className="flex flex-wrap gap-2">
-                      {achievement.statType && achievement.targetValue && (
-                        <Badge variant="outline" className="text-xs bg-blue-500/10 border-blue-500/50">
-                          {achievement.statType.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')} ≥ {achievement.targetValue}
-                        </Badge>
-                      )}
-                      {getLootTableName(achievement.lootTableId) && (
-                        <Badge variant="secondary" className="text-xs">
-                          <Package className="h-3 w-3 mr-1" />
-                          {getLootTableName(achievement.lootTableId)}
-                        </Badge>
-                      )}
-                      {getRewardName(achievement.rewardId) && (
-                        <Badge variant="secondary" className="text-xs">
-                          <Gift className="h-3 w-3 mr-1" />
-                          {getRewardName(achievement.rewardId)}
-                        </Badge>
-                      )}
-                    </div>
+                    {(() => {
+                      const levels = allAchievementLevels.filter(l => l.achievementId === achievement.id);
+                      const activeLevels = levels.filter(l => l.isActive);
+                      return levels.length > 0 ? (
+                        <div className="text-xs text-muted-foreground">
+                          {activeLevels.length} active level{activeLevels.length !== 1 ? 's' : ''} configured
+                        </div>
+                      ) : (
+                        <div className="text-xs text-amber-500">
+                          No levels configured yet
+                        </div>
+                      );
+                    })()}
                   </CardContent>
                 </Card>
               ))}
@@ -569,16 +890,16 @@ export function AdminPlatformAchievements() {
                         if (a.achievementName !== b.achievementName) {
                           return a.achievementName.localeCompare(b.achievementName);
                         }
-                        return a.achievementLevel - b.achievementLevel;
+                        return a.levelNumber - b.levelNumber;
                       })
-                      .map(analytic => (
-                      <TableRow key={analytic.achievementId}>
+                      .map((analytic, idx) => (
+                      <TableRow key={`${analytic.achievementId}-${analytic.levelNumber}-${idx}`}>
                         <TableCell className="font-medium">
                           {analytic.achievementName}
                         </TableCell>
                         <TableCell className="text-center">
                           <Badge variant="outline" className="bg-purple-500/10 border-purple-500/50">
-                            {analytic.achievementLevel}
+                            {analytic.levelNumber}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-center">
@@ -736,183 +1057,56 @@ export function AdminPlatformAchievements() {
                   </FormItem>
                 )}
               />
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  control={achievementForm.control}
-                  name="categoryId"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Category</FormLabel>
-                      <Select
-                        value={field.value?.toString() || "none"}
-                        onValueChange={val => field.onChange(val === "none" ? null : parseInt(val))}
-                      >
-                        <FormControl>
-                          <SelectTrigger data-testid="select-achievement-category">
-                            <SelectValue placeholder="Select category" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="none">Uncategorized</SelectItem>
-                          {categories.map(category => (
-                            <SelectItem key={category.id} value={category.id.toString()}>
-                              {category.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={achievementForm.control}
-                  name="level"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Level</FormLabel>
-                      <Select
-                        value={field.value?.toString() || "1"}
-                        onValueChange={val => field.onChange(parseInt(val))}
-                      >
-                        <FormControl>
-                          <SelectTrigger data-testid="select-achievement-level">
-                            <SelectValue placeholder="Select level" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(level => (
-                            <SelectItem key={level} value={level.toString()}>
-                              Level {level}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormDescription>
-                        1-10 progression levels
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
               <FormField
                 control={achievementForm.control}
-                name="lootTableId"
+                name="categoryId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Loot Table (Optional)</FormLabel>
+                    <FormLabel>Category</FormLabel>
                     <Select
                       value={field.value?.toString() || "none"}
                       onValueChange={val => field.onChange(val === "none" ? null : parseInt(val))}
                     >
                       <FormControl>
-                        <SelectTrigger data-testid="select-achievement-loot-table">
-                          <SelectValue placeholder="Select loot table" />
+                        <SelectTrigger data-testid="select-achievement-category">
+                          <SelectValue placeholder="Select category" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="none">No Loot Table</SelectItem>
-                        {lootTables.map(table => (
-                          <SelectItem key={table.id} value={table.id.toString()}>
-                            {table.name}
+                        <SelectItem value="none">Uncategorized</SelectItem>
+                        {categories.map(category => (
+                          <SelectItem key={category.id} value={category.id.toString()}>
+                            {category.name}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    <FormDescription>
-                      Attach a loot table for random rewards
-                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <FormField
-                control={achievementForm.control}
-                name="rewardId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Specific Reward (Optional)</FormLabel>
-                    <Select
-                      value={field.value?.toString() || "none"}
-                      onValueChange={val => field.onChange(val === "none" ? null : parseInt(val))}
-                    >
-                      <FormControl>
-                        <SelectTrigger data-testid="select-achievement-reward">
-                          <SelectValue placeholder="Select reward" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="none">No Specific Reward</SelectItem>
-                        {rewards.map(reward => (
-                          <SelectItem key={reward.id} value={reward.id.toString()}>
-                            {reward.name} ({reward.type})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormDescription>
-                      Attach a specific reward from Rewards Management
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <div className="space-y-4 rounded-lg border p-4">
-                <h4 className="font-medium text-sm">Achievement Criteria (Optional)</h4>
-                <p className="text-xs text-muted-foreground">
-                  Set what stat and target value a player must reach to earn this achievement
-                </p>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={achievementForm.control}
-                    name="statType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Stat Type</FormLabel>
-                        <Select
-                          value={field.value || "none"}
-                          onValueChange={val => field.onChange(val === "none" ? null : val)}
-                        >
-                          <FormControl>
-                            <SelectTrigger data-testid="select-achievement-stat-type">
-                              <SelectValue placeholder="Select stat" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="none">No Stat (Manual Award)</SelectItem>
-                            {STAT_TYPES.map(stat => (
-                              <SelectItem key={stat} value={stat}>
-                                {stat.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={achievementForm.control}
-                    name="targetValue"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Target Value</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            placeholder="e.g., 10"
-                            value={field.value ?? ""}
-                            onChange={e => field.onChange(e.target.value ? parseInt(e.target.value) : null)}
-                            data-testid="input-achievement-target-value"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
+              {editingAchievement && (
+                <div className="space-y-3 rounded-lg border p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-medium text-sm">Achievement Levels</h4>
+                      <p className="text-xs text-muted-foreground">
+                        Manage progression levels (1-10) with individual criteria and rewards
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="bg-purple-500/10 border-purple-500/50">
+                      <Layers className="h-3 w-3 mr-1" />
+                      {getLevelsCount(editingAchievement.id)}/10
+                    </Badge>
+                  </div>
+                  <AchievementLevelsManager 
+                    achievementId={editingAchievement.id}
+                    levels={allAchievementLevels.filter(l => l.achievementId === editingAchievement.id)}
+                    lootTables={lootTables}
+                    rewards={rewards}
                   />
                 </div>
-              </div>
+              )}
               <FormField
                 control={achievementForm.control}
                 name="isActive"
