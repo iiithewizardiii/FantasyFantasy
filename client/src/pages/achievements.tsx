@@ -4,17 +4,22 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Trophy, Award, FolderOpen, Lock, CheckCircle2, Gift, Package } from "lucide-react";
-import type { AchievementCategory, Achievement, UserAchievement, LootTable, Reward, Image } from "@shared/schema";
+import { Trophy, Award, FolderOpen, Lock, CheckCircle2, Gift, Package, Star } from "lucide-react";
+import type { AchievementCategory, Achievement, AchievementLevel, UserAchievement, LootTable, Reward, Image } from "@shared/schema";
 
 interface AchievementProgress {
   currentValue: number;
   targetValue: number;
+  levelNumber: number;
+  statType: string | null;
+  earnedLevels: number;
+  totalLevels: number;
 }
 
 interface UserAchievementsResponse {
   userAchievements: UserAchievement[];
   achievements: Achievement[];
+  achievementLevels: AchievementLevel[];
   categories: AchievementCategory[];
   achievementProgress: Record<number, AchievementProgress>;
   stats: {
@@ -45,10 +50,11 @@ export default function AchievementsPage() {
 
   const userAchievements = data?.userAchievements || [];
   const achievements = data?.achievements || [];
+  const achievementLevels = data?.achievementLevels || [];
   const categories = data?.categories || [];
   const achievementProgress = data?.achievementProgress || {};
 
-  const earnedAchievementIds = new Set(userAchievements.map(ua => ua.achievementId));
+  const earnedLevelIds = new Set(userAchievements.map(ua => ua.achievementLevelId).filter(Boolean));
   const activeAchievements = achievements.filter(a => a.isActive);
   
   // Use server-computed stats for consistency across surfaces
@@ -60,35 +66,44 @@ export default function AchievementsPage() {
   
   const uncategorizedAchievements = activeAchievements.filter(a => !a.categoryId);
 
-  const getLootTableName = (id: number | null) => {
+  const getLootTableName = (id: number | null | undefined) => {
     if (!id) return null;
     const table = lootTables.find(t => t.id === id);
     return table?.name;
   };
 
-  const getRewardName = (id: number | null) => {
+  const getRewardName = (id: number | null | undefined) => {
     if (!id) return null;
     const reward = rewards.find(r => r.id === id);
     return reward?.name;
   };
 
-  const getThumbnail = (thumbnailId: number | null) => {
+  const getThumbnail = (thumbnailId: number | null | undefined) => {
     if (!thumbnailId) return null;
     const image = images.find(i => i.id === thumbnailId);
     return image?.imageData;
   };
 
+  const formatStatType = (statType: string | null) => {
+    if (!statType) return "";
+    return statType.split('_').map((word: string) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+  };
+
   const renderAchievementCard = (achievement: Achievement) => {
-    const isEarned = earnedAchievementIds.has(achievement.id);
-    const userAchievement = userAchievements.find(ua => ua.achievementId === achievement.id);
-    const thumbnail = getThumbnail(achievement.thumbnailId);
     const progress = achievementProgress[achievement.id];
-    const hasStatTracking = achievement.statType && achievement.targetValue;
+    const levels = achievementLevels.filter(l => l.achievementId === achievement.id && l.isActive);
+    const hasLevels = levels.length > 0;
+    const allLevelsEarned = progress && progress.earnedLevels === progress.totalLevels && progress.totalLevels > 0;
+    const thumbnail = getThumbnail(achievement.thumbnailId);
+    
+    // Get next level info for rewards display
+    const nextLevel = levels.find(l => !earnedLevelIds.has(l.id));
+    const hasStatTracking = progress && progress.statType && progress.targetValue > 0;
 
     return (
       <Card 
         key={achievement.id} 
-        className={`transition-all ${isEarned ? 'border-yellow-500/50 bg-yellow-500/5' : 'opacity-70'}`}
+        className={`transition-all ${allLevelsEarned ? 'border-yellow-500/50 bg-yellow-500/5' : 'opacity-90'}`}
         data-testid={`achievement-${achievement.id}`}
       >
         <CardHeader className="pb-2">
@@ -99,20 +114,25 @@ export default function AchievementsPage() {
               </div>
             ) : (
               <div className={`w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                isEarned ? 'bg-yellow-500/20' : 'bg-muted'
+                allLevelsEarned ? 'bg-yellow-500/20' : 'bg-muted'
               }`}>
-                {isEarned ? (
+                {allLevelsEarned ? (
                   <Trophy className="h-6 w-6 text-yellow-500" />
                 ) : (
-                  <Lock className="h-6 w-6 text-muted-foreground" />
+                  <Star className="h-6 w-6 text-muted-foreground" />
                 )}
               </div>
             )}
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <CardTitle className="text-base truncate">{achievement.name}</CardTitle>
-                {isEarned && (
+                {allLevelsEarned && (
                   <CheckCircle2 className="h-4 w-4 text-green-500 flex-shrink-0" />
+                )}
+                {hasLevels && (
+                  <Badge variant="outline" className="text-xs ml-auto">
+                    {progress?.earnedLevels || 0} / {progress?.totalLevels || levels.length}
+                  </Badge>
                 )}
               </div>
               {achievement.description && (
@@ -124,35 +144,46 @@ export default function AchievementsPage() {
           </div>
         </CardHeader>
         <CardContent className="pt-0 space-y-3">
-          {!isEarned && hasStatTracking && progress && (
-            <div className="space-y-1">
+          {/* Progress bar for next level */}
+          {hasStatTracking && progress && !allLevelsEarned && (
+            <div className="space-y-1.5">
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>{achievement.statType?.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}</span>
-                <span data-testid={`progress-${achievement.id}`}>{progress.currentValue} / {progress.targetValue}</span>
+                <span className="flex items-center gap-1">
+                  <Star className="h-3 w-3" />
+                  Level {progress.levelNumber}: {formatStatType(progress.statType)}
+                </span>
+                <span className="font-medium" data-testid={`progress-${achievement.id}`}>
+                  {progress.currentValue} / {progress.targetValue}
+                </span>
               </div>
               <Progress 
                 value={Math.min((progress.currentValue / progress.targetValue) * 100, 100)} 
-                className="h-2"
+                className="h-2.5"
               />
             </div>
           )}
+          
+          {/* Completed state */}
+          {allLevelsEarned && (
+            <div className="flex items-center gap-2 text-sm text-green-600">
+              <CheckCircle2 className="h-4 w-4" />
+              <span>All {progress?.totalLevels} levels completed!</span>
+            </div>
+          )}
+          
           <div className="flex flex-wrap gap-2 items-center">
-            {isEarned && userAchievement && (
-              <Badge variant="secondary" className="text-xs">
-                Earned {new Date(userAchievement.earnedAt!).toLocaleDateString()}
-              </Badge>
-            )}
-            {(getLootTableName(achievement.lootTableId) || getRewardName(achievement.rewardId)) && (
+            {/* Show reward for next level */}
+            {nextLevel && (getLootTableName(nextLevel.lootTableId) || getRewardName(nextLevel.rewardId)) && (
               <Badge variant="outline" className="text-xs">
-                {getLootTableName(achievement.lootTableId) ? (
+                {getLootTableName(nextLevel.lootTableId) ? (
                   <>
                     <Package className="h-3 w-3 mr-1" />
-                    Reward: {getLootTableName(achievement.lootTableId)}
+                    Level {nextLevel.levelNumber} Reward: {getLootTableName(nextLevel.lootTableId)}
                   </>
                 ) : (
                   <>
                     <Gift className="h-3 w-3 mr-1" />
-                    Reward: {getRewardName(achievement.rewardId)}
+                    Level {nextLevel.levelNumber} Reward: {getRewardName(nextLevel.rewardId)}
                   </>
                 )}
               </Badge>

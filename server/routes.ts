@@ -10151,39 +10151,90 @@ Return ONLY valid JSON, no markdown formatting.`;
       const user = req.user as AuthUser;
       const { getAchievementProgress } = await import("./achievement-service");
       
-      const [userAchievements, allAchievements, categories, achievementProgressArray] = await Promise.all([
+      const [userAchievements, allAchievements, allLevels, categories, achievementProgressArray] = await Promise.all([
         storage.getUserAchievements(user.id),
         storage.getAchievements(),
+        storage.getAllAchievementLevels(),
         storage.getAchievementCategories(),
         getAchievementProgress(user.id),
       ]);
       
-      // Convert array to Record keyed by achievement ID for frontend consumption
-      const achievementProgress: Record<number, { currentValue: number; targetValue: number }> = {};
+      // Get earned level IDs for this user
+      const earnedLevelIds = new Set(userAchievements.map(ua => ua.achievementLevelId).filter(Boolean));
+      
+      // Build progress data: for each achievement, find the next unearned level's progress
+      const achievementProgress: Record<number, { 
+        currentValue: number; 
+        targetValue: number; 
+        levelNumber: number;
+        statType: string | null;
+        earnedLevels: number;
+        totalLevels: number;
+      }> = {};
+      
       for (const progress of achievementProgressArray) {
-        achievementProgress[progress.achievement.id] = {
-          currentValue: progress.currentValue,
-          targetValue: progress.targetValue,
-        };
+        const achievementId = progress.achievement.id;
+        const levelId = progress.level.id;
+        const isLevelEarned = earnedLevelIds.has(levelId);
+        
+        // Only track progress for unearned levels, pick the first (lowest) one
+        if (!isLevelEarned && !achievementProgress[achievementId]) {
+          const levelsForAchievement = allLevels.filter(l => l.achievementId === achievementId && l.isActive);
+          const earnedCount = levelsForAchievement.filter(l => earnedLevelIds.has(l.id)).length;
+          
+          achievementProgress[achievementId] = {
+            currentValue: progress.currentValue,
+            targetValue: progress.targetValue,
+            levelNumber: progress.level.levelNumber,
+            statType: progress.level.statType,
+            earnedLevels: earnedCount,
+            totalLevels: levelsForAchievement.length,
+          };
+        }
+      }
+      
+      // For achievements where all levels are earned, add summary data
+      for (const achievement of allAchievements) {
+        if (!achievementProgress[achievement.id]) {
+          const levelsForAchievement = allLevels.filter(l => l.achievementId === achievement.id && l.isActive);
+          const earnedCount = levelsForAchievement.filter(l => earnedLevelIds.has(l.id)).length;
+          if (levelsForAchievement.length > 0) {
+            const lastLevel = levelsForAchievement[levelsForAchievement.length - 1];
+            achievementProgress[achievement.id] = {
+              currentValue: lastLevel.targetValue || 0,
+              targetValue: lastLevel.targetValue || 0,
+              levelNumber: lastLevel.levelNumber,
+              statType: lastLevel.statType,
+              earnedLevels: earnedCount,
+              totalLevels: levelsForAchievement.length,
+            };
+          }
+        }
       }
       
       // Filter to only active achievements for progress calculation
       const activeAchievements = allAchievements.filter(a => a.isActive);
-      const earnedAchievementIds = new Set(userAchievements.map(ua => ua.achievementId));
-      const earnedActiveCount = activeAchievements.filter(a => earnedAchievementIds.has(a.id)).length;
+      
+      // Count total levels earned vs total levels available
+      const activeLevels = allLevels.filter(l => {
+        const achievement = allAchievements.find(a => a.id === l.achievementId);
+        return achievement?.isActive && l.isActive;
+      });
+      const earnedActiveCount = activeLevels.filter(l => earnedLevelIds.has(l.id)).length;
       
       res.json({
         userAchievements,
         achievements: allAchievements,
+        achievementLevels: allLevels,
         categories,
         // Per-achievement progress for showing current/target values (keyed by achievement ID)
         achievementProgress,
         // Include computed progress stats for consistency across surfaces
         stats: {
           earnedCount: earnedActiveCount,
-          totalActiveCount: activeAchievements.length,
-          progressPercent: activeAchievements.length > 0 
-            ? Math.round((earnedActiveCount / activeAchievements.length) * 100) 
+          totalActiveCount: activeLevels.length,
+          progressPercent: activeLevels.length > 0 
+            ? Math.round((earnedActiveCount / activeLevels.length) * 100) 
             : 0
         }
       });
