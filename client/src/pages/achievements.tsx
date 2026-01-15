@@ -257,7 +257,11 @@ export default function AchievementsPage() {
             const categoryAchievements = activeAchievements.filter(a => a.categoryId === category.id);
             if (categoryAchievements.length === 0) return null;
 
-            const earnedInCategory = categoryAchievements.filter(a => earnedAchievementIds.has(a.id)).length;
+            // Count achievements where all levels are earned
+            const earnedInCategory = categoryAchievements.filter(a => {
+              const progress = achievementProgress[a.id];
+              return progress && progress.earnedLevels === progress.totalLevels && progress.totalLevels > 0;
+            }).length;
             const categoryProgress = Math.round((earnedInCategory / categoryAchievements.length) * 100);
 
             return (
@@ -292,7 +296,10 @@ export default function AchievementsPage() {
                   <Award className="h-5 w-5 text-primary" />
                   <h2 className="text-xl font-semibold">Other Achievements</h2>
                   <Badge variant="secondary" className="ml-2">
-                    {uncategorizedAchievements.filter(a => earnedAchievementIds.has(a.id)).length} / {uncategorizedAchievements.length}
+                    {uncategorizedAchievements.filter(a => {
+                      const progress = achievementProgress[a.id];
+                      return progress && progress.earnedLevels === progress.totalLevels && progress.totalLevels > 0;
+                    }).length} / {uncategorizedAchievements.length}
                   </Badge>
                 </div>
               </div>
