@@ -2961,6 +2961,7 @@ export const playerStats = pgTable("player_stats", {
   towerRuns: integer("tower_runs").default(0).notNull(),
   towerWins: integer("tower_wins").default(0).notNull(),
   towerDeaths: integer("tower_deaths").default(0).notNull(),
+  dailyClaims: integer("daily_claims").default(0).notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 

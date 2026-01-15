@@ -30,6 +30,7 @@ const STAT_COLUMN_MAP: Record<StatType, keyof PlayerStats> = {
   'tower_runs': 'towerRuns',
   'tower_wins': 'towerWins',
   'tower_deaths': 'towerDeaths',
+  'daily_claims': 'dailyClaims',
 };
 
 export interface AchievementLevelCheckResult {
