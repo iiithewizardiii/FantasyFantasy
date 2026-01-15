@@ -351,12 +351,7 @@ export default function DashboardPage() {
       await queryClient.refetchQueries({ queryKey: ["/api/inventory"] });
       
       const reward = data.reward;
-      let description = reward.description || "You received a reward!";
-      
-      // Add influence if awarded
-      if (data.influenceAwarded && data.influenceAwarded > 0) {
-        description += ` +${data.influenceAwarded} Influence`;
-      }
+      const description = reward.description || "You received a reward!";
       
       toast({
         title: "Daily Reward Claimed!",
