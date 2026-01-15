@@ -3001,6 +3001,7 @@ export const STAT_TYPES = [
   'tower_runs',
   'tower_wins',
   'tower_deaths',
+  'daily_claims',
 ] as const;
 
 export type StatType = typeof STAT_TYPES[number];

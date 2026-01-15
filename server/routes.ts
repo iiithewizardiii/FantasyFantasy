@@ -7667,6 +7667,12 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Rotation must be atomic to prevent race conditions with concurrent claims
       await storage.rotateToNextReward();
 
+      // Track daily claims for achievements
+      const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+      incrementStatAndCheckAchievements(user.id, 'daily_claims', 1).catch(err => {
+        console.error('[Daily Rewards] Failed to track achievement progress:', err);
+      });
+
       let description = distributionResult.rewardDescription;
       if (influenceAwarded > 0) {
         description += ` +${influenceAwarded} Influence`;
