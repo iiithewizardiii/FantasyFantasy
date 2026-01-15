@@ -7669,9 +7669,17 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       // Track daily claims for achievements
       const { incrementStatAndCheckAchievements } = await import("./achievement-service");
-      incrementStatAndCheckAchievements(user.id, 'daily_claims', 1).catch(err => {
+      let newAchievements: { achievementName: string; levelNumber: number; rewardDescription?: string }[] = [];
+      try {
+        const achievementResult = await incrementStatAndCheckAchievements(user.id, 'daily_claims', 1);
+        newAchievements = achievementResult.newAchievements.map(a => ({
+          achievementName: a.achievement.name,
+          levelNumber: a.level.levelNumber,
+          rewardDescription: a.level.rewardId ? 'Reward granted!' : undefined
+        }));
+      } catch (err) {
         console.error('[Daily Rewards] Failed to track achievement progress:', err);
-      });
+      }
 
       let description = distributionResult.rewardDescription;
       if (influenceAwarded > 0) {
@@ -7684,7 +7692,8 @@ Roleplay as this character. Stay in character, respond based on your personality
           type: currentReward.type,
           description
         },
-        influenceAwarded
+        influenceAwarded,
+        newAchievements
       });
     } catch (error) {
       console.error("Error claiming daily reward:", error);

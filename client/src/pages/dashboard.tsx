@@ -349,6 +349,7 @@ export default function DashboardPage() {
       await queryClient.refetchQueries({ queryKey: ["/api/auth/session"] });
       await queryClient.refetchQueries({ queryKey: ["/api/daily-rewards/status"] });
       await queryClient.refetchQueries({ queryKey: ["/api/inventory"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/user/achievements"] });
       
       const reward = data.reward;
       const description = reward.description || "You received a reward!";
@@ -357,6 +358,16 @@ export default function DashboardPage() {
         title: "Daily Reward Claimed!",
         description,
       });
+      
+      if (data.newAchievements && data.newAchievements.length > 0) {
+        for (const achievement of data.newAchievements) {
+          toast({
+            title: `Achievement Unlocked!`,
+            description: `${achievement.achievementName} - Level ${achievement.levelNumber}${achievement.rewardDescription ? ' - ' + achievement.rewardDescription : ''}`,
+          });
+        }
+      }
+      
       setIsClaimDialogOpen(false);
     },
     onError: (error: any) => {
