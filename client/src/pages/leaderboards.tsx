@@ -25,11 +25,12 @@ export default function LeaderboardsPage() {
   
   const urlParams = new URLSearchParams(searchString);
   const tabFromUrl = urlParams.get("tab");
-  const initialTab = tabFromUrl === "players" || tabFromUrl === "factions" ? tabFromUrl : "character";
+  const validTabs = ["character", "player", "faction"];
+  const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "character";
   const [activeTab, setActiveTab] = useState(initialTab);
   
   useEffect(() => {
-    if (tabFromUrl === "players" || tabFromUrl === "factions") {
+    if (tabFromUrl && validTabs.includes(tabFromUrl)) {
       setActiveTab(tabFromUrl);
     }
   }, [tabFromUrl]);
