@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useSearch } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,19 @@ const POSITION_FILTERS = [
 
 export default function LeaderboardsPage() {
   const { user } = useAuth();
+  const searchString = useSearch();
   const [positionFilter, setPositionFilter] = useState<string | null>(null);
+  
+  const urlParams = new URLSearchParams(searchString);
+  const tabFromUrl = urlParams.get("tab");
+  const initialTab = tabFromUrl === "players" || tabFromUrl === "factions" ? tabFromUrl : "character";
+  const [activeTab, setActiveTab] = useState(initialTab);
+  
+  useEffect(() => {
+    if (tabFromUrl === "players" || tabFromUrl === "factions") {
+      setActiveTab(tabFromUrl);
+    }
+  }, [tabFromUrl]);
 
   const { data: activeSeason } = useQuery<Season | null>({
     queryKey: ['/api/seasons/active'],
@@ -100,7 +113,7 @@ export default function LeaderboardsPage() {
             </CardContent>
           </Card>
         ) : (
-          <Tabs defaultValue="character" className="w-full">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="grid w-full grid-cols-3 mb-6">
               <TabsTrigger value="character" className="flex items-center gap-2" data-testid="tab-character">
                 <Sword className="h-4 w-4" />

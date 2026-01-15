@@ -1071,7 +1071,7 @@ export default function DashboardPage() {
 
               <div className="grid md:grid-cols-2 gap-6">
                 {activeSeason && (
-                  <Link href="/leaderboards">
+                  <Link href="/leaderboards?tab=players">
                     <Card className="cursor-pointer hover:bg-accent/50 transition-colors" data-testid="card-player-leaderboard">
                       <CardHeader className="pb-2">
                         <div className="flex items-center gap-2">
@@ -1116,7 +1116,7 @@ export default function DashboardPage() {
                 )}
 
                 {activeSeason && (
-                  <Link href="/leaderboards">
+                  <Link href="/leaderboards?tab=factions">
                     <Card className="cursor-pointer hover:bg-accent/50 transition-colors" data-testid="card-faction-leaderboard">
                       <CardHeader className="pb-2">
                         <div className="flex items-center gap-2">
