@@ -1,6 +1,49 @@
 import { storage } from "./storage";
-import type { Achievement, AchievementLevel, PlayerStats, StatType, UserAchievement } from "@shared/schema";
+import type { Achievement, AchievementLevel, PlayerStats, StatType, UserAchievement, Reward, XpConfig, CurrencyConfig, InfluenceConfig } from "@shared/schema";
 import { STAT_TYPES } from "@shared/schema";
+
+async function distributeAchievementReward(userId: number, level: AchievementLevel): Promise<void> {
+  if (!level.rewardId) return;
+  
+  try {
+    const reward = await storage.getReward(level.rewardId);
+    if (!reward) {
+      console.warn(`[Achievement] Reward ${level.rewardId} not found for level ${level.id}`);
+      return;
+    }
+    
+    switch (reward.type) {
+      case 'xp': {
+        const config = reward.config as XpConfig;
+        if (config?.amount) {
+          await storage.awardUserXp(userId, config.amount);
+          console.log(`[Achievement Reward] Awarded ${config.amount} XP to user ${userId}`);
+        }
+        break;
+      }
+      case 'currency': {
+        const config = reward.config as CurrencyConfig;
+        if (config?.currencyType === 'gold' && config.amount) {
+          await storage.updateUserGold(userId, config.amount);
+          console.log(`[Achievement Reward] Awarded ${config.amount} gold to user ${userId}`);
+        }
+        break;
+      }
+      case 'influence': {
+        const config = reward.config as InfluenceConfig;
+        if (config?.amount) {
+          await storage.updateUserInfluence(userId, config.amount);
+          console.log(`[Achievement Reward] Awarded ${config.amount} influence to user ${userId}`);
+        }
+        break;
+      }
+      default:
+        console.log(`[Achievement Reward] Reward type ${reward.type} not yet supported for achievement levels`);
+    }
+  } catch (error) {
+    console.error(`[Achievement Reward] Error distributing reward for level ${level.id}:`, error);
+  }
+}
 
 const STAT_COLUMN_MAP: Record<StatType, keyof PlayerStats> = {
   'battles_won': 'battlesWon',
@@ -102,6 +145,7 @@ export async function checkAndAwardAchievementLevels(userId: number): Promise<Ac
       if (awarded) {
         result.awarded = true;
         console.log(`[Achievement] Awarded "${achievement.name}" Level ${level.levelNumber} to user ${userId}`);
+        await distributeAchievementReward(userId, level);
       }
     }
 
@@ -157,6 +201,7 @@ export async function checkAchievementLevelsForStat(userId: number, statType: St
       if (awarded) {
         result.awarded = true;
         console.log(`[Achievement] Awarded "${achievement.name}" Level ${level.levelNumber} to user ${userId}`);
+        await distributeAchievementReward(userId, level);
       }
     }
 
