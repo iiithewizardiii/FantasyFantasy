@@ -5318,6 +5318,7 @@ export class DatabaseStorage implements IStorage {
       'tower_runs': 'towerRuns',
       'tower_wins': 'towerWins',
       'tower_deaths': 'towerDeaths',
+      'daily_claims': 'dailyClaims',
     };
 
     const columnName = columnMap[statName];
