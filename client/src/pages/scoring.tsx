@@ -11,14 +11,33 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Plus, Pencil, Trash2, Trophy, Target, RotateCcw, Award, Zap } from "lucide-react";
+import { Plus, Pencil, Trash2, Trophy, Target, RotateCcw, Award, Zap, Swords, Shield, Heart, Sparkles, Activity, Clock, Settings } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { ScoringEntry } from "@shared/schema";
+import type { ScoringEntry, ScoringActionType } from "@shared/schema";
+import { SCORING_ACTION_LABELS } from "@shared/schema";
+
+const ACTION_TYPE_OPTIONS: { value: ScoringActionType; label: string; icon: typeof Swords; description: string }[] = [
+  { value: "damage_dealt", label: "Damage Dealt", icon: Swords, description: "Points for damage dealt to enemies" },
+  { value: "damage_received", label: "Damage Received", icon: Shield, description: "Points for damage taken" },
+  { value: "kills", label: "Kills", icon: Target, description: "Points for defeating enemies" },
+  { value: "deaths", label: "Deaths", icon: Trash2, description: "Points (or penalties) for being defeated" },
+  { value: "healing_done", label: "Healing Done", icon: Heart, description: "Points for healing performed" },
+  { value: "healing_received", label: "Healing Received", icon: Heart, description: "Points for healing received" },
+  { value: "buffs_applied", label: "Buffs Applied", icon: Sparkles, description: "Points for applying buffs" },
+  { value: "debuffs_applied", label: "Debuffs Applied", icon: Activity, description: "Points for applying debuffs" },
+  { value: "hits_landed", label: "Hits Landed", icon: Target, description: "Points for successful attacks" },
+  { value: "attacks_missed", label: "Attacks Missed", icon: RotateCcw, description: "Points (or penalties) for missed attacks" },
+  { value: "attacks_dodged", label: "Attacks Dodged", icon: Shield, description: "Points for dodging attacks" },
+  { value: "survival", label: "Survival", icon: Award, description: "Points for surviving the battle" },
+  { value: "rounds_participated", label: "Rounds Participated", icon: Clock, description: "Points per round active" },
+  { value: "gear_triggers", label: "Gear Triggers", icon: Settings, description: "Points for gear effects triggered" },
+];
 
 const scoringFormSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name must be 100 characters or less"),
   description: z.string().max(500, "Description must be 500 characters or less").optional().nullable(),
+  actionType: z.enum(["damage_dealt", "damage_received", "kills", "deaths", "healing_done", "healing_received", "buffs_applied", "debuffs_applied", "hits_landed", "attacks_missed", "attacks_dodged", "survival", "rounds_participated", "gear_triggers"]),
   points: z.coerce.number().min(1, "Points must be at least 1"),
   pointsPer: z.enum(["per_amount", "per_completion", "per_round", "per_scenario"]),
 });
@@ -48,6 +67,7 @@ export default function ScoringPage() {
     defaultValues: {
       name: "",
       description: "",
+      actionType: "damage_dealt",
       points: 1,
       pointsPer: "per_amount",
     },
@@ -58,6 +78,7 @@ export default function ScoringPage() {
       form.reset({
         name: selectedEntry.name,
         description: selectedEntry.description || "",
+        actionType: selectedEntry.actionType as ScoringFormValues["actionType"],
         points: selectedEntry.points,
         pointsPer: selectedEntry.pointsPer as ScoringFormValues["pointsPer"],
       });
@@ -135,11 +156,23 @@ export default function ScoringPage() {
     form.reset({
       name: "",
       description: "",
+      actionType: "damage_dealt",
       points: 1,
       pointsPer: "per_amount",
     });
     setSelectedEntry(null);
     setIsCreateDialogOpen(true);
+  };
+
+  const getActionTypeIcon = (actionType: string) => {
+    const option = ACTION_TYPE_OPTIONS.find(o => o.value === actionType);
+    if (!option) return <Trophy className="h-4 w-4" />;
+    const Icon = option.icon;
+    return <Icon className="h-4 w-4" />;
+  };
+
+  const getActionTypeLabel = (actionType: string) => {
+    return SCORING_ACTION_LABELS[actionType] || actionType;
   };
 
   const openEditDialog = (entry: ScoringEntry) => {
@@ -194,6 +227,34 @@ export default function ScoringPage() {
                   data-testid="input-scoring-description"
                 />
               </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="actionType"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Action Type</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value}>
+                <FormControl>
+                  <SelectTrigger data-testid="select-scoring-action-type">
+                    <SelectValue placeholder="Select action to score" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {ACTION_TYPE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      <div className="flex items-center gap-2">
+                        <option.icon className="h-4 w-4 text-muted-foreground" />
+                        <span>{option.label}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <FormMessage />
             </FormItem>
           )}
@@ -395,6 +456,10 @@ export default function ScoringPage() {
                     {entry.description}
                   </p>
                 )}
+                <div className="flex items-center gap-2 text-primary text-sm font-medium">
+                  {getActionTypeIcon(entry.actionType)}
+                  <span>{getActionTypeLabel(entry.actionType)}</span>
+                </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 px-3 py-1.5 rounded-full">
                     <Trophy className="h-4 w-4" />
