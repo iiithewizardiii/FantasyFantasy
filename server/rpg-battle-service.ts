@@ -184,6 +184,47 @@ export interface TeamBattleState {
   config: BattleConfig;
 }
 
+// Comprehensive battle stats per participant (for scoring)
+export interface ParticipantBattleStats {
+  participantId: string;
+  sourceId: number;
+  sourceType: 'character' | 'npc';
+  name: string;
+  side: 1 | 2;
+  damageDealt: number;
+  damageReceived: number;
+  kills: number;
+  deaths: number;
+  healingDone: number;
+  healingReceived: number;
+  buffsApplied: number;
+  debuffsApplied: number;
+  hitsLanded: number;
+  attacksMissed: number;
+  attacksDodged: number;
+  survived: boolean;
+  roundsParticipated: number;
+  gearTriggers: number;
+}
+
+// Side stats summary
+export interface SideStats {
+  totalDamageDealt: number;
+  totalDamageReceived: number;
+  totalKills: number;
+  totalDeaths: number;
+  totalHealingDone: number;
+  totalHealingReceived: number;
+  totalBuffsApplied: number;
+  totalDebuffsApplied: number;
+  totalHitsLanded: number;
+  totalAttacksMissed: number;
+  totalAttacksDodged: number;
+  survivors: number;
+  totalRoundsParticipated: number;
+  totalGearTriggers: number;
+}
+
 // Team Battle Result
 export interface TeamBattleResult {
   battleId: string;
@@ -192,16 +233,9 @@ export interface TeamBattleResult {
   winningSide: 1 | 2 | null;
   totalRounds: number;
   roundLogs: TeamBattleRoundLog[];
-  side1Stats: {
-    totalDamageDealt: number;
-    totalKills: number;
-    survivors: number;
-  };
-  side2Stats: {
-    totalDamageDealt: number;
-    totalKills: number;
-    survivors: number;
-  };
+  side1Stats: SideStats;
+  side2Stats: SideStats;
+  participantStats: ParticipantBattleStats[];
   summary: string[];
 }
 
@@ -1322,6 +1356,7 @@ export class TeamBattleRunner {
     // Calculate stats
     const side1Stats = this.calculateSideStats(1);
     const side2Stats = this.calculateSideStats(2);
+    const participantStats = this.calculateParticipantStats();
 
     summary.push(`=== BATTLE COMPLETE ===`);
     summary.push(`Total Rounds: ${this.state.currentRound}`);
@@ -1338,6 +1373,7 @@ export class TeamBattleRunner {
       roundLogs: this.state.roundLogs,
       side1Stats,
       side2Stats,
+      participantStats,
       summary,
     };
   }
@@ -1364,6 +1400,7 @@ export class TeamBattleRunner {
   getPartialResult(): TeamBattleResult & { isComplete: boolean } {
     const side1Stats = this.calculateSideStats(1);
     const side2Stats = this.calculateSideStats(2);
+    const participantStats = this.calculateParticipantStats();
 
     const summary: string[] = [];
     summary.push(`Round ${this.state.currentRound} complete`);
@@ -1383,6 +1420,7 @@ export class TeamBattleRunner {
       roundLogs: this.state.roundLogs,
       side1Stats,
       side2Stats,
+      participantStats,
       summary,
       isComplete: this.state.isComplete,
     };
@@ -1890,31 +1928,185 @@ export class TeamBattleRunner {
   }
 
   /**
-   * Calculate stats for a side
+   * Calculate comprehensive stats for a side
    */
-  private calculateSideStats(side: 1 | 2): { totalDamageDealt: number; totalKills: number; survivors: number } {
-    let totalDamageDealt = 0;
-    let totalKills = 0;
-    let survivors = 0;
+  private calculateSideStats(side: 1 | 2): SideStats {
+    const stats: SideStats = {
+      totalDamageDealt: 0,
+      totalDamageReceived: 0,
+      totalKills: 0,
+      totalDeaths: 0,
+      totalHealingDone: 0,
+      totalHealingReceived: 0,
+      totalBuffsApplied: 0,
+      totalDebuffsApplied: 0,
+      totalHitsLanded: 0,
+      totalAttacksMissed: 0,
+      totalAttacksDodged: 0,
+      survivors: 0,
+      totalRoundsParticipated: 0,
+      totalGearTriggers: 0,
+    };
 
     const sideParticipants = side === 1 ? this.state.side1 : this.state.side2;
+    const opposingSide = side === 1 ? 2 : 1;
     
     for (const p of sideParticipants) {
-      if (p.isAlive) survivors++;
+      if (p.isAlive) stats.survivors++;
+      else stats.totalDeaths++;
+    }
+
+    // Track participation per participant per round
+    const participantRounds = new Map<string, Set<number>>();
+    for (const p of sideParticipants) {
+      participantRounds.set(p.id, new Set());
     }
 
     // Calculate from round logs
     for (const roundLog of this.state.roundLogs) {
       for (const action of roundLog.actions) {
         const attacker = this.state.allParticipants.get(action.attackerId);
+        const defender = this.state.allParticipants.get(action.defenderId);
+        
         if (attacker && attacker.side === side) {
-          totalDamageDealt += action.damage;
-          if (action.defenderDied) totalKills++;
+          // Track attacker stats
+          stats.totalDamageDealt += action.damage;
+          if (action.defenderDied) stats.totalKills++;
+          if (action.hit) stats.totalHitsLanded++;
+          else stats.totalAttacksMissed++;
+          
+          // Track round participation
+          participantRounds.get(action.attackerId)?.add(roundLog.roundNumber);
+          
+          // Track effect results
+          if (action.effectResults) {
+            for (const effect of action.effectResults) {
+              if (effect.effectType === 'heal') {
+                stats.totalHealingDone += effect.value;
+              } else if (effect.effectType === 'buff') {
+                stats.totalBuffsApplied++;
+              } else if (effect.effectType === 'debuff') {
+                stats.totalDebuffsApplied++;
+              }
+            }
+          }
+        }
+        
+        if (defender && defender.side === side) {
+          // Track defender stats
+          stats.totalDamageReceived += action.damage;
+          if (!action.hit) stats.totalAttacksDodged++;
+          
+          // Track round participation
+          participantRounds.get(action.defenderId)?.add(roundLog.roundNumber);
+          
+          // Track healing received
+          if (action.effectResults) {
+            for (const effect of action.effectResults) {
+              if (effect.effectType === 'heal' && effect.targetId === defender.id) {
+                stats.totalHealingReceived += effect.value;
+              }
+            }
+          }
         }
       }
     }
 
-    return { totalDamageDealt, totalKills, survivors };
+    // Sum up rounds participated
+    for (const rounds of participantRounds.values()) {
+      stats.totalRoundsParticipated += rounds.size;
+    }
+
+    return stats;
+  }
+
+  /**
+   * Calculate per-participant battle stats for scoring
+   */
+  private calculateParticipantStats(): ParticipantBattleStats[] {
+    const statsMap = new Map<string, ParticipantBattleStats>();
+
+    // Initialize all participants
+    for (const [id, p] of this.state.allParticipants) {
+      statsMap.set(id, {
+        participantId: id,
+        sourceId: p.sourceId,
+        sourceType: p.sourceType,
+        name: p.name,
+        side: p.side,
+        damageDealt: 0,
+        damageReceived: 0,
+        kills: 0,
+        deaths: p.isAlive ? 0 : 1,
+        healingDone: 0,
+        healingReceived: 0,
+        buffsApplied: 0,
+        debuffsApplied: 0,
+        hitsLanded: 0,
+        attacksMissed: 0,
+        attacksDodged: 0,
+        survived: p.isAlive,
+        roundsParticipated: 0,
+        gearTriggers: 0,
+      });
+    }
+
+    // Track rounds participated per participant
+    const roundsActive = new Map<string, Set<number>>();
+    for (const id of statsMap.keys()) {
+      roundsActive.set(id, new Set());
+    }
+
+    // Process round logs
+    for (const roundLog of this.state.roundLogs) {
+      for (const action of roundLog.actions) {
+        const attackerStats = statsMap.get(action.attackerId);
+        const defenderStats = statsMap.get(action.defenderId);
+
+        if (attackerStats) {
+          attackerStats.damageDealt += action.damage;
+          if (action.defenderDied) attackerStats.kills++;
+          if (action.hit) attackerStats.hitsLanded++;
+          else attackerStats.attacksMissed++;
+          
+          roundsActive.get(action.attackerId)?.add(roundLog.roundNumber);
+
+          // Process effect results
+          if (action.effectResults) {
+            for (const effect of action.effectResults) {
+              if (effect.effectType === 'heal') {
+                attackerStats.healingDone += effect.value;
+                // Also track healing received for target
+                const targetStats = statsMap.get(effect.targetId);
+                if (targetStats) {
+                  targetStats.healingReceived += effect.value;
+                }
+              } else if (effect.effectType === 'buff') {
+                attackerStats.buffsApplied++;
+              } else if (effect.effectType === 'debuff') {
+                attackerStats.debuffsApplied++;
+              }
+            }
+          }
+        }
+
+        if (defenderStats) {
+          defenderStats.damageReceived += action.damage;
+          if (!action.hit) defenderStats.attacksDodged++;
+          roundsActive.get(action.defenderId)?.add(roundLog.roundNumber);
+        }
+      }
+    }
+
+    // Apply rounds participated
+    for (const [id, rounds] of roundsActive) {
+      const stats = statsMap.get(id);
+      if (stats) {
+        stats.roundsParticipated = rounds.size;
+      }
+    }
+
+    return Array.from(statsMap.values());
   }
 
   /**

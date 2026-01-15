@@ -3,7 +3,7 @@ import { characters, npcs, scenarios, factions, scoringEntries, events } from "@
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
 import type { Scenario, Character, Npc, BattleConfig, ScoringEntry, ScenarioExecution, Event } from "@shared/schema";
-import { RPGBattleService, TeamBattleRunner, type BattleParticipant, type RPGBattleState, type TeamBattleParticipant, type TeamBattleResult, type TeamBattleRoundLog, type TeamBattleAction } from "./rpg-battle-service";
+import { RPGBattleService, TeamBattleRunner, type BattleParticipant, type RPGBattleState, type TeamBattleParticipant, type TeamBattleResult, type TeamBattleRoundLog, type TeamBattleAction, type ParticipantBattleStats } from "./rpg-battle-service";
 
 export interface ScenarioCombatant {
   id: number;
@@ -30,8 +30,7 @@ export interface CombatantScore {
   combatantId: number;
   combatantName: string;
   side: 1 | 2;
-  damageDealt: number;
-  kills: number;
+  stats: ParticipantBattleStats | { damageDealt: number; kills: number };
   totalPoints: number;
   breakdown: ScoreBreakdown[];
 }
@@ -337,8 +336,6 @@ export class ScenarioExecutionService {
     if (battleResult.isComplete) {
       scoringSummary = this.buildTeamBattleScoringSummary(
         battleResult,
-        state.side1Combatants,
-        state.side2Combatants,
         state.scoringEntries
       );
 
@@ -1046,51 +1043,19 @@ export class ScenarioExecutionService {
   }
 
   /**
-   * Build scoring summary from team battle results
+   * Build scoring summary from team battle results using comprehensive participant stats
    */
   private static buildTeamBattleScoringSummary(
     result: TeamBattleResult,
     scoringEntries: ScoringEntry[]
   ): ScenarioScoreSummary {
     const combatantScores: CombatantScore[] = [];
-    
-    // Calculate scores for each participant
-    const participantDamage = new Map<string, { damage: number; kills: number; name: string; sourceId: number; side: 1 | 2 }>();
-    
-    // Initialize all participants
-    for (const p of result.side1Participants) {
-      participantDamage.set(p.id, { damage: 0, kills: 0, name: p.name, sourceId: p.sourceId, side: 1 });
-    }
-    for (const p of result.side2Participants) {
-      participantDamage.set(p.id, { damage: 0, kills: 0, name: p.name, sourceId: p.sourceId, side: 2 });
-    }
-    
-    // Aggregate damage and kills from round logs
-    for (const roundLog of result.roundLogs) {
-      for (const action of roundLog.actions) {
-        const stats = participantDamage.get(action.attackerId);
-        if (stats) {
-          stats.damage += action.damage;
-          if (action.defenderDied) {
-            stats.kills += 1;
-          }
-        }
-      }
-    }
-    
-    // Build combatant scores
     let side1TotalPoints = 0;
     let side2TotalPoints = 0;
     
-    for (const [id, stats] of participantDamage) {
-      const score = this.calculateCombatantScore(
-        stats.sourceId,
-        stats.name,
-        stats.side,
-        stats.damage,
-        stats.kills,
-        scoringEntries
-      );
+    // Use the comprehensive participant stats from battle result
+    for (const stats of result.participantStats) {
+      const score = this.calculateCombatantScoreFromStats(stats, scoringEntries);
       combatantScores.push(score);
       
       if (stats.side === 1) {
@@ -1338,7 +1303,7 @@ export class ScenarioExecutionService {
   }
   
   private static calculateDamagePoints(damage: number, scoringEntries: ScoringEntry[]): number {
-    const damageEntry = scoringEntries.find(e => e.name.toLowerCase().includes('damage'));
+    const damageEntry = scoringEntries.find(e => e.actionType === 'damage_dealt');
     if (!damageEntry) return 0;
     
     if (damageEntry.pointsPer === 'per_amount') {
@@ -1347,6 +1312,84 @@ export class ScenarioExecutionService {
     return damage > 0 ? damageEntry.points : 0;
   }
   
+  /**
+   * Calculate combatant score using actionType enum-based matching
+   */
+  private static calculateCombatantScoreFromStats(
+    stats: ParticipantBattleStats,
+    scoringEntries: ScoringEntry[]
+  ): CombatantScore {
+    const breakdown: ScoreBreakdown[] = [];
+    let totalPoints = 0;
+    
+    // Map actionType to stat values
+    const statMapping: Record<string, number> = {
+      damage_dealt: stats.damageDealt,
+      damage_received: stats.damageReceived,
+      kills: stats.kills,
+      deaths: stats.deaths,
+      healing_done: stats.healingDone,
+      healing_received: stats.healingReceived,
+      buffs_applied: stats.buffsApplied,
+      debuffs_applied: stats.debuffsApplied,
+      hits_landed: stats.hitsLanded,
+      attacks_missed: stats.attacksMissed,
+      attacks_dodged: stats.attacksDodged,
+      survival: stats.survived ? 1 : 0,
+      rounds_participated: stats.roundsParticipated,
+      gear_triggers: stats.gearTriggers,
+    };
+    
+    // Calculate points for each scoring entry by actionType
+    for (const entry of scoringEntries) {
+      const statValue = statMapping[entry.actionType];
+      if (statValue === undefined || statValue <= 0) continue;
+      
+      let points = 0;
+      switch (entry.pointsPer) {
+        case 'per_amount':
+          points = statValue * entry.points;
+          break;
+        case 'per_completion':
+          points = statValue > 0 ? entry.points : 0;
+          break;
+        case 'per_round':
+          points = entry.actionType === 'rounds_participated' 
+            ? statValue * entry.points 
+            : statValue > 0 ? entry.points : 0;
+          break;
+        case 'per_scenario':
+          points = statValue > 0 ? entry.points : 0;
+          break;
+        default:
+          points = statValue * entry.points;
+      }
+      
+      if (points > 0) {
+        breakdown.push({
+          scoringEntryId: entry.id,
+          scoringEntryName: entry.name,
+          amount: statValue,
+          pointsPerUnit: entry.points,
+          totalPoints: points,
+        });
+        totalPoints += points;
+      }
+    }
+    
+    return {
+      combatantId: stats.sourceId,
+      combatantName: stats.name,
+      side: stats.side,
+      stats,
+      totalPoints,
+      breakdown,
+    };
+  }
+  
+  /**
+   * Legacy function for backward compatibility
+   */
   private static calculateCombatantScore(
     combatantId: number,
     combatantName: string,
@@ -1358,7 +1401,8 @@ export class ScenarioExecutionService {
     const breakdown: ScoreBreakdown[] = [];
     let totalPoints = 0;
     
-    const damageEntry = scoringEntries.find(e => e.name.toLowerCase().includes('damage'));
+    // Use actionType for matching instead of name
+    const damageEntry = scoringEntries.find(e => e.actionType === 'damage_dealt');
     if (damageEntry && damageDealt > 0) {
       const damagePoints = damageEntry.pointsPer === 'per_amount' 
         ? damageDealt * damageEntry.points 
@@ -1373,7 +1417,7 @@ export class ScenarioExecutionService {
       totalPoints += damagePoints;
     }
     
-    const killsEntry = scoringEntries.find(e => e.name.toLowerCase().includes('kill'));
+    const killsEntry = scoringEntries.find(e => e.actionType === 'kills');
     if (killsEntry && kills > 0) {
       const killPoints = killsEntry.pointsPer === 'per_amount' 
         ? kills * killsEntry.points 
@@ -1392,8 +1436,7 @@ export class ScenarioExecutionService {
       combatantId,
       combatantName,
       side,
-      damageDealt,
-      kills,
+      stats: { damageDealt, kills },
       totalPoints,
       breakdown,
     };
@@ -1407,14 +1450,27 @@ export class ScenarioExecutionService {
     let side1TotalPoints = 0;
     let side2TotalPoints = 0;
     
+    // Helper to get damageDealt and kills from stats
+    const getBasicStats = (stats: ParticipantBattleStats | { damageDealt: number; kills: number }) => {
+      if ('damageDealt' in stats && 'kills' in stats && !('participantId' in stats)) {
+        return stats;
+      }
+      const fullStats = stats as ParticipantBattleStats;
+      return { damageDealt: fullStats.damageDealt, kills: fullStats.kills };
+    };
+    
     for (const match of matches) {
       const key1 = `${match.side1Combatant.type}-${match.side1Combatant.id}`;
       const key2 = `${match.side2Combatant.type}-${match.side2Combatant.id}`;
       
       const existing1 = combatantScoresMap.get(key1);
+      const score1Stats = getBasicStats(match.scoring.side1Score.stats);
       if (existing1) {
-        existing1.damageDealt += match.scoring.side1Score.damageDealt;
-        existing1.kills += match.scoring.side1Score.kills;
+        const existingStats = getBasicStats(existing1.stats);
+        existing1.stats = { 
+          damageDealt: existingStats.damageDealt + score1Stats.damageDealt, 
+          kills: existingStats.kills + score1Stats.kills 
+        };
         existing1.totalPoints += match.scoring.side1Score.totalPoints;
         for (const bd of match.scoring.side1Score.breakdown) {
           const existingBd = existing1.breakdown.find(b => b.scoringEntryName === bd.scoringEntryName);
@@ -1426,13 +1482,21 @@ export class ScenarioExecutionService {
           }
         }
       } else {
-        combatantScoresMap.set(key1, { ...match.scoring.side1Score, breakdown: [...match.scoring.side1Score.breakdown] });
+        combatantScoresMap.set(key1, { 
+          ...match.scoring.side1Score, 
+          stats: { ...score1Stats },
+          breakdown: [...match.scoring.side1Score.breakdown] 
+        });
       }
       
       const existing2 = combatantScoresMap.get(key2);
+      const score2Stats = getBasicStats(match.scoring.side2Score.stats);
       if (existing2) {
-        existing2.damageDealt += match.scoring.side2Score.damageDealt;
-        existing2.kills += match.scoring.side2Score.kills;
+        const existingStats = getBasicStats(existing2.stats);
+        existing2.stats = { 
+          damageDealt: existingStats.damageDealt + score2Stats.damageDealt, 
+          kills: existingStats.kills + score2Stats.kills 
+        };
         existing2.totalPoints += match.scoring.side2Score.totalPoints;
         for (const bd of match.scoring.side2Score.breakdown) {
           const existingBd = existing2.breakdown.find(b => b.scoringEntryName === bd.scoringEntryName);
@@ -1444,7 +1508,11 @@ export class ScenarioExecutionService {
           }
         }
       } else {
-        combatantScoresMap.set(key2, { ...match.scoring.side2Score, breakdown: [...match.scoring.side2Score.breakdown] });
+        combatantScoresMap.set(key2, { 
+          ...match.scoring.side2Score, 
+          stats: { ...score2Stats },
+          breakdown: [...match.scoring.side2Score.breakdown] 
+        });
       }
       
       side1TotalPoints += match.scoring.side1Score.totalPoints;
