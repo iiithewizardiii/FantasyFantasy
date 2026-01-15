@@ -1196,10 +1196,51 @@ export class ScenarioExecutionService {
       config,
     };
     
-    let side1TotalDamage = 0;
-    let side2TotalDamage = 0;
-    let side1Kills = 0;
-    let side2Kills = 0;
+    // Track comprehensive stats for both combatants
+    const side1Stats: ParticipantBattleStats = {
+      participantId: `${combatant1.type}-${combatant1.id}`,
+      sourceId: combatant1.id,
+      sourceType: combatant1.type,
+      name: combatant1.name,
+      side: 1,
+      damageDealt: 0,
+      damageReceived: 0,
+      kills: 0,
+      deaths: 0,
+      healingDone: 0,
+      healingReceived: 0,
+      buffsApplied: 0,
+      debuffsApplied: 0,
+      hitsLanded: 0,
+      attacksMissed: 0,
+      attacksDodged: 0,
+      survived: true,
+      roundsParticipated: 0,
+      gearTriggers: 0,
+    };
+    
+    const side2Stats: ParticipantBattleStats = {
+      participantId: `${combatant2.type}-${combatant2.id}`,
+      sourceId: combatant2.id,
+      sourceType: combatant2.type,
+      name: combatant2.name,
+      side: 2,
+      damageDealt: 0,
+      damageReceived: 0,
+      kills: 0,
+      deaths: 0,
+      healingDone: 0,
+      healingReceived: 0,
+      buffsApplied: 0,
+      debuffsApplied: 0,
+      hitsLanded: 0,
+      attacksMissed: 0,
+      attacksDodged: 0,
+      survived: true,
+      roundsParticipated: 0,
+      gearTriggers: 0,
+    };
+    
     const roundScores: RoundScore[] = [];
     
     log.push(`=== ${player.name} vs ${npc.name} ===`);
@@ -1216,11 +1257,97 @@ export class ScenarioExecutionService {
       
       const roundResult = await RPGBattleService.executeRound(battleState, playerAbilityId);
       
+      // Calculate damage from HP changes
       const side1RoundDamage = Math.max(0, prevNpcHp.value - roundResult.npcHp);
       const side2RoundDamage = Math.max(0, prevPlayerHp.value - roundResult.playerHp);
       
-      side1TotalDamage += side1RoundDamage;
-      side2TotalDamage += side2RoundDamage;
+      side1Stats.damageDealt += side1RoundDamage;
+      side2Stats.damageDealt += side2RoundDamage;
+      side1Stats.damageReceived += side2RoundDamage;
+      side2Stats.damageReceived += side1RoundDamage;
+      side1Stats.roundsParticipated++;
+      side2Stats.roundsParticipated++;
+      
+      // Parse events for comprehensive stat tracking
+      // Guard against missing actor/target names by using explicit name matching
+      for (const event of roundResult.events) {
+        // Determine actor: only count if we have a valid actorName
+        if (!event.actorName) continue;
+        
+        const isPlayerActor = event.actorName === player.name;
+        const isNpcActor = event.actorName === npc.name;
+        
+        // Skip if we can't identify the actor
+        if (!isPlayerActor && !isNpcActor) continue;
+        
+        const actorStats = isPlayerActor ? side1Stats : side2Stats;
+        const targetStats = isPlayerActor ? side2Stats : side1Stats;
+        
+        switch (event.type) {
+          case 'damage':
+            // Only count hit if target is the opponent
+            if (event.targetName) {
+              const isTargetOpponent = (isPlayerActor && event.targetName === npc.name) ||
+                                       (isNpcActor && event.targetName === player.name);
+              if (isTargetOpponent) {
+                actorStats.hitsLanded++;
+              }
+            }
+            break;
+          case 'heal':
+            if (event.value && event.value > 0) {
+              actorStats.healingDone += event.value;
+              // Self-healing: target is same as actor
+              if (event.targetName === event.actorName) {
+                actorStats.healingReceived += event.value;
+              } else if (event.targetName) {
+                // Healing an ally (not applicable in 1v1, but guard anyway)
+                const isTargetPlayer = event.targetName === player.name;
+                const isTargetNpc = event.targetName === npc.name;
+                if (isTargetPlayer) {
+                  side1Stats.healingReceived += event.value;
+                } else if (isTargetNpc) {
+                  side2Stats.healingReceived += event.value;
+                }
+              }
+            }
+            break;
+          case 'miss':
+            // Only count if target is the opponent
+            if (event.targetName) {
+              const isTargetOpponent = (isPlayerActor && event.targetName === npc.name) ||
+                                       (isNpcActor && event.targetName === player.name);
+              if (isTargetOpponent) {
+                actorStats.attacksMissed++;
+                targetStats.attacksDodged++;
+              }
+            }
+            break;
+          case 'effect_applied':
+            // Buff if applied to self or ally, debuff if applied to enemy
+            if (event.targetName) {
+              const isSelfTarget = event.targetName === event.actorName;
+              if (isSelfTarget) {
+                actorStats.buffsApplied++;
+              } else {
+                // Applied to opponent = debuff
+                const isTargetOpponent = (isPlayerActor && event.targetName === npc.name) ||
+                                         (isNpcActor && event.targetName === player.name);
+                if (isTargetOpponent) {
+                  actorStats.debuffsApplied++;
+                }
+              }
+            }
+            break;
+          case 'gear_trigger':
+            actorStats.gearTriggers++;
+            break;
+          case 'victory':
+          case 'defeat':
+            // Handled after the loop
+            break;
+        }
+      }
       
       prevPlayerHp.value = roundResult.playerHp;
       prevNpcHp.value = roundResult.npcHp;
@@ -1257,35 +1384,39 @@ export class ScenarioExecutionService {
       }
     }
     
+    // Determine winner and update kill/death/survival stats
     let winner: ScenarioCombatant | null = null;
     if (battleState.winnerId === 'player') {
       winner = combatant1;
-      side1Kills = 1;
+      side1Stats.kills = 1;
+      side2Stats.deaths = 1;
+      side2Stats.survived = false;
       log.push(`\n*** ${combatant1.name} WINS! ***`);
     } else if (battleState.winnerId === 'npc') {
       winner = combatant2;
-      side2Kills = 1;
+      side2Stats.kills = 1;
+      side1Stats.deaths = 1;
+      side1Stats.survived = false;
       log.push(`\n*** ${combatant2.name} WINS! ***`);
     } else if (battleState.player.currentHp <= 0 && battleState.npc.currentHp <= 0) {
-      side1Kills = 1;
-      side2Kills = 1;
+      side1Stats.kills = 1;
+      side2Stats.kills = 1;
+      side1Stats.deaths = 1;
+      side2Stats.deaths = 1;
+      side1Stats.survived = false;
+      side2Stats.survived = false;
       log.push(`\n*** DOUBLE KNOCKOUT! ***`);
     } else {
       log.push(`\n*** DRAW (max rounds reached) ***`);
     }
     
-    const side1Score = this.calculateCombatantScore(
-      combatant1.id, combatant1.name, 1,
-      side1TotalDamage, side1Kills, scoringEntries
-    );
-    const side2Score = this.calculateCombatantScore(
-      combatant2.id, combatant2.name, 2,
-      side2TotalDamage, side2Kills, scoringEntries
-    );
+    // Use comprehensive stats for scoring
+    const side1Score = this.calculateCombatantScoreFromStats(side1Stats, scoringEntries);
+    const side2Score = this.calculateCombatantScoreFromStats(side2Stats, scoringEntries);
     
     log.push(`\n=== MATCH SCORING ===`);
-    log.push(`${combatant1.name}: ${side1TotalDamage} damage, ${side1Kills} kills = ${side1Score.totalPoints} points`);
-    log.push(`${combatant2.name}: ${side2TotalDamage} damage, ${side2Kills} kills = ${side2Score.totalPoints} points`);
+    log.push(`${combatant1.name}: ${side1Stats.damageDealt} damage, ${side1Stats.kills} kills, ${side1Stats.healingDone} healing = ${side1Score.totalPoints} points`);
+    log.push(`${combatant2.name}: ${side2Stats.damageDealt} damage, ${side2Stats.kills} kills, ${side2Stats.healingDone} healing = ${side2Score.totalPoints} points`);
     
     return {
       matchId: battleState.battleId,
