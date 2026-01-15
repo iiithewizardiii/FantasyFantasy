@@ -2298,11 +2298,48 @@ export type InsertMissionEvent = z.infer<typeof insertMissionEventSchema>;
 // Scoring Points Per Enum - determines how points are awarded
 export const scoringPointsPerEnum = pgEnum('scoring_points_per', ['per_amount', 'per_completion', 'per_round', 'per_scenario']);
 
+// Scoring Action Type Enum - all possible scoreable actions in battle
+export const scoringActionTypeEnum = pgEnum('scoring_action_type', [
+  'damage_dealt',
+  'damage_received', 
+  'kills',
+  'deaths',
+  'healing_done',
+  'healing_received',
+  'buffs_applied',
+  'debuffs_applied',
+  'hits_landed',
+  'attacks_missed',
+  'attacks_dodged',
+  'survival',
+  'rounds_participated',
+  'gear_triggers'
+]);
+
+// Human-readable labels for scoring action types
+export const SCORING_ACTION_LABELS: Record<string, string> = {
+  damage_dealt: 'Damage Dealt',
+  damage_received: 'Damage Received',
+  kills: 'Kills',
+  deaths: 'Deaths',
+  healing_done: 'Healing Done',
+  healing_received: 'Healing Received',
+  buffs_applied: 'Buffs Applied',
+  debuffs_applied: 'Debuffs Applied',
+  hits_landed: 'Hits Landed',
+  attacks_missed: 'Attacks Missed',
+  attacks_dodged: 'Attacks Dodged',
+  survival: 'Survival',
+  rounds_participated: 'Rounds Participated',
+  gear_triggers: 'Gear Triggers',
+};
+
 // Scoring Entries - defines ways Characters score points in Scenarios
 export const scoringEntries = pgTable("scoring_entries", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 100 }).notNull(),
   description: varchar("description", { length: 500 }),
+  actionType: scoringActionTypeEnum("action_type").notNull().default('damage_dealt'),
   points: integer("points").notNull().default(1),
   pointsPer: scoringPointsPerEnum("points_per").notNull().default('per_completion'),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -2319,6 +2356,7 @@ export const scoringEntrySchema = z.object({
   id: z.number().optional(),
   name: z.string().min(1, "Name is required").max(100),
   description: z.string().max(500).optional().nullable(),
+  actionType: z.enum(['damage_dealt', 'damage_received', 'kills', 'deaths', 'healing_done', 'healing_received', 'buffs_applied', 'debuffs_applied', 'hits_landed', 'attacks_missed', 'attacks_dodged', 'survival', 'rounds_participated', 'gear_triggers']),
   points: z.coerce.number().min(1, "Points must be at least 1"),
   pointsPer: z.enum(['per_amount', 'per_completion', 'per_round', 'per_scenario']),
 });
@@ -2326,6 +2364,7 @@ export const scoringEntrySchema = z.object({
 export type ScoringEntry = typeof scoringEntries.$inferSelect;
 export type InsertScoringEntry = z.infer<typeof insertScoringEntrySchema>;
 export type ScoringEntryFormValues = z.infer<typeof scoringEntrySchema>;
+export type ScoringActionType = typeof scoringActionTypeEnum.enumValues[number];
 
 // Scenario Type Enum - defines the type of scenario
 export const scenarioTypeEnum = pgEnum('scenario_type', ['pvp', 'pve', 'trait']);
