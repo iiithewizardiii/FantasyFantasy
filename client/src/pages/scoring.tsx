@@ -38,7 +38,7 @@ const scoringFormSchema = z.object({
   name: z.string().min(1, "Name is required").max(100, "Name must be 100 characters or less"),
   description: z.string().max(500, "Description must be 500 characters or less").optional().nullable(),
   actionType: z.enum(["damage_dealt", "damage_received", "kills", "deaths", "healing_done", "healing_received", "buffs_applied", "debuffs_applied", "hits_landed", "attacks_missed", "attacks_dodged", "survival", "rounds_participated", "gear_triggers"]),
-  points: z.coerce.number().min(1, "Points must be at least 1"),
+  points: z.coerce.number().min(0.1, "Points must be at least 0.1").multipleOf(0.1, "Points must be in increments of 0.1"),
   pointsPer: z.enum(["per_amount", "per_completion", "per_round", "per_scenario"]),
 });
 
@@ -270,7 +270,8 @@ export default function ScoringPage() {
                 <FormControl>
                   <Input 
                     type="number" 
-                    min={1}
+                    min={0.1}
+                    step={0.1}
                     {...field}
                     value={field.value}
                     data-testid="input-scoring-points"
@@ -463,7 +464,7 @@ export default function ScoringPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 bg-amber-500/10 text-amber-600 dark:text-amber-400 px-3 py-1.5 rounded-full">
                     <Trophy className="h-4 w-4" />
-                    <span className="font-semibold">{entry.points} pts</span>
+                    <span className="font-semibold">{Number.isInteger(entry.points) ? entry.points : entry.points.toFixed(1)} pts</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-muted-foreground text-sm">
                     {getPointsPerIcon(entry.pointsPer)}
