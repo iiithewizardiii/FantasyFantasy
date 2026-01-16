@@ -2340,7 +2340,7 @@ export const scoringEntries = pgTable("scoring_entries", {
   name: varchar("name", { length: 100 }).notNull(),
   description: varchar("description", { length: 500 }),
   actionType: scoringActionTypeEnum("action_type").notNull().default('damage_dealt'),
-  points: integer("points").notNull().default(1),
+  points: real("points").notNull().default(1),
   pointsPer: scoringPointsPerEnum("points_per").notNull().default('per_completion'),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -2357,7 +2357,7 @@ export const scoringEntrySchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
   description: z.string().max(500).optional().nullable(),
   actionType: z.enum(['damage_dealt', 'damage_received', 'kills', 'deaths', 'healing_done', 'healing_received', 'buffs_applied', 'debuffs_applied', 'hits_landed', 'attacks_missed', 'attacks_dodged', 'survival', 'rounds_participated', 'gear_triggers']),
-  points: z.coerce.number().min(1, "Points must be at least 1"),
+  points: z.coerce.number().min(0.1, "Points must be at least 0.1").multipleOf(0.1, "Points must be in increments of 0.1"),
   pointsPer: z.enum(['per_amount', 'per_completion', 'per_round', 'per_scenario']),
 });
 
