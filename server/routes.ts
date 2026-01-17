@@ -3737,6 +3737,101 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // =============================================================================
+  // GROK VOICE AGENT API ROUTES
+  // =============================================================================
+
+  // Get ephemeral token for Grok Voice Agent WebSocket connection
+  app.post("/api/voice/grok/token", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const { createGrokEphemeralToken } = await import('./grok-voice-service');
+      const tokenData = await createGrokEphemeralToken();
+      res.json(tokenData);
+    } catch (error) {
+      console.error("Error creating Grok ephemeral token:", error);
+      res.status(500).json({ message: "Failed to create voice session token" });
+    }
+  });
+
+  // Get Grok session configuration for a character
+  app.post("/api/voice/grok/session-config/:characterId", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const characterId = parseInt(req.params.characterId);
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const character = await storage.getCharacter(characterId);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      const chatConfig = await storage.getAiChatConfig();
+      const { buildGrokSessionConfig, GROK_VOICES } = await import('./grok-voice-service');
+
+      // Build character abilities and traits
+      const characterAbilities = character.abilities 
+        ? await Promise.all(character.abilities.map((id: number) => storage.getAbility(id)))
+        : [];
+      const characterTraits = character.traits
+        ? await Promise.all(character.traits.map((id: number) => storage.getTrait(id)))
+        : [];
+
+      // Build system prompt from template
+      let systemPrompt = chatConfig?.systemPromptTemplate || `You are ${character.name}, a ${character.race} ${character.class}.`;
+      systemPrompt = systemPrompt
+        .replace(/\{\{character_name\}\}/g, character.name)
+        .replace(/\{\{race\}\}/g, character.race)
+        .replace(/\{\{class\}\}/g, character.class)
+        .replace(/\{\{faction\}\}/g, character.faction)
+        .replace(/\{\{level\}\}/g, String(character.level || 1))
+        .replace(/\{\{age\}\}/g, character.age || 'Unknown')
+        .replace(/\{\{gender\}\}/g, character.gender || 'Unknown')
+        .replace(/\{\{alignment\}\}/g, character.alignment || 'Neutral')
+        .replace(/\{\{health\}\}/g, String(character.health))
+        .replace(/\{\{maxHealth\}\}/g, String(character.maxHealth))
+        .replace(/\{\{mana\}\}/g, String(character.mana))
+        .replace(/\{\{maxMana\}\}/g, String(character.maxMana))
+        .replace(/\{\{strength\}\}/g, String(character.strength))
+        .replace(/\{\{dexterity\}\}/g, String(character.dexterity))
+        .replace(/\{\{intelligence\}\}/g, String(character.intelligence))
+        .replace(/\{\{wisdom\}\}/g, String(character.wisdom))
+        .replace(/\{\{charisma\}\}/g, String(character.charisma))
+        .replace(/\{\{constitution\}\}/g, String(character.constitution))
+        .replace(/\{\{abilities\}\}/g, characterAbilities.filter(Boolean).map(a => `- ${a!.name}: ${a!.description}`).join('\n') || 'None')
+        .replace(/\{\{traits\}\}/g, characterTraits.filter(Boolean).map(t => `- ${t!.name}: ${t!.description}`).join('\n') || 'None')
+        .replace(/\{\{backstory\}\}/g, character.backstory || "No backstory provided yet.")
+        .replace(/\{\{battle_history\}\}/g, '')
+        .replace(/\{\{equipped_gear\}\}/g, '')
+        .replace(/\{\{world_context\}\}/g, '');
+
+      const grokVoice = (chatConfig?.grokVoice || 'sage') as typeof GROK_VOICES[number];
+      
+      const sessionConfig = buildGrokSessionConfig({
+        systemPrompt,
+        voice: grokVoice,
+        enableWebSearch: chatConfig?.grokEnableWebSearch || false,
+        enableXSearch: chatConfig?.grokEnableXSearch || false,
+        temperature: chatConfig?.temperature || 0.8
+      });
+
+      res.json({
+        sessionConfig,
+        characterName: character.name,
+        voice: grokVoice
+      });
+    } catch (error) {
+      console.error("Error building Grok session config:", error);
+      res.status(500).json({ message: "Failed to build session configuration" });
+    }
+  });
+
+  // Get available Grok voices
+  app.get("/api/voice/grok/voices", requireAuth, async (_req: Request, res: Response) => {
+    const { GROK_VOICES } = await import('./grok-voice-service');
+    res.json(GROK_VOICES);
+  });
+
+  // =============================================================================
   // OPENAI ASSISTANTSROUTES (DEPRECATED - will be removed)
   // =============================================================================
 

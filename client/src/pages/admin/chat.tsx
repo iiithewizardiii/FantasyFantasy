@@ -79,6 +79,12 @@ export default function AdminChat() {
   const [useConversationsApi, setUseConversationsApi] = useState(false);
   const [currentConversationId, setCurrentConversationId] = useState<number | null>(null);
   
+  const [voiceProvider, setVoiceProvider] = useState<'openai' | 'grok'>('openai');
+  const [openaiVoice, setOpenaiVoice] = useState("alloy");
+  const [grokVoice, setGrokVoice] = useState("sage");
+  const [grokEnableWebSearch, setGrokEnableWebSearch] = useState(false);
+  const [grokEnableXSearch, setGrokEnableXSearch] = useState(false);
+  
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [ttsVoice, setTtsVoice] = useState("onyx");
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -112,6 +118,11 @@ export default function AdminChat() {
       setIncludeInventory(config.includeInventory ?? false);
       setMaxHistoryMessages(config.maxHistoryMessages || 10);
       setUseConversationsApi(config.useConversationsApi ?? false);
+      setVoiceProvider(config.voiceProvider || 'openai');
+      setOpenaiVoice(config.openaiVoice || 'alloy');
+      setGrokVoice(config.grokVoice || 'sage');
+      setGrokEnableWebSearch(config.grokEnableWebSearch ?? false);
+      setGrokEnableXSearch(config.grokEnableXSearch ?? false);
     }
   }, [config]);
 
@@ -144,6 +155,11 @@ export default function AdminChat() {
       includeInventory,
       maxHistoryMessages,
       useConversationsApi,
+      voiceProvider,
+      openaiVoice,
+      grokVoice,
+      grokEnableWebSearch,
+      grokEnableXSearch,
     });
   };
 
@@ -536,6 +552,110 @@ export default function AdminChat() {
                       <li>Better cache utilization and lower latency</li>
                       <li>Automatic conversation state management</li>
                     </ul>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Voice Settings</CardTitle>
+              <CardDescription>Configure voice providers for character chat (text-to-speech and speech-to-text)</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-2">
+                <Label>Voice Provider</Label>
+                <Select value={voiceProvider} onValueChange={(v: 'openai' | 'grok') => { setVoiceProvider(v); setHasChanges(true); }}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="openai">OpenAI (Whisper + TTS)</SelectItem>
+                    <SelectItem value="grok">Grok Voice Agent (Real-time)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {voiceProvider === 'openai' 
+                    ? 'Uses OpenAI Whisper for speech-to-text and TTS-1 for text-to-speech'
+                    : 'Uses xAI Grok Voice Agent for real-time bi-directional voice chat'}
+                </p>
+              </div>
+
+              {voiceProvider === 'openai' && (
+                <div className="space-y-2">
+                  <Label>OpenAI Voice</Label>
+                  <Select value={openaiVoice} onValueChange={(v) => { setOpenaiVoice(v); setHasChanges(true); }}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="alloy">Alloy</SelectItem>
+                      <SelectItem value="echo">Echo</SelectItem>
+                      <SelectItem value="fable">Fable</SelectItem>
+                      <SelectItem value="onyx">Onyx</SelectItem>
+                      <SelectItem value="nova">Nova</SelectItem>
+                      <SelectItem value="shimmer">Shimmer</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {voiceProvider === 'grok' && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Grok Voice</Label>
+                    <Select value={grokVoice} onValueChange={(v) => { setGrokVoice(v); setHasChanges(true); }}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="sage">Sage</SelectItem>
+                        <SelectItem value="ember">Ember</SelectItem>
+                        <SelectItem value="juniper">Juniper</SelectItem>
+                        <SelectItem value="fern">Fern</SelectItem>
+                        <SelectItem value="vale">Vale</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>Enable Web Search</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Allow the voice agent to search the web for information
+                      </p>
+                    </div>
+                    <Switch
+                      checked={grokEnableWebSearch}
+                      onCheckedChange={(v) => { setGrokEnableWebSearch(v); setHasChanges(true); }}
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>Enable X Search</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Allow the voice agent to search X (Twitter) for information
+                      </p>
+                    </div>
+                    <Switch
+                      checked={grokEnableXSearch}
+                      onCheckedChange={(v) => { setGrokEnableXSearch(v); setHasChanges(true); }}
+                    />
+                  </div>
+
+                  <div className="flex items-start gap-2 text-sm text-muted-foreground bg-muted p-4 rounded-lg">
+                    <Info className="h-4 w-4 mt-0.5 shrink-0" />
+                    <div>
+                      <p className="font-medium mb-1">Grok Voice Agent Features:</p>
+                      <ul className="list-disc list-inside space-y-1">
+                        <li>Real-time bi-directional voice conversation</li>
+                        <li>Ultra-low latency (&lt;1 second time-to-first-audio)</li>
+                        <li>Natural voice activity detection</li>
+                        <li>Optional web and X search capabilities</li>
+                      </ul>
+                    </div>
                   </div>
                 </div>
               )}
