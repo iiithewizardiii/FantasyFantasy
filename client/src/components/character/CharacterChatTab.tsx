@@ -41,11 +41,14 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const { data: chatConfig } = useQuery<AiChatConfig>({
+  const { data: chatConfig, isLoading: isLoadingConfig } = useQuery<AiChatConfig>({
     queryKey: ['/api/ai-chat-config'],
+    staleTime: 0,
   });
 
   const isGrokProvider = chatConfig?.voiceProvider === 'grok';
+  
+  console.log('[CharacterChatTab] Voice provider:', chatConfig?.voiceProvider, 'isGrok:', isGrokProvider);
 
   const handleGrokTranscript = useCallback((text: string, isFinal: boolean) => {
     if (isFinal) {

@@ -5565,6 +5565,10 @@ export class DatabaseStorage implements IStorage {
       includeInventory: data.includeInventory ?? false,
       maxHistoryMessages: data.maxHistoryMessages || 10,
       useConversationsApi: data.useConversationsApi ?? false,
+      voiceProvider: data.voiceProvider || 'openai',
+      grokVoice: data.grokVoice || 'sage',
+      grokEnableWebSearch: data.grokEnableWebSearch ?? false,
+      grokEnableXSearch: data.grokEnableXSearch ?? false,
     }).returning();
     return created;
   }
