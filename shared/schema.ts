@@ -3289,6 +3289,8 @@ export type InsertShareConfig = z.infer<typeof insertShareConfigSchema>;
 // AI CHAT CONFIG - Configurable AI chat system prompt template
 // =============================================================================
 
+export const voiceProviderEnum = pgEnum('voice_provider', ['openai', 'grok']);
+
 export const aiChatConfig = pgTable("ai_chat_config", {
   id: serial("id").primaryKey(),
   systemPromptTemplate: text("system_prompt_template").notNull(),
@@ -3300,6 +3302,11 @@ export const aiChatConfig = pgTable("ai_chat_config", {
   includeInventory: boolean("include_inventory").notNull().default(false),
   maxHistoryMessages: integer("max_history_messages").notNull().default(10),
   useConversationsApi: boolean("use_conversations_api").notNull().default(false),
+  voiceProvider: voiceProviderEnum("voice_provider").notNull().default('openai'),
+  openaiVoice: varchar("openai_voice", { length: 20 }).notNull().default('alloy'),
+  grokVoice: varchar("grok_voice", { length: 20 }).notNull().default('sage'),
+  grokEnableWebSearch: boolean("grok_enable_web_search").notNull().default(false),
+  grokEnableXSearch: boolean("grok_enable_x_search").notNull().default(false),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
