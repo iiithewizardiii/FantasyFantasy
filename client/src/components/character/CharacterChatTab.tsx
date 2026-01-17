@@ -1,12 +1,15 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Character } from "@shared/schema";
+import { useQuery } from "@tanstack/react-query";
+import { Character, AiChatConfig } from "@shared/schema";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Send, Bot, User, Loader2, Volume2, VolumeX } from "lucide-react";
+import { Send, Bot, User, Loader2, Volume2, VolumeX, Phone, PhoneOff } from "lucide-react";
+import { useGrokVoice, GrokVoiceState } from "@/hooks/use-grok-voice";
+import { useToast } from "@/hooks/use-toast";
 
 interface Message {
   role: "user" | "assistant";
@@ -20,6 +23,7 @@ interface CharacterChatTabProps {
 const AUTO_VOICE_STORAGE_KEY = "characterChatAutoVoice";
 
 export function CharacterChatTab({ character }: CharacterChatTabProps) {
+  const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -32,9 +36,62 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
       return false;
     }
   });
+  const [grokTranscript, setGrokTranscript] = useState("");
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const { data: chatConfig } = useQuery<AiChatConfig>({
+    queryKey: ['/api/ai-chat-config'],
+  });
+
+  const isGrokProvider = chatConfig?.voiceProvider === 'grok';
+
+  const handleGrokTranscript = useCallback((text: string, isFinal: boolean) => {
+    if (isFinal) {
+      setMessages(prev => [...prev, { role: 'user', content: text }]);
+      setGrokTranscript("");
+    } else {
+      setGrokTranscript(text);
+    }
+  }, []);
+
+  const handleGrokAudioResponse = useCallback((text: string) => {
+    setMessages(prev => {
+      const lastMessage = prev[prev.length - 1];
+      if (lastMessage?.role === 'assistant') {
+        const updated = [...prev];
+        updated[updated.length - 1] = { role: 'assistant', content: lastMessage.content + text };
+        return updated;
+      }
+      return [...prev, { role: 'assistant', content: text }];
+    });
+  }, []);
+
+  const handleGrokStateChange = useCallback((state: GrokVoiceState) => {
+    console.log('[CharacterChat] Grok state:', state);
+    if (state === 'speaking') {
+      setIsPlayingAudio(true);
+    } else if (state === 'listening' || state === 'connected') {
+      setIsPlayingAudio(false);
+    }
+  }, []);
+
+  const handleGrokError = useCallback((error: string) => {
+    toast({ 
+      title: "Voice Error", 
+      description: error, 
+      variant: "destructive" 
+    });
+  }, [toast]);
+
+  const grokVoice = useGrokVoice({
+    characterId: character.id,
+    onTranscript: handleGrokTranscript,
+    onAudioResponse: handleGrokAudioResponse,
+    onStateChange: handleGrokStateChange,
+    onError: handleGrokError,
+  });
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -273,18 +330,38 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
                   <span>Playing...</span>
                 </div>
               )}
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="auto-voice"
-                  checked={autoPlayVoice}
-                  onCheckedChange={setAutoPlayVoice}
-                  data-testid="switch-auto-voice"
-                />
-                <Label htmlFor="auto-voice" className="text-sm flex items-center gap-1 cursor-pointer">
-                  {autoPlayVoice ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-                  <span className="hidden sm:inline">Voice</span>
-                </Label>
-              </div>
+              
+              {isGrokProvider ? (
+                <Button
+                  variant={grokVoice.isConnected ? "destructive" : "default"}
+                  size="sm"
+                  onClick={() => grokVoice.isConnected ? grokVoice.disconnect() : grokVoice.connect()}
+                  className="gap-2"
+                  data-testid="button-grok-voice"
+                >
+                  {grokVoice.state === 'connecting' ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : grokVoice.isConnected ? (
+                    <PhoneOff className="h-4 w-4" />
+                  ) : (
+                    <Phone className="h-4 w-4" />
+                  )}
+                  {grokVoice.isConnected ? 'End Call' : 'Voice Call'}
+                </Button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="auto-voice"
+                    checked={autoPlayVoice}
+                    onCheckedChange={setAutoPlayVoice}
+                    data-testid="switch-auto-voice"
+                  />
+                  <Label htmlFor="auto-voice" className="text-sm flex items-center gap-1 cursor-pointer">
+                    {autoPlayVoice ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                    <span className="hidden sm:inline">Voice</span>
+                  </Label>
+                </div>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -296,8 +373,21 @@ export function CharacterChatTab({ character }: CharacterChatTabProps) {
                   <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p className="text-lg font-medium">Start a conversation with {character.name}</p>
                   <p className="text-sm mt-2">
-                    Ask about their background, abilities, or anything else!
+                    {isGrokProvider 
+                      ? "Click 'Voice Call' for real-time voice chat or type a message below!"
+                      : "Ask about their background, abilities, or anything else!"}
                   </p>
+                </div>
+              )}
+              
+              {grokVoice.isConnected && grokTranscript && (
+                <div className="flex gap-3 justify-end opacity-60">
+                  <div className="rounded-lg px-4 py-2 max-w-[80%] bg-primary/50 text-primary-foreground">
+                    <p className="whitespace-pre-wrap break-words italic">{grokTranscript}...</p>
+                  </div>
+                  <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                    <User className="h-5 w-5" />
+                  </div>
                 </div>
               )}
               {messages.map((message, index) => (
