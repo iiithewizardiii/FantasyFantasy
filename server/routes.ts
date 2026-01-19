@@ -7995,6 +7995,38 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Mission Level Loot Tables Routes
+  // GET /api/admin/mission-level-loot-tables - Get all level loot table configurations (Admin only)
+  app.get("/api/admin/mission-level-loot-tables", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      // Initialize if empty
+      const config = await storage.getMissionConfig();
+      await storage.initializeMissionLevelLootTables(config.lootTableId);
+      
+      const levelTables = await storage.getMissionLevelLootTables();
+      res.json(levelTables);
+    } catch (error) {
+      console.error("Error fetching mission level loot tables:", error);
+      res.status(500).json({ message: "Failed to fetch mission level loot tables" });
+    }
+  });
+
+  // PUT /api/admin/mission-level-loot-tables/:level - Update a specific level's loot table (Admin only)
+  app.put("/api/admin/mission-level-loot-tables/:level", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const level = parseInt(req.params.level, 10);
+      if (isNaN(level) || level < 1 || level > 20) {
+        return res.status(400).json({ message: "Invalid level (must be 1-20)" });
+      }
+      const { lootTableId } = req.body;
+      const updatedEntry = await storage.upsertMissionLevelLootTable(level, lootTableId);
+      res.json(updatedEntry);
+    } catch (error) {
+      console.error("Error updating mission level loot table:", error);
+      res.status(500).json({ message: "Failed to update mission level loot table" });
+    }
+  });
+
   // Active Missions Routes
   // GET /api/missions - Get user's active missions
   app.get("/api/missions", requireAuth, async (req: Request, res: Response) => {

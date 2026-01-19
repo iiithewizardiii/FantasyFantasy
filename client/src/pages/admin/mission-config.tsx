@@ -8,8 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Target, Clock, Percent, Calculator, Package, Tag, Zap, RotateCcw, Heart } from "lucide-react";
-import type { MissionConfig, LootTable } from "@shared/schema";
+import { Target, Clock, Percent, Calculator, Package, Tag, Zap, RotateCcw, Heart, TrendingUp, Layers } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { MissionConfig, LootTable, MissionLevelLootTable } from "@shared/schema";
 
 // Stats available for mission checks
 const STAT_FIELDS = [
@@ -35,6 +36,23 @@ export function AdminMissionConfig() {
     queryKey: ['/api/loot-tables'],
   });
 
+  const { data: levelLootTables } = useQuery<MissionLevelLootTable[]>({
+    queryKey: ['/api/admin/mission-level-loot-tables'],
+  });
+
+  const updateLevelLootTableMutation = useMutation({
+    mutationFn: async ({ level, lootTableId }: { level: number; lootTableId: number | null }) => {
+      return apiRequest("PUT", `/api/admin/mission-level-loot-tables/${level}`, { lootTableId });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/admin/mission-level-loot-tables'] });
+      toast({ title: "Success", description: "Level loot table updated" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
   const updateMutation = useMutation({
     mutationFn: async (updates: Partial<MissionConfig>) => {
       return apiRequest("PATCH", "/api/admin/mission-config", updates);
@@ -58,7 +76,7 @@ export function AdminMissionConfig() {
     } else if (field.startsWith('checkName')) {
       // Handle text fields for check names
       setEditedConfig(prev => ({ ...prev, [field]: value }));
-    } else if (field === 'checkIntervalSeconds' || field === 'checkFailHpPenalty') {
+    } else if (field === 'checkIntervalSeconds' || field === 'checkFailHpPenalty' || field === 'checksToLevelUp') {
       // Integer fields
       const numValue = typeof value === 'string' ? parseInt(value, 10) : value;
       if (typeof numValue === 'number' && !isNaN(numValue)) {
@@ -317,15 +335,54 @@ export function AdminMissionConfig() {
           </CardContent>
         </Card>
 
+        {/* Level Progression Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5" />
+              Level Progression
+            </CardTitle>
+            <CardDescription>
+              Configure how characters level up during missions
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 max-w-md">
+              <div className="space-y-2">
+                <Label htmlFor="checksToLevelUp">Checks to Level Up</Label>
+                <Input
+                  id="checksToLevelUp"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={getValue('checksToLevelUp') || 5}
+                  onChange={(e) => handleInputChange('checksToLevelUp', e.target.value)}
+                  data-testid="input-checks-to-level-up"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Default: 5. How many successful checks a character needs to level up their mission level (max 20).
+                </p>
+              </div>
+              <div className="p-4 bg-muted rounded-md">
+                <p className="text-sm font-medium mb-2">Level Progression:</p>
+                <code className="text-xs">
+                  Success Count ≥ (Current Level × Checks to Level Up) → Level Up!<br />
+                  Each level can have its own loot table for rewards.
+                </code>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Loot Table Section */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Package className="h-5 w-5" />
-              Loot Table
+              Default Loot Table
             </CardTitle>
             <CardDescription>
-              The loot table used for successful mission checks
+              The fallback loot table used when no level-specific table is set
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -361,6 +418,78 @@ export function AdminMissionConfig() {
                 )}
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Level-Specific Loot Tables Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Layers className="h-5 w-5" />
+              Level-Specific Loot Tables
+            </CardTitle>
+            <CardDescription>
+              Configure unique loot tables for each mission level (1-20). Levels without a table use the default.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Tabs defaultValue="1-5" className="w-full">
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="1-5">Levels 1-5</TabsTrigger>
+                <TabsTrigger value="6-10">Levels 6-10</TabsTrigger>
+                <TabsTrigger value="11-15">Levels 11-15</TabsTrigger>
+                <TabsTrigger value="16-20">Levels 16-20</TabsTrigger>
+              </TabsList>
+              {[
+                { range: "1-5", levels: [1, 2, 3, 4, 5] },
+                { range: "6-10", levels: [6, 7, 8, 9, 10] },
+                { range: "11-15", levels: [11, 12, 13, 14, 15] },
+                { range: "16-20", levels: [16, 17, 18, 19, 20] },
+              ].map(({ range, levels }) => (
+                <TabsContent key={range} value={range} className="mt-4">
+                  <div className="grid gap-4 md:grid-cols-5">
+                    {levels.map((level) => {
+                      const levelConfig = levelLootTables?.find(l => l.level === level);
+                      const currentLootTableId = levelConfig?.lootTableId;
+                      const currentTableName = currentLootTableId 
+                        ? lootTables?.find(t => t.id === currentLootTableId)?.name 
+                        : 'Default';
+                      
+                      return (
+                        <div key={level} className="space-y-2 p-3 border rounded-lg">
+                          <Label className="text-sm font-medium">Level {level}</Label>
+                          <Select
+                            value={currentLootTableId ? String(currentLootTableId) : 'default'}
+                            onValueChange={(value) => {
+                              const lootTableId = value === 'default' ? null : Number(value);
+                              updateLevelLootTableMutation.mutate({ level, lootTableId });
+                            }}
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Select table" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="default">Use Default</SelectItem>
+                              {lootTables?.map((table) => (
+                                <SelectItem key={table.id} value={String(table.id)}>
+                                  {table.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <p className="text-xs text-muted-foreground truncate">
+                            {currentTableName}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </TabsContent>
+              ))}
+            </Tabs>
+            <p className="text-sm text-muted-foreground mt-4">
+              Higher levels can have better loot tables with rarer rewards. Changes save automatically.
+            </p>
           </CardContent>
         </Card>
 

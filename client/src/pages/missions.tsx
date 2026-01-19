@@ -26,7 +26,8 @@ import {
   AlertTriangle,
   Gift,
   Shield,
-  Zap
+  Zap,
+  TrendingUp
 } from "lucide-react";
 import type { Character, ActiveMission, MissionEvent, MissionConfig, User as UserType } from "@shared/schema";
 import { getGearColorClass } from "@shared/gearUtils";
@@ -266,6 +267,7 @@ export default function MissionsPage() {
       case 'failure': return <XCircle className="h-4 w-4 text-red-500" />;
       case 'reward': return <img src={rewardChestIcon} alt="Reward" className="w-8 h-8" />;
       case 'death': return <Skull className="h-4 w-4 text-red-600" />;
+      case 'level_up': return <TrendingUp className="h-4 w-4 text-amber-500" />;
       default: return <Target className="h-4 w-4" />;
     }
   };
@@ -687,6 +689,8 @@ export default function MissionsPage() {
                               ? 'bg-red-500/10 border-red-500/30' 
                               : event.eventType === 'reward'
                               ? 'bg-yellow-500/10 border-yellow-500/30'
+                              : event.eventType === 'level_up'
+                              ? 'bg-amber-500/20 border-amber-500/40'
                               : event.eventType === 'success'
                               ? 'bg-green-500/10 border-green-500/30'
                               : 'bg-muted/50'

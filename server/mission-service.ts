@@ -152,6 +152,29 @@ export async function processAutoChecks(
       currentMission.successCount += 1;
       currentMission.lastCheckAt = checkTime;
       currentMission.accumulatedRewards = newRewards;
+      
+      // Check for level-up
+      const checksToLevelUp = config.checksToLevelUp || 5;
+      const currentLevel = currentMission.missionLevel || 1;
+      const successesNeeded = currentLevel * checksToLevelUp;
+      
+      if (currentMission.successCount >= successesNeeded && currentLevel < 20) {
+        const newLevel = currentLevel + 1;
+        await storage.updateActiveMission(mission.id, { missionLevel: newLevel });
+        currentMission.missionLevel = newLevel;
+        
+        await storage.createMissionEvent({
+          missionId: mission.id,
+          eventType: 'level_up',
+          message: `${character.name} reached Mission Level ${newLevel}!`,
+          details: {
+            oldLevel: currentLevel,
+            newLevel: newLevel,
+            successCount: currentMission.successCount,
+            successesRequired: successesNeeded,
+          },
+        });
+      }
     }
   }
 
@@ -277,6 +300,29 @@ export async function processManualCheck(
       },
     });
 
+    // Check for level-up in manual mode
+    const checksToLevelUp = config.checksToLevelUp || 5;
+    const currentLevel = mission.missionLevel || 1;
+    const newSuccessCount = mission.successCount + 1;
+    const successesNeeded = currentLevel * checksToLevelUp;
+    
+    if (newSuccessCount >= successesNeeded && currentLevel < 20) {
+      const newLevel = currentLevel + 1;
+      await storage.updateActiveMission(mission.id, { missionLevel: newLevel });
+      
+      await storage.createMissionEvent({
+        missionId: mission.id,
+        eventType: 'level_up',
+        message: `${character.name} reached Mission Level ${newLevel}!`,
+        details: {
+          oldLevel: currentLevel,
+          newLevel: newLevel,
+          successCount: newSuccessCount,
+          successesRequired: successesNeeded,
+        },
+      });
+    }
+
     const updatedMission = await storage.getActiveMission(mission.id);
     return { 
       updatedMission: updatedMission || mission, 
@@ -333,8 +379,18 @@ async function processSingleCheck(
     items: [...(mission.accumulatedRewards?.items || [])],
   };
 
-  if (config.lootTableId) {
-    const lootTableData = await storage.getLootTableWithRewards(config.lootTableId);
+  // Determine which loot table to use based on mission level
+  const missionLevel = mission.missionLevel || 1;
+  let lootTableId = config.lootTableId;
+  
+  // Check for level-specific loot table
+  const levelLootTable = await storage.getMissionLevelLootTable(missionLevel);
+  if (levelLootTable?.lootTableId) {
+    lootTableId = levelLootTable.lootTableId;
+  }
+
+  if (lootTableId) {
+    const lootTableData = await storage.getLootTableWithRewards(lootTableId);
     if (lootTableData && lootTableData.rewards && lootTableData.rewards.length > 0) {
       const totalWeight = lootTableData.rewards.reduce((sum: number, entry: any) => sum + (parseFloat(entry.dropChance) || 1), 0);
       let random = Math.random() * totalWeight;
