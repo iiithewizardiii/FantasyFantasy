@@ -24,9 +24,12 @@ const STAT_FIELDS = [
   { key: 'checkNameConstitution', label: 'Constitution Check Name', stat: 'CON' },
 ] as const;
 
+const DEFAULT_THRESHOLDS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
+
 export function AdminMissionConfig() {
   const { toast } = useToast();
   const [editedConfig, setEditedConfig] = useState<Partial<MissionConfig>>({});
+  const [editedThresholds, setEditedThresholds] = useState<number[] | null>(null);
 
   const { data: config, isLoading } = useQuery<MissionConfig>({
     queryKey: ['/api/admin/mission-config'],
@@ -76,7 +79,7 @@ export function AdminMissionConfig() {
     } else if (field.startsWith('checkName')) {
       // Handle text fields for check names
       setEditedConfig(prev => ({ ...prev, [field]: value }));
-    } else if (field === 'checkIntervalSeconds' || field === 'checkFailHpPenalty' || field === 'checksToLevelUp') {
+    } else if (field === 'checkIntervalSeconds' || field === 'checkFailHpPenalty') {
       // Integer fields
       const numValue = typeof value === 'string' ? parseInt(value, 10) : value;
       if (typeof numValue === 'number' && !isNaN(numValue)) {
@@ -99,16 +102,37 @@ export function AdminMissionConfig() {
   };
 
   const handleSave = () => {
-    if (Object.keys(editedConfig).length > 0) {
-      updateMutation.mutate(editedConfig);
+    const updates: Partial<MissionConfig> = { ...editedConfig };
+    if (editedThresholds !== null) {
+      (updates as any).levelCheckThresholds = editedThresholds;
+    }
+    if (Object.keys(updates).length > 0) {
+      updateMutation.mutate(updates);
+      setEditedThresholds(null);
     }
   };
 
   const handleCancel = () => {
     setEditedConfig({});
+    setEditedThresholds(null);
   };
 
-  const hasChanges = Object.keys(editedConfig).length > 0;
+  const getThresholds = (): number[] => {
+    if (editedThresholds !== null) return editedThresholds;
+    return (config?.levelCheckThresholds as number[]) || DEFAULT_THRESHOLDS;
+  };
+
+  const handleThresholdChange = (levelIndex: number, value: string) => {
+    const numValue = parseInt(value, 10);
+    if (isNaN(numValue) || numValue < 1) return;
+    
+    const currentThresholds = getThresholds();
+    const newThresholds = [...currentThresholds];
+    newThresholds[levelIndex] = numValue;
+    setEditedThresholds(newThresholds);
+  };
+
+  const hasChanges = Object.keys(editedConfig).length > 0 || editedThresholds !== null;
 
   const getValue = (field: keyof MissionConfig): number | string | null => {
     if (field in editedConfig) {
@@ -340,38 +364,63 @@ export function AdminMissionConfig() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5" />
-              Level Progression
+              Level Progression Thresholds
             </CardTitle>
             <CardDescription>
-              Configure how characters level up during missions
+              Set the number of successful checks needed to reach each level (1-20). Thresholds are cumulative.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 max-w-md">
-              <div className="space-y-2">
-                <Label htmlFor="checksToLevelUp">Checks to Level Up</Label>
-                <Input
-                  id="checksToLevelUp"
-                  type="number"
-                  min="1"
-                  max="100"
-                  value={getValue('checksToLevelUp') || 5}
-                  onChange={(e) => handleInputChange('checksToLevelUp', e.target.value)}
-                  data-testid="input-checks-to-level-up"
-                />
-                <p className="text-sm text-muted-foreground">
-                  Default: 5. How many successful checks a character needs to level up their mission level (max 20).
-                </p>
-              </div>
-              <div className="p-4 bg-muted rounded-md">
-                <p className="text-sm font-medium mb-2">Level Progression (Triangular):</p>
-                <code className="text-xs">
-                  Level 1→2: 5 successes | Level 2→3: 15 total | Level 3→4: 30 total<br />
-                  Formula: Checks × (Level × (Level + 1) / 2)<br />
-                  Each level can have its own loot table for rewards.
-                </code>
-              </div>
+            <div className="p-4 bg-muted rounded-md mb-4">
+              <p className="text-sm font-medium mb-2">How Level Progression Works:</p>
+              <code className="text-xs">
+                Thresholds are cumulative. Example: Level 2 = 5, Level 3 = 10<br />
+                → Need 5 successes to reach L2, then 15 total (5+10) for L3<br />
+                Total needed = sum of all thresholds up to current level
+              </code>
             </div>
+            <Tabs defaultValue="2-6" className="w-full">
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="2-6">Levels 2-6</TabsTrigger>
+                <TabsTrigger value="7-11">Levels 7-11</TabsTrigger>
+                <TabsTrigger value="12-16">Levels 12-16</TabsTrigger>
+                <TabsTrigger value="17-20">Levels 17-20</TabsTrigger>
+              </TabsList>
+              {[
+                { range: "2-6", levels: [0, 1, 2, 3, 4] },
+                { range: "7-11", levels: [5, 6, 7, 8, 9] },
+                { range: "12-16", levels: [10, 11, 12, 13, 14] },
+                { range: "17-20", levels: [15, 16, 17, 18] },
+              ].map(({ range, levels }) => (
+                <TabsContent key={range} value={range} className="mt-4">
+                  <div className="grid gap-3 md:grid-cols-5">
+                    {levels.map((levelIndex) => {
+                      const targetLevel = levelIndex + 2;
+                      const thresholds = getThresholds();
+                      const currentValue = thresholds[levelIndex] || DEFAULT_THRESHOLDS[levelIndex];
+                      const cumulativeTotal = thresholds.slice(0, levelIndex + 1).reduce((sum, val) => sum + val, 0);
+                      
+                      return (
+                        <div key={levelIndex} className="space-y-1 p-3 border rounded-lg">
+                          <Label className="text-sm font-medium">To Level {targetLevel}</Label>
+                          <Input
+                            type="number"
+                            min="1"
+                            max="1000"
+                            value={currentValue}
+                            onChange={(e) => handleThresholdChange(levelIndex, e.target.value)}
+                            className="w-full"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            +{currentValue} → {cumulativeTotal} total
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </TabsContent>
+              ))}
+            </Tabs>
           </CardContent>
         </Card>
 
