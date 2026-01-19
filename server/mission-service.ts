@@ -153,13 +153,11 @@ export async function processAutoChecks(
       currentMission.lastCheckAt = checkTime;
       currentMission.accumulatedRewards = newRewards;
       
-      // Check for level-up
-      // Formula: cumulative successes needed = sum of (level * checksToLevelUp) for all prior levels
-      // Level 1→2: need 5 total, Level 2→3: need 15 total (5+10), Level 3→4: need 30 total (5+10+15)
-      const checksToLevelUp = config.checksToLevelUp || 5;
+      // Check for level-up using per-level custom thresholds
       const currentLevel = currentMission.missionLevel || 1;
-      // Cumulative threshold: sum of i * checksToLevelUp for i = 1 to currentLevel = checksToLevelUp * (currentLevel * (currentLevel + 1) / 2)
-      const successesNeeded = checksToLevelUp * (currentLevel * (currentLevel + 1) / 2);
+      const thresholds = (config.levelCheckThresholds as number[]) || [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
+      // Cumulative threshold: sum of thresholds[0] through thresholds[currentLevel-1]
+      const successesNeeded = thresholds.slice(0, currentLevel).reduce((sum, val) => sum + val, 0);
       
       if (currentMission.successCount >= successesNeeded && currentLevel < 20) {
         const newLevel = currentLevel + 1;
@@ -303,12 +301,12 @@ export async function processManualCheck(
       },
     });
 
-    // Check for level-up in manual mode
-    // Formula: cumulative successes needed = checksToLevelUp * (currentLevel * (currentLevel + 1) / 2)
-    const checksToLevelUp = config.checksToLevelUp || 5;
+    // Check for level-up in manual mode using per-level custom thresholds
     const currentLevel = mission.missionLevel || 1;
     const newSuccessCount = mission.successCount + 1;
-    const successesNeeded = checksToLevelUp * (currentLevel * (currentLevel + 1) / 2);
+    const thresholds = (config.levelCheckThresholds as number[]) || [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];
+    // Cumulative threshold: sum of thresholds[0] through thresholds[currentLevel-1]
+    const successesNeeded = thresholds.slice(0, currentLevel).reduce((sum, val) => sum + val, 0);
     
     if (newSuccessCount >= successesNeeded && currentLevel < 20) {
       const newLevel = currentLevel + 1;

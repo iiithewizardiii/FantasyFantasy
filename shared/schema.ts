@@ -2206,8 +2206,9 @@ export const missionConfig = pgTable("mission_config", {
   statMultiplier: decimal("stat_multiplier", { precision: 5, scale: 2 }).notNull().default('2.00'),
   // Loot Table for drops (default/fallback for all levels)
   lootTableId: integer("loot_table_id").references(() => lootTables.id),
-  // Level progression: number of successful checks required to level up
-  checksToLevelUp: integer("checks_to_level_up").notNull().default(5),
+  // Level progression: custom check thresholds for each of 20 levels
+  // Array of 20 numbers: index 0 = checks to reach level 2, index 1 = checks to reach level 3, etc.
+  levelCheckThresholds: jsonb("level_check_thresholds").$type<number[]>().notNull().default([5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]),
   // Check names per stat - displayed in Mission Log when that stat is used
   checkNameStrength: text("check_name_strength").notNull().default('Default'),
   checkNameIntelligence: text("check_name_intelligence").notNull().default('Default'),
@@ -2232,7 +2233,7 @@ export const insertMissionConfigSchema = createInsertSchema(missionConfig).omit(
   baseChance: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
   statMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
   checkFailHpPenalty: z.coerce.number().int().min(1).optional(),
-  checksToLevelUp: z.coerce.number().int().min(1).max(100).optional(),
+  levelCheckThresholds: z.array(z.number().int().min(1).max(1000)).length(20).optional(),
 });
 
 export const updateMissionConfigSchema = insertMissionConfigSchema.partial();
