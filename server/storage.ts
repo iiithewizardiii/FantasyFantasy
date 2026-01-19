@@ -51,6 +51,7 @@ import {
   missionConfig, type MissionConfig, type UpdateMissionConfig,
   activeMissions, type ActiveMission, type InsertActiveMission,
   missionEvents, type MissionEvent, type InsertMissionEvent,
+  missionLevelLootTables, type MissionLevelLootTable, type InsertMissionLevelLootTable,
   scoringEntries, type ScoringEntry, type InsertScoringEntry,
   scenarios, type Scenario, type InsertScenario,
   scenarioExecutions, type ScenarioExecution, type InsertScenarioExecution,
@@ -465,6 +466,12 @@ export interface IStorage {
   // Mission Events methods
   getMissionEvents(missionId: number, limit?: number): Promise<MissionEvent[]>;
   createMissionEvent(event: InsertMissionEvent): Promise<MissionEvent>;
+  
+  // Mission Level Loot Tables methods
+  getMissionLevelLootTables(): Promise<MissionLevelLootTable[]>;
+  getMissionLevelLootTable(level: number): Promise<MissionLevelLootTable | undefined>;
+  upsertMissionLevelLootTable(level: number, lootTableId: number | null): Promise<MissionLevelLootTable>;
+  initializeMissionLevelLootTables(defaultLootTableId: number | null): Promise<void>;
   
   // Admin Analytics methods
   getAdminAnalytics(): Promise<{
@@ -4135,6 +4142,44 @@ export class DatabaseStorage implements IStorage {
   async createMissionEvent(event: InsertMissionEvent): Promise<MissionEvent> {
     const [created] = await db.insert(missionEvents).values(event).returning();
     return created;
+  }
+
+  // Mission Level Loot Tables methods
+  async getMissionLevelLootTables(): Promise<MissionLevelLootTable[]> {
+    return await db.select().from(missionLevelLootTables).orderBy(asc(missionLevelLootTables.level));
+  }
+
+  async getMissionLevelLootTable(level: number): Promise<MissionLevelLootTable | undefined> {
+    const [result] = await db.select().from(missionLevelLootTables)
+      .where(eq(missionLevelLootTables.level, level));
+    return result;
+  }
+
+  async upsertMissionLevelLootTable(level: number, lootTableId: number | null): Promise<MissionLevelLootTable> {
+    const existing = await this.getMissionLevelLootTable(level);
+    if (existing) {
+      const [updated] = await db.update(missionLevelLootTables)
+        .set({ lootTableId })
+        .where(eq(missionLevelLootTables.level, level))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(missionLevelLootTables)
+        .values({ level, lootTableId })
+        .returning();
+      return created;
+    }
+  }
+
+  async initializeMissionLevelLootTables(defaultLootTableId: number | null): Promise<void> {
+    const existing = await this.getMissionLevelLootTables();
+    if (existing.length === 0) {
+      const levels = Array.from({ length: 20 }, (_, i) => ({
+        level: i + 1,
+        lootTableId: defaultLootTableId
+      }));
+      await db.insert(missionLevelLootTables).values(levels);
+    }
   }
 
   // Admin Analytics methods

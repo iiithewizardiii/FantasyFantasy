@@ -2204,8 +2204,10 @@ export const missionConfig = pgTable("mission_config", {
   // Check Calculation: baseChance + (statMultiplier * stat) = total % chance
   baseChance: decimal("base_chance", { precision: 5, scale: 2 }).notNull().default('50.00'),
   statMultiplier: decimal("stat_multiplier", { precision: 5, scale: 2 }).notNull().default('2.00'),
-  // Loot Table for drops
+  // Loot Table for drops (default/fallback for all levels)
   lootTableId: integer("loot_table_id").references(() => lootTables.id),
+  // Level progression: number of successful checks required to level up
+  checksToLevelUp: integer("checks_to_level_up").notNull().default(5),
   // Check names per stat - displayed in Mission Log when that stat is used
   checkNameStrength: text("check_name_strength").notNull().default('Default'),
   checkNameIntelligence: text("check_name_intelligence").notNull().default('Default'),
@@ -2230,6 +2232,7 @@ export const insertMissionConfigSchema = createInsertSchema(missionConfig).omit(
   baseChance: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
   statMultiplier: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
   checkFailHpPenalty: z.coerce.number().int().min(1).optional(),
+  checksToLevelUp: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export const updateMissionConfigSchema = insertMissionConfigSchema.partial();
@@ -2258,6 +2261,10 @@ export const activeMissions = pgTable("active_missions", {
   // Track character HP during mission
   currentHp: integer("current_hp").notNull().default(0),
   maxHp: integer("max_hp").notNull().default(0),
+  // Mission level progression (1-20)
+  missionLevel: integer("mission_level").notNull().default(1),
+  // Successful checks since last level up
+  successesSinceLevelUp: integer("successes_since_level_up").notNull().default(0),
 }, (table) => ({
   userIdIdx: index('active_missions_user_id_idx').on(table.userId),
   userStatusIdx: index('active_missions_user_status_idx').on(table.userId, table.status),
@@ -2267,13 +2274,29 @@ export const activeMissions = pgTable("active_missions", {
 export const missionEvents = pgTable("mission_events", {
   id: serial("id").primaryKey(),
   missionId: integer("mission_id").notNull().references(() => activeMissions.id),
-  eventType: text("event_type").$type<'check' | 'success' | 'failure' | 'reward' | 'death'>().notNull(),
+  eventType: text("event_type").$type<'check' | 'success' | 'failure' | 'reward' | 'death' | 'level_up'>().notNull(),
   message: text("message").notNull(),
   details: jsonb("details").$type<Record<string, unknown>>().default({}),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   missionIdIdx: index('mission_events_mission_id_idx').on(table.missionId),
 }));
+
+// Mission Level Loot Tables - configurable loot tables per mission level (1-20)
+export const missionLevelLootTables = pgTable("mission_level_loot_tables", {
+  id: serial("id").primaryKey(),
+  level: integer("level").notNull().unique(), // 1-20
+  lootTableId: integer("loot_table_id").references(() => lootTables.id),
+}, (table) => ({
+  levelIdx: index('mission_level_loot_tables_level_idx').on(table.level),
+}));
+
+export const insertMissionLevelLootTableSchema = createInsertSchema(missionLevelLootTables).omit({
+  id: true,
+});
+
+export type MissionLevelLootTable = typeof missionLevelLootTables.$inferSelect;
+export type InsertMissionLevelLootTable = z.infer<typeof insertMissionLevelLootTableSchema>;
 
 export const insertActiveMissionSchema = createInsertSchema(activeMissions).omit({
   id: true,
