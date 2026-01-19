@@ -364,9 +364,10 @@ export function AdminMissionConfig() {
                 </p>
               </div>
               <div className="p-4 bg-muted rounded-md">
-                <p className="text-sm font-medium mb-2">Level Progression:</p>
+                <p className="text-sm font-medium mb-2">Level Progression (Triangular):</p>
                 <code className="text-xs">
-                  Success Count ≥ (Current Level × Checks to Level Up) → Level Up!<br />
+                  Level 1→2: 5 successes | Level 2→3: 15 total | Level 3→4: 30 total<br />
+                  Formula: Checks × (Level × (Level + 1) / 2)<br />
                   Each level can have its own loot table for rewards.
                 </code>
               </div>
