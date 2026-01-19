@@ -33,7 +33,7 @@ Testing Credentials (CRITICAL):
 - **User XP and Leveling System**: Account-level progression with configurable XP thresholds.
 - **Crafting and Forging System**: Recipe-based crafting with polymorphic inventory management. Admin CMS manages recipes, materials, and treasure.
 - **Daily Rewards Pool System**: Configurable rotating reward system integrated with unified Rewards Management.
-- **Missions System**: Time-based idle quest system with periodic stat checks, accumulated rewards, real-time event feed, and a character "death" mechanic. Configurable via Admin CMS and integrated with Loot Tables.
+- **Missions System**: Time-based idle quest system with periodic stat checks, accumulated rewards, real-time event feed, and a character "death" mechanic. Features a Level Progression system (1-20) with triangular success thresholds and level-specific Loot Tables. Configurable via Admin CMS (checksToLevelUp, level loot tables) and integrated with Loot Tables.
 - **LoreEngine - World Building System**: Comprehensive timeline and world management for historical events, locations, and interactive World Map. Supports AI event generation and scenarios execution.
 - **Class Management System**: Database-backed character class management with full CRUD in Admin CMS.
 - **Team Positions System**: Database-backed team roster position management with class restrictions, full CRUD in Admin CMS.
