@@ -148,6 +148,7 @@ export default function MissionsPage() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-count'] });
       toast({ title: "Mission Started", description: "Your character has embarked on a dangerous quest!" });
     },
     onError: (error: Error) => {
@@ -162,6 +163,10 @@ export default function MissionsPage() {
     onSuccess: async (data) => {
       // Single consolidated query invalidation
       await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
+      // Update global count if mission ended (death)
+      if (data.death) {
+        await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-count'] });
+      }
       
       if (data.death) {
         toast({ 
@@ -193,6 +198,7 @@ export default function MissionsPage() {
     },
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-count'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/session'] });
       const rewards = data.rewards || { gold: 0, element: 0, xp: 0, items: [] };
       const addedItems = data.addedItems || [];
@@ -219,6 +225,7 @@ export default function MissionsPage() {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-count'] });
       toast({ 
         title: "Mission Abandoned", 
         description: "All accumulated rewards were lost." 
@@ -238,6 +245,7 @@ export default function MissionsPage() {
       // Reset and refetch consolidated missions query to get fresh data
       queryClient.removeQueries({ queryKey: ['/api/missions/active-with-details'] });
       await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-with-details'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/missions/active-count'] });
       
       toast({ 
         title: "Defeat Accepted", 

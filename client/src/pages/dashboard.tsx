@@ -124,6 +124,14 @@ export default function DashboardPage() {
 
   const activeKeepersCount = activeKeepersData?.count;
 
+  // Fetch active missions count across all players
+  const { data: activeMissionsCountData } = useQuery<{ count: number }>({
+    queryKey: ["/api/missions/active-count"],
+    refetchInterval: 30000, // Refetch every 30 seconds
+  });
+
+  const activeMissionsCount = activeMissionsCountData?.count;
+
   // Fetch active missions for current user
   const { data: activeMissions = [] } = useQuery<ActiveMission[]>({
     queryKey: ["/api/missions"],
@@ -949,57 +957,65 @@ export default function DashboardPage() {
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle>World Map</CardTitle>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <span className="font-semibold">Active Keepers:</span>
-                      {user?.role === "admin" ? (
-                        <Dialog open={isActiveKeepersDialogOpen} onOpenChange={setIsActiveKeepersDialogOpen}>
-                          <DialogTrigger asChild>
-                            <button 
-                              className="text-foreground font-bold hover:text-primary cursor-pointer transition-colors"
-                              data-testid="button-active-keepers"
-                            >
-                              {activeKeepersCount ?? '...'}
-                            </button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Active Keepers</DialogTitle>
-                              <DialogDescription>
-                                Users active within the last 30 minutes
-                              </DialogDescription>
-                            </DialogHeader>
-                            <ScrollArea className="h-[400px] pr-4">
-                              <div className="space-y-2">
-                                {activeKeepersDetails.length === 0 ? (
-                                  <p className="text-sm text-muted-foreground text-center py-8">
-                                    No active keepers
-                                  </p>
-                                ) : (
-                                  activeKeepersDetails.map((keeper) => (
-                                    <div 
-                                      key={keeper.id}
-                                      className="flex items-center justify-between p-3 rounded-lg border"
-                                      data-testid={`keeper-${keeper.username}`}
-                                    >
-                                      <span className="font-medium">{keeper.username}</span>
-                                      <span className="text-sm text-muted-foreground">
-                                        {keeper.lastActiveAt 
-                                          ? formatRelativeTime(new Date(keeper.lastActiveAt))
-                                          : 'Never'
-                                        }
-                                      </span>
-                                    </div>
-                                  ))
-                                )}
-                              </div>
-                            </ScrollArea>
-                          </DialogContent>
-                        </Dialog>
-                      ) : (
-                        <span className="text-foreground font-bold" data-testid="text-active-keepers">
-                          {activeKeepersCount ?? '...'}
+                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold">Active Keepers:</span>
+                        {user?.role === "admin" ? (
+                          <Dialog open={isActiveKeepersDialogOpen} onOpenChange={setIsActiveKeepersDialogOpen}>
+                            <DialogTrigger asChild>
+                              <button 
+                                className="text-foreground font-bold hover:text-primary cursor-pointer transition-colors"
+                                data-testid="button-active-keepers"
+                              >
+                                {activeKeepersCount ?? '...'}
+                              </button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Active Keepers</DialogTitle>
+                                <DialogDescription>
+                                  Users active within the last 30 minutes
+                                </DialogDescription>
+                              </DialogHeader>
+                              <ScrollArea className="h-[400px] pr-4">
+                                <div className="space-y-2">
+                                  {activeKeepersDetails.length === 0 ? (
+                                    <p className="text-sm text-muted-foreground text-center py-8">
+                                      No active keepers
+                                    </p>
+                                  ) : (
+                                    activeKeepersDetails.map((keeper) => (
+                                      <div 
+                                        key={keeper.id}
+                                        className="flex items-center justify-between p-3 rounded-lg border"
+                                        data-testid={`keeper-${keeper.username}`}
+                                      >
+                                        <span className="font-medium">{keeper.username}</span>
+                                        <span className="text-sm text-muted-foreground">
+                                          {keeper.lastActiveAt 
+                                            ? formatRelativeTime(new Date(keeper.lastActiveAt))
+                                            : 'Never'
+                                          }
+                                        </span>
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              </ScrollArea>
+                            </DialogContent>
+                          </Dialog>
+                        ) : (
+                          <span className="text-foreground font-bold" data-testid="text-active-keepers">
+                            {activeKeepersCount ?? '...'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold">Active Missions:</span>
+                        <span className="text-foreground font-bold" data-testid="text-active-missions-count">
+                          {activeMissionsCount ?? '...'}
                         </span>
-                      )}
+                      </div>
                     </div>
                   </div>
                 </CardHeader>

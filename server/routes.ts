@@ -6,7 +6,7 @@ import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { RewardDistributionService } from "./reward-distribution-service";
 import { db } from "./db";
-import { characters, strongholds, authUsers, inventory, gearAnalytics } from "@shared/schema";
+import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions } from "@shared/schema";
 import { sql, eq, desc } from "drizzle-orm";
 import {
   insertAuthUserSchema,
@@ -359,6 +359,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching active keepers:", error);
       res.status(500).json({ message: "Failed to fetch active keepers" });
+    }
+  });
+
+  // Get count of active missions across all players
+  app.get("/api/missions/active-count", async (_req: Request, res: Response) => {
+    try {
+      const count = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(activeMissions)
+        .where(eq(activeMissions.status, 'active'))
+        .then(result => Number(result[0]?.count || 0));
+
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching active missions count:", error);
+      res.status(500).json({ message: "Failed to fetch active missions count" });
     }
   });
 
