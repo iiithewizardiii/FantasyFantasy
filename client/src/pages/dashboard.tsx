@@ -464,13 +464,13 @@ export default function DashboardPage() {
           {/* Gold */}
           <div className="text-center" data-testid="stat-gold">
             <p className="text-sm text-muted-foreground">Gold</p>
-            <p className="text-2xl font-bold text-yellow-500">{user?.gold || 0}</p>
+            <p className="text-2xl font-bold text-yellow-500">{(user?.gold || 0).toLocaleString()}</p>
           </div>
 
           {/* Element */}
           <div className="text-center" data-testid="stat-element">
             <p className="text-sm text-muted-foreground">Element</p>
-            <p className="text-2xl font-bold text-blue-500">{user?.element || 0}</p>
+            <p className="text-2xl font-bold text-blue-500">{(user?.element || 0).toLocaleString()}</p>
           </div>
 
           {/* Portrait */}
@@ -656,7 +656,7 @@ export default function DashboardPage() {
           {/* Influence */}
           <div className="text-center" data-testid="stat-influence">
             <p className="text-sm text-muted-foreground">Influence</p>
-            <p className="text-2xl font-bold text-pink-500">{user?.influence || 0}</p>
+            <p className="text-2xl font-bold text-pink-500">{(user?.influence || 0).toLocaleString()}</p>
           </div>
         </div>
       </div>
