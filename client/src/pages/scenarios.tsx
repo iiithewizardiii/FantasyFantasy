@@ -2169,7 +2169,7 @@ export default function ScenariosPage() {
                               Round-by-Round Breakdown
                             </CardTitle>
                             <CardDescription>
-                              Damage dealt per round by each combatant
+                              Damage dealt and points scored per round
                             </CardDescription>
                           </CardHeader>
                           <CardContent>
@@ -2182,7 +2182,7 @@ export default function ScenariosPage() {
                                     {[...(executionResult.teamBattleResult?.side1Participants || []), ...(executionResult.teamBattleResult?.side2Participants || [])].map((p: any) => (
                                       <th key={p.id} className="text-center py-2 px-2 font-medium text-xs bg-card">
                                         <div>{p.name}</div>
-                                        <div className="text-muted-foreground font-normal">Damage</div>
+                                        <div className="text-muted-foreground font-normal">Dmg / Pts</div>
                                       </th>
                                     ))}
                                   </tr>
@@ -2191,30 +2191,51 @@ export default function ScenariosPage() {
                                   {executionResult.teamBattleResult.roundLogs.map((roundLog: any, roundIdx: number) => {
                                     const allParticipants = [...(executionResult.teamBattleResult?.side1Participants || []), ...(executionResult.teamBattleResult?.side2Participants || [])];
                                     
-                                    // Calculate damage dealt per participant in this round
-                                    const roundDamage: Record<string, number> = {};
+                                    // Use roundScoring data from backend if available, otherwise calculate from actions
+                                    const roundScoringMap = new Map<string, { damage: number; points: number }>();
                                     
-                                    allParticipants.forEach((p: any) => {
-                                      roundDamage[p.id] = 0;
-                                    });
-                                    
-                                    // Sum damage from actions
-                                    (roundLog.actions || []).forEach((action: any) => {
-                                      if (action.attackerId && action.damage > 0) {
-                                        roundDamage[action.attackerId] = (roundDamage[action.attackerId] || 0) + action.damage;
-                                      }
-                                    });
+                                    if (roundLog.roundScoring && roundLog.roundScoring.length > 0) {
+                                      // Use backend-calculated round scoring
+                                      roundLog.roundScoring.forEach((score: any) => {
+                                        roundScoringMap.set(score.participantId, {
+                                          damage: score.damageDealt || 0,
+                                          points: score.points || 0,
+                                        });
+                                      });
+                                    } else {
+                                      // Fallback: calculate damage from actions (no points available)
+                                      allParticipants.forEach((p: any) => {
+                                        roundScoringMap.set(p.id, { damage: 0, points: 0 });
+                                      });
+                                      
+                                      (roundLog.actions || []).forEach((action: any) => {
+                                        if (action.attackerId && action.damage > 0) {
+                                          const existing = roundScoringMap.get(action.attackerId) || { damage: 0, points: 0 };
+                                          roundScoringMap.set(action.attackerId, {
+                                            damage: existing.damage + action.damage,
+                                            points: existing.points,
+                                          });
+                                        }
+                                      });
+                                    }
                                     
                                     return (
                                       <tr key={roundIdx} className="border-b hover:bg-muted/50">
                                         <td className="py-2 px-2 font-medium">R{roundLog.roundNumber || roundIdx + 1}</td>
-                                        {allParticipants.map((p: any) => (
-                                          <td key={p.id} className="text-center py-2 px-2">
-                                            <span className={`font-medium ${roundDamage[p.id] > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>
-                                              {roundDamage[p.id] || 0}
-                                            </span>
-                                          </td>
-                                        ))}
+                                        {allParticipants.map((p: any) => {
+                                          const scoring = roundScoringMap.get(p.id) || { damage: 0, points: 0 };
+                                          return (
+                                            <td key={p.id} className="text-center py-2 px-2">
+                                              <span className={`font-medium ${scoring.damage > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>
+                                                {scoring.damage}
+                                              </span>
+                                              <span className="text-muted-foreground mx-1">/</span>
+                                              <span className={`font-medium ${scoring.points > 0 ? 'text-amber-500' : 'text-muted-foreground'}`}>
+                                                {scoring.points}
+                                              </span>
+                                            </td>
+                                          );
+                                        })}
                                       </tr>
                                     );
                                   })}
@@ -2222,19 +2243,32 @@ export default function ScenariosPage() {
                                   <tr className="bg-muted/30 font-bold sticky bottom-0">
                                     <td className="py-2 px-2 bg-muted/30">Total</td>
                                     {[...(executionResult.teamBattleResult?.side1Participants || []), ...(executionResult.teamBattleResult?.side2Participants || [])].map((p: any) => {
-                                      // Calculate total damage for this participant
+                                      // Calculate totals from roundScoring data
                                       let totalDmg = 0;
+                                      let totalPts = 0;
+                                      
                                       executionResult.teamBattleResult?.roundLogs?.forEach((roundLog: any) => {
-                                        (roundLog.actions || []).forEach((action: any) => {
-                                          if (action.attackerId === p.id && action.damage > 0) {
-                                            totalDmg += action.damage;
+                                        if (roundLog.roundScoring) {
+                                          const score = roundLog.roundScoring.find((s: any) => s.participantId === p.id);
+                                          if (score) {
+                                            totalDmg += score.damageDealt || 0;
+                                            totalPts += score.points || 0;
                                           }
-                                        });
+                                        } else {
+                                          // Fallback: calculate damage from actions
+                                          (roundLog.actions || []).forEach((action: any) => {
+                                            if (action.attackerId === p.id && action.damage > 0) {
+                                              totalDmg += action.damage;
+                                            }
+                                          });
+                                        }
                                       });
                                       
-                                      // Get total points from scoring summary
-                                      const combatantScore = executionResult.scoringSummary?.combatantScores?.find((s: any) => s.combatantId === p.id);
-                                      const totalPts = combatantScore?.totalPoints || 0;
+                                      // If no roundScoring data, get total points from scoring summary
+                                      if (!executionResult.teamBattleResult?.roundLogs?.some((r: any) => r.roundScoring)) {
+                                        const combatantScore = executionResult.scoringSummary?.combatantScores?.find((s: any) => s.combatantId === p.id);
+                                        totalPts = combatantScore?.totalPoints || 0;
+                                      }
                                       
                                       return (
                                         <td key={p.id} className="text-center py-2 px-2 bg-muted/30">
