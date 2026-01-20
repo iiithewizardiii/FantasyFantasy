@@ -250,9 +250,9 @@ export class ScenarioExecutionService {
       throw new Error('Battle config not found');
     }
 
-    // Get scoring entries
+    // Get scoring entries (include null/undefined context as battle context for backwards compatibility)
     const allScoringEntries = await storage.getScoringEntries();
-    const battleScoringEntries = allScoringEntries.filter(e => e.context === 'battle');
+    const battleScoringEntries = allScoringEntries.filter(e => e.context === 'battle' || e.context === null || e.context === undefined);
 
     // Build combatants based on scenario type
     const { side1Combatants, side2Combatants } = await this.buildScenarioCombatants(scenario);
@@ -1037,9 +1037,9 @@ export class ScenarioExecutionService {
       side2Participants.push(TeamBattleRunner.createParticipant(npc, 'npc', 2, index));
     });
 
-    // Get scoring entries for per-round scoring
+    // Get scoring entries for per-round scoring (include null/undefined context for backwards compatibility)
     const allScoringEntries = await storage.getScoringEntries();
-    const battleScoringEntries = allScoringEntries.filter(e => e.context === 'battle');
+    const battleScoringEntries = allScoringEntries.filter(e => e.context === 'battle' || e.context === null || e.context === undefined);
     
     // Create and run the team battle
     const runner = new TeamBattleRunner(side1Participants, side2Participants, config, 50, battleScoringEntries);
