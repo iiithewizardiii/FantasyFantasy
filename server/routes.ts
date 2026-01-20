@@ -9349,6 +9349,7 @@ Return ONLY valid JSON, no markdown formatting.`;
       const entry = await storage.createScoringEntry({
         name: data.name,
         description: data.description || null,
+        actionType: data.actionType,
         points: data.points,
         pointsPer: data.pointsPer,
       });
@@ -9371,6 +9372,7 @@ Return ONLY valid JSON, no markdown formatting.`;
       const entry = await storage.updateScoringEntry(id, {
         name: data.name,
         description: data.description || null,
+        actionType: data.actionType,
         points: data.points,
         pointsPer: data.pointsPer,
       });
