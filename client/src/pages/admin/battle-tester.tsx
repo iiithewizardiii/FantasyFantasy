@@ -784,10 +784,10 @@ export function BattleTester() {
         <Card className="mb-6 border-2 border-yellow-500 bg-yellow-50 dark:bg-yellow-950">
           <CardContent className="pt-6">
             <div className="text-center space-y-4">
-              <Trophy className="h-12 w-12 mx-auto text-yellow-600" />
+              <Trophy className="h-12 w-12 mx-auto text-yellow-600 dark:text-yellow-400" />
               <div>
-                <h2 className="text-2xl font-bold">Battle Over!</h2>
-                <p className="text-lg mt-2">Winner: <span className="font-bold text-yellow-600">{winner}</span></p>
+                <h2 className="text-2xl font-bold text-yellow-800 dark:text-yellow-200">Battle Over!</h2>
+                <p className="text-lg mt-2 text-yellow-700 dark:text-yellow-300">Winner: <span className="font-bold text-yellow-900 dark:text-yellow-100">{winner}</span></p>
               </div>
               <div className="flex gap-3 justify-center">
                 <Button onClick={() => setShowSummary(true)} data-testid="button-view-summary">
