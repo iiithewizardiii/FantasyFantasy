@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp, Heart, SkipForward, X } from "lucide-react";
+import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp, Heart, SkipForward, X, BarChart3 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -2159,6 +2159,109 @@ export default function ScenariosPage() {
                           </div>
                         </CardContent>
                       </Card>
+
+                      {/* Round-by-Round Breakdown */}
+                      {executionResult.teamBattleResult?.roundLogs && executionResult.teamBattleResult.roundLogs.length > 0 && (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                              <BarChart3 className="h-5 w-5" />
+                              Round-by-Round Breakdown
+                            </CardTitle>
+                            <CardDescription>
+                              Damage dealt and points earned per round
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-sm">
+                                <thead>
+                                  <tr className="border-b">
+                                    <th className="text-left py-2 px-2 font-medium text-muted-foreground">Round</th>
+                                    {/* Get all participant names from both sides */}
+                                    {[...(executionResult.teamBattleResult?.side1Participants || []), ...(executionResult.teamBattleResult?.side2Participants || [])].map((p: any) => (
+                                      <th key={p.id} className="text-center py-2 px-2 font-medium text-xs">
+                                        <div>{p.name}</div>
+                                        <div className="text-muted-foreground font-normal">Dmg / Pts</div>
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {executionResult.teamBattleResult.roundLogs.map((roundLog: any, roundIdx: number) => {
+                                    const allParticipants = [...(executionResult.teamBattleResult?.side1Participants || []), ...(executionResult.teamBattleResult?.side2Participants || [])];
+                                    
+                                    // Calculate damage dealt per participant in this round
+                                    const roundDamage: Record<string, number> = {};
+                                    const roundPoints: Record<string, number> = {};
+                                    
+                                    allParticipants.forEach((p: any) => {
+                                      roundDamage[p.id] = 0;
+                                      roundPoints[p.id] = 0;
+                                    });
+                                    
+                                    // Sum damage from actions
+                                    (roundLog.actions || []).forEach((action: any) => {
+                                      if (action.attackerId && action.damage > 0) {
+                                        roundDamage[action.attackerId] = (roundDamage[action.attackerId] || 0) + action.damage;
+                                      }
+                                    });
+                                    
+                                    // Get scoring for this round if available
+                                    if (roundLog.scoring?.roundScores) {
+                                      roundLog.scoring.roundScores.forEach((score: any) => {
+                                        if (score.participantId) {
+                                          roundPoints[score.participantId] = score.points || 0;
+                                        }
+                                      });
+                                    }
+                                    
+                                    return (
+                                      <tr key={roundIdx} className="border-b hover:bg-muted/50">
+                                        <td className="py-2 px-2 font-medium">R{roundLog.roundNumber || roundIdx + 1}</td>
+                                        {allParticipants.map((p: any) => (
+                                          <td key={p.id} className="text-center py-2 px-2">
+                                            <span className="text-red-500 font-medium">{roundDamage[p.id] || 0}</span>
+                                            <span className="text-muted-foreground mx-1">/</span>
+                                            <span className="text-amber-500 font-medium">{roundPoints[p.id] || 0}</span>
+                                          </td>
+                                        ))}
+                                      </tr>
+                                    );
+                                  })}
+                                  {/* Totals row */}
+                                  <tr className="bg-muted/30 font-bold">
+                                    <td className="py-2 px-2">Total</td>
+                                    {[...(executionResult.teamBattleResult?.side1Participants || []), ...(executionResult.teamBattleResult?.side2Participants || [])].map((p: any) => {
+                                      // Calculate total damage for this participant
+                                      let totalDmg = 0;
+                                      executionResult.teamBattleResult?.roundLogs?.forEach((roundLog: any) => {
+                                        (roundLog.actions || []).forEach((action: any) => {
+                                          if (action.attackerId === p.id && action.damage > 0) {
+                                            totalDmg += action.damage;
+                                          }
+                                        });
+                                      });
+                                      
+                                      // Get total points from scoring summary
+                                      const combatantScore = executionResult.scoringSummary?.combatantScores?.find((s: any) => s.combatantId === p.id);
+                                      const totalPts = combatantScore?.totalPoints || 0;
+                                      
+                                      return (
+                                        <td key={p.id} className="text-center py-2 px-2">
+                                          <span className="text-red-500">{totalDmg}</span>
+                                          <span className="text-muted-foreground mx-1">/</span>
+                                          <span className="text-amber-500">{totalPts}</span>
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
 
                       {/* Scoring Rules */}
                       <Card>
