@@ -1668,6 +1668,11 @@ export class TeamBattleRunner {
       
       // Apply scoring rules
       for (const entry of this.scoringEntries) {
+        // Skip per_scenario entries - those are calculated at battle end only
+        if (entry.pointsPer === 'per_scenario') {
+          continue;
+        }
+        
         let statValue = 0;
         
         switch (entry.actionType) {
@@ -1689,7 +1694,7 @@ export class TeamBattleRunner {
           case 'hits_landed':
             statValue = stats.hitsLanded;
             break;
-          // Skip per-scenario/survival scoring - those are calculated at battle end
+          // Skip survival/rounds_participated scoring - those are calculated at battle end
           case 'survival':
           case 'rounds_participated':
             continue;
