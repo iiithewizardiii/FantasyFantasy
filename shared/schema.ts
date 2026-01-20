@@ -2488,8 +2488,8 @@ export const scenarioExecutions = pgTable("scenario_executions", {
   summaryWinner: varchar("summary_winner", { length: 50 }), // 'side1', 'side2', 'draw', or null
   summaryTotalRounds: integer("summary_total_rounds"),
   summaryMatchCount: integer("summary_match_count"),
-  summarySide1Points: integer("summary_side1_points"),
-  summarySide2Points: integer("summary_side2_points"),
+  summarySide1Points: real("summary_side1_points"),
+  summarySide2Points: real("summary_side2_points"),
 }, (table) => ({
   seasonIdIdx: index('scenario_executions_season_id_idx').on(table.seasonId),
   executionTypeIdx: index('scenario_executions_execution_type_idx').on(table.executionType),
