@@ -7,7 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ChevronDown, ChevronUp, Play, Calendar, Trophy, Clock, Filter, History, Swords, Users, Target, AlertCircle } from "lucide-react";
+import { ChevronDown, ChevronUp, Play, Calendar, Trophy, Clock, Filter, History, Swords, Users, Target, AlertCircle, BarChart3 } from "lucide-react";
 import type { Scenario, Event, Faction, RpgImage } from "@shared/schema";
 
 interface ExecutionListItem {
@@ -562,6 +562,95 @@ export function AdminExecutionHistory() {
                           </div>
                         </CardContent>
                       </Card>
+
+                      {/* Round-by-Round Score Breakdown */}
+                      {(executionResult.matches ?? []).length > 0 && (
+                        <Card>
+                          <CardHeader className="pb-3">
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                              <BarChart3 className="h-5 w-5" />
+                              Round-by-Round Breakdown
+                            </CardTitle>
+                            <CardDescription>
+                              Points earned by each character per round
+                            </CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="space-y-6">
+                              {(executionResult.matches ?? []).map((match: any, matchIndex: number) => (
+                                <div key={match.matchId || matchIndex} className="space-y-3">
+                                  <div className="flex items-center gap-2 text-sm font-medium">
+                                    <span className="text-muted-foreground">Match {matchIndex + 1}:</span>
+                                    <span className={match.winner?.name === match.side1Combatant?.name ? 'text-green-600 font-bold' : ''}>
+                                      {match.side1Combatant?.name}
+                                    </span>
+                                    <span className="text-muted-foreground">vs</span>
+                                    <span className={match.winner?.name === match.side2Combatant?.name ? 'text-green-600 font-bold' : ''}>
+                                      {match.side2Combatant?.name}
+                                    </span>
+                                  </div>
+                                  
+                                  {match.scoring?.roundScores?.length > 0 ? (
+                                    <div className="overflow-x-auto">
+                                      <table className="w-full text-sm">
+                                        <thead>
+                                          <tr className="border-b">
+                                            <th className="text-left py-2 px-2 font-medium text-muted-foreground">Round</th>
+                                            <th className="text-center py-2 px-2 font-medium" style={{ color: 'var(--chart-1)' }}>
+                                              {match.side1Combatant?.name} Dmg
+                                            </th>
+                                            <th className="text-center py-2 px-2 font-medium" style={{ color: 'var(--chart-1)' }}>
+                                              Pts
+                                            </th>
+                                            <th className="text-center py-2 px-2 font-medium" style={{ color: 'var(--chart-2)' }}>
+                                              {match.side2Combatant?.name} Dmg
+                                            </th>
+                                            <th className="text-center py-2 px-2 font-medium" style={{ color: 'var(--chart-2)' }}>
+                                              Pts
+                                            </th>
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          {match.scoring.roundScores.map((rs: any) => (
+                                            <tr key={rs.round} className="border-b border-border/50 hover:bg-muted/30">
+                                              <td className="py-2 px-2 font-medium">R{rs.round}</td>
+                                              <td className="text-center py-2 px-2">{rs.side1DamageDealt}</td>
+                                              <td className="text-center py-2 px-2 font-semibold text-amber-600 dark:text-amber-400">
+                                                +{rs.side1PointsEarned.toFixed(1)}
+                                              </td>
+                                              <td className="text-center py-2 px-2">{rs.side2DamageDealt}</td>
+                                              <td className="text-center py-2 px-2 font-semibold text-amber-600 dark:text-amber-400">
+                                                +{rs.side2PointsEarned.toFixed(1)}
+                                              </td>
+                                            </tr>
+                                          ))}
+                                          <tr className="bg-muted/50 font-bold">
+                                            <td className="py-2 px-2">Total</td>
+                                            <td className="text-center py-2 px-2">
+                                              {match.scoring.roundScores.reduce((sum: number, rs: any) => sum + rs.side1DamageDealt, 0)}
+                                            </td>
+                                            <td className="text-center py-2 px-2 text-amber-600 dark:text-amber-400">
+                                              {match.scoring.roundScores.reduce((sum: number, rs: any) => sum + rs.side1PointsEarned, 0).toFixed(1)}
+                                            </td>
+                                            <td className="text-center py-2 px-2">
+                                              {match.scoring.roundScores.reduce((sum: number, rs: any) => sum + rs.side2DamageDealt, 0)}
+                                            </td>
+                                            <td className="text-center py-2 px-2 text-amber-600 dark:text-amber-400">
+                                              {match.scoring.roundScores.reduce((sum: number, rs: any) => sum + rs.side2PointsEarned, 0).toFixed(1)}
+                                            </td>
+                                          </tr>
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  ) : (
+                                    <p className="text-sm text-muted-foreground italic">No round-by-round data available</p>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )}
 
                       {/* Scoring Rules */}
                       {executionResult.scoringSummary.scoringEntriesUsed && (
