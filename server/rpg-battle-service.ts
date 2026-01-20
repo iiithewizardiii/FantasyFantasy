@@ -132,6 +132,21 @@ export interface InitiativeEntry {
 }
 
 // Team Battle Round Log
+// Per-round scoring for a single participant
+export interface RoundParticipantScore {
+  participantId: string;
+  participantName: string;
+  side: 1 | 2;
+  damageDealt: number;
+  kills: number;
+  healingDone: number;
+  buffsApplied: number;
+  debuffsApplied: number;
+  hitsLanded: number;
+  points: number;
+  breakdown: { actionType: string; amount: number; points: number }[];
+}
+
 export interface TeamBattleRoundLog {
   roundNumber: number;
   initiativeOrder: InitiativeEntry[];
@@ -142,6 +157,7 @@ export interface TeamBattleRoundLog {
     side1Alive: number;
     side2Alive: number;
   };
+  roundScoring?: RoundParticipantScore[]; // Per-round scoring for each participant
 }
 
 // Individual action in team battle
@@ -1303,17 +1319,29 @@ export class RPGBattleService {
 // TEAM BATTLE RUNNER - Executes multi-combatant battles
 // ============================================
 
+// Scoring entry interface (imported from schema)
+export interface ScoringEntryForRunner {
+  id: number;
+  name: string;
+  actionType: string;
+  points: number;
+  pointsPer: string;
+}
+
 export class TeamBattleRunner {
   private state: TeamBattleState;
   private config: BattleConfig;
+  private scoringEntries: ScoringEntryForRunner[];
 
   constructor(
     side1Participants: TeamBattleParticipant[],
     side2Participants: TeamBattleParticipant[],
     config: BattleConfig,
-    maxRounds: number = 50
+    maxRounds: number = 50,
+    scoringEntries: ScoringEntryForRunner[] = []
   ) {
     this.config = config;
+    this.scoringEntries = scoringEntries;
     
     // Build participants map
     const allParticipants = new Map<string, TeamBattleParticipant>();
@@ -1567,7 +1595,150 @@ export class TeamBattleRunner {
       side2Alive: this.state.side2.filter(p => p.isAlive).length,
     };
 
+    // Step 5: Calculate per-round scoring for each participant
+    roundLog.roundScoring = this.calculateRoundScoring(roundLog);
+
     this.state.roundLogs.push(roundLog);
+  }
+
+  /**
+   * Calculate per-round scoring based on actions in this round
+   */
+  private calculateRoundScoring(roundLog: TeamBattleRoundLog): RoundParticipantScore[] {
+    const roundScores: RoundParticipantScore[] = [];
+    
+    // Aggregate stats per participant from this round's actions
+    const participantRoundStats = new Map<string, {
+      damageDealt: number;
+      kills: number;
+      healingDone: number;
+      buffsApplied: number;
+      debuffsApplied: number;
+      hitsLanded: number;
+    }>();
+    
+    // Initialize stats for all participants
+    for (const [id, participant] of this.state.allParticipants) {
+      participantRoundStats.set(id, {
+        damageDealt: 0,
+        kills: 0,
+        healingDone: 0,
+        buffsApplied: 0,
+        debuffsApplied: 0,
+        hitsLanded: 0,
+      });
+    }
+    
+    // Process actions to aggregate stats
+    for (const action of roundLog.actions) {
+      const stats = participantRoundStats.get(action.attackerId);
+      if (stats) {
+        if (action.damage > 0) {
+          stats.damageDealt += action.damage;
+        }
+        if (action.hit) {
+          stats.hitsLanded += 1;
+        }
+        if (action.defenderDied) {
+          stats.kills += 1;
+        }
+        
+        // Process effect results for healing/buffs/debuffs
+        if (action.effectResults) {
+          for (const effect of action.effectResults) {
+            if (effect.effectType === 'heal') {
+              stats.healingDone += effect.value;
+            } else if (effect.effectType === 'buff') {
+              stats.buffsApplied += 1;
+            } else if (effect.effectType === 'debuff') {
+              stats.debuffsApplied += 1;
+            }
+          }
+        }
+      }
+    }
+    
+    // Calculate points for each participant
+    for (const [id, stats] of participantRoundStats) {
+      const participant = this.state.allParticipants.get(id);
+      if (!participant) continue;
+      
+      const breakdown: { actionType: string; amount: number; points: number }[] = [];
+      let totalPoints = 0;
+      
+      // Apply scoring rules
+      for (const entry of this.scoringEntries) {
+        let statValue = 0;
+        
+        switch (entry.actionType) {
+          case 'damage_dealt':
+            statValue = stats.damageDealt;
+            break;
+          case 'kills':
+            statValue = stats.kills;
+            break;
+          case 'healing_done':
+            statValue = stats.healingDone;
+            break;
+          case 'buffs_applied':
+            statValue = stats.buffsApplied;
+            break;
+          case 'debuffs_applied':
+            statValue = stats.debuffsApplied;
+            break;
+          case 'hits_landed':
+            statValue = stats.hitsLanded;
+            break;
+          // Skip per-scenario/survival scoring - those are calculated at battle end
+          case 'survival':
+          case 'rounds_participated':
+            continue;
+          default:
+            continue;
+        }
+        
+        if (statValue <= 0) continue;
+        
+        let points = 0;
+        switch (entry.pointsPer) {
+          case 'per_amount':
+            points = statValue * entry.points;
+            break;
+          case 'per_completion':
+          case 'per_round':
+          case 'per_scenario':
+            points = statValue > 0 ? entry.points : 0;
+            break;
+          default:
+            points = statValue * entry.points;
+        }
+        
+        if (points > 0) {
+          breakdown.push({
+            actionType: entry.actionType,
+            amount: statValue,
+            points: points,
+          });
+          totalPoints += points;
+        }
+      }
+      
+      roundScores.push({
+        participantId: id,
+        participantName: participant.name,
+        side: participant.side,
+        damageDealt: stats.damageDealt,
+        kills: stats.kills,
+        healingDone: stats.healingDone,
+        buffsApplied: stats.buffsApplied,
+        debuffsApplied: stats.debuffsApplied,
+        hitsLanded: stats.hitsLanded,
+        points: totalPoints,
+        breakdown,
+      });
+    }
+    
+    return roundScores;
   }
 
   /**

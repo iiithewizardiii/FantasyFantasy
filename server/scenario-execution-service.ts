@@ -275,8 +275,8 @@ export class ScenarioExecutionService {
       )
     );
 
-    // Create the battle runner
-    const runner = new TeamBattleRunner(side1Participants, side2Participants, battleConfig, 50);
+    // Create the battle runner with scoring entries for per-round scoring
+    const runner = new TeamBattleRunner(side1Participants, side2Participants, battleConfig, 50, battleScoringEntries);
     
     // Generate execution ID
     const executionId = `stepped-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -1037,8 +1037,12 @@ export class ScenarioExecutionService {
       side2Participants.push(TeamBattleRunner.createParticipant(npc, 'npc', 2, index));
     });
 
+    // Get scoring entries for per-round scoring
+    const allScoringEntries = await storage.getScoringEntries();
+    const battleScoringEntries = allScoringEntries.filter(e => e.context === 'battle');
+    
     // Create and run the team battle
-    const runner = new TeamBattleRunner(side1Participants, side2Participants, config, 50);
+    const runner = new TeamBattleRunner(side1Participants, side2Participants, config, 50, battleScoringEntries);
     return await runner.execute();
   }
 
