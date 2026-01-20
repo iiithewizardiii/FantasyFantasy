@@ -2192,7 +2192,7 @@ export default function ScenariosPage() {
                                     const allParticipants = [...(executionResult.teamBattleResult?.side1Participants || []), ...(executionResult.teamBattleResult?.side2Participants || [])];
                                     
                                     // Use roundScoring data from backend if available, otherwise calculate from actions
-                                    const roundScoringMap = new Map<string, { damage: number; points: number }>();
+                                    const roundScoringMap = new Map<string, { damage: number; points: number; breakdown: any[] }>();
                                     
                                     if (roundLog.roundScoring && roundLog.roundScoring.length > 0) {
                                       // Use backend-calculated round scoring
@@ -2200,20 +2200,22 @@ export default function ScenariosPage() {
                                         roundScoringMap.set(score.participantId, {
                                           damage: score.damageDealt || 0,
                                           points: score.points || 0,
+                                          breakdown: score.breakdown || [],
                                         });
                                       });
                                     } else {
                                       // Fallback: calculate damage from actions (no points available)
                                       allParticipants.forEach((p: any) => {
-                                        roundScoringMap.set(p.id, { damage: 0, points: 0 });
+                                        roundScoringMap.set(p.id, { damage: 0, points: 0, breakdown: [] });
                                       });
                                       
                                       (roundLog.actions || []).forEach((action: any) => {
                                         if (action.attackerId && action.damage > 0) {
-                                          const existing = roundScoringMap.get(action.attackerId) || { damage: 0, points: 0 };
+                                          const existing = roundScoringMap.get(action.attackerId) || { damage: 0, points: 0, breakdown: [] };
                                           roundScoringMap.set(action.attackerId, {
                                             damage: existing.damage + action.damage,
                                             points: existing.points,
+                                            breakdown: existing.breakdown,
                                           });
                                         }
                                       });
@@ -2223,16 +2225,27 @@ export default function ScenariosPage() {
                                       <tr key={roundIdx} className="border-b hover:bg-muted/50">
                                         <td className="py-2 px-2 font-medium">R{roundLog.roundNumber || roundIdx + 1}</td>
                                         {allParticipants.map((p: any) => {
-                                          const scoring = roundScoringMap.get(p.id) || { damage: 0, points: 0 };
+                                          const scoring = roundScoringMap.get(p.id) || { damage: 0, points: 0, breakdown: [] };
+                                          const hasBreakdown = scoring.breakdown && scoring.breakdown.length > 0;
+                                          
                                           return (
                                             <td key={p.id} className="text-center py-2 px-2">
                                               <span className={`font-medium ${scoring.damage > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>
                                                 {scoring.damage}
                                               </span>
                                               <span className="text-muted-foreground mx-1">/</span>
-                                              <span className={`font-medium ${scoring.points > 0 ? 'text-amber-500' : 'text-muted-foreground'}`}>
-                                                {scoring.points}
-                                              </span>
+                                              {hasBreakdown ? (
+                                                <span 
+                                                  className={`font-medium cursor-help underline decoration-dotted ${scoring.points > 0 ? 'text-amber-500' : 'text-muted-foreground'}`}
+                                                  title={`Points Breakdown:\n${scoring.breakdown.map((item: any) => `${item.actionType.replace(/_/g, ' ')}: +${item.points}`).join('\n')}`}
+                                                >
+                                                  {scoring.points}
+                                                </span>
+                                              ) : (
+                                                <span className={`font-medium ${scoring.points > 0 ? 'text-amber-500' : 'text-muted-foreground'}`}>
+                                                  {scoring.points}
+                                                </span>
+                                              )}
                                             </td>
                                           );
                                         })}
