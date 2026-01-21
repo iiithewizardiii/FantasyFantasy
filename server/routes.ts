@@ -7869,7 +7869,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // POST /api/daily-rewards/claim - Claim daily reward (optimized with parallel fetches)
+  // POST /api/daily-rewards/claim - Claim daily reward (optimized with batched achievements)
   app.post("/api/daily-rewards/claim", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
@@ -7911,8 +7911,8 @@ Roleplay as this character. Stay in character, respond based on your personality
         }
       }
 
-      // Use RewardDistributionService to grant the reward
-      const rewardService = new RewardDistributionService(storage);
+      // Use RewardDistributionService with deferred achievements for batching
+      const rewardService = new RewardDistributionService(storage, true);
       const distributionResult = await rewardService.distributeReward(
         user.id,
         currentReward,
@@ -7949,11 +7949,14 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Rotation must be atomic to prevent race conditions with concurrent claims
       await storage.rotateToNextReward();
 
-      // Track daily claims for achievements
-      const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+      // Batch all achievement stats together (pending from reward + daily_claims)
+      const { batchIncrementStatsAndCheckAchievements } = await import("./achievement-service");
+      const pendingStats = distributionResult.pendingStats || new Map();
+      pendingStats.set('daily_claims', (pendingStats.get('daily_claims') || 0) + 1);
+      
       let newAchievements: { achievementName: string; levelNumber: number; rewardDescription?: string }[] = [];
       try {
-        const achievementResult = await incrementStatAndCheckAchievements(user.id, 'daily_claims', 1);
+        const achievementResult = await batchIncrementStatsAndCheckAchievements(user.id, pendingStats);
         newAchievements = achievementResult.newAchievements.map(a => ({
           achievementName: a.achievement.name,
           levelNumber: a.level.levelNumber,

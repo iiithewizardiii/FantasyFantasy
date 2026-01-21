@@ -224,6 +224,76 @@ export async function incrementStatAndCheckAchievements(
   return { stats, newAchievements };
 }
 
+/**
+ * Batch increment multiple stats and check achievements once.
+ * This is more efficient than calling incrementStatAndCheckAchievements multiple times.
+ */
+export async function batchIncrementStatsAndCheckAchievements(
+  userId: number,
+  statUpdates: Map<StatType, number>
+): Promise<{ stats: PlayerStats; newAchievements: AchievementLevelCheckResult[] }> {
+  if (statUpdates.size === 0) {
+    const stats = await storage.getOrCreatePlayerStats(userId);
+    return { stats, newAchievements: [] };
+  }
+
+  // Increment all stats in parallel
+  const incrementPromises = Array.from(statUpdates.entries()).map(([statType, amount]) =>
+    storage.incrementPlayerStat(userId, statType, amount)
+  );
+  await Promise.all(incrementPromises);
+
+  // Get final stats
+  const stats = await storage.getOrCreatePlayerStats(userId);
+
+  // Check achievements for all affected stat types in one batch
+  const statTypes = Array.from(statUpdates.keys());
+  const allNewAchievements: AchievementLevelCheckResult[] = [];
+  
+  // Get all achievement data once
+  const [allAchievements, allLevels, userAchievements] = await Promise.all([
+    storage.getAchievements(),
+    storage.getAllAchievementLevels(),
+    storage.getUserAchievements(userId),
+  ]);
+
+  const earnedLevelIds = new Set(userAchievements.map(ua => ua.achievementLevelId).filter(Boolean));
+  const achievementMap = new Map(allAchievements.map(a => [a.id, a]));
+  
+  // Filter levels that match any of our stat types
+  const relevantLevels = allLevels.filter(level => {
+    if (!level.statType || !level.isActive) return false;
+    return statTypes.includes(level.statType as StatType);
+  });
+
+  for (const level of relevantLevels) {
+    const achievement = achievementMap.get(level.achievementId);
+    if (!achievement || !achievement.isActive) continue;
+    if (earnedLevelIds.has(level.id)) continue; // Already earned
+
+    const columnName = STAT_COLUMN_MAP[level.statType as StatType];
+    const currentValue = (stats[columnName] as number) || 0;
+    const targetValue = level.targetValue || 0;
+
+    if (currentValue >= targetValue) {
+      // Award this level
+      await storage.awardAchievementLevel(userId, level.id);
+      await distributeAchievementReward(userId, level);
+      
+      allNewAchievements.push({
+        achievement,
+        level,
+        awarded: true,
+        currentValue,
+        targetValue,
+        progress: 100,
+      });
+    }
+  }
+
+  return { stats, newAchievements: allNewAchievements };
+}
+
 export async function getAchievementProgress(userId: number): Promise<AchievementLevelCheckResult[]> {
   const results: AchievementLevelCheckResult[] = [];
   

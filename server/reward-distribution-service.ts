@@ -9,7 +9,11 @@ import {
 } from "@shared/schema";
 import { IStorage } from "./storage";
 import { generateWeapon, generateArmor, generateItem, generateGearBySection } from "./gear-generation";
-import { incrementStatAndCheckAchievements } from "./achievement-service";
+import { incrementStatAndCheckAchievements, batchIncrementStatsAndCheckAchievements, type StatType } from "./achievement-service";
+
+// In-memory cache for thumbnails (TTL: 10 minutes)
+const thumbnailCache: Map<number, { data: string | null; timestamp: number }> = new Map();
+const THUMBNAIL_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
 
 export interface RewardDistributionResult {
   success: boolean;
@@ -19,13 +23,29 @@ export interface RewardDistributionResult {
     type: 'currency' | 'gear' | 'treasure' | 'material' | 'xp' | 'fishing';
     details: any;
   }[];
+  pendingStats?: Map<StatType, number>; // Stats to be batched for achievement checking
 }
 
 export class RewardDistributionService {
   private storage: IStorage;
+  private deferAchievements: boolean;
 
-  constructor(storage: IStorage) {
+  constructor(storage: IStorage, deferAchievements: boolean = false) {
     this.storage = storage;
+    this.deferAchievements = deferAchievements;
+  }
+  
+  // Helper to get cached thumbnail
+  private async getCachedThumbnail(thumbnailId: number): Promise<string | null> {
+    const cached = thumbnailCache.get(thumbnailId);
+    if (cached && Date.now() - cached.timestamp < THUMBNAIL_CACHE_TTL) {
+      return cached.data;
+    }
+    
+    const image = await this.storage.getImage(thumbnailId);
+    const data = image?.imageData || null;
+    thumbnailCache.set(thumbnailId, { data, timestamp: Date.now() });
+    return data;
   }
 
   /**
@@ -81,11 +101,16 @@ export class RewardDistributionService {
   ): Promise<RewardDistributionResult> {
     const config = reward.config as CurrencyConfig;
     const totalAmount = config.amount * quantity;
+    const pendingStats = new Map<StatType, number>();
 
     if (config.currencyType === 'gold') {
       await this.storage.updateUserGold(userId, totalAmount);
-      // Track gold earned for achievements
-      await incrementStatAndCheckAchievements(userId, 'gold_earned', totalAmount);
+      // Track gold earned for achievements (deferred or immediate)
+      if (this.deferAchievements) {
+        pendingStats.set('gold_earned', totalAmount);
+      } else {
+        await incrementStatAndCheckAchievements(userId, 'gold_earned', totalAmount);
+      }
       return {
         success: true,
         message: `Awarded ${totalAmount} gold`,
@@ -93,7 +118,8 @@ export class RewardDistributionService {
         itemsGranted: [{
           type: 'currency',
           details: { currencyType: 'gold', amount: totalAmount }
-        }]
+        }],
+        pendingStats
       };
     } else if (config.currencyType === 'element') {
       await this.storage.updateUserElement(userId, totalAmount);
@@ -178,15 +204,12 @@ export class RewardDistributionService {
           generatedGear
         );
 
-        // Extract thumbnail from the gear's item affix
+        // Extract thumbnail from the gear's item affix (cached)
         let thumbnail: string | null = null;
         const affixes = generatedGear.affixes || [];
         const itemAffix = affixes.find((a: any) => a.subsection === 'item' || a.type === 'item');
         if (itemAffix?.thumbnailId) {
-          const image = await this.storage.getImage(itemAffix.thumbnailId);
-          if (image?.imageData) {
-            thumbnail = image.imageData;
-          }
+          thumbnail = await this.getCachedThumbnail(itemAffix.thumbnailId);
         }
 
         grantedItems.push({
@@ -227,16 +250,13 @@ export class RewardDistributionService {
           sourceGear.gearPayload
         );
 
-        // Extract thumbnail from the gear's item affix
+        // Extract thumbnail from the gear's item affix (cached)
         let thumbnail: string | null = null;
         const gearPayload = sourceGear.gearPayload as any;
         const affixes = gearPayload?.affixes || [];
         const itemAffix = affixes.find((a: any) => a.subsection === 'item' || a.type === 'item');
         if (itemAffix?.thumbnailId) {
-          const image = await this.storage.getImage(itemAffix.thumbnailId);
-          if (image?.imageData) {
-            thumbnail = image.imageData;
-          }
+          thumbnail = await this.getCachedThumbnail(itemAffix.thumbnailId);
         }
 
         const gearName = this.getGearName(sourceGear.gearPayload);
@@ -254,10 +274,15 @@ export class RewardDistributionService {
     }
 
     const itemNames = grantedItems.map(item => item.details.name).join(', ');
+    const pendingStats = new Map<StatType, number>();
     
-    // Track gear collected for achievements
+    // Track gear collected for achievements (deferred or immediate)
     if (grantedItems.length > 0) {
-      await incrementStatAndCheckAchievements(userId, 'gear_collected', grantedItems.length);
+      if (this.deferAchievements) {
+        pendingStats.set('gear_collected', grantedItems.length);
+      } else {
+        await incrementStatAndCheckAchievements(userId, 'gear_collected', grantedItems.length);
+      }
     }
     
     return {
@@ -266,7 +291,8 @@ export class RewardDistributionService {
       rewardDescription: quantity === 1 
         ? itemNames
         : `${quantity} items: ${itemNames}`,
-      itemsGranted: grantedItems
+      itemsGranted: grantedItems,
+      pendingStats
     };
   }
 
@@ -343,15 +369,21 @@ export class RewardDistributionService {
     }
 
     const itemNames = grantedItems.map(item => item.details.name).join(', ');
+    const pendingStats = new Map<StatType, number>();
     
-    // Track treasures found for achievements
+    // Track treasures found for achievements (deferred or immediate)
     if (grantedItems.length > 0) {
-      await incrementStatAndCheckAchievements(userId, 'treasures_found', grantedItems.length);
+      if (this.deferAchievements) {
+        pendingStats.set('treasures_found', grantedItems.length);
+      } else {
+        await incrementStatAndCheckAchievements(userId, 'treasures_found', grantedItems.length);
+      }
     }
     
     return {
       success: true,
       message: `Awarded ${quantity} treasure(s)`,
+      pendingStats,
       rewardDescription: quantity === 1
         ? `You discovered: ${itemNames}!`
         : `You discovered ${quantity} treasures: ${itemNames}!`,
@@ -436,15 +468,21 @@ export class RewardDistributionService {
 
     const totalAmount = grantedItems.reduce((sum, item) => sum + item.details.amount, 0);
     const materialNames = Array.from(new Set(grantedItems.map(item => item.details.name))).join(', ');
+    const pendingStats = new Map<StatType, number>();
     
-    // Track crafting materials gathered for achievements
+    // Track crafting materials gathered for achievements (deferred or immediate)
     if (totalAmount > 0) {
-      await incrementStatAndCheckAchievements(userId, 'crafting_materials_gathered', totalAmount);
+      if (this.deferAchievements) {
+        pendingStats.set('crafting_materials_gathered', totalAmount);
+      } else {
+        await incrementStatAndCheckAchievements(userId, 'crafting_materials_gathered', totalAmount);
+      }
     }
     
     return {
       success: true,
       message: `Awarded ${totalAmount} crafting material(s)`,
+      pendingStats,
       rewardDescription: quantity === 1
         ? `${grantedItems[0].details.amount}x ${materialNames}`
         : `${materialNames} (Total: ${totalAmount})`,
