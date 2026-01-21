@@ -133,7 +133,7 @@ export default function TavernGamesPage() {
       {/* Games Row: Embers Card - Tavern Image - Chase Card */}
       <div className="flex flex-col md:flex-row items-stretch justify-center gap-4 mb-6">
         {/* Embers Card - Left */}
-        <Card className="flex flex-col justify-between md:w-48 lg:w-56">
+        <Card className="flex flex-col justify-between flex-1">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Flame className="h-5 w-5 text-orange-500" />
@@ -152,20 +152,20 @@ export default function TavernGamesPage() {
           </CardContent>
         </Card>
 
-        {/* Header Image - Center (50% width) */}
+        {/* Header Image - Center (scaled down, maintain aspect ratio) */}
         {tavernHeaderImage && (
-          <div className="flex-shrink-0 rounded-lg overflow-hidden" style={{ width: '50%', maxWidth: '400px' }}>
+          <div className="flex-shrink-0 flex items-center justify-center">
             <img 
               src={tavernHeaderImage} 
               alt="Tavern Games Header" 
-              className="w-full h-full object-cover"
+              className="rounded-lg max-h-64 w-auto object-contain"
               data-testid="img-tavern-header"
             />
           </div>
         )}
 
         {/* Chase Card - Right */}
-        <Card className="flex flex-col justify-between md:w-48 lg:w-56">
+        <Card className="flex flex-col justify-between flex-1">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-purple-500" />
@@ -185,8 +185,8 @@ export default function TavernGamesPage() {
         </Card>
       </div>
 
-      {/* Barkeep Chat - Full width matching above row */}
-      <Card className="max-w-[calc(50%+400px+2rem)] mx-auto">
+      {/* Barkeep Chat - Full width matching dashboard content */}
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-amber-600" />
