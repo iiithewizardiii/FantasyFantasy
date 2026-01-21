@@ -266,9 +266,6 @@ export default function MissionsPage() {
   const availableCharacters = characters?.filter(c => {
     // Only show characters that are on the player's roster
     if (!rosterCharacterIds.has(c.id)) return false;
-    // Exclude characters on active or failed missions
-    const isOnMission = missions?.find(m => m.characterId === c.id && (m.status === 'active' || m.status === 'failed'));
-    if (isOnMission) return false;
     return true;
   });
 
