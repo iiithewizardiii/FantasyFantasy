@@ -3497,3 +3497,46 @@ export const insertCharacterEventLogSchema = createInsertSchema(characterEventLo
 
 export type CharacterEventLog = typeof characterEventLogs.$inferSelect;
 export type InsertCharacterEventLog = z.infer<typeof insertCharacterEventLogSchema>;
+
+// Gear Acquisition Source Enum - tracks where gear came from
+export const gearAcquisitionSourceEnum = pgEnum('gear_acquisition_source', [
+  'loot_drop',
+  'crafting',
+  'reward',
+  'battle',
+  'quest',
+  'purchase',
+  'gift',
+  'mission',
+  'pool',
+  'daily_reward',
+  'other'
+]);
+
+// Player Gear History - permanent audit trail of all gear acquired by players
+export const playerGearHistory = pgTable("player_gear_history", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  gearType: text("gear_type").notNull(), // 'weapon', 'armor', 'item'
+  gearName: text("gear_name").notNull(),
+  gearRarity: text("gear_rarity"), // common, uncommon, rare, epic, legendary
+  source: gearAcquisitionSourceEnum("source").notNull().default('other'),
+  sourceDetails: jsonb("source_details").$type<{
+    sourceId?: number;
+    sourceName?: string;
+    additionalInfo?: string;
+  }>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("player_gear_history_user_id_idx").on(table.userId),
+  index("player_gear_history_created_at_idx").on(table.createdAt),
+  index("player_gear_history_source_idx").on(table.source),
+]);
+
+export const insertPlayerGearHistorySchema = createInsertSchema(playerGearHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PlayerGearHistory = typeof playerGearHistory.$inferSelect;
+export type InsertPlayerGearHistory = z.infer<typeof insertPlayerGearHistorySchema>;
