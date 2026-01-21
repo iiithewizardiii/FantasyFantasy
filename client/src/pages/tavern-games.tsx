@@ -130,20 +130,10 @@ export default function TavernGamesPage() {
         </div>
       </div>
 
-      {/* Header Image */}
-      {tavernHeaderImage && (
-        <div className="mb-6 rounded-lg overflow-hidden">
-          <img 
-            src={tavernHeaderImage} 
-            alt="Tavern Games Header" 
-            className="w-full h-auto object-cover"
-            data-testid="img-tavern-header"
-          />
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        <Card>
+      {/* Games Row: Embers Card - Tavern Image - Chase Card */}
+      <div className="flex flex-col md:flex-row items-stretch justify-center gap-4 mb-6">
+        {/* Embers Card - Left */}
+        <Card className="flex flex-col justify-between md:w-48 lg:w-56">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Flame className="h-5 w-5 text-orange-500" />
@@ -153,7 +143,7 @@ export default function TavernGamesPage() {
               A fantasy card game where you recruit a party to beat the House without exceeding 21
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="mt-auto">
             <Link href="/tavern-games/embers">
               <Button className="w-full" data-testid="button-play-embers">
                 Play Embers
@@ -162,7 +152,20 @@ export default function TavernGamesPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        {/* Header Image - Center (50% width) */}
+        {tavernHeaderImage && (
+          <div className="flex-shrink-0 rounded-lg overflow-hidden" style={{ width: '50%', maxWidth: '400px' }}>
+            <img 
+              src={tavernHeaderImage} 
+              alt="Tavern Games Header" 
+              className="w-full h-full object-cover"
+              data-testid="img-tavern-header"
+            />
+          </div>
+        )}
+
+        {/* Chase Card - Right */}
+        <Card className="flex flex-col justify-between md:w-48 lg:w-56">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-purple-500" />
@@ -172,7 +175,7 @@ export default function TavernGamesPage() {
               A high-fantasy dice game where you track and capture a cunning dragon using magical runes
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="mt-auto">
             <Link href="/tavern-games/chase">
               <Button className="w-full" data-testid="button-play-chase">
                 Play Chase
@@ -182,8 +185,8 @@ export default function TavernGamesPage() {
         </Card>
       </div>
 
-      {/* Barkeep Chat */}
-      <Card>
+      {/* Barkeep Chat - Full width matching above row */}
+      <Card className="max-w-[calc(50%+400px+2rem)] mx-auto">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MessageCircle className="h-5 w-5 text-amber-600" />
