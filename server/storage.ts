@@ -102,7 +102,9 @@ import {
   // Character Events imports
   characterEvents, type CharacterEvent, type InsertCharacterEvent,
   characterEventSettings, type CharacterEventSettings, type InsertCharacterEventSettings,
-  characterEventLogs, type CharacterEventLog, type InsertCharacterEventLog
+  characterEventLogs, type CharacterEventLog, type InsertCharacterEventLog,
+  // Player Gear History imports
+  playerGearHistory, type PlayerGearHistory, type InsertPlayerGearHistory
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
@@ -415,7 +417,7 @@ export interface IStorage {
   getInventoryItem(userId: number, itemType: string, itemId: number): Promise<InventoryItem | undefined>;
   getInventoryItemById(inventoryId: number): Promise<InventoryItem | undefined>;
   addInventoryItem(userId: number, itemType: string, itemId: number, quantity: number, gearPayload?: any): Promise<InventoryItem>;
-  createInventoryItem(data: { userId: number; itemType: string; gearPayload: any }): Promise<InventoryItem>;
+  createInventoryItem(data: { userId: number; itemType: string; gearPayload: any; gearSource?: string; sourceDetails?: { sourceId?: number; sourceName?: string; additionalInfo?: string } }): Promise<InventoryItem>;
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   deleteInventoryItemById(userId: number, inventoryId: number): Promise<boolean>;
   updateInventoryItemQuantity(inventoryId: number, newQuantity: number): Promise<InventoryItem | undefined>;
@@ -768,6 +770,11 @@ export interface IStorage {
   getCharacterEventLogs(characterId: number, limit?: number): Promise<CharacterEventLog[]>;
   createCharacterEventLog(log: InsertCharacterEventLog): Promise<CharacterEventLog>;
   getAllCharacterEventLogs(limit?: number): Promise<CharacterEventLog[]>;
+  
+  // Player Gear History methods
+  createPlayerGearHistory(entry: InsertPlayerGearHistory): Promise<PlayerGearHistory>;
+  getPlayerGearHistory(userId: number, limit?: number): Promise<PlayerGearHistory[]>;
+  getPlayerGearLeaderboard(): Promise<{ userId: number; username: string; totalGear: number; portrait: string | null }[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -2759,6 +2766,8 @@ export class DatabaseStorage implements IStorage {
         userId,
         itemType: sourceGear.itemType,
         gearPayload: uniquePayload,
+        gearSource: 'loot_drop',
+        sourceDetails: { sourceId: dropId, sourceName: drop.name || undefined }
       });
     } else {
       const gearGenerators = await import('./gear-generation.js');
@@ -2798,6 +2807,8 @@ export class DatabaseStorage implements IStorage {
         userId,
         itemType: 'gear',
         gearPayload: uniqueGeneratedGear,
+        gearSource: 'loot_drop',
+        sourceDetails: { sourceId: dropId, sourceName: drop.name || undefined }
       });
     }
   }
@@ -3365,6 +3376,16 @@ export class DatabaseStorage implements IStorage {
             });
         }
         
+        // Log to player gear history for leaderboard tracking
+        await tx.insert(playerGearHistory).values({
+          userId,
+          gearType: itemType,
+          gearName: gearName || 'Unknown Gear',
+          gearRarity: gearPayload?.rarity || null,
+          source: 'reward',
+          sourceDetails: null
+        });
+        
         return inventoryItem;
       });
     }
@@ -3411,8 +3432,8 @@ export class DatabaseStorage implements IStorage {
     return newItem;
   }
 
-  async createInventoryItem(data: { userId: number; itemType: string; gearPayload: any }): Promise<InventoryItem> {
-    const { userId, itemType, gearPayload } = data;
+  async createInventoryItem(data: { userId: number; itemType: string; gearPayload: any; gearSource?: string; sourceDetails?: { sourceId?: number; sourceName?: string; additionalInfo?: string } }): Promise<InventoryItem> {
+    const { userId, itemType, gearPayload, gearSource, sourceDetails } = data;
     const gearKey = getGearKey(gearPayload);
     const gearName = getGearName(gearPayload);
     const section = getGearSection(gearPayload);
@@ -3456,6 +3477,16 @@ export class DatabaseStorage implements IStorage {
             lastAddedAt: new Date()
           });
       }
+
+      // Log to player gear history for leaderboard tracking
+      await tx.insert(playerGearHistory).values({
+        userId,
+        gearType: itemType,
+        gearName: gearName || 'Unknown Gear',
+        gearRarity: gearPayload?.rarity || null,
+        source: (gearSource as any) || 'other',
+        sourceDetails: sourceDetails || null
+      });
 
       return item;
     });
@@ -5802,6 +5833,35 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(characterEventLogs)
       .orderBy(desc(characterEventLogs.createdAt))
       .limit(limit);
+  }
+
+  // Player Gear History methods
+  async createPlayerGearHistory(entry: InsertPlayerGearHistory): Promise<PlayerGearHistory> {
+    const [created] = await db.insert(playerGearHistory).values(entry).returning();
+    return created;
+  }
+
+  async getPlayerGearHistory(userId: number, limit: number = 100): Promise<PlayerGearHistory[]> {
+    return await db.select().from(playerGearHistory)
+      .where(eq(playerGearHistory.userId, userId))
+      .orderBy(desc(playerGearHistory.createdAt))
+      .limit(limit);
+  }
+
+  async getPlayerGearLeaderboard(): Promise<{ userId: number; username: string; totalGear: number; portrait: string | null }[]> {
+    const results = await db
+      .select({
+        userId: playerGearHistory.userId,
+        username: authUsers.username,
+        portrait: authUsers.portrait,
+        totalGear: sql<number>`count(*)::int`.as('totalGear')
+      })
+      .from(playerGearHistory)
+      .innerJoin(authUsers, eq(playerGearHistory.userId, authUsers.id))
+      .groupBy(playerGearHistory.userId, authUsers.username, authUsers.portrait)
+      .orderBy(desc(sql`count(*)`));
+    
+    return results;
   }
   
 }

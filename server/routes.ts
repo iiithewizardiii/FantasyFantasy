@@ -10988,5 +10988,45 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // ========== PLAYER GEAR HISTORY / LEADERBOARD ROUTES ==========
+
+  // GET /api/gear-leaderboard - Get player gear collection leaderboard
+  app.get("/api/gear-leaderboard", async (_req: Request, res: Response) => {
+    try {
+      const leaderboard = await storage.getPlayerGearLeaderboard();
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching gear leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch gear leaderboard" });
+    }
+  });
+
+  // GET /api/gear-history/:userId - Get gear history for a specific user
+  app.get("/api/gear-history/:userId", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const userId = parseInt(req.params.userId);
+      if (isNaN(userId)) {
+        return res.status(400).json({ message: "Invalid user ID" });
+      }
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const history = await storage.getPlayerGearHistory(userId, limit);
+      res.json(history);
+    } catch (error) {
+      console.error("Error fetching gear history:", error);
+      res.status(500).json({ message: "Failed to fetch gear history" });
+    }
+  });
+
+  // POST /api/gear-history - Log a gear acquisition (internal use / admin)
+  app.post("/api/gear-history", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const entry = await storage.createPlayerGearHistory(req.body);
+      res.status(201).json(entry);
+    } catch (error) {
+      console.error("Error creating gear history entry:", error);
+      res.status(500).json({ message: "Failed to log gear acquisition" });
+    }
+  });
+
   return httpServer;
 }

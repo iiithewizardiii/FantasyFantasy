@@ -94,6 +94,8 @@ export class DiscoveryRewardService {
         userId,
         itemType: sourceGear.itemType,
         gearPayload: sourceGear.gearPayload,
+        gearSource: 'reward',
+        sourceDetails: { sourceName: 'Discovery Reward' }
       });
 
       // Track gear collected for achievements
