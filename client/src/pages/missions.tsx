@@ -29,7 +29,7 @@ import {
   Zap,
   TrendingUp
 } from "lucide-react";
-import type { Character, ActiveMission, MissionEvent, MissionConfig, User as UserType } from "@shared/schema";
+import type { Character, ActiveMission, MissionEvent, MissionConfig, User as UserType, TeamRoster } from "@shared/schema";
 import { getGearColorClass } from "@shared/gearUtils";
 import rewardChestIcon from "@assets/ChestAnim_1764108632989.gif";
 
@@ -82,6 +82,10 @@ export default function MissionsPage() {
 
   const { data: characters, isLoading: charactersLoading } = useQuery<Character[]>({
     queryKey: ['/api/characters'],
+  });
+
+  const { data: roster, isLoading: rosterLoading } = useQuery<TeamRoster[]>({
+    queryKey: ['/api/team-roster'],
   });
 
   const { data: missionConfig } = useQuery<MissionConfig>({
@@ -257,7 +261,11 @@ export default function MissionsPage() {
     },
   });
 
+  const rosterCharacterIds = new Set(roster?.map(r => r.characterId).filter(Boolean) || []);
+  
   const availableCharacters = characters?.filter(c => {
+    // Only show characters that are on the player's roster
+    if (!rosterCharacterIds.has(c.id)) return false;
     // Exclude characters on active or failed missions
     const isOnMission = missions?.find(m => m.characterId === c.id && (m.status === 'active' || m.status === 'failed'));
     if (isOnMission) return false;
@@ -286,7 +294,7 @@ export default function MissionsPage() {
     return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
   };
 
-  if (charactersLoading || missionsLoading) {
+  if (charactersLoading || missionsLoading || rosterLoading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <Loader2 className="h-8 w-8 animate-spin" />
