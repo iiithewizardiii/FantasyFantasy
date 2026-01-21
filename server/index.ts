@@ -130,6 +130,65 @@ app.use((req, res, next) => {
 
   await initializeLevels();
 
+  // Initialize default character events
+  async function initializeCharacterEvents() {
+    try {
+      const existingEvents = await storage.getCharacterEvents();
+      if (existingEvents.length === 0) {
+        // Create default events
+        await storage.createCharacterEvent({
+          name: "Brawl",
+          description: "A street fight breaks out nearby. Characters with high strength fare well.",
+          checkType: "stat",
+          checkTarget: "strength",
+          checkThreshold: 12,
+          successPoints: 2,
+          failurePoints: -1,
+          successMessage: "won the brawl!",
+          failureMessage: "lost the brawl and retreated.",
+          isActive: true
+        });
+        await storage.createCharacterEvent({
+          name: "Discovery",
+          description: "An ancient artifact is discovered. Those with high intelligence can decipher its secrets.",
+          checkType: "stat",
+          checkTarget: "intelligence",
+          checkThreshold: 14,
+          successPoints: 3,
+          failurePoints: 0,
+          successMessage: "deciphered the ancient artifact!",
+          failureMessage: "couldn't understand the mysterious symbols.",
+          isActive: true
+        });
+        await storage.createCharacterEvent({
+          name: "Solo Quest",
+          description: "A dangerous solo mission presents itself. Speed and awareness are crucial.",
+          checkType: "stat",
+          checkTarget: "speed",
+          checkThreshold: 10,
+          successPoints: 2,
+          failurePoints: -1,
+          successMessage: "completed the solo quest successfully!",
+          failureMessage: "failed the solo quest.",
+          isActive: true
+        });
+        // Create default settings only if none exist
+        const existingSettings = await storage.getCharacterEventSettings();
+        if (!existingSettings) {
+          await storage.updateCharacterEventSettings({
+            frequencyMinutes: 60,
+            isEnabled: false
+          });
+        }
+        log("Default character events created");
+      }
+    } catch (error) {
+      console.error("Error initializing character events:", error);
+    }
+  }
+
+  await initializeCharacterEvents();
+
   const { startGameLoop } = await import("./gameLoop");
   await startGameLoop();
 
