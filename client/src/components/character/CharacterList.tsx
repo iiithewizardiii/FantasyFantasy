@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Character, AuthUser } from "@shared/schema";
+import { Character, AuthUser, Season, SeasonCharacterScore } from "@shared/schema";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { CLASSES, FACTIONS } from "@/lib/constants";
 import { apiRequest, queryClient, refreshCharacterData } from "@/lib/queryClient";
 import { Link, useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { Trophy } from "lucide-react";
 
 const DEFAULT_PORTRAIT = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
 
@@ -34,6 +35,20 @@ export function CharacterList({ filterByType }: CharacterListProps = {}) {
   const { data: characters = [], isLoading, isError } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
   });
+
+  const { data: activeSeason } = useQuery<Season>({
+    queryKey: ["/api/seasons/active"],
+  });
+
+  const { data: characterScores = [] } = useQuery<SeasonCharacterScore[]>({
+    queryKey: ["/api/seasons", activeSeason?.id, "character-scores"],
+    enabled: !!activeSeason?.id,
+  });
+
+  const getCharacterPoints = (characterId: number): number => {
+    const score = characterScores.find(s => s.characterId === characterId);
+    return score?.totalPoints ?? 0;
+  };
 
   const handleDeleteClick = (character: Character) => {
     setCharacterToDelete(character);
@@ -203,7 +218,7 @@ export function CharacterList({ filterByType }: CharacterListProps = {}) {
                     <span className="mx-1">•</span>
                     <span>Lvl {character.level}</span>
                   </div>
-                  <div className="mt-1 flex gap-2 flex-wrap">
+                  <div className="mt-1 flex gap-2 flex-wrap items-center">
                     <span className="px-2 py-0.5 bg-primary/20 rounded text-primary text-xs font-ui">
                       {character.faction}
                     </span>
@@ -215,6 +230,13 @@ export function CharacterList({ filterByType }: CharacterListProps = {}) {
                           : 'bg-blue-500/20 text-blue-500'
                       }`} data-testid={`badge-character-type-${character.id}`}>
                         {(character as any).characterType === 'admin' ? 'Admin Character' : 'Player Character'}
+                      </span>
+                    )}
+                    {/* Season points */}
+                    {activeSeason && (
+                      <span className="px-2 py-0.5 bg-amber-500/20 rounded text-amber-400 text-xs font-ui flex items-center gap-1">
+                        <Trophy className="w-3 h-3" />
+                        {getCharacterPoints(character.id)} pts
                       </span>
                     )}
                   </div>
