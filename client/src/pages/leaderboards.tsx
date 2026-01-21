@@ -4,7 +4,7 @@ import { useSearch } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Crown, Users, Trophy, Calendar, Sword, Shield, Target, Zap, Heart, Sparkles, Map, Building2 } from "lucide-react";
+import { Crown, Users, Trophy, Calendar, Sword, Shield, Target, Zap, Heart, Sparkles, Map, Building2, Package } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import type { Season } from "@shared/schema";
 
@@ -28,7 +28,7 @@ export default function LeaderboardsPage() {
   
   const urlParams = new URLSearchParams(searchString);
   const tabFromUrl = urlParams.get("tab");
-  const validTabs = ["character", "player", "faction"];
+  const validTabs = ["character", "player", "faction", "gear"];
   const initialTab = tabFromUrl && validTabs.includes(tabFromUrl) ? tabFromUrl : "character";
   const [activeTab, setActiveTab] = useState(initialTab);
   
@@ -108,6 +108,17 @@ export default function LeaderboardsPage() {
     staleTime: 1000 * 60,
   });
 
+  const { data: gearLeaderboard = [], isLoading: gearLeaderboardLoading } = useQuery<Array<{
+    userId: number;
+    username: string;
+    totalGear: number;
+    portrait: string | null;
+  }>>({
+    queryKey: ['/api/gear-leaderboard'],
+    enabled: activeTab === 'gear',
+    staleTime: 1000 * 60,
+  });
+
   return (
     <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -139,7 +150,7 @@ export default function LeaderboardsPage() {
           </Card>
         ) : (
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-3 mb-6">
+            <TabsList className="grid w-full grid-cols-4 mb-6">
               <TabsTrigger value="character" className="flex items-center gap-2" data-testid="tab-character">
                 <Sword className="h-4 w-4" />
                 Character
@@ -151,6 +162,10 @@ export default function LeaderboardsPage() {
               <TabsTrigger value="faction" className="flex items-center gap-2" data-testid="tab-faction">
                 <Users className="h-4 w-4" />
                 Faction
+              </TabsTrigger>
+              <TabsTrigger value="gear" className="flex items-center gap-2" data-testid="tab-gear">
+                <Package className="h-4 w-4" />
+                Gear
               </TabsTrigger>
             </TabsList>
 
@@ -489,6 +504,80 @@ export default function LeaderboardsPage() {
                           </div>
                         );
                       })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="gear">
+              <Card data-testid="card-gear-leaderboard">
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <Package className="h-6 w-6 text-amber-500" />
+                    <CardTitle className="text-xl">Gear Collection Leaderboard</CardTitle>
+                  </div>
+                  <CardDescription>
+                    Total gear collected by players (including forged, deleted, and dropped items)
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {gearLeaderboardLoading ? (
+                    <div className="space-y-3">
+                      {[1, 2, 3, 4, 5].map(i => (
+                        <div key={i} className="h-14 bg-muted/50 rounded animate-pulse" />
+                      ))}
+                    </div>
+                  ) : gearLeaderboard.length === 0 ? (
+                    <div className="py-8 text-center">
+                      <Package className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+                      <p className="text-muted-foreground">No gear collected yet</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {gearLeaderboard.map((player, index) => (
+                        <div 
+                          key={player.userId} 
+                          className={`flex items-center justify-between px-4 py-3 rounded-lg transition-colors ${
+                            player.userId === user?.id 
+                              ? 'bg-amber-600/20 border border-amber-600/40' 
+                              : 'bg-muted/50 hover:bg-muted'
+                          }`}
+                          data-testid={`row-gear-rank-${index + 1}`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-sm ${
+                              index === 0 ? 'bg-yellow-500 text-yellow-950' :
+                              index === 1 ? 'bg-gray-300 text-gray-800' :
+                              index === 2 ? 'bg-amber-600 text-amber-950' :
+                              'bg-muted-foreground/20 text-muted-foreground'
+                            }`}>
+                              {index + 1}
+                            </span>
+                            {player.portrait ? (
+                              <img 
+                                src={player.portrait} 
+                                alt={player.username} 
+                                className="w-10 h-10 rounded-full object-cover border-2 border-amber-600/30"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center">
+                                <Users className="h-5 w-5 text-muted-foreground" />
+                              </div>
+                            )}
+                            <div>
+                              <span className="font-medium">{player.username}</span>
+                              {player.userId === user?.id && (
+                                <span className="ml-2 text-xs text-amber-600">(You)</span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className="font-bold text-lg">{player.totalGear}</span>
+                            <span className="text-sm font-normal text-muted-foreground ml-1">items</span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </CardContent>
