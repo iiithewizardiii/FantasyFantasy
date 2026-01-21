@@ -117,9 +117,11 @@ export async function runCharacterEventsCheck(): Promise<{
   for (const character of characters) {
     const result = await assignRandomEventToCharacter(character, activeEvents);
     if (result) {
+      const event = activeEvents.find(e => e.id === result.eventId);
       await storage.createCharacterEventLog({
         characterId: result.characterId,
         eventId: result.eventId,
+        eventName: event?.name || 'Unknown Event',
         success: result.success,
         pointsChange: result.pointsChange,
         message: result.message,
