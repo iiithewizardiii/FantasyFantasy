@@ -41,12 +41,12 @@ export function CharacterList({ filterByType }: CharacterListProps = {}) {
   });
 
   const { data: characterScores = [] } = useQuery<SeasonCharacterScore[]>({
-    queryKey: ["/api/seasons", activeSeason?.id, "character-scores"],
+    queryKey: [`/api/seasons/${activeSeason?.id}/leaderboard/characters`],
     enabled: !!activeSeason?.id,
   });
 
   const getCharacterPoints = (characterId: number): number => {
-    const score = characterScores.find(s => s.characterId === characterId);
+    const score = characterScores.find((s: any) => s.characterId === characterId);
     return score?.totalPoints ?? 0;
   };
 
