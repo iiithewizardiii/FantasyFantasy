@@ -114,6 +114,9 @@ export async function runCharacterEventsCheck(): Promise<{
   const characters = await storage.getCharacters();
   const results: EventExecutionResult[] = [];
   
+  // Get active season for scoring
+  const activeSeason = await storage.getActiveSeason();
+  
   for (const character of characters) {
     const result = await assignRandomEventToCharacter(character, activeEvents);
     if (result) {
@@ -127,6 +130,16 @@ export async function runCharacterEventsCheck(): Promise<{
         message: result.message,
         checkDetails: result.checkDetails
       });
+      
+      // Update character's season score if there's an active season and points changed
+      if (activeSeason && result.pointsChange !== 0) {
+        await storage.updateSeasonCharacterScore(
+          activeSeason.id, 
+          result.characterId, 
+          result.pointsChange
+        );
+        console.log(`[CharacterEvents] Updated ${character.name} score by ${result.pointsChange} points`);
+      }
       
       results.push(result);
     }
