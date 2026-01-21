@@ -6837,20 +6837,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Get character event logs for a specific character
-  app.get("/api/character-events/logs/:characterId", requireRole('admin'), async (req: Request, res: Response) => {
-    try {
-      const characterId = parseInt(req.params.characterId);
-      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
-      const logs = await storage.getCharacterEventLogs(characterId, limit);
-      res.json(logs);
-    } catch (error) {
-      console.error("Error fetching character event logs:", error);
-      res.status(500).json({ message: "Failed to fetch character event logs" });
-    }
-  });
-
-  // Get all recent character event logs
+  // Get all recent character event logs (must be before parameterized route)
   app.get("/api/character-events/logs", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
@@ -6858,6 +6845,22 @@ Roleplay as this character. Stay in character, respond based on your personality
       res.json(logs);
     } catch (error) {
       console.error("Error fetching all character event logs:", error);
+      res.status(500).json({ message: "Failed to fetch character event logs" });
+    }
+  });
+
+  // Get character event logs for a specific character
+  app.get("/api/character-events/logs/:characterId", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const characterId = parseInt(req.params.characterId);
+      if (isNaN(characterId)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const logs = await storage.getCharacterEventLogs(characterId, limit);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching character event logs:", error);
       res.status(500).json({ message: "Failed to fetch character event logs" });
     }
   });
