@@ -35,7 +35,8 @@ import {
   Award,
   Building2,
   Share2,
-  MessageCircle
+  MessageCircle,
+  Zap
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -76,6 +77,7 @@ import { AdminRpgQuests } from "@/pages/admin/rpg-quests";
 import { AdminGear } from "@/pages/admin/gear";
 import WorldEventsPage from "@/pages/admin/world-events";
 import WorldMapPage from "@/pages/admin/world-map";
+import { AdminCharacterEvents } from "@/pages/admin/character-events";
 import { AdminRecipes } from "@/pages/admin/recipes";
 import { AdminCraftingMaterials } from "@/pages/admin/crafting-materials";
 import { AdminTreasure } from "@/pages/admin/treasure";
@@ -480,6 +482,14 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/character-events'}>
+                  <Link href="/admin/character-events" data-testid="nav-character-events">
+                    <Zap className="h-4 w-4" />
+                    <span>Character Events</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -832,6 +842,7 @@ export default function AdminPage() {
             <Route path="/admin/stronghold-config" component={StrongholdConfigPage} />
             <Route path="/admin/world-events" component={WorldEventsPage} />
             <Route path="/admin/world-map" component={WorldMapPage} />
+            <Route path="/admin/character-events" component={AdminCharacterEvents} />
             <Route path="/admin/battles" component={AdminBattles} />
             <Route path="/admin/battle-tester" component={BattleTester} />
             <Route path="/admin/mission-config" component={AdminMissionConfig} />
