@@ -70,7 +70,9 @@ import {
   insertAchievementLevelSchema,
   updateAchievementLevelSchema,
   insertShareConfigSchema,
-  insertMapRevealSettingsSchema
+  insertMapRevealSettingsSchema,
+  characterEventSchema,
+  insertCharacterEventSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -6729,6 +6731,145 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error deleting explore sub-option:", error);
       res.status(500).json({ message: "Failed to delete explore sub-option" });
+    }
+  });
+
+  // ========== CHARACTER EVENTS ROUTES ==========
+
+  // Get all character events
+  app.get("/api/character-events", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const events = await storage.getCharacterEvents();
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching character events:", error);
+      res.status(500).json({ message: "Failed to fetch character events" });
+    }
+  });
+
+  // Get a single character event
+  app.get("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const event = await storage.getCharacterEvent(id);
+      if (!event) {
+        return res.status(404).json({ message: "Character event not found" });
+      }
+      res.json(event);
+    } catch (error) {
+      console.error("Error fetching character event:", error);
+      res.status(500).json({ message: "Failed to fetch character event" });
+    }
+  });
+
+  // Create a new character event
+  app.post("/api/character-events", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = characterEventSchema.parse(req.body);
+      const event = await storage.createCharacterEvent(validatedData);
+      res.status(201).json(event);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error creating character event:", error);
+      res.status(500).json({ message: "Failed to create character event" });
+    }
+  });
+
+  // Update a character event
+  app.patch("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const validatedData = characterEventSchema.partial().parse(req.body);
+      const event = await storage.updateCharacterEvent(id, validatedData);
+      if (!event) {
+        return res.status(404).json({ message: "Character event not found" });
+      }
+      res.json(event);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error updating character event:", error);
+      res.status(500).json({ message: "Failed to update character event" });
+    }
+  });
+
+  // Delete a character event
+  app.delete("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteCharacterEvent(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Character event not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting character event:", error);
+      res.status(500).json({ message: "Failed to delete character event" });
+    }
+  });
+
+  // Get character event settings
+  app.get("/api/character-events/settings/config", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      let settings = await storage.getCharacterEventSettings();
+      if (!settings) {
+        settings = await storage.updateCharacterEventSettings({ frequencyMinutes: 60, isEnabled: false });
+      }
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching character event settings:", error);
+      res.status(500).json({ message: "Failed to fetch character event settings" });
+    }
+  });
+
+  // Update character event settings
+  app.patch("/api/character-events/settings/config", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const { frequencyMinutes, isEnabled } = req.body;
+      const settings = await storage.updateCharacterEventSettings({ frequencyMinutes, isEnabled });
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating character event settings:", error);
+      res.status(500).json({ message: "Failed to update character event settings" });
+    }
+  });
+
+  // Get character event logs for a specific character
+  app.get("/api/character-events/logs/:characterId", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const characterId = parseInt(req.params.characterId);
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 50;
+      const logs = await storage.getCharacterEventLogs(characterId, limit);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching character event logs:", error);
+      res.status(500).json({ message: "Failed to fetch character event logs" });
+    }
+  });
+
+  // Get all recent character event logs
+  app.get("/api/character-events/logs", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
+      const logs = await storage.getAllCharacterEventLogs(limit);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching all character event logs:", error);
+      res.status(500).json({ message: "Failed to fetch character event logs" });
+    }
+  });
+
+  // Get traits list for event configuration
+  app.get("/api/character-events/traits", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const traits = await storage.getTraits();
+      res.json(traits);
+    } catch (error) {
+      console.error("Error fetching traits for events:", error);
+      res.status(500).json({ message: "Failed to fetch traits" });
     }
   });
 

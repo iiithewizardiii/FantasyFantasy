@@ -98,7 +98,11 @@ import {
   aiChatConfig, type AiChatConfig, type InsertAiChatConfig,
   characterChatMessages, type CharacterChatMessage, type InsertCharacterChatMessage,
   // Character Conversations imports
-  characterConversations, type CharacterConversation, type InsertCharacterConversation
+  characterConversations, type CharacterConversation, type InsertCharacterConversation,
+  // Character Events imports
+  characterEvents, type CharacterEvent, type InsertCharacterEvent,
+  characterEventSettings, type CharacterEventSettings, type InsertCharacterEventSettings,
+  characterEventLogs, type CharacterEventLog, type InsertCharacterEventLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
@@ -747,6 +751,23 @@ export interface IStorage {
   updateCharacterConversation(id: number, data: Partial<CharacterConversation>): Promise<CharacterConversation | undefined>;
   archiveCharacterConversation(id: number): Promise<CharacterConversation | undefined>;
   deleteCharacterConversation(id: number): Promise<boolean>;
+  
+  // Character Events methods
+  getCharacterEvents(): Promise<CharacterEvent[]>;
+  getCharacterEvent(id: number): Promise<CharacterEvent | undefined>;
+  getActiveCharacterEvents(): Promise<CharacterEvent[]>;
+  createCharacterEvent(event: InsertCharacterEvent): Promise<CharacterEvent>;
+  updateCharacterEvent(id: number, event: Partial<InsertCharacterEvent>): Promise<CharacterEvent | undefined>;
+  deleteCharacterEvent(id: number): Promise<boolean>;
+  
+  // Character Event Settings methods
+  getCharacterEventSettings(): Promise<CharacterEventSettings | undefined>;
+  updateCharacterEventSettings(data: Partial<InsertCharacterEventSettings>): Promise<CharacterEventSettings>;
+  
+  // Character Event Logs methods
+  getCharacterEventLogs(characterId: number, limit?: number): Promise<CharacterEventLog[]>;
+  createCharacterEventLog(log: InsertCharacterEventLog): Promise<CharacterEventLog>;
+  getAllCharacterEventLogs(limit?: number): Promise<CharacterEventLog[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -5708,6 +5729,79 @@ export class DatabaseStorage implements IStorage {
       .where(eq(characterConversations.id, id))
       .returning();
     return result.length > 0;
+  }
+
+  // Character Events methods
+  async getCharacterEvents(): Promise<CharacterEvent[]> {
+    return await db.select().from(characterEvents).orderBy(desc(characterEvents.createdAt));
+  }
+
+  async getCharacterEvent(id: number): Promise<CharacterEvent | undefined> {
+    const [event] = await db.select().from(characterEvents).where(eq(characterEvents.id, id));
+    return event;
+  }
+
+  async getActiveCharacterEvents(): Promise<CharacterEvent[]> {
+    return await db.select().from(characterEvents).where(eq(characterEvents.isActive, true));
+  }
+
+  async createCharacterEvent(event: InsertCharacterEvent): Promise<CharacterEvent> {
+    const [created] = await db.insert(characterEvents).values(event).returning();
+    return created;
+  }
+
+  async updateCharacterEvent(id: number, event: Partial<InsertCharacterEvent>): Promise<CharacterEvent | undefined> {
+    const [updated] = await db.update(characterEvents)
+      .set({ ...event, updatedAt: new Date() })
+      .where(eq(characterEvents.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCharacterEvent(id: number): Promise<boolean> {
+    const result = await db.delete(characterEvents).where(eq(characterEvents.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Character Event Settings methods
+  async getCharacterEventSettings(): Promise<CharacterEventSettings | undefined> {
+    const [settings] = await db.select().from(characterEventSettings).limit(1);
+    return settings;
+  }
+
+  async updateCharacterEventSettings(data: Partial<InsertCharacterEventSettings>): Promise<CharacterEventSettings> {
+    const existing = await this.getCharacterEventSettings();
+    if (existing) {
+      const [updated] = await db.update(characterEventSettings)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(characterEventSettings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(characterEventSettings)
+        .values({ frequencyMinutes: 60, isEnabled: true, ...data })
+        .returning();
+      return created;
+    }
+  }
+
+  // Character Event Logs methods
+  async getCharacterEventLogs(characterId: number, limit: number = 50): Promise<CharacterEventLog[]> {
+    return await db.select().from(characterEventLogs)
+      .where(eq(characterEventLogs.characterId, characterId))
+      .orderBy(desc(characterEventLogs.createdAt))
+      .limit(limit);
+  }
+
+  async createCharacterEventLog(log: InsertCharacterEventLog): Promise<CharacterEventLog> {
+    const [created] = await db.insert(characterEventLogs).values(log).returning();
+    return created;
+  }
+
+  async getAllCharacterEventLogs(limit: number = 100): Promise<CharacterEventLog[]> {
+    return await db.select().from(characterEventLogs)
+      .orderBy(desc(characterEventLogs.createdAt))
+      .limit(limit);
   }
   
 }
