@@ -15,6 +15,11 @@ import { incrementStatAndCheckAchievements, batchIncrementStatsAndCheckAchieveme
 const thumbnailCache: Map<number, { data: string | null; timestamp: number }> = new Map();
 const THUMBNAIL_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
 
+// In-memory cache for random selection lookups (TTL: 2 minutes)
+const treasureListCache: { data: any[] | null; timestamp: number } = { data: null, timestamp: 0 };
+const materialsListCache: { data: any[] | null; timestamp: number } = { data: null, timestamp: 0 };
+const LOOKUP_CACHE_TTL = 2 * 60 * 1000; // 2 minutes
+
 export interface RewardDistributionResult {
   success: boolean;
   message: string;
@@ -45,6 +50,28 @@ export class RewardDistributionService {
     const image = await this.storage.getImage(thumbnailId);
     const data = image?.imageData || null;
     thumbnailCache.set(thumbnailId, { data, timestamp: Date.now() });
+    return data;
+  }
+  
+  // Helper to get cached treasure list for random selection
+  private async getCachedTreasureList(): Promise<any[]> {
+    if (treasureListCache.data && Date.now() - treasureListCache.timestamp < LOOKUP_CACHE_TTL) {
+      return treasureListCache.data;
+    }
+    const data = await this.storage.getAllTreasure();
+    treasureListCache.data = data;
+    treasureListCache.timestamp = Date.now();
+    return data;
+  }
+  
+  // Helper to get cached materials list for random selection
+  private async getCachedMaterialsList(): Promise<any[]> {
+    if (materialsListCache.data && Date.now() - materialsListCache.timestamp < LOOKUP_CACHE_TTL) {
+      return materialsListCache.data;
+    }
+    const data = await this.storage.getAllCraftingMaterials();
+    materialsListCache.data = data;
+    materialsListCache.timestamp = Date.now();
     return data;
   }
 
@@ -311,8 +338,8 @@ export class RewardDistributionService {
       let treasureId: number;
 
       if (config.mode === 'random') {
-        // Get all treasures and select one randomly
-        const allTreasures = await this.storage.getAllTreasure();
+        // Get cached treasure list for random selection
+        const allTreasures = await this.getCachedTreasureList();
         if (allTreasures.length === 0) {
           return {
             success: false,
@@ -406,8 +433,8 @@ export class RewardDistributionService {
       let materialId: number;
 
       if (config.mode === 'random') {
-        // Get all crafting materials and select one randomly
-        const allMaterials = await this.storage.getAllCraftingMaterials();
+        // Get cached materials list for random selection
+        const allMaterials = await this.getCachedMaterialsList();
         if (allMaterials.length === 0) {
           return {
             success: false,
