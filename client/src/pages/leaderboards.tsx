@@ -4,9 +4,11 @@ import { useSearch } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Crown, Users, Trophy, Calendar, Sword, Shield, Target, Zap, Heart, Sparkles } from "lucide-react";
+import { Crown, Users, Trophy, Calendar, Sword, Shield, Target, Zap, Heart, Sparkles, Map, Building2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import type { Season } from "@shared/schema";
+
+type PlayerLeaderboardType = 'season' | 'missions' | 'tower';
 
 const POSITION_FILTERS = [
   { slug: null, label: "All", icon: Users },
@@ -22,6 +24,7 @@ export default function LeaderboardsPage() {
   const { user } = useAuth();
   const searchString = useSearch();
   const [positionFilter, setPositionFilter] = useState<string | null>(null);
+  const [playerLeaderboardType, setPlayerLeaderboardType] = useState<PlayerLeaderboardType>('season');
   
   const urlParams = new URLSearchParams(searchString);
   const tabFromUrl = urlParams.get("tab");
@@ -81,6 +84,27 @@ export default function LeaderboardsPage() {
   }>>({
     queryKey: [factionLeaderboardUrl],
     enabled: !!factionLeaderboardUrl,
+    staleTime: 1000 * 60,
+  });
+
+  const { data: missionsLeaderboard = [], isLoading: missionsLeaderboardLoading } = useQuery<Array<{
+    playerId: number;
+    totalChecksPassed: number;
+    username: string;
+  }>>({
+    queryKey: ['/api/leaderboard/missions'],
+    enabled: playerLeaderboardType === 'missions',
+    staleTime: 1000 * 60,
+  });
+
+  const { data: towerLeaderboard = [], isLoading: towerLeaderboardLoading } = useQuery<Array<{
+    playerId: number;
+    maxLevel: number;
+    moves: number;
+    username: string;
+  }>>({
+    queryKey: ['/api/leaderboard/tower'],
+    enabled: playerLeaderboardType === 'tower',
     staleTime: 1000 * 60,
   });
 
@@ -227,51 +251,182 @@ export default function LeaderboardsPage() {
                   <CardDescription>
                     Top players competing in {activeSeason.name}
                   </CardDescription>
+                  <div className="flex gap-2 mt-3">
+                    <Button
+                      variant={playerLeaderboardType === 'season' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setPlayerLeaderboardType('season')}
+                    >
+                      <Trophy className="h-4 w-4 mr-1" />
+                      Season
+                    </Button>
+                    <Button
+                      variant={playerLeaderboardType === 'missions' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setPlayerLeaderboardType('missions')}
+                    >
+                      <Map className="h-4 w-4 mr-1" />
+                      Missions
+                    </Button>
+                    <Button
+                      variant={playerLeaderboardType === 'tower' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setPlayerLeaderboardType('tower')}
+                    >
+                      <Building2 className="h-4 w-4 mr-1" />
+                      Tpwer
+                    </Button>
+                  </div>
                 </CardHeader>
                 <CardContent>
-                  {playerLeaderboardLoading ? (
-                    <div className="space-y-3">
-                      {[1, 2, 3, 4, 5].map(i => (
-                        <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
-                      ))}
-                    </div>
-                  ) : playerLeaderboard.length === 0 ? (
-                    <div className="py-8 text-center">
-                      <Trophy className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
-                      <p className="text-muted-foreground">No scores yet this season</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {playerLeaderboard.map((player, index) => (
-                        <div 
-                          key={player.playerId} 
-                          className={`flex items-center justify-between px-4 py-3 rounded-lg transition-colors ${
-                            player.playerId === user?.id 
-                              ? 'bg-yellow-600/20 border border-yellow-600/40' 
-                              : 'bg-muted/50 hover:bg-muted'
-                          }`}
-                          data-testid={`row-player-rank-${index + 1}`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <span className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-sm ${
-                              index === 0 ? 'bg-yellow-500 text-yellow-950' :
-                              index === 1 ? 'bg-gray-300 text-gray-800' :
-                              index === 2 ? 'bg-amber-600 text-amber-950' :
-                              'bg-muted-foreground/20 text-muted-foreground'
-                            }`}>
-                              {index + 1}
-                            </span>
-                            <div>
-                              <span className="font-medium">{player.username}</span>
-                              {player.playerId === user?.id && (
-                                <span className="ml-2 text-xs text-yellow-600">(You)</span>
-                              )}
-                            </div>
-                          </div>
-                          <span className="font-bold text-lg">{player.totalPoints} <span className="text-sm font-normal text-muted-foreground">pts</span></span>
+                  {playerLeaderboardType === 'season' && (
+                    <>
+                      {playerLeaderboardLoading ? (
+                        <div className="space-y-3">
+                          {[1, 2, 3, 4, 5].map(i => (
+                            <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      ) : playerLeaderboard.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Trophy className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+                          <p className="text-muted-foreground">No scores yet this season</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {playerLeaderboard.map((player, index) => (
+                            <div 
+                              key={player.playerId} 
+                              className={`flex items-center justify-between px-4 py-3 rounded-lg transition-colors ${
+                                player.playerId === user?.id 
+                                  ? 'bg-yellow-600/20 border border-yellow-600/40' 
+                                  : 'bg-muted/50 hover:bg-muted'
+                              }`}
+                              data-testid={`row-player-rank-${index + 1}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-sm ${
+                                  index === 0 ? 'bg-yellow-500 text-yellow-950' :
+                                  index === 1 ? 'bg-gray-300 text-gray-800' :
+                                  index === 2 ? 'bg-amber-600 text-amber-950' :
+                                  'bg-muted-foreground/20 text-muted-foreground'
+                                }`}>
+                                  {index + 1}
+                                </span>
+                                <div>
+                                  <span className="font-medium">{player.username}</span>
+                                  {player.playerId === user?.id && (
+                                    <span className="ml-2 text-xs text-yellow-600">(You)</span>
+                                  )}
+                                </div>
+                              </div>
+                              <span className="font-bold text-lg">{player.totalPoints} <span className="text-sm font-normal text-muted-foreground">pts</span></span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {playerLeaderboardType === 'missions' && (
+                    <>
+                      {missionsLeaderboardLoading ? (
+                        <div className="space-y-3">
+                          {[1, 2, 3, 4, 5].map(i => (
+                            <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
+                          ))}
+                        </div>
+                      ) : missionsLeaderboard.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Map className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+                          <p className="text-muted-foreground">No successful mission recalls yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {missionsLeaderboard.map((player, index) => (
+                            <div 
+                              key={player.playerId} 
+                              className={`flex items-center justify-between px-4 py-3 rounded-lg transition-colors ${
+                                player.playerId === user?.id 
+                                  ? 'bg-yellow-600/20 border border-yellow-600/40' 
+                                  : 'bg-muted/50 hover:bg-muted'
+                              }`}
+                              data-testid={`row-missions-rank-${index + 1}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-sm ${
+                                  index === 0 ? 'bg-yellow-500 text-yellow-950' :
+                                  index === 1 ? 'bg-gray-300 text-gray-800' :
+                                  index === 2 ? 'bg-amber-600 text-amber-950' :
+                                  'bg-muted-foreground/20 text-muted-foreground'
+                                }`}>
+                                  {index + 1}
+                                </span>
+                                <div>
+                                  <span className="font-medium">{player.username}</span>
+                                  {player.playerId === user?.id && (
+                                    <span className="ml-2 text-xs text-yellow-600">(You)</span>
+                                  )}
+                                </div>
+                              </div>
+                              <span className="font-bold text-lg">{player.totalChecksPassed} <span className="text-sm font-normal text-muted-foreground">checks</span></span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {playerLeaderboardType === 'tower' && (
+                    <>
+                      {towerLeaderboardLoading ? (
+                        <div className="space-y-3">
+                          {[1, 2, 3, 4, 5].map(i => (
+                            <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
+                          ))}
+                        </div>
+                      ) : towerLeaderboard.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Building2 className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+                          <p className="text-muted-foreground">No successful tower runs yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {towerLeaderboard.map((player, index) => (
+                            <div 
+                              key={player.playerId} 
+                              className={`flex items-center justify-between px-4 py-3 rounded-lg transition-colors ${
+                                player.playerId === user?.id 
+                                  ? 'bg-yellow-600/20 border border-yellow-600/40' 
+                                  : 'bg-muted/50 hover:bg-muted'
+                              }`}
+                              data-testid={`row-tower-rank-${index + 1}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-sm ${
+                                  index === 0 ? 'bg-yellow-500 text-yellow-950' :
+                                  index === 1 ? 'bg-gray-300 text-gray-800' :
+                                  index === 2 ? 'bg-amber-600 text-amber-950' :
+                                  'bg-muted-foreground/20 text-muted-foreground'
+                                }`}>
+                                  {index + 1}
+                                </span>
+                                <div>
+                                  <span className="font-medium">{player.username}</span>
+                                  {player.playerId === user?.id && (
+                                    <span className="ml-2 text-xs text-yellow-600">(You)</span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <span className="font-bold text-lg">Level {player.maxLevel}</span>
+                                <div className="text-xs text-muted-foreground">{player.moves} moves</div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                 </CardContent>
               </Card>

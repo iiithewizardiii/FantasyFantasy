@@ -6,8 +6,8 @@ import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { RewardDistributionService } from "./reward-distribution-service";
 import { db } from "./db";
-import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions } from "@shared/schema";
-import { sql, eq, desc } from "drizzle-orm";
+import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions, towerRuns } from "@shared/schema";
+import { sql, eq, desc, and, inArray } from "drizzle-orm";
 import {
   insertAuthUserSchema,
   loginAuthUserSchema,
@@ -9814,6 +9814,93 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error fetching faction leaderboard:", error);
       res.status(500).json({ message: "Failed to fetch faction leaderboard" });
+    }
+  });
+
+  // GET /api/leaderboard/missions - Get missions leaderboard (players ranked by checks passed in successful recalls)
+  app.get("/api/leaderboard/missions", async (req: Request, res: Response) => {
+    try {
+      // Get all completed missions grouped by user, sum their successCount
+      const result = await db
+        .select({
+          userId: activeMissions.userId,
+          totalChecksPassed: sql<number>`COALESCE(SUM(${activeMissions.successCount}), 0)`.as('total_checks_passed'),
+        })
+        .from(activeMissions)
+        .where(eq(activeMissions.status, 'completed'))
+        .groupBy(activeMissions.userId)
+        .orderBy(sql`SUM(${activeMissions.successCount}) DESC`);
+      
+      // Enrich with player usernames
+      const enrichedScores = await Promise.all(result.map(async (score) => {
+        const player = await storage.getAuthUser(score.userId);
+        return {
+          playerId: score.userId,
+          totalChecksPassed: Number(score.totalChecksPassed) || 0,
+          username: player?.username || 'Unknown',
+        };
+      }));
+      
+      // Filter out players with 0 checks passed
+      const filteredScores = enrichedScores.filter(s => s.totalChecksPassed > 0);
+      
+      res.json(filteredScores);
+    } catch (error) {
+      console.error("Error fetching missions leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch missions leaderboard" });
+    }
+  });
+
+  // GET /api/leaderboard/tower - Get tower leaderboard (players ranked by highest level exited/won, tiebreaker: fewest moves)
+  app.get("/api/leaderboard/tower", async (req: Request, res: Response) => {
+    try {
+      // Get best tower run per user (exit or victory), ranked by level desc then moves asc
+      const result = await db
+        .select({
+          userId: towerRuns.userId,
+          maxLevel: sql<number>`MAX(${towerRuns.currentLevel})`.as('max_level'),
+        })
+        .from(towerRuns)
+        .where(inArray(towerRuns.status, ['exit', 'victory']))
+        .groupBy(towerRuns.userId);
+      
+      // For each user, get the best run (highest level, fewest moves at that level)
+      const enrichedScores = await Promise.all(result.map(async (score) => {
+        const player = await storage.getAuthUser(score.userId);
+        
+        // Get the specific best run for this user at their max level
+        const bestRun = await db
+          .select()
+          .from(towerRuns)
+          .where(and(
+            eq(towerRuns.userId, score.userId),
+            eq(towerRuns.currentLevel, score.maxLevel),
+            inArray(towerRuns.status, ['exit', 'victory'])
+          ))
+          .orderBy(towerRuns.moves)
+          .limit(1);
+        
+        return {
+          playerId: score.userId,
+          maxLevel: Number(score.maxLevel) || 0,
+          moves: bestRun[0]?.moves || 0,
+          username: player?.username || 'Unknown',
+        };
+      }));
+      
+      // Sort by max level desc, then moves asc
+      enrichedScores.sort((a, b) => {
+        if (b.maxLevel !== a.maxLevel) return b.maxLevel - a.maxLevel;
+        return a.moves - b.moves;
+      });
+      
+      // Filter out players with level 0
+      const filteredScores = enrichedScores.filter(s => s.maxLevel > 0);
+      
+      res.json(filteredScores);
+    } catch (error) {
+      console.error("Error fetching tower leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch tower leaderboard" });
     }
   });
 
