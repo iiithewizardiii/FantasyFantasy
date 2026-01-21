@@ -3391,3 +3391,109 @@ export const insertCharacterConversationSchema = createInsertSchema(characterCon
 
 export type CharacterConversation = typeof characterConversations.$inferSelect;
 export type InsertCharacterConversation = z.infer<typeof insertCharacterConversationSchema>;
+
+// =============================================================================
+// CHARACTER EVENTS SYSTEM - Random events that affect character points
+// =============================================================================
+
+// Check type enum - determines how the event evaluates success
+export const characterEventCheckTypeEnum = pgEnum('character_event_check_type', ['stat', 'trait']);
+
+// Character Events - definitions of possible events
+export const characterEvents = pgTable("character_events", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  checkType: characterEventCheckTypeEnum("check_type").notNull().default('stat'),
+  // For stat checks: the stat name (strength, intelligence, etc.)
+  // For trait checks: the trait ID
+  checkTarget: varchar("check_target", { length: 100 }).notNull(),
+  // For stat checks: minimum value required for success
+  // For trait checks: this is ignored (trait presence = success)
+  checkThreshold: integer("check_threshold").default(10),
+  // Points awarded on success
+  successPoints: real("success_points").notNull().default(5),
+  // Points deducted on failure (stored as positive, will be subtracted)
+  failurePoints: real("failure_points").notNull().default(2),
+  // Success/failure messages for logging
+  successMessage: text("success_message").default('succeeded'),
+  failureMessage: text("failure_message").default('failed'),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertCharacterEventSchema = createInsertSchema(characterEvents).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const characterEventSchema = z.object({
+  id: z.number().optional(),
+  name: z.string().min(1, "Name is required").max(100),
+  description: z.string().optional().nullable(),
+  checkType: z.enum(['stat', 'trait']),
+  checkTarget: z.string().min(1, "Check target is required"),
+  checkThreshold: z.coerce.number().int().min(1).max(100).optional().nullable(),
+  successPoints: z.coerce.number().min(0),
+  failurePoints: z.coerce.number().min(0),
+  successMessage: z.string().optional().nullable(),
+  failureMessage: z.string().optional().nullable(),
+  isActive: z.boolean().default(true),
+});
+
+export type CharacterEvent = typeof characterEvents.$inferSelect;
+export type InsertCharacterEvent = z.infer<typeof insertCharacterEventSchema>;
+export type CharacterEventFormValues = z.infer<typeof characterEventSchema>;
+
+// Character Event Settings - global configuration for event timing
+export const characterEventSettings = pgTable("character_event_settings", {
+  id: serial("id").primaryKey(),
+  // Frequency in minutes between event cycles
+  frequencyMinutes: integer("frequency_minutes").notNull().default(60),
+  // Whether the event system is enabled
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  // Last time events were run
+  lastRunAt: timestamp("last_run_at"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertCharacterEventSettingsSchema = createInsertSchema(characterEventSettings).omit({
+  id: true,
+  lastRunAt: true,
+  updatedAt: true,
+});
+
+export type CharacterEventSettings = typeof characterEventSettings.$inferSelect;
+export type InsertCharacterEventSettings = z.infer<typeof insertCharacterEventSettingsSchema>;
+
+// Character Event Logs - records of each event execution
+export const characterEventLogs = pgTable("character_event_logs", {
+  id: serial("id").primaryKey(),
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }).notNull(),
+  eventId: integer("event_id").references(() => characterEvents.id, { onDelete: 'set null' }),
+  eventName: varchar("event_name", { length: 100 }).notNull(),
+  success: boolean("success").notNull(),
+  pointsChange: real("points_change").notNull(),
+  message: text("message"),
+  // Snapshot of the check details for history
+  checkDetails: jsonb("check_details").$type<{
+    checkType: string;
+    checkTarget: string;
+    checkThreshold?: number;
+    actualValue?: number | boolean;
+  }>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("character_event_logs_character_id_idx").on(table.characterId),
+  index("character_event_logs_created_at_idx").on(table.createdAt),
+]);
+
+export const insertCharacterEventLogSchema = createInsertSchema(characterEventLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type CharacterEventLog = typeof characterEventLogs.$inferSelect;
+export type InsertCharacterEventLog = z.infer<typeof insertCharacterEventLogSchema>;
