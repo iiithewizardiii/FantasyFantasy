@@ -6873,6 +6873,23 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Manual trigger for character events check
+  app.post("/api/character-events/run", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const { runCharacterEventsCheck } = await import("./characterEventsService");
+      const result = await runCharacterEventsCheck();
+      res.json({
+        success: true,
+        message: `Processed ${result.processed} character events`,
+        processed: result.processed,
+        results: result.results
+      });
+    } catch (error) {
+      console.error("Error running character events check:", error);
+      res.status(500).json({ message: "Failed to run character events check" });
+    }
+  });
+
   // ========== STRONGHOLDROUTES ==========
 
   // Middleware to ensure stronghold exists for user

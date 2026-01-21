@@ -1,0 +1,173 @@
+import { storage } from "./storage";
+import type { CharacterEvent, Character } from "@shared/schema";
+
+interface EventExecutionResult {
+  characterId: number;
+  eventId: number;
+  success: boolean;
+  pointsChange: number;
+  message: string;
+  checkDetails: {
+    checkType: string;
+    checkTarget: string | null;
+    actualValue: number | string | null;
+    threshold: number | null;
+    traitPresent?: boolean;
+  };
+}
+
+const CHARACTER_STATS = [
+  'strength', 'intelligence', 'awareness', 'speed', 
+  'charisma', 'accuracy', 'xFactor', 'constitution'
+] as const;
+
+type CharacterStat = typeof CHARACTER_STATS[number];
+
+function getCharacterStatValue(character: Character, statName: string): number {
+  const stat = statName.toLowerCase();
+  switch (stat) {
+    case 'strength': return character.strength ?? 0;
+    case 'intelligence': return character.intelligence ?? 0;
+    case 'awareness': return character.awareness ?? 0;
+    case 'speed': return character.speed ?? 0;
+    case 'charisma': return character.charisma ?? 0;
+    case 'accuracy': return character.accuracy ?? 0;
+    case 'xfactor': return character.xFactor ?? 0;
+    case 'constitution': return character.constitution ?? 0;
+    default: return 0;
+  }
+}
+
+async function executeEventForCharacter(
+  character: Character, 
+  event: CharacterEvent
+): Promise<EventExecutionResult> {
+  const checkType = event.checkType;
+  const checkTarget = event.checkTarget;
+  const checkThreshold = event.checkThreshold ?? 0;
+  
+  let success = false;
+  let actualValue: number | string | null = null;
+  let traitPresent: boolean | undefined = undefined;
+
+  if (checkType === 'stat') {
+    if (checkTarget) {
+      actualValue = getCharacterStatValue(character, checkTarget);
+      success = actualValue >= checkThreshold;
+    }
+  } else if (checkType === 'trait') {
+    const traitId = checkTarget ? parseInt(checkTarget) : null;
+    if (traitId && character.traits) {
+      const traitsArray = character.traits as number[];
+      traitPresent = traitsArray.includes(traitId);
+      success = traitPresent;
+      actualValue = traitPresent ? 'present' : 'absent';
+    }
+  }
+
+  const pointsChange = success ? (event.successPoints ?? 0) : (event.failurePoints ?? 0);
+  const message = success 
+    ? `${character.name} ${event.successMessage || 'succeeded in the event.'}`
+    : `${character.name} ${event.failureMessage || 'failed the event.'}`;
+
+  return {
+    characterId: character.id,
+    eventId: event.id,
+    success,
+    pointsChange,
+    message,
+    checkDetails: {
+      checkType,
+      checkTarget,
+      actualValue,
+      threshold: checkType === 'stat' ? checkThreshold : null,
+      traitPresent
+    }
+  };
+}
+
+async function assignRandomEventToCharacter(
+  character: Character, 
+  activeEvents: CharacterEvent[]
+): Promise<EventExecutionResult | null> {
+  if (activeEvents.length === 0) return null;
+  
+  const randomEvent = activeEvents[Math.floor(Math.random() * activeEvents.length)];
+  return await executeEventForCharacter(character, randomEvent);
+}
+
+export async function runCharacterEventsCheck(): Promise<{
+  processed: number;
+  results: EventExecutionResult[];
+}> {
+  const settings = await storage.getCharacterEventSettings();
+  
+  if (!settings || !settings.isEnabled) {
+    return { processed: 0, results: [] };
+  }
+  
+  const activeEvents = await storage.getActiveCharacterEvents();
+  if (activeEvents.length === 0) {
+    return { processed: 0, results: [] };
+  }
+  
+  const characters = await storage.getCharacters();
+  const results: EventExecutionResult[] = [];
+  
+  for (const character of characters) {
+    const result = await assignRandomEventToCharacter(character, activeEvents);
+    if (result) {
+      await storage.createCharacterEventLog({
+        characterId: result.characterId,
+        eventId: result.eventId,
+        success: result.success,
+        pointsChange: result.pointsChange,
+        message: result.message,
+        checkDetails: result.checkDetails
+      });
+      
+      results.push(result);
+    }
+  }
+  
+  await storage.updateCharacterEventSettings({ lastRunAt: new Date() });
+  
+  return { processed: results.length, results };
+}
+
+let eventCheckInterval: NodeJS.Timeout | null = null;
+
+export function startCharacterEventsScheduler() {
+  if (eventCheckInterval) {
+    clearInterval(eventCheckInterval);
+  }
+  
+  eventCheckInterval = setInterval(async () => {
+    try {
+      const settings = await storage.getCharacterEventSettings();
+      if (!settings || !settings.isEnabled) return;
+      
+      const frequencyMs = (settings.frequencyMinutes ?? 60) * 60 * 1000;
+      const now = new Date();
+      const lastRun = settings.lastRunAt ? new Date(settings.lastRunAt) : new Date(0);
+      
+      if (now.getTime() - lastRun.getTime() >= frequencyMs) {
+        console.log('[CharacterEvents] Running scheduled event check...');
+        const result = await runCharacterEventsCheck();
+        console.log(`[CharacterEvents] Processed ${result.processed} character events`);
+      }
+    } catch (error) {
+      console.error('[CharacterEvents] Error during scheduled check:', error);
+    }
+  }, 60000);
+  
+  console.log('[CharacterEvents] Scheduler started (checking every minute)');
+}
+
+export function stopCharacterEventsScheduler() {
+  if (eventCheckInterval) {
+    clearInterval(eventCheckInterval);
+    eventCheckInterval = null;
+    console.log('[CharacterEvents] Scheduler stopped');
+  }
+}
