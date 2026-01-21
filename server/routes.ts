@@ -6735,6 +6735,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // ========== CHARACTER EVENTS ROUTES ==========
+  // IMPORTANT: All specific routes must come BEFORE parameterized :id routes
 
   // Get all character events
   app.get("/api/character-events", requireRole('admin'), async (_req: Request, res: Response) => {
@@ -6744,70 +6745,6 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error fetching character events:", error);
       res.status(500).json({ message: "Failed to fetch character events" });
-    }
-  });
-
-  // Get a single character event
-  app.get("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
-    try {
-      const id = parseInt(req.params.id);
-      const event = await storage.getCharacterEvent(id);
-      if (!event) {
-        return res.status(404).json({ message: "Character event not found" });
-      }
-      res.json(event);
-    } catch (error) {
-      console.error("Error fetching character event:", error);
-      res.status(500).json({ message: "Failed to fetch character event" });
-    }
-  });
-
-  // Create a new character event
-  app.post("/api/character-events", requireRole('admin'), async (req: Request, res: Response) => {
-    try {
-      const validatedData = characterEventSchema.parse(req.body);
-      const event = await storage.createCharacterEvent(validatedData);
-      res.status(201).json(event);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        return res.status(400).json({ message: fromZodError(error).message });
-      }
-      console.error("Error creating character event:", error);
-      res.status(500).json({ message: "Failed to create character event" });
-    }
-  });
-
-  // Update a character event
-  app.patch("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
-    try {
-      const id = parseInt(req.params.id);
-      const validatedData = characterEventSchema.partial().parse(req.body);
-      const event = await storage.updateCharacterEvent(id, validatedData);
-      if (!event) {
-        return res.status(404).json({ message: "Character event not found" });
-      }
-      res.json(event);
-    } catch (error) {
-      if (error instanceof ZodError) {
-        return res.status(400).json({ message: fromZodError(error).message });
-      }
-      console.error("Error updating character event:", error);
-      res.status(500).json({ message: "Failed to update character event" });
-    }
-  });
-
-  // Delete a character event
-  app.delete("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
-    try {
-      const id = parseInt(req.params.id);
-      const deleted = await storage.deleteCharacterEvent(id);
-      if (!deleted) {
-        return res.status(404).json({ message: "Character event not found" });
-      }
-      res.json({ success: true });
-    } catch (error) {
-      console.error("Error deleting character event:", error);
-      res.status(500).json({ message: "Failed to delete character event" });
     }
   });
 
@@ -6837,7 +6774,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Get all recent character event logs (must be before parameterized route)
+  // Get all recent character event logs
   app.get("/api/character-events/logs", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 100;
@@ -6890,6 +6827,79 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error running character events check:", error);
       res.status(500).json({ message: "Failed to run character events check" });
+    }
+  });
+
+  // Create a new character event
+  app.post("/api/character-events", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const validatedData = characterEventSchema.parse(req.body);
+      const event = await storage.createCharacterEvent(validatedData);
+      res.status(201).json(event);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error creating character event:", error);
+      res.status(500).json({ message: "Failed to create character event" });
+    }
+  });
+
+  // Get a single character event (must be after all specific routes)
+  app.get("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+      const event = await storage.getCharacterEvent(id);
+      if (!event) {
+        return res.status(404).json({ message: "Character event not found" });
+      }
+      res.json(event);
+    } catch (error) {
+      console.error("Error fetching character event:", error);
+      res.status(500).json({ message: "Failed to fetch character event" });
+    }
+  });
+
+  // Update a character event
+  app.patch("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+      const validatedData = characterEventSchema.partial().parse(req.body);
+      const event = await storage.updateCharacterEvent(id, validatedData);
+      if (!event) {
+        return res.status(404).json({ message: "Character event not found" });
+      }
+      res.json(event);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        return res.status(400).json({ message: fromZodError(error).message });
+      }
+      console.error("Error updating character event:", error);
+      res.status(500).json({ message: "Failed to update character event" });
+    }
+  });
+
+  // Delete a character event
+  app.delete("/api/character-events/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+      const deleted = await storage.deleteCharacterEvent(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Character event not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting character event:", error);
+      res.status(500).json({ message: "Failed to delete character event" });
     }
   });
 
