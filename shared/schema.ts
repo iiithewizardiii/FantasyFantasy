@@ -3548,3 +3548,58 @@ export const insertPlayerGearHistorySchema = createInsertSchema(playerGearHistor
 
 export type PlayerGearHistory = typeof playerGearHistory.$inferSelect;
 export type InsertPlayerGearHistory = z.infer<typeof insertPlayerGearHistorySchema>;
+
+// =============================================================================
+// CHAT NPCs - NPCs with custom system prompts for chat (not battle NPCs)
+// =============================================================================
+
+export const chatNpcs = pgTable("chat_npcs", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  portrait: text("portrait"),
+  description: text("description"),
+  systemPrompt: text("system_prompt").notNull(),
+  model: varchar("model", { length: 50 }).notNull().default("gpt-4o"),
+  maxTokens: integer("max_tokens").notNull().default(1000),
+  temperature: real("temperature").notNull().default(0.8),
+  voice: varchar("voice", { length: 20 }).default('nova'),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertChatNpcSchema = createInsertSchema(chatNpcs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type ChatNpc = typeof chatNpcs.$inferSelect;
+export type InsertChatNpc = z.infer<typeof insertChatNpcSchema>;
+
+// Chat NPC Conversations - tracks chat sessions with NPCs
+export const chatNpcConversations = pgTable("chat_npc_conversations", {
+  id: serial("id").primaryKey(),
+  npcId: integer("npc_id").references(() => chatNpcs.id, { onDelete: 'cascade' }).notNull(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  openaiConversationId: varchar("openai_conversation_id", { length: 255 }).notNull(),
+  title: varchar("title", { length: 255 }),
+  status: conversationStatusEnum("status").notNull().default('active'),
+  messageCount: integer("message_count").notNull().default(0),
+  lastMessageAt: timestamp("last_message_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => [
+  index("chat_npc_conversations_npc_id_idx").on(table.npcId),
+  index("chat_npc_conversations_user_id_idx").on(table.userId),
+  index("chat_npc_conversations_openai_id_idx").on(table.openaiConversationId),
+]);
+
+export const insertChatNpcConversationSchema = createInsertSchema(chatNpcConversations).omit({
+  id: true,
+  messageCount: true,
+  lastMessageAt: true,
+  createdAt: true,
+});
+
+export type ChatNpcConversation = typeof chatNpcConversations.$inferSelect;
+export type InsertChatNpcConversation = z.infer<typeof insertChatNpcConversationSchema>;
