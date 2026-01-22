@@ -3864,7 +3864,248 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Chat with Barkeep assistant
+  // =============================================================================
+  // CHAT NPC ROUTES - NPCs with custom system prompts for chat
+  // =============================================================================
+
+  // Get all chat NPCs (admin only)
+  app.get("/api/chat-npcs", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      if (user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      const npcs = await storage.getChatNpcs();
+      res.json(npcs);
+    } catch (error) {
+      console.error("Error fetching chat NPCs:", error);
+      res.status(500).json({ message: "Failed to fetch chat NPCs" });
+    }
+  });
+
+  // Get active chat NPCs (for player use)
+  app.get("/api/chat-npcs/active", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const npcs = await storage.getActiveChatNpcs();
+      res.json(npcs);
+    } catch (error) {
+      console.error("Error fetching active chat NPCs:", error);
+      res.status(500).json({ message: "Failed to fetch active chat NPCs" });
+    }
+  });
+
+  // Get chat NPC by name (for frontend convenience) - must be before :id route
+  app.get("/api/chat-npcs/by-name/:name", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const npc = await storage.getChatNpcByName(req.params.name);
+      if (!npc) {
+        return res.status(404).json({ message: "Chat NPC not found" });
+      }
+      res.json(npc);
+    } catch (error) {
+      console.error("Error fetching chat NPC by name:", error);
+      res.status(500).json({ message: "Failed to fetch chat NPC" });
+    }
+  });
+
+  // Get a specific chat NPC
+  app.get("/api/chat-npcs/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid NPC ID" });
+      }
+      const npc = await storage.getChatNpc(id);
+      if (!npc) {
+        return res.status(404).json({ message: "Chat NPC not found" });
+      }
+      res.json(npc);
+    } catch (error) {
+      console.error("Error fetching chat NPC:", error);
+      res.status(500).json({ message: "Failed to fetch chat NPC" });
+    }
+  });
+
+  // Create a chat NPC (admin only)
+  app.post("/api/chat-npcs", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      if (user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      const npc = await storage.createChatNpc(req.body);
+      res.status(201).json(npc);
+    } catch (error) {
+      console.error("Error creating chat NPC:", error);
+      res.status(500).json({ message: "Failed to create chat NPC" });
+    }
+  });
+
+  // Update a chat NPC (admin only)
+  app.put("/api/chat-npcs/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      if (user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid NPC ID" });
+      }
+      const npc = await storage.updateChatNpc(id, req.body);
+      if (!npc) {
+        return res.status(404).json({ message: "Chat NPC not found" });
+      }
+      res.json(npc);
+    } catch (error) {
+      console.error("Error updating chat NPC:", error);
+      res.status(500).json({ message: "Failed to update chat NPC" });
+    }
+  });
+
+  // Delete a chat NPC (admin only)
+  app.delete("/api/chat-npcs/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      if (user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid NPC ID" });
+      }
+      const deleted = await storage.deleteChatNpc(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Chat NPC not found" });
+      }
+      res.json({ message: "Chat NPC deleted" });
+    } catch (error) {
+      console.error("Error deleting chat NPC:", error);
+      res.status(500).json({ message: "Failed to delete chat NPC" });
+    }
+  });
+
+  // Chat with a Chat NPC using OpenAI Responses API (same as character chat)
+  app.post("/api/chat-npcs/:id/chat", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const npcId = parseInt(req.params.id);
+      
+      if (isNaN(npcId)) {
+        return res.status(400).json({ message: "Invalid NPC ID" });
+      }
+
+      const { message, conversationId } = req.body;
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      if (message.length > 2000) {
+        return res.status(400).json({ message: "Message too long (max 2000 characters)" });
+      }
+
+      const npc = await storage.getChatNpc(npcId);
+      if (!npc) {
+        return res.status(404).json({ message: "Chat NPC not found" });
+      }
+
+      if (!npc.isActive) {
+        return res.status(400).json({ message: "This NPC is not available for chat" });
+      }
+
+      // Get or create conversation
+      let conversation = conversationId 
+        ? await storage.getChatNpcConversation(conversationId)
+        : await storage.getActiveChatNpcConversation(npcId, user.id);
+
+      if (!conversation) {
+        // Create new OpenAI conversation
+        const openaiConversation = await openai.conversations.create();
+        conversation = await storage.createChatNpcConversation({
+          npcId,
+          userId: user.id,
+          openaiConversationId: openaiConversation.id,
+          title: `Chat with ${npc.name}`,
+          status: 'active',
+        });
+      }
+
+      // Check ownership
+      if (conversation.userId !== user.id && user.role !== 'admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      // Use NPC's own settings
+      const instructions = npc.systemPrompt;
+      const model = npc.model || 'gpt-4o';
+      const maxTokens = npc.maxTokens || 1000;
+      const temperature = npc.temperature || 0.8;
+
+      // Set up SSE headers for streaming
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      res.flushHeaders();
+
+      let aborted = false;
+      req.on('close', () => {
+        aborted = true;
+      });
+
+      try {
+        // Use Responses API with conversation
+        const response = await openai.responses.create({
+          model,
+          input: message,
+          instructions,
+          conversation: conversation.openaiConversationId,
+          max_output_tokens: maxTokens,
+          temperature,
+          stream: true,
+        } as any);
+
+        // Stream the response
+        for await (const event of response as any) {
+          if (aborted) break;
+
+          if (event.type === 'response.output_text.delta') {
+            const content = event.delta || '';
+            if (content) {
+              res.write(`data: ${JSON.stringify({ content })}\n\n`);
+            }
+          }
+        }
+
+        // Update conversation metadata
+        await storage.updateChatNpcConversation(conversation.id, {
+          messageCount: (conversation.messageCount || 0) + 2,
+          lastMessageAt: new Date(),
+        });
+
+        if (!aborted) {
+          res.write(`data: ${JSON.stringify({ conversationId: conversation.id })}\n\n`);
+          res.write('data: [DONE]\n\n');
+        }
+      } catch (streamError) {
+        console.error("Error during NPC chat streaming:", streamError);
+        if (!aborted) {
+          res.write(`data: ${JSON.stringify({ error: "Stream error occurred" })}\n\n`);
+        }
+      }
+
+      res.end();
+    } catch (error) {
+      console.error("Error in chat NPC chat:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ message: "Failed to process chat" });
+      } else {
+        res.end();
+      }
+    }
+  });
+
+  // Legacy: Chat with Barkeep assistant (deprecated - will be replaced by Chat NPC system)
   app.post("/api/barkeep/chat", requireAuth, async (req, res) => {
     try {
       const { message, threadId } = req.body;
