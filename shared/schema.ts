@@ -2103,7 +2103,7 @@ export const userDailyClaims = pgTable("user_daily_claims", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").references(() => authUsers.id, {
     onDelete: 'cascade'
-  }).notNull(),
+  }).notNull().unique(), // Unique for upsert optimization
   lastClaimAt: timestamp("last_claim_at").notNull(),
   lastRewardSnapshot: jsonb("last_reward_snapshot"), // { type: string, amount: number }
 });

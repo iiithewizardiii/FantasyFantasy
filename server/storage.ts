@@ -824,27 +824,33 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateUserGold(userId: number, amount: number): Promise<AuthUser | undefined> {
-    const user = await this.getAuthUser(userId);
-    if (!user) return undefined;
-    
-    const newGold = (user.gold || 0) + amount;
-    return await this.updateAuthUser(userId, { gold: newGold });
+    // Atomic update using SQL increment (1 query instead of 2)
+    const [updated] = await db
+      .update(authUsers)
+      .set({ gold: sql`COALESCE(${authUsers.gold}, 0) + ${amount}` })
+      .where(eq(authUsers.id, userId))
+      .returning();
+    return updated;
   }
 
   async updateUserElement(userId: number, amount: number): Promise<AuthUser | undefined> {
-    const user = await this.getAuthUser(userId);
-    if (!user) return undefined;
-    
-    const newElement = (user.element || 0) + amount;
-    return await this.updateAuthUser(userId, { element: newElement });
+    // Atomic update using SQL increment (1 query instead of 2)
+    const [updated] = await db
+      .update(authUsers)
+      .set({ element: sql`COALESCE(${authUsers.element}, 0) + ${amount}` })
+      .where(eq(authUsers.id, userId))
+      .returning();
+    return updated;
   }
 
   async updateUserInfluence(userId: number, amount: number): Promise<AuthUser | undefined> {
-    const user = await this.getAuthUser(userId);
-    if (!user) return undefined;
-    
-    const newInfluence = (user.influence || 0) + amount;
-    return await this.updateAuthUser(userId, { influence: newInfluence });
+    // Atomic update using SQL increment (1 query instead of 2)
+    const [updated] = await db
+      .update(authUsers)
+      .set({ influence: sql`COALESCE(${authUsers.influence}, 0) + ${amount}` })
+      .where(eq(authUsers.id, userId))
+      .returning();
+    return updated;
   }
 
   async awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }> {
@@ -3870,31 +3876,24 @@ export class DatabaseStorage implements IStorage {
   }
   
   async createOrUpdateUserDailyClaim(userId: number, rewardSnapshot: any): Promise<UserDailyClaim> {
-    const existingClaim = await this.getUserDailyClaim(userId);
-    
-    if (existingClaim) {
-      const [updated] = await db
-        .update(userDailyClaims)
-        .set({
-          lastClaimAt: new Date(),
-          lastRewardSnapshot: rewardSnapshot,
-        })
-        .where(eq(userDailyClaims.id, existingClaim.id))
-        .returning();
-      
-      return updated;
-    }
-    
-    const [newClaim] = await db
+    // Atomic upsert using ON CONFLICT (1 query instead of 2)
+    const [result] = await db
       .insert(userDailyClaims)
       .values({
         userId,
         lastClaimAt: new Date(),
         lastRewardSnapshot: rewardSnapshot,
       })
+      .onConflictDoUpdate({
+        target: userDailyClaims.userId,
+        set: {
+          lastClaimAt: new Date(),
+          lastRewardSnapshot: rewardSnapshot,
+        },
+      })
       .returning();
     
-    return newClaim;
+    return result;
   }
   
   // Daily Rewards Pool System methods

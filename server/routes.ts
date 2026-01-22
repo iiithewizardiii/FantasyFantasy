@@ -7959,7 +7959,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         influenceAwarded: settings.influenceAmount || 0
       };
 
-      // Parallel: influence update and claim recording (rotation must be atomic/sequential)
+      // Parallel: influence update and claim recording
       const parallelOps: Promise<any>[] = [
         storage.createOrUpdateUserDailyClaim(user.id, rewardDetails)
       ];
@@ -7971,8 +7971,8 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       await Promise.all(parallelOps);
       
-      // Rotation must be atomic to prevent race conditions with concurrent claims
-      await storage.rotateToNextReward();
+      // Rotation - use optimized version that doesn't re-fetch pool
+      await storage.rotateToNextRewardOptimized(currentIndex, pool.length);
 
       // Batch all achievement stats together (pending from reward + daily_claims)
       const { batchIncrementStatsAndCheckAchievements } = await import("./achievement-service");
