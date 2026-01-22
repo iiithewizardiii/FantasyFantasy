@@ -5847,6 +5847,31 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // ========== FORGE PAGE SETTINGS ROUTES ==========
+
+  // Get forge page settings
+  app.get("/api/forge-settings", async (_req: Request, res: Response) => {
+    try {
+      const settings = await storage.getForgePageSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching forge settings:", error);
+      res.status(500).json({ message: "Failed to fetch forge settings" });
+    }
+  });
+
+  // Update forge page settings (set the image ID) - Admin only
+  app.post("/api/forge-settings", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const { imageId } = req.body;
+      const settings = await storage.updateForgePageSettings(imageId);
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating forge settings:", error);
+      res.status(500).json({ message: "Failed to update forge settings" });
+    }
+  });
+
   // ========== LEVELSROUTES ==========
 
   // Get all levels

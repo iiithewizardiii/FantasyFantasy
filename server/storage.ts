@@ -19,6 +19,7 @@ import {
   mapSettings, type MapSettings, type InsertMapSettings,
   mapRevealSettings, type MapRevealSettings, type InsertMapRevealSettings,
   rpgPageSettings, type RpgPageSettings, type InsertRpgPageSettings,
+  forgePageSettings, type ForgePageSettings,
   exploreBranches, type ExploreBranch, type InsertExploreBranch,
   exploreOptions, type ExploreOption, type InsertExploreOption,
   exploreSubOptions, type ExploreSubOption, type InsertExploreSubOption,
@@ -260,6 +261,10 @@ export interface IStorage {
   // RPG Page Settings methods
   getRpgPageSettings(): Promise<RpgPageSettings | null>;
   updateRpgPageSettings(settings: InsertRpgPageSettings): Promise<RpgPageSettings>;
+  
+  // Forge Page Settings methods
+  getForgePageSettings(): Promise<{ id: number; imageId: number | null } | null>;
+  updateForgePageSettings(imageId: number | null): Promise<{ id: number; imageId: number | null }>;
   
   // Explore Branch methods
   getExploreBranches(): Promise<ExploreBranch[]>;
@@ -2255,6 +2260,34 @@ export class DatabaseStorage implements IStorage {
       const [created] = await db
         .insert(rpgPageSettings)
         .values(settingsData)
+        .returning();
+      return created;
+    }
+  }
+
+  // Forge Page Settings methods
+  async getForgePageSettings(): Promise<{ id: number; imageId: number | null } | null> {
+    const [settings] = await db
+      .select()
+      .from(forgePageSettings)
+      .limit(1);
+    return settings || null;
+  }
+
+  async updateForgePageSettings(imageId: number | null): Promise<{ id: number; imageId: number | null }> {
+    const existing = await this.getForgePageSettings();
+    
+    if (existing) {
+      const [updated] = await db
+        .update(forgePageSettings)
+        .set({ imageId })
+        .where(eq(forgePageSettings.id, existing.id))
+        .returning();
+      return updated;
+    } else {
+      const [created] = await db
+        .insert(forgePageSettings)
+        .values({ imageId })
         .returning();
       return created;
     }

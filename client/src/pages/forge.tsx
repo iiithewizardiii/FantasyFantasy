@@ -62,49 +62,26 @@ export default function ForgePage() {
   });
 
   // Fetch forge header image
-  const { data: forgeImage, refetch: refetchForgeImage } = useQuery<Image | null>({
-    queryKey: ["/api/images/by-name", "Forge Header"],
-    queryFn: async () => {
-      const response = await fetch(`/api/images/by-name/${encodeURIComponent("Forge Header")}`, {
-        credentials: 'include'
-      });
-      if (!response.ok) return null;
-      return response.json();
-    },
-    staleTime: 0,
+  // Fetch forge page settings (which image ID to display)
+  const { data: forgeSettings, refetch: refetchForgeSettings } = useQuery<{ id: number; imageId: number | null } | null>({
+    queryKey: ["/api/forge-settings"],
   });
+
+  // Get the actual image data for the forge header
+  const forgeImageData = forgeSettings?.imageId 
+    ? images.find(i => i.id === forgeSettings.imageId)?.imageData 
+    : null;
 
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
-  // Update forge image mutation - creates or updates the "Forge Header" image
+  // Update forge image mutation - just updates the settings to point to an existing image
   const updateForgeImageMutation = useMutation({
     mutationFn: async (imageId: number) => {
-      const selectedImage = images.find(i => i.id === imageId);
-      if (!selectedImage) throw new Error("Image not found");
-      
-      // Check if Forge Header image already exists
-      if (forgeImage?.id) {
-        // Update existing Forge Header with new image data
-        const response = await apiRequest("PUT", `/api/images/${forgeImage.id}`, {
-          name: "Forge Header",
-          category: "Forge",
-          imageData: selectedImage.imageData,
-        });
-        return response.json();
-      } else {
-        // Create new Forge Header image
-        const response = await apiRequest("POST", "/api/images", {
-          name: "Forge Header",
-          category: "Forge",
-          imageData: selectedImage.imageData,
-        });
-        return response.json();
-      }
+      const response = await apiRequest("POST", "/api/forge-settings", { imageId });
+      return response.json();
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["/api/images/by-name", "Forge Header"] });
-      await queryClient.invalidateQueries({ queryKey: ["/api/images"] });
-      await refetchForgeImage();
+      await refetchForgeSettings();
       setImageDialogOpen(false);
       toast({ title: "Forge image updated" });
     },
@@ -377,9 +354,9 @@ export default function ForgePage() {
         {/* Center image (1:1 aspect ratio) */}
         <div className="relative flex-shrink-0">
           <div className="w-64 h-64 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-            {forgeImage?.imageData ? (
+            {forgeImageData ? (
               <img
-                src={forgeImage.imageData}
+                src={forgeImageData}
                 alt="The Forge"
                 className="w-full h-full object-cover"
                 data-testid="forge-header-image"
