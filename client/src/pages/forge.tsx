@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Flame, Plus, X, Sparkles, BookOpen, Package } from "lucide-react";
+import { Flame, Plus, X, Sparkles, BookOpen, Package, ImageIcon } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { InventoryItem, CraftingMaterial, Treasure, Recipe, Image } from "@shared/schema";
 import { getGearName } from "@shared/gearUtils";
@@ -59,6 +59,40 @@ export default function ForgePage() {
   // Fetch images
   const { data: images = [] } = useQuery<Image[]>({
     queryKey: ["/api/images"],
+  });
+
+  // Fetch forge header image
+  const { data: forgeImage } = useQuery<Image>({
+    queryKey: ["/api/images/by-name", "Forge Header"],
+    queryFn: async () => {
+      const response = await fetch(`/api/images/by-name/${encodeURIComponent("Forge Header")}`, {
+        credentials: 'include'
+      });
+      if (!response.ok) return null;
+      return response.json();
+    },
+  });
+
+  const [imageDialogOpen, setImageDialogOpen] = useState(false);
+
+  // Update forge image mutation
+  const updateForgeImageMutation = useMutation({
+    mutationFn: async (imageId: number) => {
+      const selectedImage = images.find(i => i.id === imageId);
+      if (!selectedImage) throw new Error("Image not found");
+      
+      const response = await apiRequest("PUT", `/api/images/${imageId}`, {
+        name: "Forge Header",
+        category: selectedImage.category,
+        imageData: selectedImage.imageData,
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/images/by-name", "Forge Header"] });
+      setImageDialogOpen(false);
+      toast({ title: "Forge image updated" });
+    },
   });
 
   // Get the selected tome's recipeId from crafting materials
@@ -236,8 +270,79 @@ export default function ForgePage() {
 
   const hasIngredients = ingredientSlots.some(slot => slot.itemId !== undefined && slot.itemId !== null);
 
+  // Render an ingredient slot
+  const renderIngredientSlot = (index: number) => {
+    const slot = ingredientSlots[index];
+    return (
+      <Dialog key={index}>
+        <div className="relative">
+          {slot.itemId !== undefined && slot.itemId !== null ? (
+            <Card
+              className="cursor-pointer hover:shadow-md transition-shadow h-full"
+              data-testid={`ingredient-slot-${index}`}
+            >
+              <CardContent className="p-4 flex flex-col h-full">
+                {slot.thumbnail && (
+                  <img
+                    src={slot.thumbnail}
+                    alt={slot.name}
+                    className="w-full h-20 object-cover rounded-md mb-2"
+                  />
+                )}
+                <p className="text-sm font-medium truncate">{slot.name}</p>
+                <Badge variant="secondary" className="mt-1">×{slot.quantity}</Badge>
+                <Button
+                  size="icon"
+                  variant="destructive"
+                  className="absolute -top-2 -right-2 h-6 w-6"
+                  onClick={() => handleClearSlot(index)}
+                  data-testid={`clear-slot-${index}`}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <DialogTrigger asChild>
+              <Card
+                className="cursor-pointer hover:border-primary hover:shadow-md transition-all border-dashed h-full"
+                onClick={() => setActiveSlotIndex(index)}
+                data-testid={`empty-slot-${index}`}
+              >
+                <CardContent className="p-4 flex flex-col items-center justify-center h-32">
+                  <Plus className="h-8 w-8 text-muted-foreground mb-2" />
+                  <p className="text-sm text-muted-foreground">Add Item</p>
+                </CardContent>
+              </Card>
+            </DialogTrigger>
+          )}
+        </div>
+
+        {activeSlotIndex === index && (
+          <DialogContent className="max-w-2xl" data-testid={`item-selector-${index}`}>
+            <DialogHeader>
+              <DialogTitle>Select an Item</DialogTitle>
+              <DialogDescription>
+                Choose an item from your inventory to add to slot {index + 1}
+              </DialogDescription>
+            </DialogHeader>
+            <ItemSelector
+              inventory={inventory}
+              materialMap={materialMap}
+              treasureMap={treasureMap}
+              imageMap={imageMap}
+              onSelect={(item, quantity) => handleItemSelect(index, item, quantity)}
+              onClose={() => setActiveSlotIndex(null)}
+            />
+          </DialogContent>
+        )}
+      </Dialog>
+    );
+  };
+
   return (
     <div className="container mx-auto py-8 space-y-8">
+      {/* Header */}
       <div className="flex items-center gap-3">
         <Flame className="h-8 w-8 text-orange-500" />
         <div>
@@ -246,153 +351,156 @@ export default function ForgePage() {
         </div>
       </div>
 
-      {/* Tome Selection */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-purple-600" />
-            Select a Tome (Optional)
-          </CardTitle>
-          <CardDescription>
-            Tomes contain recipes that guarantee specific results. They are not consumed when used.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {tomesLoading ? (
-            <Skeleton className="h-10 w-full" />
-          ) : tomes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              You don't have any tomes yet. Explore the world to find recipe tomes!
-            </p>
-          ) : (
-            <Select value={selectedTomeId?.toString() || "none"} onValueChange={handleTomeSelect}>
-              <SelectTrigger data-testid="tome-selector">
-                <SelectValue placeholder="No tome selected (random forging)" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">No tome (random forging)</SelectItem>
-                {tomes.map((tome) => {
-                  const material = materialMap.get(tome.itemId);
-                  return (
-                    <SelectItem
-                      key={tome.id}
-                      value={tome.itemId.toString()}
-                      data-testid={`tome-option-${tome.itemId}`}
-                    >
-                      {material?.name || `Tome #${tome.itemId}`} (×{tome.quantity})
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          )}
+      {/* Main Layout: Slots (left) - Image (center) - Slots (right) */}
+      <div className="flex flex-col md:flex-row items-stretch justify-center gap-4">
+        {/* Left slots (0 and 1) */}
+        <div className="flex flex-col gap-4 md:w-40">
+          {renderIngredientSlot(0)}
+          {renderIngredientSlot(1)}
+        </div>
 
-          {selectedRecipe && (
-            <div className="mt-4 p-4 bg-purple-50 dark:bg-purple-950/20 rounded-lg border border-purple-200 dark:border-purple-800">
-              <h3 className="font-semibold text-purple-900 dark:text-purple-100 mb-2">
-                Recipe: {selectedRecipe.name}
-              </h3>
-              <p className="text-sm text-purple-700 dark:text-purple-300 mb-2">
-                Base Success Rate: {selectedRecipe.baseChance}%
-              </p>
-              <div className="text-sm">
-                <p className="font-medium mb-1">Required Ingredients:</p>
-                <ul className="list-disc list-inside text-purple-700 dark:text-purple-300">
-                  {(selectedRecipe.ingredients as any[]).map((ing, idx) => (
-                    <li key={idx}>
-                      {ing.quantity}× {getIngredientName(ing.itemType, ing.itemId)}
-                    </li>
-                  ))}
-                </ul>
+        {/* Center image (1:1 aspect ratio) */}
+        <div className="relative flex-shrink-0">
+          <div className="w-64 h-64 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
+            {forgeImage?.imageData ? (
+              <img
+                src={forgeImage.imageData}
+                alt="The Forge"
+                className="w-full h-full object-cover"
+                data-testid="forge-header-image"
+              />
+            ) : (
+              <div className="flex flex-col items-center text-muted-foreground">
+                <Flame className="h-16 w-16 mb-2" />
+                <span>The Forge</span>
               </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Ingredient Slots */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Package className="h-5 w-5" />
-            Ingredient Slots
-          </CardTitle>
-          <CardDescription>
-            Select up to 5 items from your inventory to forge together
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-            {ingredientSlots.map((slot, index) => (
-              <Dialog key={index}>
-                <div className="relative">
-                  {slot.itemId !== undefined && slot.itemId !== null ? (
-                    <Card
-                      className="cursor-pointer hover:shadow-md transition-shadow"
-                      data-testid={`ingredient-slot-${index}`}
-                    >
-                      <CardContent className="p-4">
-                        {slot.thumbnail && (
-                          <img
-                            src={slot.thumbnail}
-                            alt={slot.name}
-                            className="w-full h-20 object-cover rounded-md mb-2"
-                          />
-                        )}
-                        <p className="text-sm font-medium truncate">{slot.name}</p>
-                        <Badge variant="secondary" className="mt-1">×{slot.quantity}</Badge>
-                        <Button
-                          size="icon"
-                          variant="destructive"
-                          className="absolute -top-2 -right-2 h-6 w-6"
-                          onClick={() => handleClearSlot(index)}
-                          data-testid={`clear-slot-${index}`}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  ) : (
-                    <DialogTrigger asChild>
-                      <Card
-                        className="cursor-pointer hover:border-primary hover:shadow-md transition-all border-dashed"
-                        onClick={() => setActiveSlotIndex(index)}
-                        data-testid={`empty-slot-${index}`}
-                      >
-                        <CardContent className="p-4 flex flex-col items-center justify-center h-32">
-                          <Plus className="h-8 w-8 text-muted-foreground mb-2" />
-                          <p className="text-sm text-muted-foreground">Add Item</p>
-                        </CardContent>
-                      </Card>
-                    </DialogTrigger>
-                  )}
-                </div>
-
-                {activeSlotIndex === index && (
-                  <DialogContent className="max-w-2xl" data-testid={`item-selector-${index}`}>
-                    <DialogHeader>
-                      <DialogTitle>Select an Item</DialogTitle>
-                      <DialogDescription>
-                        Choose an item from your inventory to add to slot {index + 1}
-                      </DialogDescription>
-                    </DialogHeader>
-                    <ItemSelector
-                      inventory={inventory}
-                      materialMap={materialMap}
-                      treasureMap={treasureMap}
-                      imageMap={imageMap}
-                      onSelect={(item, quantity) => handleItemSelect(index, item, quantity)}
-                      onClose={() => setActiveSlotIndex(null)}
-                    />
-                  </DialogContent>
-                )}
-              </Dialog>
-            ))}
+            )}
           </div>
-        </CardContent>
-      </Card>
+          {/* Admin image change button */}
+          {user?.role === 'admin' && (
+            <Dialog open={imageDialogOpen} onOpenChange={setImageDialogOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="absolute bottom-2 right-2"
+                  data-testid="change-forge-image"
+                >
+                  <ImageIcon className="h-4 w-4 mr-1" />
+                  Change
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>Select Forge Image</DialogTitle>
+                  <DialogDescription>
+                    Choose an image from the gallery for the Forge
+                  </DialogDescription>
+                </DialogHeader>
+                <ScrollArea className="h-[400px]">
+                  <div className="grid grid-cols-3 gap-4 p-4">
+                    {images.map((img) => (
+                      <div
+                        key={img.id}
+                        className="cursor-pointer rounded-lg overflow-hidden border-2 hover:border-primary transition-colors"
+                        onClick={() => updateForgeImageMutation.mutate(img.id)}
+                      >
+                        <img
+                          src={img.imageData}
+                          alt={img.name}
+                          className="w-full h-24 object-cover"
+                        />
+                        <p className="text-xs p-1 truncate">{img.name}</p>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
 
-      {/* Forge Button */}
+        {/* Right slots (2 and 3) */}
+        <div className="flex flex-col gap-4 md:w-40">
+          {renderIngredientSlot(2)}
+          {renderIngredientSlot(3)}
+        </div>
+      </div>
+
+      {/* Bottom center slot (4) */}
+      <div className="flex justify-center">
+        <div className="w-40">
+          {renderIngredientSlot(4)}
+        </div>
+      </div>
+
+      {/* Tome Selection - Centered */}
+      <div className="flex justify-center">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-purple-600" />
+              Select a Tome (Optional)
+            </CardTitle>
+            <CardDescription>
+              Tomes contain recipes that guarantee specific results.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {tomesLoading ? (
+              <Skeleton className="h-10 w-full" />
+            ) : tomes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                You don't have any tomes yet. Explore the world to find recipe tomes!
+              </p>
+            ) : (
+              <Select value={selectedTomeId?.toString() || "none"} onValueChange={handleTomeSelect}>
+                <SelectTrigger data-testid="tome-selector">
+                  <SelectValue placeholder="No tome selected (random forging)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No tome (random forging)</SelectItem>
+                  {tomes.map((tome) => {
+                    const material = materialMap.get(tome.itemId);
+                    return (
+                      <SelectItem
+                        key={tome.id}
+                        value={tome.itemId.toString()}
+                        data-testid={`tome-option-${tome.itemId}`}
+                      >
+                        {material?.name || `Tome #${tome.itemId}`} (×{tome.quantity})
+                      </SelectItem>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+            )}
+
+            {selectedRecipe && (
+              <div className="mt-4 p-4 bg-purple-50 dark:bg-purple-950/20 rounded-lg border border-purple-200 dark:border-purple-800">
+                <h3 className="font-semibold text-purple-900 dark:text-purple-100 mb-2">
+                  Recipe: {selectedRecipe.name}
+                </h3>
+                <p className="text-sm text-purple-700 dark:text-purple-300 mb-2">
+                  Base Success Rate: {selectedRecipe.baseChance}%
+                </p>
+                <div className="text-sm">
+                  <p className="font-medium mb-1">Required Ingredients:</p>
+                  <ul className="list-disc list-inside text-purple-700 dark:text-purple-300">
+                    {(selectedRecipe.ingredients as any[]).map((ing, idx) => (
+                      <li key={idx}>
+                        {ing.quantity}× {getIngredientName(ing.itemType, ing.itemId)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Forge Button - Centered at bottom */}
       <div className="flex justify-center">
         <Button
           size="lg"
