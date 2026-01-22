@@ -75,21 +75,34 @@ export default function ForgePage() {
 
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
-  // Update forge image mutation
+  // Update forge image mutation - creates or updates the "Forge Header" image
   const updateForgeImageMutation = useMutation({
     mutationFn: async (imageId: number) => {
       const selectedImage = images.find(i => i.id === imageId);
       if (!selectedImage) throw new Error("Image not found");
       
-      const response = await apiRequest("PUT", `/api/images/${imageId}`, {
-        name: "Forge Header",
-        category: selectedImage.category,
-        imageData: selectedImage.imageData,
-      });
-      return response.json();
+      // Check if Forge Header image already exists
+      if (forgeImage?.id) {
+        // Update existing Forge Header with new image data
+        const response = await apiRequest("PUT", `/api/images/${forgeImage.id}`, {
+          name: "Forge Header",
+          category: "Forge",
+          imageData: selectedImage.imageData,
+        });
+        return response.json();
+      } else {
+        // Create new Forge Header image
+        const response = await apiRequest("POST", "/api/images", {
+          name: "Forge Header",
+          category: "Forge",
+          imageData: selectedImage.imageData,
+        });
+        return response.json();
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/images/by-name", "Forge Header"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
       setImageDialogOpen(false);
       toast({ title: "Forge image updated" });
     },
