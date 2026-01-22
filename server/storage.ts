@@ -105,7 +105,10 @@ import {
   characterEventSettings, type CharacterEventSettings, type InsertCharacterEventSettings,
   characterEventLogs, type CharacterEventLog, type InsertCharacterEventLog,
   // Player Gear History imports
-  playerGearHistory, type PlayerGearHistory, type InsertPlayerGearHistory
+  playerGearHistory, type PlayerGearHistory, type InsertPlayerGearHistory,
+  // Chat NPC imports
+  chatNpcs, type ChatNpc, type InsertChatNpc,
+  chatNpcConversations, type ChatNpcConversation, type InsertChatNpcConversation
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
@@ -780,6 +783,24 @@ export interface IStorage {
   createPlayerGearHistory(entry: InsertPlayerGearHistory): Promise<PlayerGearHistory>;
   getPlayerGearHistory(userId: number, limit?: number): Promise<PlayerGearHistory[]>;
   getPlayerGearLeaderboard(): Promise<{ userId: number; username: string; totalGear: number; portrait: string | null }[]>;
+  
+  // Chat NPC methods (NPCs with custom system prompts for chat)
+  getChatNpcs(): Promise<ChatNpc[]>;
+  getChatNpc(id: number): Promise<ChatNpc | undefined>;
+  getChatNpcByName(name: string): Promise<ChatNpc | undefined>;
+  getActiveChatNpcs(): Promise<ChatNpc[]>;
+  createChatNpc(npc: InsertChatNpc): Promise<ChatNpc>;
+  updateChatNpc(id: number, npc: Partial<InsertChatNpc>): Promise<ChatNpc | undefined>;
+  deleteChatNpc(id: number): Promise<boolean>;
+  
+  // Chat NPC Conversation methods
+  getChatNpcConversations(npcId: number, userId: number): Promise<ChatNpcConversation[]>;
+  getChatNpcConversation(id: number): Promise<ChatNpcConversation | undefined>;
+  getChatNpcConversationByOpenAIId(openaiConversationId: string): Promise<ChatNpcConversation | undefined>;
+  getActiveChatNpcConversation(npcId: number, userId: number): Promise<ChatNpcConversation | undefined>;
+  createChatNpcConversation(data: InsertChatNpcConversation): Promise<ChatNpcConversation>;
+  updateChatNpcConversation(id: number, data: Partial<ChatNpcConversation>): Promise<ChatNpcConversation | undefined>;
+  deleteChatNpcConversation(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -5894,6 +5915,96 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(sql`count(*)`));
     
     return results;
+  }
+
+  // Chat NPC methods
+  async getChatNpcs(): Promise<ChatNpc[]> {
+    return await db.select().from(chatNpcs).orderBy(chatNpcs.name);
+  }
+
+  async getChatNpc(id: number): Promise<ChatNpc | undefined> {
+    const [npc] = await db.select().from(chatNpcs).where(eq(chatNpcs.id, id));
+    return npc;
+  }
+
+  async getChatNpcByName(name: string): Promise<ChatNpc | undefined> {
+    const [npc] = await db.select().from(chatNpcs).where(eq(chatNpcs.name, name));
+    return npc;
+  }
+
+  async getActiveChatNpcs(): Promise<ChatNpc[]> {
+    return await db.select().from(chatNpcs).where(eq(chatNpcs.isActive, true)).orderBy(chatNpcs.name);
+  }
+
+  async createChatNpc(npc: InsertChatNpc): Promise<ChatNpc> {
+    const [created] = await db.insert(chatNpcs).values(npc).returning();
+    return created;
+  }
+
+  async updateChatNpc(id: number, npc: Partial<InsertChatNpc>): Promise<ChatNpc | undefined> {
+    const [updated] = await db
+      .update(chatNpcs)
+      .set({ ...npc, updatedAt: new Date() })
+      .where(eq(chatNpcs.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteChatNpc(id: number): Promise<boolean> {
+    const result = await db.delete(chatNpcs).where(eq(chatNpcs.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Chat NPC Conversation methods
+  async getChatNpcConversations(npcId: number, userId: number): Promise<ChatNpcConversation[]> {
+    return await db.select().from(chatNpcConversations)
+      .where(and(
+        eq(chatNpcConversations.npcId, npcId),
+        eq(chatNpcConversations.userId, userId)
+      ))
+      .orderBy(desc(chatNpcConversations.createdAt));
+  }
+
+  async getChatNpcConversation(id: number): Promise<ChatNpcConversation | undefined> {
+    const [conversation] = await db.select().from(chatNpcConversations)
+      .where(eq(chatNpcConversations.id, id));
+    return conversation;
+  }
+
+  async getChatNpcConversationByOpenAIId(openaiConversationId: string): Promise<ChatNpcConversation | undefined> {
+    const [conversation] = await db.select().from(chatNpcConversations)
+      .where(eq(chatNpcConversations.openaiConversationId, openaiConversationId));
+    return conversation;
+  }
+
+  async getActiveChatNpcConversation(npcId: number, userId: number): Promise<ChatNpcConversation | undefined> {
+    const [conversation] = await db.select().from(chatNpcConversations)
+      .where(and(
+        eq(chatNpcConversations.npcId, npcId),
+        eq(chatNpcConversations.userId, userId),
+        eq(chatNpcConversations.status, 'active')
+      ))
+      .orderBy(desc(chatNpcConversations.createdAt));
+    return conversation;
+  }
+
+  async createChatNpcConversation(data: InsertChatNpcConversation): Promise<ChatNpcConversation> {
+    const [created] = await db.insert(chatNpcConversations).values(data).returning();
+    return created;
+  }
+
+  async updateChatNpcConversation(id: number, data: Partial<ChatNpcConversation>): Promise<ChatNpcConversation | undefined> {
+    const [updated] = await db
+      .update(chatNpcConversations)
+      .set(data)
+      .where(eq(chatNpcConversations.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteChatNpcConversation(id: number): Promise<boolean> {
+    const result = await db.delete(chatNpcConversations).where(eq(chatNpcConversations.id, id)).returning();
+    return result.length > 0;
   }
   
 }
