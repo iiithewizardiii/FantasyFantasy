@@ -14,8 +14,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Save, MessageCircle, Settings, Info, Send, Loader2, User, Bot, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
-import type { AiChatConfig, Character } from "@shared/schema";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Save, MessageCircle, Settings, Info, Send, Loader2, User, Bot, Mic, MicOff, Volume2, VolumeX, Users, Plus, Pencil, Trash2 } from "lucide-react";
+import type { AiChatConfig, Character, ChatNpc } from "@shared/schema";
 
 const DEFAULT_TEMPLATE = `You are {{character_name}}, a {{race}} {{class}} from {{faction}}.
 
@@ -92,6 +93,21 @@ export default function AdminChat() {
   const [portraitState, setPortraitState] = useState<'idle' | 'speaking' | 'listening'>('idle');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   
+  // Chat NPC state
+  const [showNpcDialog, setShowNpcDialog] = useState(false);
+  const [editingNpc, setEditingNpc] = useState<ChatNpc | null>(null);
+  const [npcForm, setNpcForm] = useState({
+    name: '',
+    description: '',
+    portrait: '',
+    systemPrompt: '',
+    model: 'gpt-4o',
+    maxTokens: 1000,
+    temperature: 0.8,
+    voice: 'nova',
+    isActive: true,
+  });
+  
   const {
     isRecording,
     startRecording,
@@ -105,6 +121,10 @@ export default function AdminChat() {
 
   const { data: characters } = useQuery<Character[]>({
     queryKey: ['/api/characters'],
+  });
+  
+  const { data: chatNpcs, isLoading: isLoadingNpcs } = useQuery<ChatNpc[]>({
+    queryKey: ['/api/chat-npcs'],
   });
 
   useEffect(() => {
@@ -143,6 +163,89 @@ export default function AdminChat() {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
+
+  // Chat NPC mutations
+  const createNpcMutation = useMutation({
+    mutationFn: async (data: typeof npcForm) => {
+      return apiRequest("POST", "/api/chat-npcs", data);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/chat-npcs'] });
+      toast({ title: "Success", description: "Chat NPC created" });
+      setShowNpcDialog(false);
+      resetNpcForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateNpcMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<typeof npcForm> }) => {
+      return apiRequest("PUT", `/api/chat-npcs/${id}`, data);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/chat-npcs'] });
+      toast({ title: "Success", description: "Chat NPC updated" });
+      setShowNpcDialog(false);
+      setEditingNpc(null);
+      resetNpcForm();
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteNpcMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest("DELETE", `/api/chat-npcs/${id}`);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['/api/chat-npcs'] });
+      toast({ title: "Success", description: "Chat NPC deleted" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const resetNpcForm = () => {
+    setNpcForm({
+      name: '',
+      description: '',
+      portrait: '',
+      systemPrompt: '',
+      model: 'gpt-4o',
+      maxTokens: 1000,
+      temperature: 0.8,
+      voice: 'nova',
+      isActive: true,
+    });
+  };
+
+  const handleEditNpc = (npc: ChatNpc) => {
+    setEditingNpc(npc);
+    setNpcForm({
+      name: npc.name,
+      description: npc.description || '',
+      portrait: npc.portrait || '',
+      systemPrompt: npc.systemPrompt,
+      model: npc.model,
+      maxTokens: npc.maxTokens,
+      temperature: npc.temperature,
+      voice: npc.voice || 'nova',
+      isActive: npc.isActive,
+    });
+    setShowNpcDialog(true);
+  };
+
+  const handleSaveNpc = () => {
+    if (editingNpc) {
+      updateNpcMutation.mutate({ id: editingNpc.id, data: npcForm });
+    } else {
+      createNpcMutation.mutate(npcForm);
+    }
+  };
 
   const handleSave = () => {
     saveMutation.mutate({
@@ -367,6 +470,10 @@ export default function AdminChat() {
           <TabsTrigger value="settings" className="gap-2">
             <Settings className="h-4 w-4" />
             Settings
+          </TabsTrigger>
+          <TabsTrigger value="npcs" className="gap-2">
+            <Users className="h-4 w-4" />
+            NPCs
           </TabsTrigger>
           <TabsTrigger value="test" className="gap-2">
             <MessageCircle className="h-4 w-4" />
@@ -663,6 +770,81 @@ export default function AdminChat() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="npcs" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>Chat NPCs</CardTitle>
+                  <CardDescription>
+                    Configure NPCs that players can chat with. Each NPC has their own system prompt and AI settings.
+                  </CardDescription>
+                </div>
+                <Button onClick={() => { setEditingNpc(null); resetNpcForm(); setShowNpcDialog(true); }}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add NPC
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {isLoadingNpcs ? (
+                <div className="text-center py-8 text-muted-foreground">Loading NPCs...</div>
+              ) : chatNpcs && chatNpcs.length > 0 ? (
+                <div className="space-y-4">
+                  {chatNpcs.map((npc) => (
+                    <div key={npc.id} className="flex items-center justify-between p-4 border rounded-lg">
+                      <div className="flex items-center gap-4">
+                        <Avatar className="h-12 w-12">
+                          <AvatarImage src={npc.portrait || undefined} />
+                          <AvatarFallback>{npc.name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-semibold">{npc.name}</h3>
+                            {npc.isActive ? (
+                              <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded">Active</span>
+                            ) : (
+                              <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded">Inactive</span>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground">{npc.description || 'No description'}</p>
+                          <div className="flex gap-3 text-xs text-muted-foreground mt-1">
+                            <span>Model: {npc.model}</span>
+                            <span>Temp: {npc.temperature}</span>
+                            <span>Voice: {npc.voice}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button variant="outline" size="sm" onClick={() => handleEditNpc(npc)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          size="sm" 
+                          onClick={() => {
+                            if (confirm(`Delete ${npc.name}? This cannot be undone.`)) {
+                              deleteNpcMutation.mutate(npc.id);
+                            }
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 text-muted-foreground">
+                  <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>No Chat NPCs configured yet.</p>
+                  <p className="text-sm">Create an NPC to allow players to chat with them.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="test" className="space-y-4">
           <Card>
             <CardHeader>
@@ -848,6 +1030,152 @@ export default function AdminChat() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* NPC Create/Edit Dialog */}
+      <Dialog open={showNpcDialog} onOpenChange={(open) => {
+        setShowNpcDialog(open);
+        if (!open) {
+          setEditingNpc(null);
+          resetNpcForm();
+        }
+      }}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingNpc ? 'Edit Chat NPC' : 'Create Chat NPC'}</DialogTitle>
+            <DialogDescription>
+              Configure an NPC that players can chat with. Each NPC uses the OpenAI API with their own system prompt.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Name *</Label>
+                <Input
+                  value={npcForm.name}
+                  onChange={(e) => setNpcForm({ ...npcForm, name: e.target.value })}
+                  placeholder="e.g., The Barkeep"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Portrait URL</Label>
+                <Input
+                  value={npcForm.portrait}
+                  onChange={(e) => setNpcForm({ ...npcForm, portrait: e.target.value })}
+                  placeholder="https://..."
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Description</Label>
+              <Input
+                value={npcForm.description}
+                onChange={(e) => setNpcForm({ ...npcForm, description: e.target.value })}
+                placeholder="A brief description of this NPC"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label>System Prompt *</Label>
+              <Textarea
+                value={npcForm.systemPrompt}
+                onChange={(e) => setNpcForm({ ...npcForm, systemPrompt: e.target.value })}
+                className="min-h-[200px] font-mono text-sm"
+                placeholder="You are a friendly barkeep at the local tavern..."
+              />
+              <p className="text-xs text-muted-foreground">
+                This is the instruction given to the AI to define the NPC's personality and behavior.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Model</Label>
+                <Select value={npcForm.model} onValueChange={(v) => setNpcForm({ ...npcForm, model: v })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="gpt-4o">GPT-4o (Recommended)</SelectItem>
+                    <SelectItem value="gpt-4o-mini">GPT-4o Mini (Faster)</SelectItem>
+                    <SelectItem value="gpt-4-turbo">GPT-4 Turbo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Voice</Label>
+                <Select value={npcForm.voice} onValueChange={(v) => setNpcForm({ ...npcForm, voice: v })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="alloy">Alloy</SelectItem>
+                    <SelectItem value="echo">Echo</SelectItem>
+                    <SelectItem value="fable">Fable</SelectItem>
+                    <SelectItem value="onyx">Onyx</SelectItem>
+                    <SelectItem value="nova">Nova</SelectItem>
+                    <SelectItem value="shimmer">Shimmer</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Max Tokens: {npcForm.maxTokens}</Label>
+                <Slider
+                  value={[npcForm.maxTokens]}
+                  onValueChange={([v]) => setNpcForm({ ...npcForm, maxTokens: v })}
+                  min={100}
+                  max={4000}
+                  step={100}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Temperature: {npcForm.temperature.toFixed(1)}</Label>
+                <Slider
+                  value={[npcForm.temperature]}
+                  onValueChange={([v]) => setNpcForm({ ...npcForm, temperature: v })}
+                  min={0}
+                  max={2}
+                  step={0.1}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between p-4 border rounded-lg">
+              <div className="space-y-0.5">
+                <Label>Active</Label>
+                <p className="text-sm text-muted-foreground">
+                  Only active NPCs are available for players to chat with
+                </p>
+              </div>
+              <Switch
+                checked={npcForm.isActive}
+                onCheckedChange={(v) => setNpcForm({ ...npcForm, isActive: v })}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowNpcDialog(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveNpc} 
+              disabled={!npcForm.name.trim() || !npcForm.systemPrompt.trim() || createNpcMutation.isPending || updateNpcMutation.isPending}
+            >
+              {(createNpcMutation.isPending || updateNpcMutation.isPending) ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4 mr-2" />
+              )}
+              {editingNpc ? 'Update NPC' : 'Create NPC'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
