@@ -3,13 +3,13 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { Link } from "wouter";
-import { Flame, Coins, User, Sparkles, Settings, Send, MessageCircle } from "lucide-react";
-import type { AuthUser, Image } from "@shared/schema";
-import { useState } from "react";
-import { apiRequest } from "@/lib/queryClient";
+import { Flame, Coins, User, Sparkles, Settings, Send, MessageCircle, Loader2 } from "lucide-react";
+import type { AuthUser, Image, ChatNpc } from "@shared/schema";
+import { useState, useRef, useEffect } from "react";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -20,12 +20,22 @@ export default function TavernGamesPage() {
   const { isAdmin } = useAuth();
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [inputMessage, setInputMessage] = useState("");
-  const [threadId, setThreadId] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Use authenticated user for gold balance
+  // Fetch authenticated user for gold balance
   const { data: currentUser, isLoading: loadingUser } = useQuery<AuthUser>({
     queryKey: ["/api/auth/session"],
   });
+
+  // Fetch active chat NPCs to find the Barkeep
+  const { data: chatNpcs } = useQuery<ChatNpc[]>({
+    queryKey: ["/api/chat-npcs/active"],
+  });
+
+  // Find the Barkeep NPC (or first active NPC)
+  const barkeepNpc = chatNpcs?.find(npc => npc.name.toLowerCase().includes('barkeep')) || chatNpcs?.[0];
 
   // Fetch header image from database (using fast single-image endpoint)
   const { data: headerImage } = useQuery<Image>({
@@ -41,39 +51,89 @@ export default function TavernGamesPage() {
 
   const tavernHeaderImage = headerImage?.imageData;
 
-  // Chat mutation
-  const chatMutation = useMutation({
-    mutationFn: async (message: string) => {
-      const response = await apiRequest("POST", "/api/barkeep/chat", {
-        message,
-        threadId,
-      });
-      return await response.json();
-    },
-    onSuccess: (data) => {
-      // Add assistant's response to chat
-      setChatMessages(prev => [...prev, { role: "assistant", content: data.response }]);
-      setThreadId(data.threadId);
-    },
-    onError: (error) => {
-      // Remove the pending user message and show error
-      setChatMessages(prev => prev.slice(0, -1));
-      console.error("Chat error:", error);
-      // Note: In a production app, you'd want to show a toast notification here
-    },
-  });
+  // Auto-scroll to bottom when messages change
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [chatMessages]);
 
-  const handleSendMessage = () => {
-    if (!inputMessage.trim()) return;
+  const handleSendMessage = async () => {
+    if (!inputMessage.trim() || isStreaming || !barkeepNpc) return;
 
-    // Add user message to chat immediately
-    setChatMessages(prev => [...prev, { role: "user", content: inputMessage }]);
-    
-    // Send to API
-    chatMutation.mutate(inputMessage);
-    
-    // Clear input
+    const userMessage: ChatMessage = { role: 'user', content: inputMessage };
+    setChatMessages(prev => [...prev, userMessage]);
     setInputMessage("");
+    setIsStreaming(true);
+
+    // Add placeholder for assistant response
+    const assistantMessage: ChatMessage = { role: 'assistant', content: '' };
+    setChatMessages(prev => [...prev, assistantMessage]);
+
+    try {
+      const response = await fetch(`/api/chat-npcs/${barkeepNpc.id}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: inputMessage,
+          conversationId,
+        }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) throw new Error('Chat failed');
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let fullResponse = '';
+      let newConversationId = conversationId;
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const data = line.slice(6);
+              if (data === '[DONE]') continue;
+
+              try {
+                const parsed = JSON.parse(data);
+                if (parsed.conversationId) {
+                  newConversationId = parsed.conversationId;
+                }
+                if (parsed.content) {
+                  fullResponse += parsed.content;
+                  setChatMessages(prev => {
+                    const updated = [...prev];
+                    updated[updated.length - 1] = { role: 'assistant', content: fullResponse };
+                    return updated;
+                  });
+                }
+              } catch {}
+            }
+          }
+        }
+      }
+
+      setConversationId(newConversationId);
+    } catch (error) {
+      console.error('Chat error:', error);
+      setChatMessages(prev => {
+        const updated = [...prev];
+        updated[updated.length - 1] = { 
+          role: 'assistant', 
+          content: "Sorry, I couldn't hear you over the noise of the tavern. Try again?" 
+        };
+        return updated;
+      });
+    } finally {
+      setIsStreaming(false);
+    }
   };
 
   if (loadingUser) {
@@ -188,75 +248,98 @@ export default function TavernGamesPage() {
       {/* Barkeep Chat - Full width matching dashboard content */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <MessageCircle className="h-5 w-5 text-amber-600" />
-            Chat with the Barkeep
-          </CardTitle>
-          <CardDescription>
-            Ask the tavern's barkeep about rumors, games, or just have a friendly chat
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {/* Messages Display */}
-            <ScrollArea className="h-[400px] w-full rounded-md border p-4" data-testid="chat-messages-area">
-              {chatMessages.length === 0 ? (
-                <div className="flex items-center justify-center h-full text-muted-foreground">
-                  <p>Start a conversation with the Barkeep...</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {chatMessages.map((msg, index) => (
-                    <div
-                      key={index}
-                      className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
-                      data-testid={`chat-message-${msg.role}-${index}`}
-                    >
-                      <div
-                        className={`rounded-lg px-4 py-2 max-w-[80%] ${
-                          msg.role === "user"
-                            ? "bg-primary text-primary-foreground"
-                            : "bg-muted"
-                        }`}
-                      >
-                        <p className="whitespace-pre-wrap">{msg.content}</p>
-                      </div>
-                    </div>
-                  ))}
-                  {chatMutation.isPending && (
-                    <div className="flex justify-start">
-                      <div className="rounded-lg px-4 py-2 bg-muted">
-                        <p className="text-muted-foreground">Barkeep is typing...</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </ScrollArea>
-
-            {/* Input Area */}
-            <div className="flex gap-2">
-              <Input
-                placeholder="Type your message..."
-                value={inputMessage}
-                onChange={(e) => setInputMessage(e.target.value)}
-                onKeyPress={(e) => {
-                  if (e.key === "Enter" && !chatMutation.isPending) {
-                    handleSendMessage();
-                  }
-                }}
-                disabled={chatMutation.isPending}
-                data-testid="input-chat-message"
-              />
-              <Button
-                onClick={handleSendMessage}
-                disabled={!inputMessage.trim() || chatMutation.isPending}
-                data-testid="button-send-message"
-              >
-                <Send className="h-4 w-4" />
-              </Button>
+          <div className="flex items-center gap-4">
+            {barkeepNpc?.portrait ? (
+              <Avatar className="h-16 w-16">
+                <AvatarImage src={barkeepNpc.portrait} alt={barkeepNpc.name} />
+                <AvatarFallback>{barkeepNpc.name.charAt(0)}</AvatarFallback>
+              </Avatar>
+            ) : (
+              <div className="h-16 w-16 rounded-full bg-amber-100 flex items-center justify-center">
+                <MessageCircle className="h-8 w-8 text-amber-600" />
+              </div>
+            )}
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                Chat with {barkeepNpc?.name || 'the Barkeep'}
+              </CardTitle>
+              <CardDescription>
+                {barkeepNpc?.description || 'Ask the tavern keeper about rumors, games, or just have a friendly chat'}
+              </CardDescription>
             </div>
           </div>
+        </CardHeader>
+        <CardContent>
+          {!barkeepNpc ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <MessageCircle className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No barkeep available. Please check Admin CMS &gt; Chat &gt; NPCs to create one.</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Messages Display */}
+              <ScrollArea className="h-[400px] w-full rounded-md border p-4" ref={scrollRef} data-testid="chat-messages-area">
+                {chatMessages.length === 0 ? (
+                  <div className="flex items-center justify-center h-full text-muted-foreground">
+                    <p>Start a conversation with {barkeepNpc.name}...</p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {chatMessages.map((msg, index) => (
+                      <div
+                        key={index}
+                        className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                        data-testid={`chat-message-${msg.role}-${index}`}
+                      >
+                        {msg.role === "assistant" && (
+                          <Avatar className="h-8 w-8 mr-2 flex-shrink-0">
+                            <AvatarImage src={barkeepNpc.portrait || undefined} />
+                            <AvatarFallback>{barkeepNpc.name.charAt(0)}</AvatarFallback>
+                          </Avatar>
+                        )}
+                        <div
+                          className={`rounded-lg px-4 py-2 max-w-[80%] ${
+                            msg.role === "user"
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-muted"
+                          }`}
+                        >
+                          <p className="whitespace-pre-wrap">{msg.content || (isStreaming && index === chatMessages.length - 1 ? '...' : '')}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+
+              {/* Input Area */}
+              <div className="flex gap-2">
+                <Input
+                  placeholder={`Say something to ${barkeepNpc.name}...`}
+                  value={inputMessage}
+                  onChange={(e) => setInputMessage(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === "Enter" && !isStreaming) {
+                      handleSendMessage();
+                    }
+                  }}
+                  disabled={isStreaming}
+                  data-testid="input-chat-message"
+                />
+                <Button
+                  onClick={handleSendMessage}
+                  disabled={!inputMessage.trim() || isStreaming}
+                  data-testid="button-send-message"
+                >
+                  {isStreaming ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

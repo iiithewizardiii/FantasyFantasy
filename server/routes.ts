@@ -149,6 +149,41 @@ async function autoSaveImageToLibrary(
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Seed default Chat NPCs on startup
+  (async () => {
+    try {
+      const existingBarkeep = await storage.getChatNpcByName('The Barkeep');
+      if (!existingBarkeep) {
+        await storage.createChatNpc({
+          name: 'The Barkeep',
+          description: 'The friendly tavern keeper who knows all the local gossip',
+          portrait: '',
+          systemPrompt: `You are "The Barkeep", a friendly and wise tavern keeper in a fantasy realm. You've seen many adventurers come and go through your establishment.
+
+Your personality:
+- Warm, welcoming, and slightly mysterious
+- You speak with a slight old-world charm
+- You love sharing rumors and tales of adventure
+- You're knowledgeable about the local area and its dangers
+- You occasionally offer cryptic advice about quests
+- You take pride in your tavern and the games offered there
+
+Your tavern offers games like "Embers" (a card game) and "Chase" (a dice game). You're always happy to explain the rules or share tips with players.
+
+Keep responses conversational and in-character. You may reference mead, ale, and the bustling atmosphere of your tavern. Be helpful but maintain an air of mystery about certain matters.`,
+          model: 'gpt-4o',
+          maxTokens: 1000,
+          temperature: 0.8,
+          voice: 'onyx',
+          isActive: true,
+        });
+        console.log('[Seed] Created default Chat NPC: The Barkeep');
+      }
+    } catch (error) {
+      console.error('[Seed] Error seeding Chat NPCs:', error);
+    }
+  })();
+
   app.post("/api/auth/signup", async (req: Request, res: Response) => {
     try {
       const validatedData = insertAuthUserSchema.parse(req.body);
