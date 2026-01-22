@@ -62,7 +62,7 @@ export default function ForgePage() {
   });
 
   // Fetch forge header image
-  const { data: forgeImage } = useQuery<Image>({
+  const { data: forgeImage, refetch: refetchForgeImage } = useQuery<Image | null>({
     queryKey: ["/api/images/by-name", "Forge Header"],
     queryFn: async () => {
       const response = await fetch(`/api/images/by-name/${encodeURIComponent("Forge Header")}`, {
@@ -71,6 +71,7 @@ export default function ForgePage() {
       if (!response.ok) return null;
       return response.json();
     },
+    staleTime: 0,
   });
 
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
@@ -100,9 +101,10 @@ export default function ForgePage() {
         return response.json();
       }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/images/by-name", "Forge Header"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/images/by-name", "Forge Header"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      await refetchForgeImage();
       setImageDialogOpen(false);
       toast({ title: "Forge image updated" });
     },
