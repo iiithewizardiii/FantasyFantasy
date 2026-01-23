@@ -101,7 +101,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-initiative-dice"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 50 (d50 roll). Higher values add more randomness to turn order.
+                  Current: d{getValue('initiativeDiceSize')} roll. Higher values add more randomness to turn order.
                 </p>
               </div>
             </div>
@@ -137,7 +137,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-attack-dice"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 50 (d50 roll)
+                  Current: d{getValue('attackDiceSize')} roll
                 </p>
               </div>
               <div className="space-y-2">
@@ -151,7 +151,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-defense-dice"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 50 (d50 roll)
+                  Current: d{getValue('defenseDiceSize')} roll
                 </p>
               </div>
               <div className="space-y-2">
@@ -166,7 +166,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-accuracy-multiplier"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 2.00 (Accuracy is multiplied by this value in attack roll)
+                  Current: {getValue('accuracyMultiplier')}× (Accuracy is multiplied by this value in attack roll)
                 </p>
               </div>
             </div>
@@ -198,7 +198,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-basic-attack-dice"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 10 (d10 damage)
+                  Current: d{getValue('basicAttackDiceSize')} damage
                 </p>
               </div>
               <div className="space-y-2">
@@ -213,7 +213,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-basic-attack-str-modifier"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 0.00 (no strength bonus for basic attack)
+                  Current: {getValue('basicAttackStrengthMultiplier')}× Strength bonus for basic attack
                 </p>
               </div>
             </div>
@@ -248,7 +248,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-physical-damage-modifier"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 0.50 (50% of Strength added to physical damage)
+                  Current: {getValue('physicalDamageStrengthMultiplier')}× ({Number(getValue('physicalDamageStrengthMultiplier')) * 100}% of Strength added to physical damage)
                 </p>
               </div>
               <div className="space-y-2">
@@ -263,7 +263,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-magical-damage-modifier"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 0.50 (50% of Intelligence added to magical damage)
+                  Current: {getValue('magicalDamageIntelligenceMultiplier')}× ({Number(getValue('magicalDamageIntelligenceMultiplier')) * 100}% of Intelligence added to magical damage)
                 </p>
               </div>
             </div>
@@ -296,7 +296,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-healing-modifier"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 0.30 (30% of Intelligence added to healing)
+                  Current: {getValue('healingIntelligenceMultiplier')}× ({Number(getValue('healingIntelligenceMultiplier')) * 100}% of Intelligence added to healing)
                 </p>
               </div>
             </div>
@@ -328,7 +328,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-status-effect-divisor"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 2 (buff/debuff = average of ability min/max)
+                  Current: ÷{getValue('statusEffectDivisor')} (buff/debuff value divided by this)
                 </p>
               </div>
               <div className="space-y-2">
@@ -342,7 +342,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-default-effect-duration"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 2 (effects last 2 rounds unless ability specifies duration)
+                  Current: {getValue('defaultEffectDuration')} rounds (effects last this many rounds unless ability specifies duration)
                 </p>
               </div>
             </div>
@@ -370,7 +370,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-max-rounds"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 50 (battle ends and winner determined by survivors)
+                  Current: {getValue('maxRounds')} rounds (battle ends and winner determined by survivors)
                 </p>
               </div>
             </div>
