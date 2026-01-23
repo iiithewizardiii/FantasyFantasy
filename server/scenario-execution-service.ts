@@ -2,7 +2,7 @@ import { db } from "./db";
 import { characters, npcs, scenarios, factions, scoringEntries, events } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
-import type { Scenario, Character, Npc, BattleConfig, ScoringEntry, ScenarioExecution, Event } from "@shared/schema";
+import type { Scenario, Character, Npc, BattleConfig, ScenarioBattleConfig, ScoringEntry, ScenarioExecution, Event } from "@shared/schema";
 import { RPGBattleService, TeamBattleRunner, type BattleParticipant, type RPGBattleState, type TeamBattleParticipant, type TeamBattleResult, type TeamBattleRoundLog, type TeamBattleAction, type ParticipantBattleStats } from "./rpg-battle-service";
 
 export interface ScenarioCombatant {
@@ -244,10 +244,10 @@ export class ScenarioExecutionService {
       throw new Error(`Stepped execution only supported for PVP and PVE scenarios`);
     }
 
-    // Get battle config
-    const battleConfig = await storage.getBattleConfig();
+    // Get scenario battle config (for team battles)
+    const battleConfig = await storage.getScenarioBattleConfig();
     if (!battleConfig) {
-      throw new Error('Battle config not found');
+      throw new Error('Scenario battle config not found');
     }
 
     // Get scoring entries (include null/undefined context as battle context for backwards compatibility)
@@ -697,7 +697,7 @@ export class ScenarioExecutionService {
       throw new Error(`Scenario with ID ${scenarioId} not found`);
     }
 
-    const config = await storage.getBattleConfig();
+    const config = await storage.getScenarioBattleConfig();
     
     const allScoringEntries = await db.query.scoringEntries.findMany();
     
@@ -1017,7 +1017,7 @@ export class ScenarioExecutionService {
     side2Characters: Character[],
     side1Npcs: Npc[],
     side2Npcs: Npc[],
-    config: BattleConfig
+    config: ScenarioBattleConfig
   ): Promise<TeamBattleResult> {
     // Create team battle participants for side 1
     const side1Participants: TeamBattleParticipant[] = [];

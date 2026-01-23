@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { abilities, abilityEffects, characters, npcs, characterEquippedGear, inventory, type BattleConfig } from "@shared/schema";
+import { abilities, abilityEffects, characters, npcs, characterEquippedGear, inventory, type BattleConfig, type ScenarioBattleConfig } from "@shared/schema";
 import { eq, inArray } from "drizzle-orm";
 import { storage } from "./storage";
 
@@ -1330,13 +1330,13 @@ export interface ScoringEntryForRunner {
 
 export class TeamBattleRunner {
   private state: TeamBattleState;
-  private config: BattleConfig;
+  private config: ScenarioBattleConfig;
   private scoringEntries: ScoringEntryForRunner[];
 
   constructor(
     side1Participants: TeamBattleParticipant[],
     side2Participants: TeamBattleParticipant[],
-    config: BattleConfig,
+    config: ScenarioBattleConfig,
     maxRounds: number = 50,
     scoringEntries: ScoringEntryForRunner[] = []
   ) {
@@ -1938,7 +1938,10 @@ export class TeamBattleRunner {
                     ? this.getEffectiveStatBuff(attacker, 'strength')
                     : this.getEffectiveStatBuff(attacker, 'intelligence');
                   const statValue = ability.type === 'physical' ? attacker.stats.strength : attacker.stats.intelligence;
-                  const modifier = Math.floor((statValue + statBuff) * 0.5);
+                  const damageMultiplier = ability.type === 'physical' 
+                    ? Number(this.config.physicalDamageStrengthMultiplier || 0.5)
+                    : Number(this.config.magicalDamageIntelligenceMultiplier || 0.5);
+                  const modifier = Math.floor((statValue + statBuff) * damageMultiplier);
                   const totalDamage = baseDamage + modifier;
                   damage += totalDamage;
                   
@@ -1954,15 +1957,17 @@ export class TeamBattleRunner {
                   });
                 } else {
                   // Stat debuff (e.g., reduce enemy's strength)
-                  const debuffValue = -Math.floor((effect.effectMin + effect.effectMax) / 2);
+                  const statusEffectDivisor = Number(this.config.statusEffectDivisor || 2);
+                  const defaultDuration = Number(this.config.defaultEffectDuration || 2);
+                  const debuffValue = -Math.floor((effect.effectMin + effect.effectMax) / statusEffectDivisor);
                   const buff: ActiveEffect = {
                     abilityName: ability.name,
                     effectType: effect.effectType,
                     value: debuffValue,
-                    remainingDuration: effect.duration || 2,
+                    remainingDuration: effect.duration || defaultDuration,
                   };
                   target.activeEffects.push(buff);
-                  debugLog.push(`    Debuff: ${effect.effectType} ${debuffValue} for ${effect.duration || 2} rounds`);
+                  debugLog.push(`    Debuff: ${effect.effectType} ${debuffValue} for ${effect.duration || defaultDuration} rounds`);
                   effectResults.push({
                     targetId: target.id,
                     targetName: target.name,
@@ -1978,7 +1983,8 @@ export class TeamBattleRunner {
                   // HP healing
                   const baseHeal = Math.floor(Math.random() * (effect.effectMax - effect.effectMin + 1)) + effect.effectMin;
                   const intBuff = this.getEffectiveStatBuff(attacker, 'intelligence');
-                  const modifier = Math.floor((attacker.stats.intelligence + intBuff) * 0.3);
+                  const healingMultiplier = Number(this.config.healingIntelligenceMultiplier || 0.3);
+                  const modifier = Math.floor((attacker.stats.intelligence + intBuff) * healingMultiplier);
                   const healing = baseHeal + modifier;
                   const actualHealing = Math.min(healing, target.maxHp - target.currentHp);
                   target.currentHp = Math.min(target.maxHp, target.currentHp + healing);
@@ -1993,15 +1999,17 @@ export class TeamBattleRunner {
                   });
                 } else {
                   // Stat buff (e.g., Roar buffing accuracy)
-                  const buffValue = Math.floor((effect.effectMin + effect.effectMax) / 2);
+                  const statusEffectDivisor = Number(this.config.statusEffectDivisor || 2);
+                  const defaultDuration = Number(this.config.defaultEffectDuration || 2);
+                  const buffValue = Math.floor((effect.effectMin + effect.effectMax) / statusEffectDivisor);
                   const buff: ActiveEffect = {
                     abilityName: ability.name,
                     effectType: effect.effectType,
                     value: buffValue,
-                    remainingDuration: effect.duration || 2,
+                    remainingDuration: effect.duration || defaultDuration,
                   };
                   target.activeEffects.push(buff);
-                  debugLog.push(`    Buff: ${effect.effectType} +${buffValue} for ${effect.duration || 2} rounds`);
+                  debugLog.push(`    Buff: ${effect.effectType} +${buffValue} for ${effect.duration || defaultDuration} rounds`);
                   effectResults.push({
                     targetId: target.id,
                     targetName: target.name,

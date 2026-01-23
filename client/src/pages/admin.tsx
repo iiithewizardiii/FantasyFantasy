@@ -92,6 +92,7 @@ import LootTablesPage from "@/pages/loot-tables";
 import RewardsPage from "@/pages/rewards";
 import ScoringPage from "@/pages/scoring";
 import ScenariosPage from "@/pages/scenarios";
+import { AdminScenarioBattleConfig } from "@/pages/admin/scenario-battle-config";
 import { AdminExecutionHistory } from "@/pages/admin/execution-history";
 import { AdminSeasons } from "@/pages/admin/seasons";
 import { AdminPoolConfig, AdminPoolFish, AdminPoolRods, AdminPoolBaits, AdminPoolGear, AdminPoolQuests } from "@/pages/admin/pool";
@@ -286,6 +287,14 @@ function AdminSidebar() {
                   <Link href="/admin/scenarios" data-testid="nav-scenarios">
                     <Swords className="h-4 w-4" />
                     <span>Scenarios</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/scenario-battle-config'}>
+                  <Link href="/admin/scenario-battle-config" data-testid="nav-scenario-battle-config">
+                    <Zap className="h-4 w-4" />
+                    <span>Battle Config</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -822,6 +831,7 @@ export default function AdminPage() {
             <Route path="/admin/images" component={ImagesPage} />
             <Route path="/admin/scoring" component={ScoringPage} />
             <Route path="/admin/scenarios" component={ScenariosPage} />
+            <Route path="/admin/scenario-battle-config" component={AdminScenarioBattleConfig} />
             <Route path="/admin/seasons" component={AdminSeasons} />
             <Route path="/admin/execution-history" component={AdminExecutionHistory} />
             <Route path="/admin/campaigns" component={AdminCampaigns} />

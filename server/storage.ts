@@ -48,6 +48,7 @@ import {
   dailyRewardsSettings, type DailyRewardsSettings, type InsertDailyRewardsSettings,
   dailyRewardsPool, type DailyRewardsPool, type InsertDailyRewardsPool,
   battleConfig, type BattleConfig, type UpdateBattleConfig,
+  scenarioBattleConfig, type ScenarioBattleConfig, type UpdateScenarioBattleConfig,
   gearDrops, type GearDrop, type InsertGearDrop, type UpdateGearDrop,
   missionConfig, type MissionConfig, type UpdateMissionConfig,
   activeMissions, type ActiveMission, type InsertActiveMission,
@@ -460,9 +461,13 @@ export interface IStorage {
   rotateToNextReward(): Promise<void>;
   rotateToNextRewardOptimized(currentIndex: number, poolLength: number): Promise<void>;
   
-  // Battle Config methods
+  // Battle Config methods (RPG Battles)
   getBattleConfig(): Promise<BattleConfig>;
   updateBattleConfig(data: Partial<UpdateBattleConfig>, userId?: number): Promise<BattleConfig>;
+  
+  // Scenario Battle Config methods (Team Battles/Scenarios)
+  getScenarioBattleConfig(): Promise<ScenarioBattleConfig>;
+  updateScenarioBattleConfig(data: Partial<UpdateScenarioBattleConfig>, userId?: number): Promise<ScenarioBattleConfig>;
   
   // Mission Config methods
   getMissionConfig(): Promise<MissionConfig>;
@@ -4145,6 +4150,37 @@ export class DatabaseStorage implements IStorage {
       .update(battleConfig)
       .set(updateData)
       .where(eq(battleConfig.id, existingConfig.id))
+      .returning();
+    
+    return updated;
+  }
+  
+  // Scenario Battle Config methods (Team Battles/Scenarios)
+  async getScenarioBattleConfig(): Promise<ScenarioBattleConfig> {
+    const [config] = await db.select().from(scenarioBattleConfig).limit(1);
+    
+    // If no config exists, create default
+    if (!config) {
+      const [newConfig] = await db.insert(scenarioBattleConfig).values({}).returning();
+      return newConfig;
+    }
+    
+    return config;
+  }
+  
+  async updateScenarioBattleConfig(data: Partial<UpdateScenarioBattleConfig>, userId?: number): Promise<ScenarioBattleConfig> {
+    const existingConfig = await this.getScenarioBattleConfig();
+    
+    const updateData: any = { ...data };
+    if (userId) {
+      updateData.updatedBy = userId;
+      updateData.updatedAt = new Date();
+    }
+    
+    const [updated] = await db
+      .update(scenarioBattleConfig)
+      .set(updateData)
+      .where(eq(scenarioBattleConfig.id, existingConfig.id))
       .returning();
     
     return updated;

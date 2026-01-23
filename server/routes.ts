@@ -8445,6 +8445,36 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Scenario Battle Configuration Routes (Team Battles/Scenarios)
+  // GET /api/admin/scenario-battle-config - Get scenario battle configuration (Admin only)
+  app.get("/api/admin/scenario-battle-config", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const config = await storage.getScenarioBattleConfig();
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching scenario battle config:", error);
+      res.status(500).json({ message: "Failed to fetch scenario battle configuration" });
+    }
+  });
+
+  // PATCH /api/admin/scenario-battle-config - Update scenario battle configuration (Admin only)
+  app.patch("/api/admin/scenario-battle-config", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const { updateScenarioBattleConfigSchema } = await import("@shared/schema");
+      const validatedData = updateScenarioBattleConfigSchema.parse(req.body);
+      const updatedConfig = await storage.updateScenarioBattleConfig(validatedData, user.id);
+      res.json(updatedConfig);
+    } catch (error) {
+      if (error instanceof ZodError) {
+        const validationError = fromZodError(error);
+        return res.status(400).json({ message: validationError.message });
+      }
+      console.error("Error updating scenario battle config:", error);
+      res.status(500).json({ message: "Failed to update scenario battle configuration" });
+    }
+  });
+
   // Mission Configuration Routes
   // GET /api/admin/mission-config - Get mission configuration (Admin only)
   app.get("/api/admin/mission-config", requireRole('admin'), async (_req: Request, res: Response) => {

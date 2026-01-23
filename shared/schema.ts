@@ -2199,6 +2199,49 @@ export type BattleConfig = typeof battleConfig.$inferSelect;
 export type InsertBattleConfig = z.infer<typeof insertBattleConfigSchema>;
 export type UpdateBattleConfig = z.infer<typeof updateBattleConfigSchema>;
 
+// Scenario Battle Configuration System - makes all Team Battle (Scenarios) math configurable
+export const scenarioBattleConfig = pgTable("scenario_battle_config", {
+  id: serial("id").primaryKey(),
+  // Initiative System
+  initiativeDiceSize: integer("initiative_dice_size").notNull().default(50),
+  // Attack/Defense System  
+  attackDiceSize: integer("attack_dice_size").notNull().default(100),
+  defenseDiceSize: integer("defense_dice_size").notNull().default(100),
+  // Basic Attack (when no abilities)
+  basicAttackDiceSize: integer("basic_attack_dice_size").notNull().default(10),
+  basicAttackStrengthMultiplier: decimal("basic_attack_strength_multiplier", { precision: 10, scale: 2 }).notNull().default('0.00'),
+  // Damage Calculation (physical/magical)
+  physicalDamageStrengthMultiplier: decimal("physical_damage_strength_multiplier", { precision: 10, scale: 2 }).notNull().default('0.50'),
+  magicalDamageIntelligenceMultiplier: decimal("magical_damage_intelligence_multiplier", { precision: 10, scale: 2 }).notNull().default('0.50'),
+  // Healing Calculation
+  healingIntelligenceMultiplier: decimal("healing_intelligence_multiplier", { precision: 10, scale: 2 }).notNull().default('0.30'),
+  // Status Effects
+  statusEffectDivisor: integer("status_effect_divisor").notNull().default(2),
+  defaultEffectDuration: integer("default_effect_duration").notNull().default(2),
+  // Battle Limits
+  maxRounds: integer("max_rounds").notNull().default(50),
+  // Metadata
+  updatedAt: timestamp("updated_at").defaultNow(),
+  updatedBy: integer("updated_by").references(() => authUsers.id),
+});
+
+export const insertScenarioBattleConfigSchema = createInsertSchema(scenarioBattleConfig).omit({
+  id: true,
+  updatedAt: true,
+  updatedBy: true,
+}).extend({
+  basicAttackStrengthMultiplier: z.union([z.string(), z.number()]).transform(v => String(v)).optional(),
+  physicalDamageStrengthMultiplier: z.union([z.string(), z.number()]).transform(v => String(v)).optional(),
+  magicalDamageIntelligenceMultiplier: z.union([z.string(), z.number()]).transform(v => String(v)).optional(),
+  healingIntelligenceMultiplier: z.union([z.string(), z.number()]).transform(v => String(v)).optional(),
+});
+
+export const updateScenarioBattleConfigSchema = insertScenarioBattleConfigSchema.partial();
+
+export type ScenarioBattleConfig = typeof scenarioBattleConfig.$inferSelect;
+export type InsertScenarioBattleConfig = z.infer<typeof insertScenarioBattleConfigSchema>;
+export type UpdateScenarioBattleConfig = z.infer<typeof updateScenarioBattleConfigSchema>;
+
 // Mission Mode Enum - determines how missions process checks
 export const missionModeEnum = pgEnum('mission_mode', ['turns', 'auto']);
 
