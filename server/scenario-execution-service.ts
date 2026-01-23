@@ -1500,7 +1500,7 @@ export class ScenarioExecutionService {
           points = statValue * entry.points;
       }
       
-      if (points > 0) {
+      if (points !== 0) {
         breakdown.push({
           scoringEntryId: entry.id,
           scoringEntryName: entry.name,

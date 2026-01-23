@@ -2389,7 +2389,7 @@ export const scoringEntrySchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
   description: z.string().max(500).optional().nullable(),
   actionType: z.enum(['damage_dealt', 'damage_received', 'kills', 'deaths', 'healing_done', 'healing_received', 'buffs_applied', 'debuffs_applied', 'hits_landed', 'attacks_missed', 'attacks_dodged', 'survival', 'rounds_participated', 'gear_triggers']),
-  points: z.coerce.number().min(0.1, "Points must be at least 0.1").multipleOf(0.1, "Points must be in increments of 0.1"),
+  points: z.coerce.number().multipleOf(0.1, "Points must be in increments of 0.1").refine(val => val !== 0, "Points cannot be zero"),
   pointsPer: z.enum(['per_amount', 'per_completion', 'per_round', 'per_scenario']),
 });
 
