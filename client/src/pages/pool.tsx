@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -108,6 +108,11 @@ export default function PoolPage() {
   const [lastCatch, setLastCatch] = useState<CastResult | null>(null);
   const [baitQuantity, setBaitQuantity] = useState(10);
   const [shopTab, setShopTab] = useState("rods");
+  const [imageLoaded, setImageLoaded] = useState(false);
+
+  const handleImageLoad = useCallback(() => {
+    setImageLoaded(true);
+  }, []);
 
   const { data: playerState, isLoading: playerLoading } = useQuery<PlayerState>({
     queryKey: ["/api/pool/player"],
@@ -415,10 +420,19 @@ export default function PoolPage() {
             <div className="relative min-h-[400px] bg-gradient-to-b from-blue-900/50 to-blue-950/50">
               {displayConfig?.poolBackgroundUrl && (
                 <div className="absolute inset-0 flex items-center justify-center">
+                  {!imageLoaded && (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <Skeleton className="w-full h-full" />
+                    </div>
+                  )}
                   <img 
                     src={displayConfig.poolBackgroundUrl} 
                     alt="The Pool" 
-                    className="max-w-full max-h-full object-contain"
+                    className={`max-w-full max-h-full object-contain transition-opacity duration-300 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                    loading="eager"
+                    decoding="async"
+                    fetchPriority="high"
+                    onLoad={handleImageLoad}
                     data-testid="img-pool-background"
                   />
                 </div>
