@@ -2205,8 +2205,10 @@ export const scenarioBattleConfig = pgTable("scenario_battle_config", {
   // Initiative System
   initiativeDiceSize: integer("initiative_dice_size").notNull().default(50),
   // Attack/Defense System  
-  attackDiceSize: integer("attack_dice_size").notNull().default(100),
-  defenseDiceSize: integer("defense_dice_size").notNull().default(100),
+  attackDiceSize: integer("attack_dice_size").notNull().default(50),
+  defenseDiceSize: integer("defense_dice_size").notNull().default(50),
+  // Accuracy Multiplier for Attack Roll
+  accuracyMultiplier: decimal("accuracy_multiplier", { precision: 10, scale: 2 }).notNull().default('2.00'),
   // Basic Attack (when no abilities)
   basicAttackDiceSize: integer("basic_attack_dice_size").notNull().default(10),
   basicAttackStrengthMultiplier: decimal("basic_attack_strength_multiplier", { precision: 10, scale: 2 }).notNull().default('0.00'),
@@ -2230,6 +2232,7 @@ export const insertScenarioBattleConfigSchema = createInsertSchema(scenarioBattl
   updatedAt: true,
   updatedBy: true,
 }).extend({
+  accuracyMultiplier: z.union([z.string(), z.number()]).transform(v => String(v)).optional(),
   basicAttackStrengthMultiplier: z.union([z.string(), z.number()]).transform(v => String(v)).optional(),
   physicalDamageStrengthMultiplier: z.union([z.string(), z.number()]).transform(v => String(v)).optional(),
   magicalDamageIntelligenceMultiplier: z.union([z.string(), z.number()]).transform(v => String(v)).optional(),

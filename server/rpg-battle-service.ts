@@ -2075,21 +2075,32 @@ export class TeamBattleRunner {
     debugLog: string[]
   ): { hitResult: boolean; attackRoll: number; defenseRoll: number } {
     const accuracyBuff = this.getEffectiveStatBuff(attacker, 'accuracy');
-    const awarenessBuff = this.getEffectiveStatBuff(defender, 'awareness');
+    const attackerAwarenessBuff = this.getEffectiveStatBuff(attacker, 'awareness');
+    const defenderAwarenessBuff = this.getEffectiveStatBuff(defender, 'awareness');
+    const xFactorBuff = this.getEffectiveStatBuff(defender, 'xFactor');
 
-    const attackRoll = Math.floor(Math.random() * this.config.attackDiceSize) + 1;
-    const defenseRoll = Math.floor(Math.random() * this.config.defenseDiceSize) + 1;
+    const attackDice = Math.floor(Math.random() * this.config.attackDiceSize) + 1;
+    const defenseDice = Math.floor(Math.random() * this.config.defenseDiceSize) + 1;
 
-    const totalAttack = attackRoll + attacker.stats.accuracy + accuracyBuff;
-    const totalDefense = defenseRoll + defender.stats.awareness + awarenessBuff;
+    const accMultiplier = Number(this.config.accuracyMultiplier || 2);
+    
+    // AttackRoll = dX + (AccMult × (Accuracy + AccBuff)) + (Awareness + AwrBuff)
+    const totalAttack = attackDice + 
+      (accMultiplier * (attacker.stats.accuracy + accuracyBuff)) + 
+      (attacker.stats.awareness + attackerAwarenessBuff);
+    
+    // DefenseRoll = dX + (Awareness + AwrBuff) + (XFactor + XBuff)
+    const totalDefense = defenseDice + 
+      (defender.stats.awareness + defenderAwarenessBuff) + 
+      (defender.stats.xFactor + xFactorBuff);
 
-    debugLog.push(`  Attack: d${this.config.attackDiceSize}(${attackRoll}) + Acc(${attacker.stats.accuracy + accuracyBuff}) = ${totalAttack}`);
-    debugLog.push(`  Defense: d${this.config.defenseDiceSize}(${defenseRoll}) + Awr(${defender.stats.awareness + awarenessBuff}) = ${totalDefense}`);
+    debugLog.push(`  Attack: d${this.config.attackDiceSize}(${attackDice}) + ${accMultiplier}×(Acc ${attacker.stats.accuracy}+${accuracyBuff}) + (Awr ${attacker.stats.awareness}+${attackerAwarenessBuff}) = ${totalAttack}`);
+    debugLog.push(`  Defense: d${this.config.defenseDiceSize}(${defenseDice}) + (Awr ${defender.stats.awareness}+${defenderAwarenessBuff}) + (XF ${defender.stats.xFactor}+${xFactorBuff}) = ${totalDefense}`);
 
     const hitResult = totalAttack >= totalDefense;
     debugLog.push(`  Result: ${hitResult ? 'HIT' : 'MISS'}`);
 
-    return { hitResult, attackRoll, defenseRoll };
+    return { hitResult, attackRoll: attackDice, defenseRoll: defenseDice };
   }
 
   /**

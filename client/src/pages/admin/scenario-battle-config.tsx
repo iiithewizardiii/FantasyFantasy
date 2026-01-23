@@ -114,11 +114,11 @@ export function AdminScenarioBattleConfig() {
             <CardTitle>Hit Chance</CardTitle>
             <CardDescription>
               <code className="bg-muted px-2 py-1 rounded text-sm">
-                AttackRoll = d{getValue('attackDiceSize')} + Accuracy + AccBuff
+                AttackRoll = d{getValue('attackDiceSize')} + ({getValue('accuracyMultiplier')} × (Accuracy + AccBuff)) + (Awareness + AwrBuff)
               </code>
               <br />
               <code className="bg-muted px-2 py-1 rounded text-sm mt-1 inline-block">
-                DefenseRoll = d{getValue('defenseDiceSize')} + Awareness + AwrBuff
+                DefenseRoll = d{getValue('defenseDiceSize')} + (Awareness + AwrBuff) + (XFactor + XBuff)
               </code>
               <br />
               <span className="text-xs mt-1 inline-block">Hit if AttackRoll &gt;= DefenseRoll</span>
@@ -137,7 +137,7 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-attack-dice"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 100 (d100 roll)
+                  Default: 50 (d50 roll)
                 </p>
               </div>
               <div className="space-y-2">
@@ -151,7 +151,22 @@ export function AdminScenarioBattleConfig() {
                   data-testid="input-defense-dice"
                 />
                 <p className="text-sm text-muted-foreground">
-                  Default: 100 (d100 roll)
+                  Default: 50 (d50 roll)
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="accuracyMultiplier">Accuracy Multiplier</Label>
+                <Input
+                  id="accuracyMultiplier"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={getValue('accuracyMultiplier')}
+                  onChange={(e) => handleInputChange('accuracyMultiplier', e.target.value)}
+                  data-testid="input-accuracy-multiplier"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Default: 2.00 (Accuracy is multiplied by this value in attack roll)
                 </p>
               </div>
             </div>
