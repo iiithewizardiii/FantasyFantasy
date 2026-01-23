@@ -8308,7 +8308,7 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       let description = distributionResult.rewardDescription;
       if (influenceAwarded > 0) {
-        description += ` +${influenceAwarded} Influence`;
+        description += `, +${influenceAwarded} Influence`;
       }
 
       res.json({
