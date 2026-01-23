@@ -526,7 +526,7 @@ export function AdminGear() {
           if (newType === 'trigger') {
             updateEffect(index, { 
               type: newType, 
-              triggeredEffect: { type: 'stat', stat: 'strength', value: 1, target: 'self' },
+              triggeredEffect: { type: 'stat', stat: 'strength', value: 1, target: 'self', rounds: 1 },
               stat: undefined,
               value: undefined,
               minDamage: undefined,
@@ -674,7 +674,7 @@ export function AdminGear() {
                     value: 1,
                     minDamage: undefined,
                     maxDamage: undefined,
-                    rounds: undefined,
+                    rounds: 1,
                     target: effect.triggeredEffect?.target || 'self',
                   });
                 }
@@ -732,6 +732,17 @@ export function AdminGear() {
                   onChange={(e) => handleNumericInput(e.target.value, (num) => updateTriggeredEffect(index, { value: num }))}
                   data-testid={`input-triggered-value-${index}`}
                 />
+              </div>
+              <div>
+                <Label className="text-xs">Rounds</Label>
+                <Input 
+                  type="number" 
+                  min="1"
+                  value={effect.triggeredEffect.rounds ?? 1}
+                  onChange={(e) => handleNumericInput(e.target.value, (num) => updateTriggeredEffect(index, { rounds: Math.max(1, num) }))}
+                  data-testid={`input-triggered-stat-rounds-${index}`}
+                />
+                <p className="text-xs text-muted-foreground mt-1">How many rounds the effect lasts</p>
               </div>
             </>
           )}
