@@ -115,8 +115,17 @@ export function registerPoolRoutes(app: Express) {
   app.get("/api/pool/display-config", requireAuth, async (req: Request, res: Response) => {
     try {
       const backgroundConfig = await storage.getPoolConfigByKey("pool_background_url");
+      let poolBackgroundUrl = backgroundConfig?.value || null;
+      
+      // Check if the value is an image reference (format: "imageref:123")
+      // This allows using the optimized /api/images/:id/file endpoint instead of inline data URLs
+      if (poolBackgroundUrl && poolBackgroundUrl.startsWith("imageref:")) {
+        const imageId = poolBackgroundUrl.replace("imageref:", "");
+        poolBackgroundUrl = `/api/images/${imageId}/file`;
+      }
+      
       res.json({
-        poolBackgroundUrl: backgroundConfig?.value || null
+        poolBackgroundUrl
       });
     } catch (error) {
       console.error("Error fetching pool display config:", error);

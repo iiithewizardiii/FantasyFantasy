@@ -2754,6 +2754,45 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Serve image as binary data with caching (optimized for direct image loading)
+  // This endpoint serves the actual image file instead of JSON with base64
+  app.get("/api/images/:id/file", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid image ID" });
+      }
+
+      const image = await storage.getImage(id);
+      if (!image || !image.imageData) {
+        return res.status(404).json({ message: "Image not found" });
+      }
+
+      // Parse the data URL to get the content type and binary data
+      const matches = image.imageData.match(/^data:([^;]+);base64,(.+)$/);
+      if (!matches) {
+        return res.status(400).json({ message: "Invalid image data format" });
+      }
+
+      const contentType = matches[1];
+      const base64Data = matches[2];
+      const imageBuffer = Buffer.from(base64Data, 'base64');
+
+      // Set aggressive caching headers (images don't change often)
+      res.set({
+        'Content-Type': contentType,
+        'Content-Length': imageBuffer.length,
+        'Cache-Control': 'public, max-age=86400, immutable', // 24 hours
+        'ETag': `"${id}-${image.imageData.length}"`,
+      });
+
+      res.send(imageBuffer);
+    } catch (error) {
+      console.error("Error serving image file:", error);
+      res.status(500).json({ message: "Failed to serve image" });
+    }
+  });
+
   // Create new image
   app.post("/api/images", requireRole('admin'), async (req: Request, res: Response) => {
     try {

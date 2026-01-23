@@ -33,6 +33,7 @@ interface ImageSelectorProps {
   category?: string;
   label?: string;
   allowUpload?: boolean; // Controls whether upload functionality is available
+  useImageRef?: boolean; // If true, returns "imageref:{id}" instead of data URL for optimized loading
 }
 
 const IMAGE_CATEGORIES = [
@@ -44,11 +45,24 @@ const IMAGE_CATEGORIES = [
   "Other"
 ];
 
-export function ImageSelector({ value, onChange, category, label = "Portrait", allowUpload = true }: ImageSelectorProps) {
+export function ImageSelector({ value, onChange, category, label = "Portrait", allowUpload = true, useImageRef = false }: ImageSelectorProps) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedImage, setSelectedImage] = useState<Image | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  // Convert value to a displayable URL
+  // If it's an imageref, convert to the file endpoint URL
+  const getDisplayUrl = (val: string | undefined): string | undefined => {
+    if (!val) return undefined;
+    if (val.startsWith("imageref:")) {
+      const imageId = val.replace("imageref:", "");
+      return `/api/images/${imageId}/file`;
+    }
+    return val;
+  };
+
+  const displayUrl = getDisplayUrl(value);
 
   // New image upload state
   const [newImageName, setNewImageName] = useState("");
@@ -158,7 +172,13 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
 
   // Handle selecting an image from library
   const handleSelectFromLibrary = (image: Image) => {
-    onChange(image.imageData);
+    // If useImageRef is true, return an image reference for optimized loading
+    // The backend will convert "imageref:123" to "/api/images/123/file"
+    if (useImageRef) {
+      onChange(`imageref:${image.id}`);
+    } else {
+      onChange(image.imageData);
+    }
     setIsDialogOpen(false);
   };
 
@@ -210,9 +230,9 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
       <div className="flex gap-2 items-start">
         {/* Current Image Display */}
         <div className="flex-shrink-0">
-          {value ? (
+          {displayUrl ? (
             <img
-              src={value}
+              src={displayUrl}
               alt="Selected"
               className="w-32 h-32 object-cover rounded border cursor-pointer"
               onClick={() => setIsDialogOpen(true)}
@@ -279,7 +299,7 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
                           onClick={() => handleSelectFromLibrary(image)}
                           data-testid={`card-select-image-${image.id}`}
                         >
-                          {value === image.imageData && (
+                          {(value === image.imageData || value === `imageref:${image.id}`) && (
                             <div className="absolute top-2 right-2 bg-primary text-primary-foreground rounded-full p-1">
                               <Check className="h-4 w-4" />
                             </div>

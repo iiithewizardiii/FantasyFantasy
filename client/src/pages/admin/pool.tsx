@@ -312,6 +312,7 @@ export function AdminPoolConfig() {
                 label="Pool Background Image"
                 category="Location"
                 allowUpload={true}
+                useImageRef={true}
               />
               <p className="text-xs text-muted-foreground">
                 This image will be displayed as the background of The Pool fishing interface. Supports GIF animations.
