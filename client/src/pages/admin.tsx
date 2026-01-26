@@ -670,9 +670,9 @@ function AdminDashboard() {
 
   const analyticsCards = [
     {
-      title: "Characters",
+      title: "CharactersAdmin",
       icon: Users,
-      path: "/characters",
+      path: "/characters-admin",
       stats: analytics ? [
         { label: "Admin Characters", value: analytics.characters.admin },
         { label: "Player Characters", value: analytics.characters.player },

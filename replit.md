@@ -6,6 +6,10 @@ Fantasy Fantasy is a web-based platform for a fantasy role-playing game (RPG) ce
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
+Terminology:
+- **Battle System** = Main scenarios battles (the competitive system with PVP, PVE, trait scenarios)
+- **RPG Battle System** = The separate turn-based combat on the /rpg page
+
 Testing Credentials (CRITICAL):
 - Admin testing account: test@fantasyfantasy.com / password321
 - Always use this account for all automated testing and manual verification

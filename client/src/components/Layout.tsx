@@ -62,13 +62,13 @@ export function Layout({ children }: LayoutProps) {
               {isAdmin && (
                 <li>
                   <DropdownMenu>
-                    <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters') || location.startsWith('/abilities') || location.startsWith('/traits') || location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
-                      Characters <ChevronDown className="h-4 w-4" />
+                    <DropdownMenuTrigger className={`flex items-center gap-1 text-foreground hover:text-secondary transition ${location.startsWith('/characters-admin') || location.startsWith('/abilities') || location.startsWith('/traits') || location.startsWith('/npcs') || location.startsWith('/npc-editor') ? 'text-primary font-bold' : ''}`}>
+                      CharactersAdmin <ChevronDown className="h-4 w-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
                       <DropdownMenuItem asChild>
-                        <Link href="/characters" className="w-full cursor-pointer">
-                          Characters
+                        <Link href="/characters-admin" className="w-full cursor-pointer">
+                          CharactersAdmin
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>

@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 import NotFound from "@/pages/not-found";
 import DashboardPage from "@/pages/dashboard";
 import AdminDashboardPage from "@/pages/admin-dashboard";
-import CharactersPage from "@/pages/characters";
+import CharactersAdminPage from "@/pages/characters-admin";
 import CharacterEditorPage from "@/pages/character-editor";
 import AbilitiesPage from "@/pages/abilities";
 import AbilityEditorPage from "@/pages/ability-editor";
@@ -102,8 +102,8 @@ function Router() {
         <Route path="/admin-dashboard">
           {() => <ProtectedRoute component={AdminDashboardPage} requireAdmin />}
         </Route>
-        <Route path="/characters">
-          {() => <ProtectedRoute component={CharactersPage} requireAdmin />}
+        <Route path="/characters-admin">
+          {() => <ProtectedRoute component={CharactersAdminPage} requireAdmin />}
         </Route>
         <Route path="/characters/new">
           {() => <ProtectedRoute component={CharacterEditorPage} />}

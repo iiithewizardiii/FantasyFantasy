@@ -55,8 +55,8 @@ export default function CharacterEditorPage() {
         <div className="text-xl text-destructive font-medieval mb-4">Error loading character</div>
         <p className="text-foreground/60 mb-6">This character may not exist or there was an error fetching the data.</p>
         {isAdmin ? (
-          <Link href="/characters">
-            <Button>Return to Characters</Button>
+          <Link href="/characters-admin">
+            <Button>Return to CharactersAdmin</Button>
           </Link>
         ) : (
           <Button onClick={() => window.history.back()}>Go Back</Button>
@@ -69,9 +69,9 @@ export default function CharacterEditorPage() {
     <div>
       <div className="flex items-center gap-4 mb-6">
         {isAdmin ? (
-          <Link href="/characters">
+          <Link href="/characters-admin">
             <Button variant="outline" className="border-secondary text-secondary hover:bg-secondary/10">
-              <i className="fas fa-arrow-left mr-2"></i> Back to Characters
+              <i className="fas fa-arrow-left mr-2"></i> Back to CharactersAdmin
             </Button>
           </Link>
         ) : (

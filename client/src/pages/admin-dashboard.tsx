@@ -42,7 +42,7 @@ export default function AdminDashboardPage() {
             <h3 className="text-sm text-foreground/70 font-ui mb-1">Total Characters</h3>
             <div className="flex items-baseline">
               <span className="text-3xl font-medieval text-primary">{isLoading ? "..." : totalCharacters}</span>
-              <Link href="/characters" className="ml-2 text-xs text-secondary hover:underline">
+              <Link href="/characters-admin" className="ml-2 text-xs text-secondary hover:underline">
                 View All
               </Link>
             </div>
@@ -133,7 +133,7 @@ export default function AdminDashboardPage() {
         <div className="bg-background rounded-lg p-6">
           <h2 className="text-xl font-medieval text-secondary mb-4">Quick Links</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Link href="/characters" className="p-4 bg-primary/10 border border-primary/30 rounded-lg flex items-center hover:bg-primary/20 transition">
+            <Link href="/characters-admin" className="p-4 bg-primary/10 border border-primary/30 rounded-lg flex items-center hover:bg-primary/20 transition">
               <i className="fas fa-users text-primary text-2xl mr-3"></i>
               <div>
                 <h3 className="font-medieval text-foreground">Character List</h3>
