@@ -65,7 +65,7 @@ export default function LoginPage() {
               <Input
                 id="email"
                 type="email"
-                placeholder="admin@fantasy.com"
+                placeholder="TheTpwer@FantasyFantasy.io"
                 {...form.register("email")}
                 data-testid="input-email"
               />
