@@ -658,7 +658,7 @@ export class ScenarioExecutionService {
           }
           playerCharacterScored.add(playerCharacterKey);
           
-          // Create score event
+          // Create score event with scoring breakdown
           await storage.createSeasonScoreEvent({
             seasonId: activeSeason.id,
             playerId: entry.userId,
@@ -666,6 +666,10 @@ export class ScenarioExecutionService {
             factionId: faction?.id ?? null,
             points,
             scenarioExecutionId: executionId,
+            metadata: {
+              breakdown: combatantScore.breakdown,
+              stats: combatantScore.stats,
+            },
           });
           
           // Update player score ledger

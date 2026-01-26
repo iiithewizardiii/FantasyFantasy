@@ -510,17 +510,52 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
                   </div>
                 )}
                 
-                {/* Details for Battles */}
-                {selectedLogEntry.type === 'battle' && selectedLogEntry.metadata && Object.keys(selectedLogEntry.metadata).length > 0 && (
+                {/* Details for Battles - Points Breakdown */}
+                {selectedLogEntry.type === 'battle' && selectedLogEntry.metadata?.breakdown && Array.isArray(selectedLogEntry.metadata.breakdown) && selectedLogEntry.metadata.breakdown.length > 0 && (
                   <div className="border-t border-border pt-3 mt-3 space-y-2">
-                    <div className="text-xs text-muted-foreground font-medium uppercase">Battle Details</div>
-                    <div className="bg-muted/30 rounded p-2 text-xs space-y-1">
-                      {Object.entries(selectedLogEntry.metadata).map(([key, value]) => (
-                        <div key={key} className="flex justify-between">
-                          <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
-                          <span className="text-foreground">{String(value)}</span>
+                    <div className="text-xs text-muted-foreground font-medium uppercase">Points Breakdown</div>
+                    <div className="bg-muted/30 rounded p-2 text-xs space-y-2">
+                      {selectedLogEntry.metadata.breakdown.map((entry: { scoringEntryName: string; amount: number; pointsPerUnit: number; totalPoints: number }, idx: number) => (
+                        <div key={idx} className="flex justify-between items-center">
+                          <span className="text-muted-foreground">{entry.scoringEntryName}:</span>
+                          <span className="text-foreground">
+                            {entry.amount} × {entry.pointsPerUnit} = <span className="text-green-500 font-medium">+{entry.totalPoints}</span>
+                          </span>
                         </div>
                       ))}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Battle Stats */}
+                {selectedLogEntry.type === 'battle' && selectedLogEntry.metadata?.stats && (
+                  <div className="border-t border-border pt-3 mt-3 space-y-2">
+                    <div className="text-xs text-muted-foreground font-medium uppercase">Battle Stats</div>
+                    <div className="bg-muted/30 rounded p-2 text-xs space-y-1">
+                      {selectedLogEntry.metadata.stats.damageDealt !== undefined && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Damage Dealt:</span>
+                          <span className="text-foreground">{selectedLogEntry.metadata.stats.damageDealt}</span>
+                        </div>
+                      )}
+                      {selectedLogEntry.metadata.stats.kills !== undefined && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Kills:</span>
+                          <span className="text-foreground">{selectedLogEntry.metadata.stats.kills}</span>
+                        </div>
+                      )}
+                      {selectedLogEntry.metadata.stats.healingDone !== undefined && selectedLogEntry.metadata.stats.healingDone > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Healing Done:</span>
+                          <span className="text-foreground">{selectedLogEntry.metadata.stats.healingDone}</span>
+                        </div>
+                      )}
+                      {selectedLogEntry.metadata.stats.healingReceived !== undefined && selectedLogEntry.metadata.stats.healingReceived > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Healing Received:</span>
+                          <span className="text-foreground">{selectedLogEntry.metadata.stats.healingReceived}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
