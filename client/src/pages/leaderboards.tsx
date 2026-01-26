@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Crown, Users, Trophy, Calendar, Sword, Shield, Target, Zap, Heart, Sparkles, Map, Building2, Package } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import type { Season } from "@shared/schema";
+import CharacterPreviewModal from "@/components/character/CharacterPreviewModal";
 
 type PlayerLeaderboardType = 'season' | 'missions' | 'tower';
 
@@ -25,6 +26,7 @@ export default function LeaderboardsPage() {
   const searchString = useSearch();
   const [positionFilter, setPositionFilter] = useState<string | null>(null);
   const [playerLeaderboardType, setPlayerLeaderboardType] = useState<PlayerLeaderboardType>('season');
+  const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
   
   const urlParams = new URLSearchParams(searchString);
   const tabFromUrl = urlParams.get("tab");
@@ -239,7 +241,12 @@ export default function LeaderboardsPage() {
                               </div>
                             )}
                             <div>
-                              <span className="font-medium">{character.name}</span>
+                              <button 
+                                onClick={() => setSelectedCharacterId(character.characterId)}
+                                className="font-medium hover:text-primary transition-colors text-left"
+                              >
+                                {character.name}
+                              </button>
                               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                 {character.class && <span>{character.class}</span>}
                                 {character.class && character.faction && <span>•</span>}
@@ -585,6 +592,12 @@ export default function LeaderboardsPage() {
             </TabsContent>
           </Tabs>
         )}
+
+      <CharacterPreviewModal
+        characterId={selectedCharacterId}
+        isOpen={selectedCharacterId !== null}
+        onClose={() => setSelectedCharacterId(null)}
+      />
     </div>
   );
 }
