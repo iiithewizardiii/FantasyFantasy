@@ -109,7 +109,9 @@ import {
   playerGearHistory, type PlayerGearHistory, type InsertPlayerGearHistory,
   // Chat NPC imports
   chatNpcs, type ChatNpc, type InsertChatNpc,
-  chatNpcConversations, type ChatNpcConversation, type InsertChatNpcConversation
+  chatNpcConversations, type ChatNpcConversation, type InsertChatNpcConversation,
+  // Site Settings imports
+  siteSettings, type SiteSetting, type InsertSiteSetting
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull, gte, lte } from "drizzle-orm";
@@ -807,6 +809,10 @@ export interface IStorage {
   createChatNpcConversation(data: InsertChatNpcConversation): Promise<ChatNpcConversation>;
   updateChatNpcConversation(id: number, data: Partial<ChatNpcConversation>): Promise<ChatNpcConversation | undefined>;
   deleteChatNpcConversation(id: number): Promise<boolean>;
+  
+  // Site Settings methods
+  getSiteSetting(key: string): Promise<SiteSetting | undefined>;
+  upsertSiteSetting(key: string, value: string | null): Promise<SiteSetting>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -6052,6 +6058,23 @@ export class DatabaseStorage implements IStorage {
   async deleteChatNpcConversation(id: number): Promise<boolean> {
     const result = await db.delete(chatNpcConversations).where(eq(chatNpcConversations.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Site Settings methods
+  async getSiteSetting(key: string): Promise<SiteSetting | undefined> {
+    const [setting] = await db.select().from(siteSettings).where(eq(siteSettings.key, key));
+    return setting;
+  }
+
+  async upsertSiteSetting(key: string, value: string | null): Promise<SiteSetting> {
+    const [result] = await db.insert(siteSettings)
+      .values({ key, value })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: { value, updatedAt: new Date() }
+      })
+      .returning();
+    return result;
   }
   
 }

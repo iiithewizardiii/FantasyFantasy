@@ -1,12 +1,54 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Character } from "@shared/schema";
+import { ImageSelector } from "@/components/ImageSelector";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function AdminDashboardPage() {
+  const { toast } = useToast();
+  
   const { data: characters = [], isLoading } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
   });
+
+  // Fetch login image setting
+  const { data: loginImageSetting } = useQuery<{ key: string; value: string | null }>({
+    queryKey: ["/api/site-settings/login_image"],
+  });
+
+  // Mutation to update login image
+  const updateLoginImageMutation = useMutation({
+    mutationFn: async (value: string) => {
+      return await apiRequest("PUT", "/api/site-settings/login_image", { value });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/site-settings/login_image"] });
+      toast({
+        title: "Success",
+        description: "Login image updated successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to update login image",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Convert imageref to display URL
+  const getDisplayUrl = (value: string | null | undefined): string | undefined => {
+    if (!value) return undefined;
+    if (value.startsWith("imageref:")) {
+      const imageId = value.replace("imageref:", "");
+      return `/api/images/${imageId}/file`;
+    }
+    return value;
+  };
 
   // Get some stats for the dashboard
   const totalCharacters = characters.length;
@@ -156,6 +198,53 @@ export default function AdminDashboardPage() {
             </Link>
           </div>
         </div>
+      </div>
+
+      {/* Site Settings - Login Image */}
+      <div className="mt-8">
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-medieval text-secondary">Login Page Image</CardTitle>
+            <CardDescription>
+              Configure the header image displayed on the login page. Recommended size: <strong>448px wide</strong> (matches login card width).
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col md:flex-row gap-6">
+              <div className="flex-shrink-0">
+                <p className="text-sm text-muted-foreground mb-2">Current Image:</p>
+                <div className="w-[224px] border border-border rounded-lg overflow-hidden bg-muted">
+                  {loginImageSetting?.value ? (
+                    <img 
+                      src={getDisplayUrl(loginImageSetting.value)} 
+                      alt="Current login image" 
+                      className="w-full h-auto object-cover"
+                    />
+                  ) : (
+                    <div className="h-24 flex items-center justify-center text-muted-foreground text-sm">
+                      No image set (using default)
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="flex-1">
+                <p className="text-sm text-muted-foreground mb-2">Change Image:</p>
+                <ImageSelector
+                  value={loginImageSetting?.value || ""}
+                  onChange={(imageData) => {
+                    updateLoginImageMutation.mutate(imageData);
+                  }}
+                  label="Select Login Image"
+                  allowUpload={true}
+                  useImageRef={true}
+                />
+                <p className="text-xs text-muted-foreground mt-2">
+                  For best results, use a landscape image 448px wide. The image will scale to fit the login card.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

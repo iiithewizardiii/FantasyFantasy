@@ -72,7 +72,8 @@ import {
   insertShareConfigSchema,
   insertMapRevealSettingsSchema,
   characterEventSchema,
-  insertCharacterEventSchema
+  insertCharacterEventSchema,
+  insertSiteSettingSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -11612,6 +11613,40 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error creating gear history entry:", error);
       res.status(500).json({ message: "Failed to log gear acquisition" });
+    }
+  });
+
+  // Site Settings API
+  app.get("/api/site-settings/:key", async (req: Request, res: Response) => {
+    try {
+      const { key } = req.params;
+      const setting = await storage.getSiteSetting(key);
+      if (!setting) {
+        res.json({ key, value: null });
+      } else {
+        res.json(setting);
+      }
+    } catch (error) {
+      console.error("Error fetching site setting:", error);
+      res.status(500).json({ message: "Failed to fetch site setting" });
+    }
+  });
+
+  app.put("/api/site-settings/:key", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const { key } = req.params;
+      
+      // Validate using Zod schema
+      const parsed = insertSiteSettingSchema.safeParse({ key, value: req.body.value });
+      if (!parsed.success) {
+        return res.status(400).json({ message: `Validation error: ${fromZodError(parsed.error).message}` });
+      }
+      
+      const result = await storage.upsertSiteSetting(key, parsed.data.value ?? null);
+      res.json(result);
+    } catch (error) {
+      console.error("Error updating site setting:", error);
+      res.status(500).json({ message: "Failed to update site setting" });
     }
   });
 

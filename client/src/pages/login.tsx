@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { loginAuthUserSchema, type LoginAuthUser } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -10,10 +10,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link } from "wouter";
+import defaultLoginImage from "@assets/FF_Logo_Landscape448w_1769458430399.png";
 
 export default function LoginPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+
+  // Fetch login image from site settings
+  const { data: loginImageSetting } = useQuery<{ key: string; value: string | null }>({
+    queryKey: ["/api/site-settings/login_image"],
+  });
+
+  // Convert imageref to display URL or use default
+  const getLoginImageUrl = (): string => {
+    const value = loginImageSetting?.value;
+    if (!value) return defaultLoginImage;
+    if (value.startsWith("imageref:")) {
+      const imageId = value.replace("imageref:", "");
+      return `/api/images/${imageId}/file`;
+    }
+    return value;
+  };
 
   const form = useForm<LoginAuthUser>({
     resolver: zodResolver(loginAuthUserSchema),
@@ -51,8 +68,13 @@ export default function LoginPage() {
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
-      <Card className="w-full max-w-md">
-        <CardHeader>
+      <Card className="w-full max-w-md overflow-hidden">
+        <img 
+          src={getLoginImageUrl()} 
+          alt="Fantasy Fantasy" 
+          className="w-full h-auto object-cover"
+        />
+        <CardHeader className="pt-4">
           <CardTitle className="text-2xl font-medieval text-center">Login</CardTitle>
           <CardDescription className="text-center">
             Enter your credentials to access Fantasy Fantasy

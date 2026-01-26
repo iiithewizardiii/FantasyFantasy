@@ -3661,3 +3661,19 @@ export const insertChatNpcConversationSchema = createInsertSchema(chatNpcConvers
 
 export type ChatNpcConversation = typeof chatNpcConversations.$inferSelect;
 export type InsertChatNpcConversation = z.infer<typeof insertChatNpcConversationSchema>;
+
+// Site Settings - global site configuration including login image
+export const siteSettings = pgTable("site_settings", {
+  id: serial("id").primaryKey(),
+  key: varchar("key", { length: 100 }).notNull().unique(),
+  value: text("value"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSiteSettingSchema = createInsertSchema(siteSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type SiteSetting = typeof siteSettings.$inferSelect;
+export type InsertSiteSetting = z.infer<typeof insertSiteSettingSchema>;
