@@ -127,7 +127,7 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) { onClose(); setActiveTab('overview'); } }}>
-      <DialogContent className="max-w-md w-full min-h-[790px] h-[790px] max-h-[90vh] p-0 overflow-hidden bg-background border-2 border-secondary/50 flex flex-col">
+      <DialogContent className="max-w-md w-full min-h-[800px] h-[800px] max-h-[90vh] p-0 overflow-hidden bg-background border-2 border-secondary/50 flex flex-col">
         {isLoading ? (
           <div className="p-8 flex items-center justify-center">
             <div className="animate-pulse text-foreground/60 font-medieval">Loading character...</div>
