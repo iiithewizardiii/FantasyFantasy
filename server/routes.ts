@@ -6,7 +6,7 @@ import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { RewardDistributionService } from "./reward-distribution-service";
 import { db } from "./db";
-import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions, towerRuns } from "@shared/schema";
+import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions, towerRuns, teamRoster } from "@shared/schema";
 import { sql, eq, desc, and, inArray } from "drizzle-orm";
 import {
   insertAuthUserSchema,
@@ -667,6 +667,138 @@ Keep responses conversational and in-character. You may reference mead, ale, and
   });
 
   // Character routes
+
+  // GET /api/characters-public - Public list of all characters with season stats
+  // Returns characters with: position, posRank, battles, moments, lastScore, seasonScore
+  app.get("/api/characters-public", requireAuth, async (req: Request, res: Response) => {
+    try {
+      // Get all characters
+      const allCharacters = await storage.getCharacters();
+      
+      // Get active season
+      const activeSeason = await storage.getActiveSeason();
+      
+      // Get positions for lookup
+      const positions = await storage.getPositions();
+      const positionMap = new Map(positions.map(p => [p.slug, p.name]));
+      
+      // Get all team roster entries to determine character positions
+      const allRosterEntries = await db.select({
+        characterId: teamRoster.characterId,
+        positionSlug: teamRoster.positionSlug,
+      }).from(teamRoster).where(sql`${teamRoster.characterId} IS NOT NULL`);
+      
+      // Build map of characterId -> most common position
+      const characterPositions = new Map<number, string>();
+      const positionCounts = new Map<number, Map<string, number>>();
+      
+      for (const entry of allRosterEntries) {
+        if (entry.characterId === null) continue;
+        if (!positionCounts.has(entry.characterId)) {
+          positionCounts.set(entry.characterId, new Map());
+        }
+        const counts = positionCounts.get(entry.characterId)!;
+        counts.set(entry.positionSlug, (counts.get(entry.positionSlug) || 0) + 1);
+      }
+      
+      for (const [charId, counts] of positionCounts) {
+        let maxCount = 0;
+        let mostCommonPos = '';
+        for (const [pos, count] of counts) {
+          if (count > maxCount) {
+            maxCount = count;
+            mostCommonPos = pos;
+          }
+        }
+        characterPositions.set(charId, mostCommonPos);
+      }
+      
+      // Get season data if active season exists
+      let seasonScoresMap = new Map<number, number>();
+      let battleCountsMap = new Map<number, number>();
+      let lastScoresMap = new Map<number, number>();
+      let momentsCountsMap = new Map<number, number>();
+      
+      if (activeSeason) {
+        // Get character scores for active season
+        const seasonScores = await storage.getSeasonCharacterScores(activeSeason.id);
+        for (const score of seasonScores) {
+          seasonScoresMap.set(score.characterId, score.totalPoints);
+        }
+        
+        // Get score events for battle counts and last scores
+        const scoreEvents = await storage.getSeasonScoreEvents(activeSeason.id);
+        for (const event of scoreEvents) {
+          // Count battles
+          battleCountsMap.set(event.characterId, (battleCountsMap.get(event.characterId) || 0) + 1);
+          
+          // Track most recent score (last battle score)
+          if (!lastScoresMap.has(event.characterId)) {
+            lastScoresMap.set(event.characterId, event.points);
+          }
+        }
+        
+        // Get character event logs (moments) for active season timeframe
+        const seasonStart = activeSeason.startDate ? new Date(activeSeason.startDate) : new Date(0);
+        const seasonEnd = activeSeason.endDate ? new Date(activeSeason.endDate) : undefined;
+        const seasonEventLogs = await storage.getCharacterEventLogsByDateRange(seasonStart, seasonEnd);
+        
+        for (const log of seasonEventLogs) {
+          momentsCountsMap.set(log.characterId, (momentsCountsMap.get(log.characterId) || 0) + 1);
+        }
+      }
+      
+      // Build enriched character list
+      const enrichedCharacters = allCharacters.map(char => {
+        const positionSlug = characterPositions.get(char.id) || '';
+        const positionName = positionSlug ? (positionMap.get(positionSlug) || positionSlug) : '';
+        
+        return {
+          id: char.id,
+          name: char.name,
+          portrait: char.portrait || '',
+          class: char.class,
+          faction: char.faction,
+          position: positionName,
+          positionSlug: positionSlug,
+          battles: battleCountsMap.get(char.id) || 0,
+          moments: momentsCountsMap.get(char.id) || 0,
+          lastScore: lastScoresMap.get(char.id) || 0,
+          seasonScore: seasonScoresMap.get(char.id) || 0,
+        };
+      });
+      
+      // Calculate position ranks (rank within each position by seasonScore)
+      const positionGroups = new Map<string, typeof enrichedCharacters>();
+      for (const char of enrichedCharacters) {
+        const pos = char.positionSlug || 'unassigned';
+        if (!positionGroups.has(pos)) {
+          positionGroups.set(pos, []);
+        }
+        positionGroups.get(pos)!.push(char);
+      }
+      
+      // Sort each group by seasonScore descending and assign ranks
+      const positionRanks = new Map<number, number>();
+      for (const [, group] of positionGroups) {
+        group.sort((a, b) => b.seasonScore - a.seasonScore);
+        group.forEach((char, index) => {
+          positionRanks.set(char.id, index + 1);
+        });
+      }
+      
+      // Add posRank to each character
+      const result = enrichedCharacters.map(char => ({
+        ...char,
+        posRank: positionRanks.get(char.id) || 0,
+      }));
+      
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching public characters:", error);
+      res.status(500).json({ message: "Failed to fetch characters" });
+    }
+  });
 
   // Get all characters (filtered by ownership for non-admins)
   app.get("/api/characters", requireAuth, async (req: Request, res: Response) => {

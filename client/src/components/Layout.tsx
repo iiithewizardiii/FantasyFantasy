@@ -59,6 +59,11 @@ export function Layout({ children }: LayoutProps) {
                   Leaderboards
                 </Link>
               </li>
+              <li>
+                <Link href="/characters" className={`text-foreground hover:text-secondary transition ${location === '/characters' ? 'text-primary font-bold' : ''}`} data-testid="link-characters">
+                  Characters
+                </Link>
+              </li>
               {isAdmin && (
                 <li>
                   <DropdownMenu>

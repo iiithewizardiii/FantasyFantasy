@@ -112,7 +112,7 @@ import {
   chatNpcConversations, type ChatNpcConversation, type InsertChatNpcConversation
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull } from "drizzle-orm";
+import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull, gte, lte } from "drizzle-orm";
 import { getGearKey, getGearName, getGearSection } from "@shared/gearUtils";
 
 // modify the interface with any CRUD methods
@@ -783,6 +783,7 @@ export interface IStorage {
   getCharacterEventLogs(characterId: number, limit?: number): Promise<CharacterEventLog[]>;
   createCharacterEventLog(log: InsertCharacterEventLog): Promise<CharacterEventLog>;
   getAllCharacterEventLogs(limit?: number): Promise<CharacterEventLog[]>;
+  getCharacterEventLogsByDateRange(startDate: Date, endDate?: Date): Promise<CharacterEventLog[]>;
   
   // Player Gear History methods
   createPlayerGearHistory(entry: InsertPlayerGearHistory): Promise<PlayerGearHistory>;
@@ -5922,6 +5923,16 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(characterEventLogs)
       .orderBy(desc(characterEventLogs.createdAt))
       .limit(limit);
+  }
+
+  async getCharacterEventLogsByDateRange(startDate: Date, endDate?: Date): Promise<CharacterEventLog[]> {
+    const conditions = [gte(characterEventLogs.createdAt, startDate)];
+    if (endDate) {
+      conditions.push(lte(characterEventLogs.createdAt, endDate));
+    }
+    return await db.select().from(characterEventLogs)
+      .where(and(...conditions))
+      .orderBy(desc(characterEventLogs.createdAt));
   }
 
   // Player Gear History methods
