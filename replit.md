@@ -43,6 +43,7 @@ Testing Credentials (CRITICAL):
 - **Class Management System**: Database-backed character class management with full CRUD in Admin CMS.
 - **Team Positions System**: Database-backed team roster position management with class restrictions, full CRUD in Admin CMS.
 - **Team Roster System**: Dashboard roster management with 8 position slots, enforcing class restrictions and preventing duplicate characters.
+- **Characters Page**: Player-facing page (/characters) displaying all characters with season statistics including position, position rank, battles count, moments count, last score, and total season score. Features filtering by position (selecting Leader shows all characters since any class can be Leader) and sortable columns.
 - **Gear Thumbnail System**: RPG page displays equipped gear with thumbnails managed via Admin CMS.
 - **Battle Tester System**: Admin-only tool for simulating battles between Characters/NPCs, featuring combatant selection, ability filtering, real-time stats, action feed, detailed math logs, and battle summaries.
 - **Scoring System**: Database-backed scoring management for Battles, Scenarios, and simulations, configurable via Admin CMS.
