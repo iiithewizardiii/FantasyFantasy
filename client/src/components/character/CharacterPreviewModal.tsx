@@ -232,7 +232,7 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
             </div>
 
             {/* Scrollable Content Section */}
-            <div className="flex-1 overflow-y-auto px-4 pb-4">
+            <div className="flex-1 overflow-y-auto px-4 pb-4 pt-[5px]">
               {activeTab === 'log' ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
