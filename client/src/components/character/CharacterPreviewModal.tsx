@@ -69,7 +69,18 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
   };
 
   const defaultPortrait = "https://images.unsplash.com/photo-1589656966895-2f33e7653819?ixlib=rb-4.0.3&auto=format&fit=crop&w=200&h=200";
-  const backgroundImage = "https://images.unsplash.com/photo-1518562180175-34a163b1a9a6?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=200";
+  const defaultBackgroundImage = "https://images.unsplash.com/photo-1518562180175-34a163b1a9a6?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=200";
+  
+  const getDisplayUrl = (val: string | undefined): string | undefined => {
+    if (!val) return undefined;
+    if (val.startsWith("imageref:")) {
+      const imageId = val.replace("imageref:", "");
+      return `/api/images/${imageId}/file`;
+    }
+    return val;
+  };
+  
+  const backgroundImage = getDisplayUrl(character?.headerImage) || defaultBackgroundImage;
 
   const hpPercentage = character && character.maxHp > 0 
     ? Math.max(0, Math.min(100, (character.currentHp / character.maxHp) * 100)) 
