@@ -9,6 +9,7 @@ Preferred communication style: Simple, everyday language.
 Terminology:
 - **Battle System** = Main scenarios battles (the competitive system with PVP, PVE, trait scenarios)
 - **RPG Battle System** = The separate turn-based combat on the /rpg page
+- **Moments** = Character Events system (random events that check stats/traits for success/failure)
 
 Testing Credentials (CRITICAL):
 - Admin testing account: test@fantasyfantasy.com / password321
