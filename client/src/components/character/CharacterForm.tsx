@@ -8,6 +8,7 @@ import { IdentityTab } from "./IdentityTab";
 import { StatsTab } from "./StatsTab";
 import { AbilitiesTab } from "./AbilitiesTab";
 import { TraitsTab } from "./TraitsTab";
+import { ImagesTab } from "./ImagesTab";
 import { BackstoryTab } from "./BackstoryTab";
 import { CharacterChatTab } from "./CharacterChatTab";
 import CharacterPreview from "./CharacterPreview";
@@ -16,7 +17,7 @@ import { apiRequest, queryClient, refreshCharacterData } from "@/lib/queryClient
 import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 
-type TabType = "identity" | "stats" | "abilities" | "traits" | "backstory" | "chat";
+type TabType = "identity" | "stats" | "abilities" | "traits" | "images" | "backstory" | "chat";
 
 interface CharacterFormProps {
   defaultValues?: CharacterFormValues;
@@ -54,6 +55,7 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
       abilities: [],
       traits: [],
       backstory: "",
+      headerImage: "",
       characterType: 'player',
     },
   });
@@ -176,6 +178,15 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
                   </button>
                   <button
                     type="button"
+                    onClick={() => setActiveTab("images")}
+                    className={`px-4 py-3 font-medieval focus:outline-none ${
+                      activeTab === "images" ? "text-primary" : "text-foreground"
+                    }`}
+                  >
+                    <i className="fas fa-image mr-2"></i>Images
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setActiveTab("backstory")}
                     className={`px-4 py-3 font-medieval focus:outline-none ${
                       activeTab === "backstory" ? "text-primary" : "text-foreground"
@@ -204,6 +215,7 @@ export function CharacterForm({ defaultValues, isEditing = false }: CharacterFor
                   {activeTab === "stats" && <StatsTab form={form} />}
                   {activeTab === "abilities" && <AbilitiesTab form={form} />}
                   {activeTab === "traits" && <TraitsTab form={form} />}
+                  {activeTab === "images" && <ImagesTab form={form} />}
                   {activeTab === "backstory" && <BackstoryTab form={form} />}
                   {activeTab === "chat" && isEditing && defaultValues?.id && (
                     <CharacterChatTab character={defaultValues as any} />
