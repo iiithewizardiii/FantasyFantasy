@@ -52,6 +52,7 @@ import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
+import CharacterPreviewModal from "@/components/character/CharacterPreviewModal";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -62,6 +63,7 @@ export default function DashboardPage() {
   const [isClaimDialogOpen, setIsClaimDialogOpen] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [isChatMinimized, setIsChatMinimized] = useState(true);
+  const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
 
   // Fetch characters with 30-second stale time to reduce refetches
   const { data: characters = [] } = useQuery<Character[]>({
@@ -1074,7 +1076,12 @@ export default function DashboardPage() {
                         <div className="grid gap-2">
                           {playerSeasonScore.characterBreakdown.map((char) => (
                             <div key={char.characterId} className="flex items-center justify-between text-sm bg-muted/50 px-3 py-2 rounded" data-testid={`text-char-score-${char.characterId}`}>
-                              <span>{char.name}</span>
+                              <button 
+                                onClick={() => setSelectedCharacterId(char.characterId)}
+                                className="font-medium hover:text-primary transition-colors text-left cursor-pointer"
+                              >
+                                {char.name}
+                              </button>
                               <span className="font-medium">{char.totalPoints} pts</span>
                             </div>
                           ))}
@@ -1214,6 +1221,13 @@ export default function DashboardPage() {
       <ChatPanel 
         minimized={isChatMinimized} 
         onToggleMinimize={() => setIsChatMinimized(!isChatMinimized)} 
+      />
+
+      {/* Character Preview Modal */}
+      <CharacterPreviewModal
+        characterId={selectedCharacterId}
+        isOpen={selectedCharacterId !== null}
+        onClose={() => setSelectedCharacterId(null)}
       />
     </div>
   );
