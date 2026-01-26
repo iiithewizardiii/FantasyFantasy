@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -13,6 +14,7 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Position, Character, TeamRoster } from "@shared/schema";
 import { Shield, Swords, Target, Crosshair, Heart, UserPlus, Users, User } from "lucide-react";
+import CharacterPreviewModal from "@/components/character/CharacterPreviewModal";
 
 interface CharacterScores {
   [characterId: number]: {
@@ -45,6 +47,7 @@ interface RosterWithCharacter extends TeamRoster {
 
 export function TeamRosterManager() {
   const { toast } = useToast();
+  const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
 
   // Fetch active positions
   const { data: positions = [], isLoading: positionsLoading } = useQuery<Position[]>({
@@ -182,12 +185,17 @@ export function TeamRosterManager() {
                 <span className="font-medium">{displayName}</span>
               </div>
               {assignedCharacter ? (
-                <Avatar className="h-8 w-8" data-testid={`avatar-${slug}-${slotIndex}`}>
-                  <AvatarImage src={assignedCharacter.portrait || undefined} alt={assignedCharacter.name} />
-                  <AvatarFallback>
-                    <User className="h-4 w-4" />
-                  </AvatarFallback>
-                </Avatar>
+                <button 
+                  onClick={() => setSelectedCharacterId(assignedCharacter.id)}
+                  className="hover:ring-2 hover:ring-primary rounded-full transition-all"
+                >
+                  <Avatar className="h-8 w-8" data-testid={`avatar-${slug}-${slotIndex}`}>
+                    <AvatarImage src={assignedCharacter.portrait || undefined} alt={assignedCharacter.name} />
+                    <AvatarFallback>
+                      <User className="h-4 w-4" />
+                    </AvatarFallback>
+                  </Avatar>
+                </button>
               ) : (
                 <div className="w-8" />
               )}
@@ -234,6 +242,12 @@ export function TeamRosterManager() {
 
         return <div key={`${slug}-group`}>{positionSlots}</div>;
       })}
+
+      <CharacterPreviewModal
+        characterId={selectedCharacterId}
+        isOpen={selectedCharacterId !== null}
+        onClose={() => setSelectedCharacterId(null)}
+      />
     </div>
   );
 }

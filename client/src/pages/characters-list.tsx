@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowUpDown, ArrowUp, ArrowDown, Users } from "lucide-react";
+import CharacterPreviewModal from "@/components/character/CharacterPreviewModal";
 
 type CharacterPublic = {
   id: number;
@@ -35,6 +36,7 @@ export default function CharactersListPage() {
   const [positionFilter, setPositionFilter] = useState<string>('all');
   const [sortField, setSortField] = useState<SortField>('seasonScore');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
 
   const { data: characters = [], isLoading } = useQuery<CharacterPublic[]>({
     queryKey: ['/api/characters-public'],
@@ -205,8 +207,13 @@ export default function CharactersListPage() {
                       />
                     </td>
                     <td className="py-3 pr-4">
-                      <div className="font-medieval text-foreground">{character.name}</div>
-                      <div className="text-xs text-muted-foreground">{character.class} • {character.faction}</div>
+                      <button 
+                        onClick={() => setSelectedCharacterId(character.id)}
+                        className="text-left hover:text-primary transition-colors"
+                      >
+                        <div className="font-medieval text-foreground hover:text-primary">{character.name}</div>
+                        <div className="text-xs text-muted-foreground">{character.class} • {character.faction}</div>
+                      </button>
                     </td>
                     <td className="py-3 pr-4">
                       <span className="px-2 py-1 bg-primary/10 text-primary text-sm rounded">
@@ -246,6 +253,12 @@ export default function CharactersListPage() {
           </div>
         </CardContent>
       </Card>
+
+      <CharacterPreviewModal
+        characterId={selectedCharacterId}
+        isOpen={selectedCharacterId !== null}
+        onClose={() => setSelectedCharacterId(null)}
+      />
     </div>
   );
 }
