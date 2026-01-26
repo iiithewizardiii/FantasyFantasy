@@ -25,12 +25,10 @@ type SortDirection = 'asc' | 'desc';
 
 const POSITION_FILTERS = [
   { slug: 'all', label: 'All Positions' },
-  { slug: 'leader', label: 'Leader' },
   { slug: 'tank', label: 'Tank' },
   { slug: 'striker', label: 'Striker' },
   { slug: 'slinger', label: 'Slinger' },
   { slug: 'support', label: 'Support' },
-  { slug: 'optional', label: 'Optional' },
 ];
 
 export default function CharactersListPage() {
@@ -47,11 +45,7 @@ export default function CharactersListPage() {
     let filtered = [...characters];
     
     if (positionFilter !== 'all') {
-      if (positionFilter === 'leader') {
-        filtered = characters;
-      } else {
-        filtered = characters.filter(c => c.positionSlug === positionFilter);
-      }
+      filtered = characters.filter(c => c.positionSlug === positionFilter);
     }
     
     filtered.sort((a, b) => {

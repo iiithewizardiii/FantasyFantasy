@@ -682,36 +682,25 @@ Keep responses conversational and in-character. You may reference mead, ale, and
       const positions = await storage.getPositions();
       const positionMap = new Map(positions.map(p => [p.slug, p.name]));
       
-      // Get all team roster entries to determine character positions
-      const allRosterEntries = await db.select({
-        characterId: teamRoster.characterId,
-        positionSlug: teamRoster.positionSlug,
-      }).from(teamRoster).where(sql`${teamRoster.characterId} IS NOT NULL`);
-      
-      // Build map of characterId -> most common position
-      const characterPositions = new Map<number, string>();
-      const positionCounts = new Map<number, Map<string, number>>();
-      
-      for (const entry of allRosterEntries) {
-        if (entry.characterId === null) continue;
-        if (!positionCounts.has(entry.characterId)) {
-          positionCounts.set(entry.characterId, new Map());
-        }
-        const counts = positionCounts.get(entry.characterId)!;
-        counts.set(entry.positionSlug, (counts.get(entry.positionSlug) || 0) + 1);
-      }
-      
-      for (const [charId, counts] of positionCounts) {
-        let maxCount = 0;
-        let mostCommonPos = '';
-        for (const [pos, count] of counts) {
-          if (count > maxCount) {
-            maxCount = count;
-            mostCommonPos = pos;
+      // Build class-to-position mapping from positions with allowed_classes
+      // Tank, Striker, Slinger, Support have class restrictions
+      // Leader, Optional, Bench have no restrictions (any class)
+      const classToPosition = new Map<string, string>();
+      for (const pos of positions) {
+        const allowedClasses = pos.allowedClasses as string[] | null;
+        if (allowedClasses && allowedClasses.length > 0) {
+          for (const cls of allowedClasses) {
+            classToPosition.set(cls.toLowerCase(), pos.slug);
           }
         }
-        characterPositions.set(charId, mostCommonPos);
       }
+      
+      // Function to get position slug based on character class
+      const getPositionForClass = (characterClass: string | null): string => {
+        if (!characterClass) return '';
+        const normalizedClass = characterClass.toLowerCase();
+        return classToPosition.get(normalizedClass) || '';
+      };
       
       // Get season data if active season exists
       let seasonScoresMap = new Map<number, number>();
@@ -750,7 +739,7 @@ Keep responses conversational and in-character. You may reference mead, ale, and
       
       // Build enriched character list
       const enrichedCharacters = allCharacters.map(char => {
-        const positionSlug = characterPositions.get(char.id) || '';
+        const positionSlug = getPositionForClass(char.class);
         const positionName = positionSlug ? (positionMap.get(positionSlug) || positionSlug) : '';
         
         return {
