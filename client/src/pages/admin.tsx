@@ -495,7 +495,7 @@ function AdminSidebar() {
                 <SidebarMenuButton asChild isActive={location === '/admin/character-events'}>
                   <Link href="/admin/character-events" data-testid="nav-character-events">
                     <Zap className="h-4 w-4" />
-                    <span>Character Events</span>
+                    <span>Character Events (Solos)</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
