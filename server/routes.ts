@@ -956,8 +956,7 @@ Keep responses conversational and in-character. You may reference mead, ale, and
       // Calculate roster percentage
       // Count active users and how many have this character on their roster
       const authUsers = await storage.getAuthUsers();
-      const activeUsers = authUsers.filter(u => u.role !== 'admin'); // Only count non-admin users
-      const activeUserCount = activeUsers.length;
+      const totalUserCount = authUsers.length;
 
       // Get team roster entries for this character
       const allRosterEntries = await db.select({
@@ -966,7 +965,7 @@ Keep responses conversational and in-character. You may reference mead, ale, and
       }).from(teamRoster).where(eq(teamRoster.characterId, id));
 
       const uniqueUsersWithCharacter = new Set(allRosterEntries.map(e => e.userId)).size;
-      const rosterPercentage = activeUserCount > 0 ? Math.round((uniqueUsersWithCharacter / activeUserCount) * 100) : 0;
+      const rosterPercentage = totalUserCount > 0 ? Math.round((uniqueUsersWithCharacter / totalUserCount) * 100) : 0;
 
       res.json({
         position,
