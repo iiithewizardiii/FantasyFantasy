@@ -127,7 +127,7 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) { onClose(); setActiveTab('overview'); } }}>
-      <DialogContent className="max-w-md p-0 overflow-hidden bg-background border-2 border-secondary/50 max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-md w-full h-[600px] max-h-[90vh] p-0 overflow-hidden bg-background border-2 border-secondary/50 flex flex-col">
         {isLoading ? (
           <div className="p-8 flex items-center justify-center">
             <div className="animate-pulse text-foreground/60 font-medieval">Loading character...</div>
@@ -137,96 +137,102 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
             <div className="text-destructive font-ui">Failed to load character</div>
           </div>
         ) : (
-          <div className="fantasy-border-inner">
-            <div className="relative">
-              <div className="h-28 bg-cover bg-center" style={{ backgroundImage: `url('${backgroundImage}')` }}></div>
-              
-              <div className="absolute bottom-0 left-0 w-full p-3 bg-gradient-to-t from-background to-transparent">
-                <div className="flex items-end space-x-3">
-                  <img 
-                    className="w-16 h-16 rounded-lg border-2 border-secondary object-cover" 
-                    src={character.portrait || defaultPortrait} 
-                    alt="Character portrait" 
-                  />
-                  <div>
-                    <h3 className="text-xl font-medieval text-foreground">
-                      {character.name || "Unnamed Character"}
-                    </h3>
-                    <div className="flex items-center text-sm text-foreground/80 font-ui">
-                      <span>{character.race || "Unknown"}</span>
-                      <span className="mx-1">•</span>
-                      <span>{character.sex || "Unknown"}</span>
-                      <span className="mx-1">•</span>
-                      <span>{character.class || "Unknown"}</span>
-                      <span className="mx-1">•</span>
-                      <span>Lvl {character.level || 1}</span>
+          <div className="fantasy-border-inner flex flex-col h-full">
+            {/* Fixed Header Section */}
+            <div className="flex-shrink-0">
+              <div className="relative">
+                <div className="h-28 bg-cover bg-center" style={{ backgroundImage: `url('${backgroundImage}')` }}></div>
+                
+                <div className="absolute bottom-0 left-0 w-full p-3 bg-gradient-to-t from-background to-transparent">
+                  <div className="flex items-end space-x-3">
+                    <img 
+                      className="w-16 h-16 rounded-lg border-2 border-secondary object-cover" 
+                      src={character.portrait || defaultPortrait} 
+                      alt="Character portrait" 
+                    />
+                    <div>
+                      <h3 className="text-xl font-medieval text-foreground">
+                        {character.name || "Unnamed Character"}
+                      </h3>
+                      <div className="flex items-center text-sm text-foreground/80 font-ui">
+                        <span>{character.race || "Unknown"}</span>
+                        <span className="mx-1">•</span>
+                        <span>{character.sex || "Unknown"}</span>
+                        <span className="mx-1">•</span>
+                        <span>{character.class || "Unknown"}</span>
+                        <span className="mx-1">•</span>
+                        <span>Lvl {character.level || 1}</span>
+                      </div>
                     </div>
                   </div>
+                </div>
+              </div>
+              
+              <div className="px-4 pt-4">
+                <div className="mb-4 flex items-center gap-2 flex-wrap">
+                  {character.faction && (
+                    <span className="px-2 py-1 bg-primary/20 rounded text-primary text-xs font-ui">
+                      <i className="fas fa-crown mr-1"></i>
+                      {character.faction}
+                    </span>
+                  )}
+                  {modalStats?.position && (
+                    <span className="px-2 py-1 bg-secondary/20 rounded text-secondary text-xs font-ui flex items-center gap-1">
+                      {PositionIcon && <PositionIcon className="w-3 h-3" />}
+                      {modalStats.position}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mb-4 p-3 border border-border/50 rounded-lg bg-muted/20">
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div>
+                      <div className="text-lg font-bold text-primary">
+                        {modalStats?.posRank || '-'}
+                      </div>
+                      <div className="text-xs text-muted-foreground uppercase">Pos Rank</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-primary">
+                        {modalStats?.avgPts || '0'}
+                      </div>
+                      <div className="text-xs text-muted-foreground uppercase">Avg Pts</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-primary">
+                        {modalStats?.seasonPts || '0'}
+                      </div>
+                      <div className="text-xs text-muted-foreground uppercase">Season Pts</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-bold text-primary">
+                        {modalStats?.rosterPercentage || '0'}%
+                      </div>
+                      <div className="text-xs text-muted-foreground uppercase">% Rost</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex border-b border-border overflow-x-auto">
+                  {tabs.map(tab => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`px-3 py-2 text-sm font-ui whitespace-nowrap transition-colors ${
+                        activeTab === tab.id 
+                          ? 'text-primary border-b-2 border-primary' 
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
-            
-            <div className="p-4">
-              <div className="mb-4 flex items-center gap-2 flex-wrap">
-                {character.faction && (
-                  <span className="px-2 py-1 bg-primary/20 rounded text-primary text-xs font-ui">
-                    <i className="fas fa-crown mr-1"></i>
-                    {character.faction}
-                  </span>
-                )}
-                {modalStats?.position && (
-                  <span className="px-2 py-1 bg-secondary/20 rounded text-secondary text-xs font-ui flex items-center gap-1">
-                    {PositionIcon && <PositionIcon className="w-3 h-3" />}
-                    {modalStats.position}
-                  </span>
-                )}
-              </div>
 
-              <div className="mb-4 p-3 border border-border/50 rounded-lg bg-muted/20">
-                <div className="grid grid-cols-4 gap-2 text-center">
-                  <div>
-                    <div className="text-lg font-bold text-primary">
-                      {modalStats?.posRank || '-'}
-                    </div>
-                    <div className="text-xs text-muted-foreground uppercase">Pos Rank</div>
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-primary">
-                      {modalStats?.avgPts || '0'}
-                    </div>
-                    <div className="text-xs text-muted-foreground uppercase">Avg Pts</div>
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-primary">
-                      {modalStats?.seasonPts || '0'}
-                    </div>
-                    <div className="text-xs text-muted-foreground uppercase">Season Pts</div>
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-primary">
-                      {modalStats?.rosterPercentage || '0'}%
-                    </div>
-                    <div className="text-xs text-muted-foreground uppercase">% Rost</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mb-4 flex border-b border-border overflow-x-auto">
-                {tabs.map(tab => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`px-3 py-2 text-sm font-ui whitespace-nowrap transition-colors ${
-                      activeTab === tab.id 
-                        ? 'text-primary border-b-2 border-primary' 
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-
+            {/* Scrollable Content Section */}
+            <div className="flex-1 overflow-y-auto px-4 pb-4">
               {activeTab === 'log' ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
