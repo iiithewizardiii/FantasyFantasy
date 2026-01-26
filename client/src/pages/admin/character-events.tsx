@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { PlusCircle, Trash2, Pencil, Play, Settings, History, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { CharacterEvent, CharacterEventSettings, CharacterEventLog, Trait } from "@shared/schema";
@@ -70,6 +71,8 @@ const eventFormSchema = z.object({
   checkType: z.enum(["stat", "trait"]),
   checkTarget: z.string().optional(),
   checkThreshold: z.coerce.number().optional(),
+  rollMin: z.coerce.number().int().min(0).default(1),
+  rollMax: z.coerce.number().int().min(0).default(20),
   successPoints: z.coerce.number().default(1),
   failurePoints: z.coerce.number().default(0),
   successMessage: z.string().optional(),
@@ -110,6 +113,8 @@ export function AdminCharacterEvents() {
       checkType: "stat",
       checkTarget: "",
       checkThreshold: 10,
+      rollMin: 1,
+      rollMax: 20,
       successPoints: 1,
       failurePoints: 0,
       successMessage: "",
@@ -209,6 +214,8 @@ export function AdminCharacterEvents() {
       checkType: event.checkType as "stat" | "trait",
       checkTarget: event.checkTarget || "",
       checkThreshold: event.checkThreshold || 10,
+      rollMin: event.rollMin ?? 1,
+      rollMax: event.rollMax ?? 20,
       successPoints: event.successPoints || 1,
       failurePoints: event.failurePoints || 0,
       successMessage: event.successMessage || "",
@@ -226,6 +233,8 @@ export function AdminCharacterEvents() {
       checkType: "stat",
       checkTarget: "",
       checkThreshold: 10,
+      rollMin: 1,
+      rollMax: 20,
       successPoints: 1,
       failurePoints: 0,
       successMessage: "",
@@ -440,6 +449,23 @@ export function AdminCharacterEvents() {
                   ) : (
                     logs.slice(0, 50).map((log) => {
                       const event = events.find(e => e.id === log.eventId);
+                      const details = log.checkDetails as {
+                        checkType?: string;
+                        checkTarget?: string;
+                        checkThreshold?: number;
+                        actualValue?: number | boolean;
+                        rollMin?: number;
+                        rollMax?: number;
+                        rollResult?: number;
+                        totalValue?: number;
+                        traitPresent?: boolean;
+                      } | null;
+                      const hasRollInfo = details?.rollResult !== undefined && details?.checkType === 'stat';
+                      const tooltipText = hasRollInfo 
+                        ? `Roll: ${details.rollResult} (${details.rollMin ?? 1}-${details.rollMax ?? 20})\nStat (${details.checkTarget}): ${details.actualValue}\nTotal: ${details.totalValue} vs Threshold: ${details.checkThreshold}\n${(details.totalValue ?? 0) >= (details.checkThreshold ?? 0) ? '✓ Success' : '✗ Failure'}`
+                        : details?.checkType === 'trait'
+                          ? `Trait check: ${details.traitPresent ? 'Present' : 'Absent'}`
+                          : 'No details available';
                       return (
                         <TableRow key={log.id}>
                           <TableCell className="text-sm">
@@ -448,9 +474,18 @@ export function AdminCharacterEvents() {
                           <TableCell>#{log.characterId}</TableCell>
                           <TableCell>{event?.name || `Event #${log.eventId}`}</TableCell>
                           <TableCell>
-                            <Badge variant={log.success ? "default" : "destructive"}>
-                              {log.success ? "Success" : "Failure"}
-                            </Badge>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Badge variant={log.success ? "default" : "destructive"} className="cursor-help">
+                                    {log.success ? "Success" : "Failure"}
+                                  </Badge>
+                                </TooltipTrigger>
+                                <TooltipContent className="whitespace-pre-line max-w-xs">
+                                  {tooltipText}
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           </TableCell>
                           <TableCell>
                             <span className={log.pointsChange > 0 ? "text-green-600" : log.pointsChange < 0 ? "text-red-600" : ""}>
@@ -590,22 +625,61 @@ export function AdminCharacterEvents() {
               </div>
 
               {checkType === 'stat' && (
-                <FormField
-                  control={form.control}
-                  name="checkThreshold"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Threshold</FormLabel>
-                      <FormControl>
-                        <Input type="number" {...field} />
-                      </FormControl>
-                      <FormDescription>
-                        Character must have stat ≥ this value to succeed
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <>
+                  <FormField
+                    control={form.control}
+                    name="checkThreshold"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Threshold</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...field} />
+                        </FormControl>
+                        <FormDescription>
+                          The target number to meet or exceed for success
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                      control={form.control}
+                      name="rollMin"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Roll Min</FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} />
+                          </FormControl>
+                          <FormDescription>
+                            Minimum dice roll value
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="rollMax"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Roll Max</FormLabel>
+                          <FormControl>
+                            <Input type="number" {...field} />
+                          </FormControl>
+                          <FormDescription>
+                            Maximum dice roll value
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <p className="text-xs text-muted-foreground bg-muted/50 p-2 rounded">
+                    Success formula: Random({form.watch("rollMin") ?? 1} to {form.watch("rollMax") ?? 20}) + Character Stat ≥ Threshold ({form.watch("checkThreshold") ?? 10})
+                  </p>
+                </>
               )}
 
               <div className="grid grid-cols-2 gap-4">

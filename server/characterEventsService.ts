@@ -11,8 +11,12 @@ interface EventExecutionResult {
     checkType: string;
     checkTarget: string | null;
     actualValue: number | string | null;
-    threshold: number | null;
+    checkThreshold: number | null;
     traitPresent?: boolean;
+    rollMin?: number;
+    rollMax?: number;
+    rollResult?: number;
+    totalValue?: number;
   };
 }
 
@@ -38,6 +42,10 @@ function getCharacterStatValue(character: Character, statName: string): number {
   }
 }
 
+function rollDice(min: number, max: number): number {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
 async function executeEventForCharacter(
   character: Character, 
   event: CharacterEvent
@@ -45,15 +53,21 @@ async function executeEventForCharacter(
   const checkType = event.checkType;
   const checkTarget = event.checkTarget;
   const checkThreshold = event.checkThreshold ?? 0;
+  const rollMin = event.rollMin ?? 1;
+  const rollMax = event.rollMax ?? 20;
   
   let success = false;
   let actualValue: number | string | null = null;
   let traitPresent: boolean | undefined = undefined;
+  let rollResult: number | undefined = undefined;
+  let totalValue: number | undefined = undefined;
 
   if (checkType === 'stat') {
     if (checkTarget) {
       actualValue = getCharacterStatValue(character, checkTarget);
-      success = actualValue >= checkThreshold;
+      rollResult = rollDice(rollMin, rollMax);
+      totalValue = (actualValue as number) + rollResult;
+      success = totalValue >= checkThreshold;
     }
   } else if (checkType === 'trait') {
     const traitId = checkTarget ? parseInt(checkTarget) : null;
@@ -80,8 +94,12 @@ async function executeEventForCharacter(
       checkType,
       checkTarget,
       actualValue,
-      threshold: checkType === 'stat' ? checkThreshold : null,
-      traitPresent
+      checkThreshold: checkType === 'stat' ? checkThreshold : null,
+      traitPresent,
+      rollMin: checkType === 'stat' ? rollMin : undefined,
+      rollMax: checkType === 'stat' ? rollMax : undefined,
+      rollResult,
+      totalValue
     }
   };
 }

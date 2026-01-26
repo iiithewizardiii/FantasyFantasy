@@ -3468,6 +3468,9 @@ export const characterEvents = pgTable("character_events", {
   // For stat checks: minimum value required for success
   // For trait checks: this is ignored (trait presence = success)
   checkThreshold: integer("check_threshold").default(10),
+  // Roll range for stat checks (random number between min and max added to stat)
+  rollMin: integer("roll_min").default(1),
+  rollMax: integer("roll_max").default(20),
   // Points awarded on success
   successPoints: real("success_points").notNull().default(5),
   // Points deducted on failure (stored as positive, will be subtracted)
@@ -3493,6 +3496,8 @@ export const characterEventSchema = z.object({
   checkType: z.enum(['stat', 'trait']),
   checkTarget: z.string().min(1, "Check target is required"),
   checkThreshold: z.coerce.number().int().min(1).max(100).optional().nullable(),
+  rollMin: z.coerce.number().int().min(0).max(100).default(1),
+  rollMax: z.coerce.number().int().min(0).max(100).default(20),
   successPoints: z.coerce.number().min(0),
   failurePoints: z.coerce.number().min(0),
   successMessage: z.string().optional().nullable(),
@@ -3540,6 +3545,10 @@ export const characterEventLogs = pgTable("character_event_logs", {
     checkTarget: string;
     checkThreshold?: number;
     actualValue?: number | boolean;
+    rollMin?: number;
+    rollMax?: number;
+    rollResult?: number;
+    totalValue?: number;
   }>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
