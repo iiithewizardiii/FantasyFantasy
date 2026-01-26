@@ -889,6 +889,100 @@ Keep responses conversational and in-character. You may reference mead, ale, and
     }
   });
 
+  // Get character modal stats (position, rank, season stats, roster percentage)
+  app.get("/api/characters/:id/modal-stats", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const character = await storage.getCharacter(id);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Get positions and build class-to-position mapping
+      const positions = await storage.getPositions();
+      const positionMap = new Map(positions.map(p => [p.slug, p.name]));
+      const classToPositionLocal = new Map<string, string>();
+      for (const pos of positions) {
+        const allowedClasses = pos.allowedClasses as string[] | null;
+        if (allowedClasses && allowedClasses.length > 0) {
+          for (const cls of allowedClasses) {
+            classToPositionLocal.set(cls.toLowerCase(), pos.slug);
+          }
+        }
+      }
+
+      // Get position for this character
+      const positionSlug = character.class ? classToPositionLocal.get(character.class.toLowerCase()) || '' : '';
+      const position = positionSlug ? (positionMap.get(positionSlug) || positionSlug) : '';
+
+      // Get active season
+      const activeSeason = await storage.getActiveSeason();
+      
+      let posRank = 0;
+      let seasonPts = 0;
+      let battles = 0;
+      let avgPts = 0;
+
+      if (activeSeason) {
+        // Get all character scores for active season
+        const seasonScores = await storage.getSeasonCharacterScores(activeSeason.id);
+        const scoreMap = new Map(seasonScores.map(s => [s.characterId, s.totalPoints]));
+        seasonPts = scoreMap.get(id) || 0;
+
+        // Get all characters to calculate position rank
+        const allCharacters = await storage.getCharacters();
+        
+        // Group characters by position and calculate rank
+        const positionCharacters = allCharacters
+          .filter(c => c.class && classToPositionLocal.get(c.class.toLowerCase()) === positionSlug)
+          .map(c => ({ id: c.id, score: scoreMap.get(c.id) || 0 }))
+          .sort((a, b) => b.score - a.score);
+        
+        const rankIndex = positionCharacters.findIndex(c => c.id === id);
+        posRank = rankIndex >= 0 ? rankIndex + 1 : 0;
+
+        // Get battle count for this character
+        const scoreEvents = await storage.getSeasonScoreEvents(activeSeason.id);
+        battles = scoreEvents.filter(e => e.characterId === id).length;
+
+        // Calculate average points
+        avgPts = battles > 0 ? Number((seasonPts / battles).toFixed(1)) : 0;
+      }
+
+      // Calculate roster percentage
+      // Count active users and how many have this character on their roster
+      const authUsers = await storage.getAuthUsers();
+      const activeUsers = authUsers.filter(u => u.role !== 'admin'); // Only count non-admin users
+      const activeUserCount = activeUsers.length;
+
+      // Get team roster entries for this character
+      const allRosterEntries = await db.select({
+        userId: teamRoster.userId,
+        characterId: teamRoster.characterId,
+      }).from(teamRoster).where(eq(teamRoster.characterId, id));
+
+      const uniqueUsersWithCharacter = new Set(allRosterEntries.map(e => e.userId)).size;
+      const rosterPercentage = activeUserCount > 0 ? Math.round((uniqueUsersWithCharacter / activeUserCount) * 100) : 0;
+
+      res.json({
+        position,
+        positionSlug,
+        posRank,
+        battles,
+        seasonPts,
+        avgPts,
+        rosterPercentage,
+      });
+    } catch (error) {
+      console.error("Error fetching character modal stats:", error);
+      res.status(500).json({ message: "Failed to fetch character stats" });
+    }
+  });
+
   // Create new character (all authenticated users can create)
   app.post("/api/characters", requireAuth, async (req: Request, res: Response) => {
     try {
