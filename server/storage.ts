@@ -105,6 +105,7 @@ import {
   characterEvents, type CharacterEvent, type InsertCharacterEvent,
   characterEventSettings, type CharacterEventSettings, type InsertCharacterEventSettings,
   characterEventLogs, type CharacterEventLog, type InsertCharacterEventLog,
+  type CharacterLogEntry,
   // Player Gear History imports
   playerGearHistory, type PlayerGearHistory, type InsertPlayerGearHistory,
   // Chat NPC imports
@@ -786,6 +787,7 @@ export interface IStorage {
   createCharacterEventLog(log: InsertCharacterEventLog): Promise<CharacterEventLog>;
   getAllCharacterEventLogs(limit?: number): Promise<CharacterEventLog[]>;
   getCharacterEventLogsByDateRange(startDate: Date, endDate?: Date): Promise<CharacterEventLog[]>;
+  getCharacterScoringLog(characterId: number, seasonId?: number | null): Promise<CharacterLogEntry[]>;
   
   // Player Gear History methods
   createPlayerGearHistory(entry: InsertPlayerGearHistory): Promise<PlayerGearHistory>;
@@ -5939,6 +5941,91 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(characterEventLogs)
       .where(and(...conditions))
       .orderBy(desc(characterEventLogs.createdAt));
+  }
+
+  async getCharacterScoringLog(characterId: number, seasonId?: number | null): Promise<CharacterLogEntry[]> {
+    const logs: CharacterLogEntry[] = [];
+    
+    // Get all seasons for name lookup
+    const allSeasons = await db.select().from(seasons);
+    const seasonMap = new Map(allSeasons.map(s => [s.id, s.name]));
+    
+    // Get active season
+    const activeSeason = await this.getActiveSeason();
+    const activeSeasonId = activeSeason?.id;
+    
+    // 1. Get character event logs (Moments)
+    const momentLogs = await db.select().from(characterEventLogs)
+      .where(eq(characterEventLogs.characterId, characterId))
+      .orderBy(desc(characterEventLogs.createdAt));
+    
+    for (const log of momentLogs) {
+      // For Moments, we don't have seasonId stored directly, so we need to check if there was an active season at that time
+      // For now, we'll attribute to active season at time of creation if exists
+      // This is a simplification - ideally we'd store seasonId in characterEventLogs
+      const logSeasonId = activeSeasonId; // Simplified: assume current active season
+      const logSeasonName = logSeasonId ? seasonMap.get(logSeasonId) || null : null;
+      
+      // Filter by season if specified
+      if (seasonId !== undefined && seasonId !== null && logSeasonId !== seasonId) {
+        continue;
+      }
+      
+      logs.push({
+        id: log.id,
+        type: 'moment',
+        date: log.createdAt.toISOString(),
+        eventName: log.eventName,
+        won: log.success,
+        points: log.pointsChange,
+        seasonId: logSeasonId || null,
+        seasonName: logSeasonName,
+        checkDetails: log.checkDetails as CharacterLogEntry['checkDetails'],
+      });
+    }
+    
+    // 2. Get scenario score events (Battles)
+    const battleConditions = [eq(seasonScoreEvents.characterId, characterId)];
+    if (seasonId !== undefined && seasonId !== null) {
+      battleConditions.push(eq(seasonScoreEvents.seasonId, seasonId));
+    }
+    
+    const battleLogs = await db.select({
+      scoreEvent: seasonScoreEvents,
+      execution: scenarioExecutions,
+      event: events,
+      season: seasons,
+    })
+      .from(seasonScoreEvents)
+      .leftJoin(scenarioExecutions, eq(seasonScoreEvents.scenarioExecutionId, scenarioExecutions.id))
+      .leftJoin(events, eq(scenarioExecutions.eventId, events.id))
+      .leftJoin(seasons, eq(seasonScoreEvents.seasonId, seasons.id))
+      .where(and(...battleConditions))
+      .orderBy(desc(seasonScoreEvents.createdAt));
+    
+    for (const row of battleLogs) {
+      // Determine if this was a win for this character
+      // Check metadata or execution results to determine win/loss
+      const metadata = row.scoreEvent.metadata as Record<string, any> | null;
+      const won = metadata?.isWinner === true || row.scoreEvent.points > 0;
+      
+      logs.push({
+        id: row.scoreEvent.id,
+        type: 'battle',
+        date: row.scoreEvent.createdAt.toISOString(),
+        eventName: row.event?.title || 'Battle',
+        won: won,
+        points: row.scoreEvent.points,
+        seasonId: row.scoreEvent.seasonId,
+        seasonName: row.season?.name || null,
+        metadata: metadata || undefined,
+      });
+    }
+    
+    // Sort combined logs by date descending
+    logs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    
+    return logs;
   }
 
   // Player Gear History methods

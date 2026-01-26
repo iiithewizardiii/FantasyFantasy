@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Character, Ability, Trait } from "@shared/schema";
-import { Shield, Swords, Crosshair, Heart } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Character, Ability, Trait, CharacterLogEntry } from "@shared/schema";
+import { Shield, Swords, Crosshair, Heart, Trophy, X, ChevronDown } from "lucide-react";
 
 interface CharacterPreviewModalProps {
   characterId: number | null;
@@ -29,8 +30,17 @@ const POSITION_ICONS: Record<string, typeof Shield> = {
   support: Heart,
 };
 
+interface CharacterLogResponse {
+  logs: CharacterLogEntry[];
+  seasons: { id: number; name: string; isActive: boolean }[];
+  currentSeasonId: number | null;
+  currentSeasonName: string | null;
+}
+
 export default function CharacterPreviewModal({ characterId, isOpen, onClose }: CharacterPreviewModalProps) {
   const [activeTab, setActiveTab] = useState<ModalTab>('overview');
+  const [selectedSeasonFilter, setSelectedSeasonFilter] = useState<string>('current');
+  const [selectedLogEntry, setSelectedLogEntry] = useState<CharacterLogEntry | null>(null);
 
   const { data: character, isLoading, isError } = useQuery<Character>({
     queryKey: [`/api/characters/${characterId}`],
@@ -55,6 +65,25 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
     enabled: isOpen,
     staleTime: 60000,
   });
+
+  // Build the log API URL based on season selection
+  const getLogUrl = (): string => {
+    const base = `/api/characters/${characterId}/log`;
+    if (selectedSeasonFilter === 'all') return `${base}?seasonId=all`;
+    if (selectedSeasonFilter === 'current') return base;
+    return `${base}?seasonId=${selectedSeasonFilter}`;
+  };
+
+  const { data: logData, isLoading: logLoading } = useQuery<CharacterLogResponse>({
+    queryKey: [getLogUrl()],
+    enabled: isOpen && characterId !== null && activeTab === 'log',
+    staleTime: 30000,
+  });
+
+  const formatDate = (dateStr: string): string => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
 
   const getAbilityName = (abilityId: string | number) => {
     const id = typeof abilityId === 'string' ? parseInt(abilityId, 10) : abilityId;
@@ -198,7 +227,74 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
                 ))}
               </div>
 
-              {activeTab === 'overview' ? (
+              {activeTab === 'log' ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-ui text-foreground">
+                      {selectedSeasonFilter === 'current' 
+                        ? logData?.currentSeasonName || 'Current Season'
+                        : selectedSeasonFilter === 'all'
+                        ? 'All Seasons'
+                        : logData?.seasons.find(s => s.id.toString() === selectedSeasonFilter)?.name || 'Season'}
+                    </span>
+                    <Select value={selectedSeasonFilter} onValueChange={setSelectedSeasonFilter}>
+                      <SelectTrigger className="w-32 h-8 text-xs">
+                        <SelectValue placeholder="Season" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="current">Current</SelectItem>
+                        <SelectItem value="all">All Seasons</SelectItem>
+                        {logData?.seasons.filter(s => !s.isActive).map(s => (
+                          <SelectItem key={s.id} value={s.id.toString()}>{s.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  {logLoading ? (
+                    <div className="py-8 text-center text-muted-foreground text-sm">Loading log...</div>
+                  ) : logData?.logs.length === 0 ? (
+                    <div className="py-8 text-center text-muted-foreground text-sm">No events found for this season.</div>
+                  ) : (
+                    <div className="border border-border rounded overflow-hidden">
+                      <table className="w-full text-xs">
+                        <thead className="bg-muted/50">
+                          <tr>
+                            <th className="text-left px-2 py-1.5 font-medium text-muted-foreground">Date</th>
+                            <th className="text-left px-2 py-1.5 font-medium text-muted-foreground">Event</th>
+                            <th className="text-center px-2 py-1.5 font-medium text-muted-foreground">W/L</th>
+                            <th className="text-right px-2 py-1.5 font-medium text-muted-foreground">Pts</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {logData?.logs.map((log, idx) => (
+                            <tr key={`${log.type}-${log.id}`} className="hover:bg-muted/30">
+                              <td className="px-2 py-1.5 text-muted-foreground">{formatDate(log.date)}</td>
+                              <td className="px-2 py-1.5 text-foreground truncate max-w-[120px]" title={log.eventName}>
+                                <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 ${log.type === 'moment' ? 'bg-purple-500' : 'bg-blue-500'}`}></span>
+                                {log.eventName}
+                              </td>
+                              <td className="px-2 py-1.5 text-center">
+                                <span className={`font-medium ${log.won ? 'text-green-500' : 'text-red-500'}`}>
+                                  {log.won ? 'W' : 'L'}
+                                </span>
+                              </td>
+                              <td className="px-2 py-1.5 text-right">
+                                <button 
+                                  onClick={() => setSelectedLogEntry(log)}
+                                  className={`font-medium cursor-pointer hover:underline ${log.points >= 0 ? 'text-green-500' : 'text-red-500'}`}
+                                >
+                                  {log.points >= 0 ? '+' : ''}{log.points}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ) : activeTab === 'overview' ? (
                 <>
                   <div className="mb-4">
                     <div className="flex justify-between items-center text-xs font-ui mb-1">
@@ -314,6 +410,119 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
           </div>
         )}
       </DialogContent>
+
+      {/* Points Breakdown Overlay */}
+      {selectedLogEntry && (
+        <Dialog open={true} onOpenChange={() => setSelectedLogEntry(null)}>
+          <DialogContent className="max-w-sm p-0 overflow-hidden bg-background border-2 border-secondary/50">
+            <div className="p-4">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-medieval text-lg text-foreground">Points Breakdown</h3>
+                <button 
+                  onClick={() => setSelectedLogEntry(null)}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Event:</span>
+                  <span className="text-foreground font-medium">{selectedLogEntry.eventName}</span>
+                </div>
+                
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Type:</span>
+                  <span className={`px-2 py-0.5 rounded text-xs ${selectedLogEntry.type === 'moment' ? 'bg-purple-500/20 text-purple-400' : 'bg-blue-500/20 text-blue-400'}`}>
+                    {selectedLogEntry.type === 'moment' ? 'Moment' : 'Battle'}
+                  </span>
+                </div>
+                
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Result:</span>
+                  <span className={`font-medium ${selectedLogEntry.won ? 'text-green-500' : 'text-red-500'}`}>
+                    {selectedLogEntry.won ? 'Win' : 'Loss'}
+                  </span>
+                </div>
+                
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Date:</span>
+                  <span className="text-foreground">{new Date(selectedLogEntry.date).toLocaleDateString()}</span>
+                </div>
+                
+                {selectedLogEntry.seasonName && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Season:</span>
+                    <span className="text-foreground">{selectedLogEntry.seasonName}</span>
+                  </div>
+                )}
+                
+                <div className="border-t border-border pt-3 mt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground font-medium">Total Points:</span>
+                    <span className={`text-xl font-bold ${selectedLogEntry.points >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                      {selectedLogEntry.points >= 0 ? '+' : ''}{selectedLogEntry.points}
+                    </span>
+                  </div>
+                </div>
+                
+                {/* Details for Moments */}
+                {selectedLogEntry.type === 'moment' && selectedLogEntry.checkDetails && (
+                  <div className="border-t border-border pt-3 mt-3 space-y-2">
+                    <div className="text-xs text-muted-foreground font-medium uppercase">Check Details</div>
+                    <div className="bg-muted/30 rounded p-2 text-xs space-y-1">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Check Type:</span>
+                        <span className="text-foreground capitalize">{selectedLogEntry.checkDetails.checkType}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Target:</span>
+                        <span className="text-foreground capitalize">{selectedLogEntry.checkDetails.checkTarget}</span>
+                      </div>
+                      {selectedLogEntry.checkDetails.rollResult !== undefined && (
+                        <>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Roll:</span>
+                            <span className="text-foreground">
+                              {selectedLogEntry.checkDetails.rollResult} ({selectedLogEntry.checkDetails.rollMin}-{selectedLogEntry.checkDetails.rollMax})
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Stat Value:</span>
+                            <span className="text-foreground">{String(selectedLogEntry.checkDetails.actualValue)}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Total vs Threshold:</span>
+                            <span className="text-foreground">
+                              {selectedLogEntry.checkDetails.totalValue} vs {selectedLogEntry.checkDetails.checkThreshold}
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+                
+                {/* Details for Battles */}
+                {selectedLogEntry.type === 'battle' && selectedLogEntry.metadata && Object.keys(selectedLogEntry.metadata).length > 0 && (
+                  <div className="border-t border-border pt-3 mt-3 space-y-2">
+                    <div className="text-xs text-muted-foreground font-medium uppercase">Battle Details</div>
+                    <div className="bg-muted/30 rounded p-2 text-xs space-y-1">
+                      {Object.entries(selectedLogEntry.metadata).map(([key, value]) => (
+                        <div key={key} className="flex justify-between">
+                          <span className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
+                          <span className="text-foreground">{String(value)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </Dialog>
   );
 }

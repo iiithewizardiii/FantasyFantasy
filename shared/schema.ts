@@ -3564,6 +3564,31 @@ export const insertCharacterEventLogSchema = createInsertSchema(characterEventLo
 export type CharacterEventLog = typeof characterEventLogs.$inferSelect;
 export type InsertCharacterEventLog = z.infer<typeof insertCharacterEventLogSchema>;
 
+// Character Log Entry - combined type for character scoring log (Moments + Battles)
+export interface CharacterLogEntry {
+  id: number;
+  type: 'moment' | 'battle';
+  date: string; // ISO date string
+  eventName: string;
+  won: boolean; // W/L indicator
+  points: number;
+  seasonId: number | null;
+  seasonName: string | null;
+  // For battles - breakdown data
+  metadata?: Record<string, any>;
+  // For moments - check details
+  checkDetails?: {
+    checkType: string;
+    checkTarget: string;
+    checkThreshold?: number;
+    actualValue?: number | boolean;
+    rollMin?: number;
+    rollMax?: number;
+    rollResult?: number;
+    totalValue?: number;
+  };
+}
+
 // Gear Acquisition Source Enum - tracks where gear came from
 export const gearAcquisitionSourceEnum = pgEnum('gear_acquisition_source', [
   'loot_drop',

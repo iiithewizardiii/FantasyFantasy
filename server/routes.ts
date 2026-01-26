@@ -983,6 +983,55 @@ Keep responses conversational and in-character. You may reference mead, ale, and
     }
   });
 
+  // Get character scoring log (combined Moments + Battles)
+  app.get("/api/characters/:id/log", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid character ID" });
+      }
+
+      const character = await storage.getCharacter(id);
+      if (!character) {
+        return res.status(404).json({ message: "Character not found" });
+      }
+
+      // Parse seasonId from query string
+      // null means all seasons, undefined means current season, number means specific season
+      let seasonId: number | null | undefined;
+      const seasonParam = req.query.seasonId as string | undefined;
+      
+      if (seasonParam === 'all') {
+        seasonId = null; // null means no filter (all seasons)
+      } else if (seasonParam) {
+        seasonId = parseInt(seasonParam);
+        if (isNaN(seasonId)) {
+          return res.status(400).json({ message: "Invalid season ID" });
+        }
+      } else {
+        // Default to current season
+        const activeSeason = await storage.getActiveSeason();
+        seasonId = activeSeason?.id;
+      }
+
+      const logs = await storage.getCharacterScoringLog(id, seasonId);
+      
+      // Get all seasons for dropdown
+      const allSeasons = await storage.getSeasons();
+      const activeSeason = await storage.getActiveSeason();
+      
+      res.json({
+        logs,
+        seasons: allSeasons.map(s => ({ id: s.id, name: s.name, isActive: s.isActive })),
+        currentSeasonId: activeSeason?.id || null,
+        currentSeasonName: activeSeason?.name || null,
+      });
+    } catch (error) {
+      console.error("Error fetching character log:", error);
+      res.status(500).json({ message: "Failed to fetch character log" });
+    }
+  });
+
   // Create new character (all authenticated users can create)
   app.post("/api/characters", requireAuth, async (req: Request, res: Response) => {
     try {
