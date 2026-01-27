@@ -123,6 +123,70 @@ export function registerLoreEngineRoutes(app: Express) {
     }
   });
 
+  // Serve event thumbnail as binary with browser caching - for efficient timeline display
+  // This endpoint is optimized for displaying images in the feed without loading huge base64 strings
+  app.get("/api/events/:id/thumbnail", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid event ID" });
+      }
+
+      const event = await storage.getEvent(id);
+      if (!event || !event.imageUrl) {
+        return res.status(404).json({ message: "Event image not found" });
+      }
+
+      // Handle imageref format (if event uses image library)
+      if (event.imageUrl.startsWith("imageref:")) {
+        const imageId = parseInt(event.imageUrl.replace("imageref:", ""));
+        const image = await storage.getImage(imageId);
+        if (!image || !image.imageData) {
+          return res.status(404).json({ message: "Referenced image not found" });
+        }
+        // Parse and serve the referenced image
+        const matches = image.imageData.match(/^data:([^;]+);base64,(.+)$/);
+        if (!matches) {
+          return res.status(400).json({ message: "Invalid image data format" });
+        }
+        const contentType = matches[1];
+        const base64Data = matches[2];
+        const imageBuffer = Buffer.from(base64Data, 'base64');
+        
+        res.set({
+          'Content-Type': contentType,
+          'Content-Length': imageBuffer.length,
+          'Cache-Control': 'public, max-age=86400, immutable', // 24 hours - images don't change
+          'ETag': `"event-${id}-ref-${imageId}"`,
+        });
+        return res.send(imageBuffer);
+      }
+
+      // Handle base64 data URL format (direct image data)
+      const matches = event.imageUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (!matches) {
+        return res.status(400).json({ message: "Invalid image data format" });
+      }
+
+      const contentType = matches[1];
+      const base64Data = matches[2];
+      const imageBuffer = Buffer.from(base64Data, 'base64');
+
+      // Set aggressive caching headers - event images rarely change
+      res.set({
+        'Content-Type': contentType,
+        'Content-Length': imageBuffer.length,
+        'Cache-Control': 'public, max-age=86400, immutable', // 24 hours
+        'ETag': `"event-${id}-${event.imageUrl.length}"`,
+      });
+
+      res.send(imageBuffer);
+    } catch (error) {
+      console.error("Error serving event thumbnail:", error);
+      res.status(500).json({ message: "Failed to serve event thumbnail" });
+    }
+  });
+
   // Get event details on demand - for lazy loading in Chronicles
   // Returns image, highlights, and scenarioResults (for legacy events without executionId)
   app.get("/api/events/:id/image", requireAuth, async (req: Request, res: Response) => {

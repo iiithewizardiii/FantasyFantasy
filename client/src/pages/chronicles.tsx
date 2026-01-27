@@ -42,6 +42,8 @@ interface ScenarioExecution {
 
 interface FeedEvent extends Event {
   category: { id: number; name: string; color: string } | null;
+  hasImage?: boolean;
+  imageAltText?: string | null;
 }
 
 interface FeedResponse {
@@ -396,15 +398,19 @@ export default function ChroniclesPage() {
                         {/* Description */}
                         <p className="text-muted-foreground mb-4">{event.description}</p>
 
-                        {/* Event Image - uses browser lazy loading for optimization */}
-                        {event.imageUrl && (
-                          <div className="mb-4 rounded-lg overflow-hidden max-w-sm">
+                        {/* Event Thumbnail - uses dedicated endpoint with browser caching for optimization */}
+                        {event.hasImage && (
+                          <div className="mb-4 rounded-lg overflow-hidden max-w-sm bg-muted">
                             <img
-                              src={event.imageUrl}
+                              src={`/api/events/${event.id}/thumbnail`}
                               alt={event.imageAltText || event.title}
                               className="w-full aspect-[16/9] object-cover"
                               loading="lazy"
                               decoding="async"
+                              onError={(e) => {
+                                // Hide image if loading fails
+                                (e.target as HTMLImageElement).style.display = 'none';
+                              }}
                             />
                           </div>
                         )}

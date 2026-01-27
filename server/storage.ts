@@ -3097,6 +3097,7 @@ export class DatabaseStorage implements IStorage {
   async getPublishedEventsForFeed(limit: number, offset: number): Promise<{ events: any[]; total: number }> {
     // Lightweight query: select only essential fields for feed display
     // EXCLUDES: imageUrl (large base64), scenarioResults (large JSON), highlights imageUrl (stripped in route)
+    // INCLUDES: hasImage boolean so frontend knows to load /api/events/:id/thumbnail
     // Large fields are fetched lazily via /api/events/:id/image endpoint when user opens event detail
     const feedEvents = await db
       .select({
@@ -3117,6 +3118,8 @@ export class DatabaseStorage implements IStorage {
         scenarioId: events.scenarioId,
         scenarioExecutedAt: events.scenarioExecutedAt,
         scenarioExecutionId: events.scenarioExecutionId,
+        hasImage: sql<boolean>`${events.imageUrl} IS NOT NULL AND ${events.imageUrl} != ''`.as('has_image'),
+        imageAltText: events.imageAltText,
       })
       .from(events)
       .where(eq(events.status, 'published'))
