@@ -271,6 +271,15 @@ export function AdminProjections() {
     return scenarios.find(s => s.id.toString() === selectedScenarioId) || null;
   }, [selectedScenarioId, scenarios]);
 
+  const isRandomSelection = useMemo(() => {
+    if (!selectedScenario) return false;
+    const config = selectedScenario.config as any;
+    if (selectedScenario.type === 'pvp') {
+      return config?.selectionMode !== 'all' && config?.selectionMode !== 'specific';
+    }
+    return false;
+  }, [selectedScenario]);
+
   const { side1Combatants, side2Combatants } = useMemo(() => {
     if (!selectedScenario) return { side1Combatants: [], side2Combatants: [] };
 
@@ -414,6 +423,18 @@ export function AdminProjections() {
 
       {selectedScenario && (
         <>
+          {isRandomSelection && (
+            <div className="flex items-center gap-3 p-4 rounded-lg bg-amber-500/10 border border-amber-500/30">
+              <AlertTriangle className="h-5 w-5 text-amber-500 flex-shrink-0" />
+              <div>
+                <div className="font-medium text-amber-600">Random Selection Scenario</div>
+                <div className="text-sm text-muted-foreground">
+                  This projection shows one possible distribution. Actual results will vary with each scenario execution.
+                </div>
+              </div>
+            </div>
+          )}
+
           <Card className="border-2 border-purple-500/20">
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2">
