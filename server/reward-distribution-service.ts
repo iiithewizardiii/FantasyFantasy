@@ -178,6 +178,7 @@ export class RewardDistributionService {
   ): Promise<RewardDistributionResult> {
     const config = reward.config as GearConfig;
     const grantedItems: any[] = [];
+    const gearStart = Date.now();
 
     for (let i = 0; i < quantity; i++) {
       if (config.mode === 'random') {
@@ -208,6 +209,7 @@ export class RewardDistributionService {
           actualSection = weaponArmorSections[Math.floor(Math.random() * weaponArmorSections.length)];
         }
         
+        const genStart = Date.now();
         if (actualSection === 'weapon') {
           generatedGear = await generateWeapon(this.storage, allowedRarities);
         } else if (actualSection === 'armor') {
@@ -221,8 +223,10 @@ export class RewardDistributionService {
             rewardDescription: 'Failed to generate gear'
           };
         }
+        console.log(`[GearDistribute] Generate: ${Date.now() - genStart}ms`);
         
         // Add to user's inventory
+        const invStart = Date.now();
         const inventoryItem = await this.storage.addInventoryItem(
           userId,
           'gear',
@@ -230,14 +234,17 @@ export class RewardDistributionService {
           1, // quantity
           generatedGear
         );
+        console.log(`[GearDistribute] AddInventory: ${Date.now() - invStart}ms`);
 
         // Extract thumbnail from the gear's item affix (cached)
+        const thumbStart = Date.now();
         let thumbnail: string | null = null;
         const affixes = generatedGear.affixes || [];
         const itemAffix = affixes.find((a: any) => a.subsection === 'item' || a.type === 'item');
         if (itemAffix?.thumbnailId) {
           thumbnail = await this.getCachedThumbnail(itemAffix.thumbnailId);
         }
+        console.log(`[GearDistribute] Thumbnail: ${Date.now() - thumbStart}ms, Total: ${Date.now() - gearStart}ms`);
 
         grantedItems.push({
           type: 'gear',

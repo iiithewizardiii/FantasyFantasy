@@ -5488,6 +5488,27 @@ export class DatabaseStorage implements IStorage {
     const level = await this.getAchievementLevel(achievementLevelId);
     if (!level) return undefined;
 
+    // Check if user already has ANY level of this achievement (unique constraint on user_id, achievement_id)
+    const existingAchievement = await db.select()
+      .from(userAchievements)
+      .where(and(
+        eq(userAchievements.userId, userId),
+        eq(userAchievements.achievementId, level.achievementId)
+      ))
+      .limit(1);
+    
+    if (existingAchievement.length > 0) {
+      // Update existing record to the new level instead of inserting
+      const [updated] = await db.update(userAchievements)
+        .set({ achievementLevelId, awardedAt: new Date(), rewardsClaimed: false })
+        .where(and(
+          eq(userAchievements.userId, userId),
+          eq(userAchievements.achievementId, level.achievementId)
+        ))
+        .returning();
+      return updated;
+    }
+
     const [userAchievement] = await db.insert(userAchievements)
       .values({ userId, achievementId: level.achievementId, achievementLevelId })
       .returning();

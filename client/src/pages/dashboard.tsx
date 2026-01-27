@@ -356,10 +356,13 @@ export default function DashboardPage() {
       return await response.json();
     },
     onSuccess: async (data) => {
-      await queryClient.refetchQueries({ queryKey: ["/api/auth/session"] });
-      await queryClient.refetchQueries({ queryKey: ["/api/daily-rewards/status"] });
-      await queryClient.refetchQueries({ queryKey: ["/api/inventory"] });
-      await queryClient.refetchQueries({ queryKey: ["/api/user/achievements"] });
+      // Parallel refetch for faster UI update (saves ~1s vs sequential)
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: ["/api/auth/session"] }),
+        queryClient.refetchQueries({ queryKey: ["/api/daily-rewards/status"] }),
+        queryClient.refetchQueries({ queryKey: ["/api/inventory"] }),
+        queryClient.refetchQueries({ queryKey: ["/api/user/achievements"] }),
+      ]);
       
       const reward = data.reward;
       const description = reward.description || "You received a reward!";

@@ -103,7 +103,7 @@ interface DailyRewardsCache {
   pool: { data: any[]; timestamp: number } | null;
 }
 const dailyRewardsCache: DailyRewardsCache = { settings: null, pool: null };
-const DAILY_REWARDS_CACHE_TTL = 60 * 1000; // 1 minute
+const DAILY_REWARDS_CACHE_TTL = 5 * 60 * 1000; // 5 minutes (matches gear effects cache)
 
 export function invalidateDailyRewardsCache() {
   dailyRewardsCache.settings = null;
