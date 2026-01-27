@@ -316,10 +316,14 @@ export function AdminProjections() {
       abilities: npc.abilities || [],
     });
 
+    const factionIdToName = new Map<number, string>();
+    factions.forEach(f => factionIdToName.set(f.id, f.name));
+
     if (selectedScenario.type === 'pvp') {
       if (config?.selectionMode === 'all') {
         characters.forEach(char => {
-          const factionIndex = factions.findIndex(f => f.id === char.factionId);
+          const charFaction = factions.find(f => f.name === char.faction);
+          const factionIndex = charFaction ? factions.findIndex(f => f.id === charFaction.id) : -1;
           if (factionIndex % 2 === 0) {
             side1.push(mapCharacterToCombatant(char));
           } else {
@@ -329,12 +333,14 @@ export function AdminProjections() {
       } else if (config?.selectionMode === 'specific' && config?.specificConfig) {
         const sc = config.specificConfig;
         if (sc.mode === 'faction') {
-          const side1FactionIds = sc.side1?.factionIds || [];
-          const side2FactionIds = sc.side2?.factionIds || [];
+          const side1FactionIds: number[] = sc.side1?.factionIds || [];
+          const side2FactionIds: number[] = sc.side2?.factionIds || [];
+          const side1FactionNames = side1FactionIds.map(id => factionIdToName.get(id)).filter(Boolean);
+          const side2FactionNames = side2FactionIds.map(id => factionIdToName.get(id)).filter(Boolean);
           characters.forEach(char => {
-            if (side1FactionIds.includes(char.factionId)) {
+            if (side1FactionNames.includes(char.faction)) {
               side1.push(mapCharacterToCombatant(char));
-            } else if (side2FactionIds.includes(char.factionId)) {
+            } else if (side2FactionNames.includes(char.faction)) {
               side2.push(mapCharacterToCombatant(char));
             }
           });
