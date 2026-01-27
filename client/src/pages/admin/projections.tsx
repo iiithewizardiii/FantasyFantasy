@@ -277,6 +277,9 @@ export function AdminProjections() {
     if (selectedScenario.type === 'pvp') {
       return config?.selectionMode !== 'all' && config?.selectionMode !== 'specific';
     }
+    if (selectedScenario.type === 'pve') {
+      return config?.playerSelection?.mode === 'random';
+    }
     return false;
   }, [selectedScenario]);
 
