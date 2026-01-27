@@ -97,6 +97,19 @@ const cacheMedium = cacheFor(300);
 // Long cache for rarely changing data (15 minutes)
 const cacheLong = cacheFor(900);
 
+// In-memory cache for daily rewards (rarely changes, saves ~300ms per claim)
+interface DailyRewardsCache {
+  settings: { data: any; timestamp: number } | null;
+  pool: { data: any[]; timestamp: number } | null;
+}
+const dailyRewardsCache: DailyRewardsCache = { settings: null, pool: null };
+const DAILY_REWARDS_CACHE_TTL = 60 * 1000; // 1 minute
+
+export function invalidateDailyRewardsCache() {
+  dailyRewardsCache.settings = null;
+  dailyRewardsCache.pool = null;
+}
+
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
     return res.status(401).json({ message: "Authentication required" });
@@ -8581,13 +8594,38 @@ Roleplay as this character. Stay in character, respond based on your personality
   app.post("/api/daily-rewards/claim", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as AuthUser;
+      const claimStart = Date.now();
       
-      // Parallel fetch: settings, pool, and user claim
-      const [settings, pool, userClaim] = await Promise.all([
-        storage.getDailyRewardsSettings(),
-        storage.getDailyRewardsPool(),
-        storage.getUserDailyClaim(user.id)
-      ]);
+      // Use cached settings/pool + fresh user claim (parallel)
+      const now = Date.now();
+      const settingsFromCache = dailyRewardsCache.settings && 
+        (now - dailyRewardsCache.settings.timestamp < DAILY_REWARDS_CACHE_TTL) 
+        ? dailyRewardsCache.settings.data : null;
+      const poolFromCache = dailyRewardsCache.pool && 
+        (now - dailyRewardsCache.pool.timestamp < DAILY_REWARDS_CACHE_TTL) 
+        ? dailyRewardsCache.pool.data : null;
+      
+      // Fetch only what's not cached
+      const promises: Promise<any>[] = [];
+      if (!settingsFromCache) promises.push(storage.getDailyRewardsSettings());
+      if (!poolFromCache) promises.push(storage.getDailyRewardsPool());
+      promises.push(storage.getUserDailyClaim(user.id));
+      
+      const results = await Promise.all(promises);
+      
+      let resultIdx = 0;
+      const settings = settingsFromCache || results[resultIdx++];
+      const pool = poolFromCache || results[resultIdx++];
+      const userClaim = results[resultIdx];
+      
+      // Update cache
+      if (!settingsFromCache) {
+        dailyRewardsCache.settings = { data: settings, timestamp: now };
+      }
+      if (!poolFromCache) {
+        dailyRewardsCache.pool = { data: pool, timestamp: now };
+      }
+      console.log(`[DailyClaim] Initial fetch: ${Date.now() - claimStart}ms (cached: settings=${!!settingsFromCache}, pool=${!!poolFromCache})`);
 
       if (!settings.isActive) {
         return res.status(400).json({ message: "Daily rewards are currently disabled" });
@@ -8620,12 +8658,14 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       // Use RewardDistributionService with deferred achievements for batching
+      const distributeStart = Date.now();
       const rewardService = new RewardDistributionService(storage, true);
       const distributionResult = await rewardService.distributeReward(
         user.id,
         currentReward,
         1 // quantity
       );
+      console.log(`[DailyClaim] Distribute reward: ${Date.now() - distributeStart}ms`);
 
       if (!distributionResult.success) {
         console.error('[Daily Rewards] Failed to distribute reward:', distributionResult.message);
@@ -8643,6 +8683,7 @@ Roleplay as this character. Stay in character, respond based on your personality
       };
 
       // Parallel: influence update and claim recording
+      const claimRecordStart = Date.now();
       const parallelOps: Promise<any>[] = [
         storage.createOrUpdateUserDailyClaim(user.id, rewardDetails)
       ];
@@ -8653,12 +8694,14 @@ Roleplay as this character. Stay in character, respond based on your personality
       }
 
       await Promise.all(parallelOps);
+      console.log(`[DailyClaim] Record claim: ${Date.now() - claimRecordStart}ms`);
       
       // Prepare pending stats for achievement checking
       const pendingStats = distributionResult.pendingStats || new Map();
       pendingStats.set('daily_claims', (pendingStats.get('daily_claims') || 0) + 1);
 
       // Parallel: rotation and achievement checking (neither depends on the other)
+      const rotateAchieveStart = Date.now();
       let newAchievements: { achievementName: string; levelNumber: number; rewardDescription?: string }[] = [];
       const [, achievementResult] = await Promise.all([
         storage.rotateToNextRewardOptimized(currentIndex, pool.length),
@@ -8667,6 +8710,7 @@ Roleplay as this character. Stay in character, respond based on your personality
           return { newAchievements: [] };
         })
       ]);
+      console.log(`[DailyClaim] Rotate+Achieve: ${Date.now() - rotateAchieveStart}ms, Total: ${Date.now() - claimStart}ms`);
       
       if (achievementResult.newAchievements) {
         newAchievements = achievementResult.newAchievements.map((a: any) => ({
@@ -8714,6 +8758,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const validatedData = insertDailyRewardsSettingsSchema.parse(req.body);
       const updatedSettings = await storage.updateDailyRewardsSettings(validatedData);
+      invalidateDailyRewardsCache();
       res.json(updatedSettings);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -8741,6 +8786,7 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const validatedData = insertDailyRewardsPoolSchema.parse(req.body);
       const newReward = await storage.createDailyRewardsPoolReward(validatedData);
+      invalidateDailyRewardsCache();
       res.status(201).json(newReward);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -8767,6 +8813,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(404).json({ message: "Reward not found" });
       }
 
+      invalidateDailyRewardsCache();
       res.json(updated);
     } catch (error) {
       if (error instanceof ZodError) {
@@ -8791,6 +8838,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(404).json({ message: "Reward not found" });
       }
 
+      invalidateDailyRewardsCache();
       res.json({ message: "Reward deleted successfully" });
     } catch (error) {
       console.error("Error deleting daily reward from pool:", error);
@@ -8806,6 +8854,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(400).json({ message: "orderedIds must be an array" });
       }
       await storage.reorderDailyRewardsPool(orderedIds);
+      invalidateDailyRewardsCache();
       res.json({ message: "Rewards reordered successfully" });
     } catch (error) {
       console.error("Error reordering rewards:", error);

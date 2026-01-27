@@ -1,7 +1,8 @@
 import type { IStorage } from './storage';
 
-// In-memory cache for gear effects (TTL: 5 minutes)
+// In-memory cache for gear effects and percentages (TTL: 5 minutes)
 const gearEffectsCache: Map<string, { data: any[]; timestamp: number }> = new Map();
+const gearPercentagesCache: Map<string, { data: any; timestamp: number }> = new Map();
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 async function getCachedGearEffects(storage: IStorage, section: string): Promise<any[]> {
@@ -15,6 +16,19 @@ async function getCachedGearEffects(storage: IStorage, section: string): Promise
   const effects = await storage.getGearEffects(section, undefined);
   gearEffectsCache.set(cacheKey, { data: effects, timestamp: Date.now() });
   return effects;
+}
+
+async function getCachedGearPercentages(storage: IStorage, section: string): Promise<any | null> {
+  const cacheKey = `percentages_${section}`;
+  const cached = gearPercentagesCache.get(cacheKey);
+  
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
+    return cached.data;
+  }
+  
+  const config = await storage.getGearPercentagesConfig(section);
+  gearPercentagesCache.set(cacheKey, { data: config, timestamp: Date.now() });
+  return config;
 }
 
 // Default percentages for gear generation (used as fallback if no saved config)
@@ -58,11 +72,11 @@ async function generateGear(
   percentagesOverride?: typeof DEFAULT_PERCENTAGES,
   allowedRarities?: string[]
 ): Promise<GeneratedGear> {
-  // Fetch saved percentages from database, fallback to defaults
+  // Fetch saved percentages from cache/database, fallback to defaults
   let percentages = DEFAULT_PERCENTAGES;
   
   if (!percentagesOverride) {
-    const savedConfig = await storage.getGearPercentagesConfig(section);
+    const savedConfig = await getCachedGearPercentages(storage, section);
     if (savedConfig) {
       percentages = {
         oneAffixPercent: savedConfig.oneAffixPercent,
@@ -72,9 +86,6 @@ async function generateGear(
         legendPercent: savedConfig.legendPercent,
         radiantPercent: savedConfig.radiantPercent
       };
-      console.log(`[gear-generation] Using saved percentages for ${section}:`, percentages);
-    } else {
-      console.log(`[gear-generation] No saved config for ${section}, using defaults`);
     }
   } else {
     percentages = percentagesOverride;
