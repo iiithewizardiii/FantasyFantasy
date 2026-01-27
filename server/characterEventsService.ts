@@ -175,6 +175,7 @@ export function startCharacterEventsScheduler() {
     clearInterval(eventCheckInterval);
   }
   
+  // Check every 2 minutes instead of every minute - still responsive but half the DB load
   eventCheckInterval = setInterval(async () => {
     try {
       const settings = await storage.getCharacterEventSettings();
@@ -192,9 +193,9 @@ export function startCharacterEventsScheduler() {
     } catch (error) {
       console.error('[CharacterEvents] Error during scheduled check:', error);
     }
-  }, 60000);
+  }, 120000); // 2 minutes instead of 1 minute
   
-  console.log('[CharacterEvents] Scheduler started (checking every minute)');
+  console.log('[CharacterEvents] Scheduler started (checking every 2 minutes)');
 }
 
 export function stopCharacterEventsScheduler() {

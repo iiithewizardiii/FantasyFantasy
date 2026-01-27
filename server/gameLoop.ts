@@ -201,16 +201,31 @@ export async function startGameLoop() {
 
   async function runGameLoop() {
     try {
+      const strongholds = await storage.getAllStrongholds();
+      
+      // Early exit if no strongholds exist - skip config fetch
+      if (strongholds.length === 0) {
+        return;
+      }
+      
       const config = await storage.getStrongholdConfig();
       if (!config) {
         console.error("Stronghold config not found, skipping game loop iteration");
         return;
       }
 
-      const strongholds = await storage.getAllStrongholds();
       const now = Math.floor(Date.now() / 1000);
+      
+      // Only process strongholds that need updates (lastUpdated is at least 60 seconds old)
+      const strongholdsToProcess = strongholds.filter(s => 
+        Math.floor((now - s.lastUpdated) / 60) > 0
+      );
+      
+      if (strongholdsToProcess.length === 0) {
+        return; // Nothing to process
+      }
 
-      for (const stronghold of strongholds) {
+      for (const stronghold of strongholdsToProcess) {
         try {
           await processStronghold(stronghold, config, now);
         } catch (error) {

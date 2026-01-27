@@ -115,8 +115,9 @@ import {
   siteSettings, type SiteSetting, type InsertSiteSetting
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, or, like, desc, asc, sql, and, inArray, notExists, ne, isNotNull, gte, lte } from "drizzle-orm";
+import { eq, or, like, ilike, desc, asc, sql, and, inArray, notExists, ne, isNotNull, gte, lte } from "drizzle-orm";
 import { getGearKey, getGearName, getGearSection } from "@shared/gearUtils";
+import { getCached, setCache, clearCache } from "./request-cache";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -135,6 +136,7 @@ export interface IStorage {
   
   // Character methods
   getCharacters(): Promise<Character[]>;
+  getCharactersPaginated(options: { limit?: number; offset?: number; search?: string }): Promise<{ data: Character[]; total: number }>;
   getCharacter(id: number): Promise<Character | undefined>;
   createCharacter(character: InsertCharacter): Promise<Character>;
   updateCharacter(id: number, character: Partial<InsertCharacter>): Promise<Character | undefined>;
@@ -788,6 +790,7 @@ export interface IStorage {
   getAllCharacterEventLogs(limit?: number): Promise<CharacterEventLog[]>;
   getCharacterEventLogsByDateRange(startDate: Date, endDate?: Date): Promise<CharacterEventLog[]>;
   getCharacterScoringLog(characterId: number, seasonId?: number | null): Promise<CharacterLogEntry[]>;
+  getCharacterScoringLogPaginated(characterId: number, options: { seasonId?: number | null; limit?: number; offset?: number }): Promise<{ data: CharacterLogEntry[]; total: number }>;
   
   // Player Gear History methods
   createPlayerGearHistory(entry: InsertPlayerGearHistory): Promise<PlayerGearHistory>;
@@ -973,6 +976,75 @@ export class DatabaseStorage implements IStorage {
       
       return character;
     });
+  }
+
+  async getCharactersPaginated(options: { limit?: number; offset?: number; search?: string }): Promise<{ data: Character[]; total: number }> {
+    const { limit = 50, offset = 0, search } = options;
+    
+    // Build base query conditions
+    const conditions = search 
+      ? or(
+          ilike(characters.name, `%${search}%`),
+          ilike(characters.characterClass, `%${search}%`)
+        )
+      : undefined;
+    
+    // Get total count
+    const countResult = await db.select({ count: sql<number>`count(*)` })
+      .from(characters)
+      .where(conditions);
+    const total = Number(countResult[0]?.count || 0);
+    
+    // Get paginated data
+    let query = db.select().from(characters);
+    if (conditions) {
+      query = query.where(conditions) as typeof query;
+    }
+    const characterList = await query
+      .orderBy(characters.id)
+      .limit(limit)
+      .offset(offset);
+    
+    // Process each character to ensure abilities are arrays
+    const data = characterList.map(character => {
+      if (!Array.isArray(character.abilities)) {
+        try {
+          if (typeof character.abilities === 'string') {
+            character.abilities = JSON.parse(character.abilities);
+          } else if (character.abilities === null) {
+            character.abilities = [];
+          } else if (typeof character.abilities === 'object' && !Array.isArray(character.abilities)) {
+            character.abilities = Object.values(character.abilities);
+          }
+        } catch (e) {
+          character.abilities = [];
+        }
+        if (!Array.isArray(character.abilities)) {
+          character.abilities = [];
+        }
+      }
+      
+      if (!Array.isArray(character.traits)) {
+        try {
+          if (typeof character.traits === 'string') {
+            character.traits = JSON.parse(character.traits);
+          } else if (character.traits === null) {
+            character.traits = [];
+          } else if (typeof character.traits === 'object' && !Array.isArray(character.traits)) {
+            character.traits = Object.values(character.traits);
+          }
+        } catch (e) {
+          character.traits = [];
+        }
+        if (!Array.isArray(character.traits)) {
+          character.traits = [];
+        }
+      }
+      
+      return character;
+    });
+    
+    return { data, total };
   }
 
   async getCharacter(id: number): Promise<Character | undefined> {
@@ -1276,7 +1348,13 @@ export class DatabaseStorage implements IStorage {
   
   // Ability methods
   async getAbilities(): Promise<Ability[]> {
-    return await db.select().from(abilities);
+    const cacheKey = 'abilities:all';
+    const cached = getCached(cacheKey, 2000); // 2 second TTL for request deduplication
+    if (cached) return cached;
+    
+    const result = await db.select().from(abilities);
+    setCache(cacheKey, result);
+    return result;
   }
 
   async getAbility(id: number): Promise<Ability | undefined> {
@@ -1330,6 +1408,7 @@ export class DatabaseStorage implements IStorage {
       .insert(abilities)
       .values(ability)
       .returning();
+    clearCache('abilities:'); // Invalidate abilities cache
     return newAbility;
   }
   
@@ -1340,6 +1419,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(abilities.id, id))
       .returning();
     
+    clearCache('abilities:'); // Invalidate abilities cache
     return updatedAbility;
   }
   
@@ -1350,6 +1430,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(abilities.id, id))
       .returning({ id: abilities.id });
     
+    clearCache('abilities:'); // Invalidate abilities cache
     return result.length > 0;
   }
   
@@ -1430,7 +1511,13 @@ export class DatabaseStorage implements IStorage {
   
   // Trait methods
   async getTraits(): Promise<Trait[]> {
-    return await db.select().from(traits);
+    const cacheKey = 'traits:all';
+    const cached = getCached(cacheKey, 2000); // 2 second TTL for request deduplication
+    if (cached) return cached;
+    
+    const result = await db.select().from(traits);
+    setCache(cacheKey, result);
+    return result;
   }
 
   async getTrait(id: number): Promise<Trait | undefined> {
@@ -1454,6 +1541,7 @@ export class DatabaseStorage implements IStorage {
       .insert(traits)
       .values(trait)
       .returning();
+    clearCache('traits:'); // Invalidate traits cache
     return newTrait;
   }
 
@@ -1464,6 +1552,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(traits.id, id))
       .returning();
     
+    clearCache('traits:'); // Invalidate traits cache
     return updatedTrait;
   }
 
@@ -1473,6 +1562,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(traits.id, id))
       .returning({ id: traits.id });
     
+    clearCache('traits:'); // Invalidate traits cache
     return result.length > 0;
   }
 
@@ -1606,7 +1696,13 @@ export class DatabaseStorage implements IStorage {
   
   // Class methods
   async getClasses(): Promise<Class[]> {
-    return await db.select().from(classes).orderBy(asc(classes.name));
+    const cacheKey = 'classes:all';
+    const cached = getCached(cacheKey, 2000); // 2 second TTL for request deduplication
+    if (cached) return cached;
+    
+    const result = await db.select().from(classes).orderBy(asc(classes.name));
+    setCache(cacheKey, result);
+    return result;
   }
 
   async getClass(id: number): Promise<Class | undefined> {
@@ -1622,6 +1718,7 @@ export class DatabaseStorage implements IStorage {
       .insert(classes)
       .values(classData)
       .returning();
+    clearCache('classes:'); // Invalidate classes cache
     return newClass;
   }
 
@@ -1631,6 +1728,7 @@ export class DatabaseStorage implements IStorage {
       .set(classData)
       .where(eq(classes.id, id))
       .returning();
+    clearCache('classes:'); // Invalidate classes cache
     return updated;
   }
 
@@ -1640,6 +1738,7 @@ export class DatabaseStorage implements IStorage {
       .where(eq(classes.id, id))
       .returning({ id: classes.id });
     
+    clearCache('classes:'); // Invalidate classes cache
     return result.length > 0;
   }
   
@@ -6026,6 +6125,19 @@ export class DatabaseStorage implements IStorage {
     logs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     
     return logs;
+  }
+
+  async getCharacterScoringLogPaginated(characterId: number, options: { seasonId?: number | null; limit?: number; offset?: number }): Promise<{ data: CharacterLogEntry[]; total: number }> {
+    const { seasonId, limit = 50, offset = 0 } = options;
+    
+    // Get all logs first (we need to combine two sources)
+    const allLogs = await this.getCharacterScoringLog(characterId, seasonId);
+    const total = allLogs.length;
+    
+    // Apply pagination
+    const data = allLogs.slice(offset, offset + limit);
+    
+    return { data, total };
   }
 
   // Player Gear History methods

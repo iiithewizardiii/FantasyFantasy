@@ -8,7 +8,7 @@ export class ScheduledScenarioService {
   private isRunning = false;
   private checkIntervalMs = 60000;
 
-  start(intervalMs: number = 60000) {
+  start(intervalMs: number = 120000) { // Default to 2 minutes instead of 1 minute
     if (this.isRunning) {
       console.log("[ScheduledScenario] Service already running");
       return;

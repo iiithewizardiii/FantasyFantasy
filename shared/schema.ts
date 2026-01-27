@@ -2882,7 +2882,12 @@ export const seasonScoreEvents = pgTable("season_score_events", {
   points: integer("points").notNull(),
   metadata: jsonb("metadata").$type<Record<string, any>>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (table) => ([
+  index("season_score_events_character_id_idx").on(table.characterId),
+  index("season_score_events_season_id_idx").on(table.seasonId),
+  index("season_score_events_season_character_idx").on(table.seasonId, table.characterId),
+  index("season_score_events_created_at_idx").on(table.createdAt),
+]));
 
 export const insertSeasonScoreEventSchema = createInsertSchema(seasonScoreEvents).omit({
   id: true,

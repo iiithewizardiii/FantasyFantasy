@@ -825,6 +825,41 @@ Keep responses conversational and in-character. You may reference mead, ale, and
     }
   });
 
+  // Get paginated characters with search (for performance on large datasets)
+  app.get("/api/characters/paginated", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      const offset = parseInt(req.query.offset as string) || 0;
+      const search = req.query.search as string | undefined;
+      
+      const result = await storage.getCharactersPaginated({ limit, offset, search });
+      
+      // Non-admins can only see their own characters
+      if (user.role !== 'admin') {
+        const filteredData = result.data.filter(c => c.createdBy === user.id);
+        return res.json({
+          data: filteredData,
+          total: filteredData.length,
+          limit,
+          offset,
+          hasMore: false
+        });
+      }
+      
+      res.json({
+        data: result.data,
+        total: result.total,
+        limit,
+        offset,
+        hasMore: offset + limit < result.total
+      });
+    } catch (error) {
+      console.error("Error fetching paginated characters:", error);
+      res.status(500).json({ message: "Failed to fetch characters" });
+    }
+  });
+
   // Get character by ID (check ownership for non-admins)
   app.get("/api/characters/:id", requireAuth, async (req: Request, res: Response) => {
     try {
@@ -996,6 +1031,10 @@ Keep responses conversational and in-character. You may reference mead, ale, and
         return res.status(404).json({ message: "Character not found" });
       }
 
+      // Parse pagination parameters
+      const limit = Math.min(parseInt(req.query.limit as string) || 50, 100);
+      const offset = parseInt(req.query.offset as string) || 0;
+      
       // Parse seasonId from query string
       // null means all seasons, undefined means current season, number means specific season
       let seasonId: number | null | undefined;
@@ -1014,14 +1053,19 @@ Keep responses conversational and in-character. You may reference mead, ale, and
         seasonId = activeSeason?.id;
       }
 
-      const logs = await storage.getCharacterScoringLog(id, seasonId);
+      // Use paginated version for better performance
+      const result = await storage.getCharacterScoringLogPaginated(id, { seasonId, limit, offset });
       
       // Get all seasons for dropdown
       const allSeasons = await storage.getSeasons();
       const activeSeason = await storage.getActiveSeason();
       
       res.json({
-        logs,
+        logs: result.data,
+        total: result.total,
+        limit,
+        offset,
+        hasMore: offset + limit < result.total,
         seasons: allSeasons.map(s => ({ id: s.id, name: s.name, isActive: s.isActive })),
         currentSeasonId: activeSeason?.id || null,
         currentSeasonName: activeSeason?.name || null,
@@ -1993,6 +2037,65 @@ Roleplay as this character. Stay in character, respond based on your personality
   });
 
   // Ability routes
+
+  // Lightweight reference data endpoints for dropdowns (returns only id/name pairs)
+  app.get("/api/reference/abilities", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const abilities = await storage.getAbilities();
+      res.json(abilities.map(a => ({ id: a.id, name: a.name, class: a.class })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch ability references" });
+    }
+  });
+
+  app.get("/api/reference/traits", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const traits = await storage.getTraits();
+      res.json(traits.map(t => ({ id: t.id, name: t.name })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch trait references" });
+    }
+  });
+
+  app.get("/api/reference/characters", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      let characters = await storage.getCharacters();
+      if (user.role !== 'admin') {
+        characters = characters.filter(c => c.createdBy === user.id);
+      }
+      res.json(characters.map(c => ({ id: c.id, name: c.name, class: c.characterClass, portrait: c.portrait })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch character references" });
+    }
+  });
+
+  app.get("/api/reference/npcs", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const npcs = await storage.getNpcs();
+      res.json(npcs.map(n => ({ id: n.id, name: n.name, class: n.characterClass })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch NPC references" });
+    }
+  });
+
+  app.get("/api/reference/classes", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const classes = await storage.getClasses();
+      res.json(classes.map(c => ({ id: c.id, name: c.name, slug: c.slug })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch class references" });
+    }
+  });
+
+  app.get("/api/reference/factions", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      const factions = await storage.getFactions();
+      res.json(factions.map(f => ({ id: f.id, name: f.name })));
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch faction references" });
+    }
+  });
 
   // Get all abilities
   app.get("/api/abilities", requireRole('admin'), async (_req: Request, res: Response) => {

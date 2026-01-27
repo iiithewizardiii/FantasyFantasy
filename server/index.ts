@@ -194,7 +194,7 @@ app.use((req, res, next) => {
 
   // Start scheduled scenario service for timed scenario execution
   const { scheduledScenarioService } = await import("./scheduled-scenario-service");
-  scheduledScenarioService.start(60000); // Check every minute
+  scheduledScenarioService.start(120000); // Check every 2 minutes (reduced from 1 minute for performance)
 
   // Start character events scheduler
   const { startCharacterEventsScheduler } = await import("./characterEventsService");
