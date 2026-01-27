@@ -36,7 +36,8 @@ import {
   Building2,
   Share2,
   MessageCircle,
-  Zap
+  Zap,
+  Calculator
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -105,6 +106,7 @@ import { AdminPlatformAchievements } from "@/pages/admin/platform-achievements";
 import AdminTowerPage from "@/pages/admin-tower";
 import AdminShare from "@/pages/admin/share";
 import AdminChat from "@/pages/admin/chat";
+import AdminProjections from "@/pages/admin/projections";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -120,6 +122,7 @@ function AdminSidebar() {
   const [location] = useLocation();
   const [aiRpgOpen, setAiRpgOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
+  const [scenariosOpen, setScenariosOpen] = useState(false);
 
   return (
     <Sidebar>
@@ -282,14 +285,41 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location === '/admin/scenarios'}>
-                  <Link href="/admin/scenarios" data-testid="nav-scenarios">
-                    <Swords className="h-4 w-4" />
-                    <span>Scenarios</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              <Collapsible open={scenariosOpen} onOpenChange={setScenariosOpen}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="nav-scenarios-toggle">
+                      <Swords className="h-4 w-4" />
+                      <span>Scenarios</span>
+                      {scenariosOpen ? (
+                        <ChevronDown className="ml-auto h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="ml-auto h-4 w-4" />
+                      )}
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={location === '/admin/scenarios'}>
+                          <Link href="/admin/scenarios" data-testid="nav-scenarios">
+                            <Swords className="h-4 w-4" />
+                            <span>Scenarios</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={location === '/admin/projections'}>
+                          <Link href="/admin/projections" data-testid="nav-projections">
+                            <Calculator className="h-4 w-4" />
+                            <span>Projections</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location === '/admin/scenario-battle-config'}>
                   <Link href="/admin/scenario-battle-config" data-testid="nav-scenario-battle-config">
@@ -831,6 +861,7 @@ export default function AdminPage() {
             <Route path="/admin/images" component={ImagesPage} />
             <Route path="/admin/scoring" component={ScoringPage} />
             <Route path="/admin/scenarios" component={ScenariosPage} />
+            <Route path="/admin/projections" component={AdminProjections} />
             <Route path="/admin/scenario-battle-config" component={AdminScenarioBattleConfig} />
             <Route path="/admin/seasons" component={AdminSeasons} />
             <Route path="/admin/execution-history" component={AdminExecutionHistory} />
