@@ -3059,6 +3059,7 @@ export class DatabaseStorage implements IStorage {
   
   async createEvent(data: InsertEvent): Promise<Event> {
     const [event] = await db.insert(events).values(data).returning();
+    clearCache('feed:'); // Invalidate feed count cache
     return event;
   }
   
@@ -3068,6 +3069,7 @@ export class DatabaseStorage implements IStorage {
       .set(data)
       .where(eq(events.id, id))
       .returning();
+    clearCache('feed:'); // Invalidate feed count cache (status changes affect count)
     return updated;
   }
   
@@ -3080,6 +3082,7 @@ export class DatabaseStorage implements IStorage {
     
     // Now delete the event
     const result = await db.delete(events).where(eq(events.id, id));
+    clearCache('feed:'); // Invalidate feed count cache
     return result.rowCount !== null && result.rowCount > 0;
   }
 
@@ -3092,7 +3095,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getPublishedEventsForFeed(limit: number, offset: number): Promise<{ events: any[]; total: number }> {
-    // Lightweight query: select all fields needed for feed display, excluding large imageUrl
+    // Lightweight query: select only essential fields for feed display
+    // EXCLUDES: imageUrl (large base64), scenarioResults (large JSON), highlights imageUrl (stripped in route)
+    // Large fields are fetched lazily via /api/events/:id/image endpoint when user opens event detail
     const feedEvents = await db
       .select({
         id: events.id,
@@ -3106,25 +3111,12 @@ export class DatabaseStorage implements IStorage {
         minute: events.minute,
         location: events.location,
         locationId: events.locationId,
-        participants: events.participants,
         effects: events.effects,
         highlights: events.highlights,
-        autoShare: events.autoShare,
         status: events.status,
-        scheduledPublishAt: events.scheduledPublishAt,
-        imageUrl: events.imageUrl,
-        imageAltText: events.imageAltText,
-        aiAssistance: events.aiAssistance,
         scenarioId: events.scenarioId,
-        scenarioExecuteWithPublish: events.scenarioExecuteWithPublish,
-        scenarioExecuteAt: events.scenarioExecuteAt,
         scenarioExecutedAt: events.scenarioExecutedAt,
-        scenarioResults: events.scenarioResults,
         scenarioExecutionId: events.scenarioExecutionId,
-        scenarioIsScored: events.scenarioIsScored,
-        createdBy: events.createdBy,
-        createdAt: events.createdAt,
-        updatedAt: events.updatedAt,
       })
       .from(events)
       .where(eq(events.status, 'published'))
@@ -3132,15 +3124,16 @@ export class DatabaseStorage implements IStorage {
       .limit(limit)
       .offset(offset);
 
-    // Get total count of published events
+    // Get total count of published events (no caching for strict fresh data)
     const [countResult] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(events)
       .where(eq(events.status, 'published'));
+    const total = countResult?.count || 0;
 
     return {
       events: feedEvents,
-      total: countResult?.count || 0,
+      total,
     };
   }
 

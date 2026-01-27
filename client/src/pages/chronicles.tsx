@@ -86,18 +86,24 @@ export default function ChroniclesPage() {
     });
   };
 
+  // Pagination state for infinite scroll
+  const [currentPage, setCurrentPage] = useState(0);
+  const PAGE_SIZE = 20;
+
   // Use optimized feed endpoint - single request with inline category data
-  // Fetch more events for Chronicles page (limit 50)
-  const { data: feedData, isLoading } = useQuery<FeedResponse>({
-    queryKey: ["/api/feed?limit=50"],
-    staleTime: 60000, // 1 minute
+  // Start with 20 events for fast initial load
+  const { data: feedData, isLoading, isFetching } = useQuery<FeedResponse>({
+    queryKey: ["/api/feed", { limit: PAGE_SIZE * (currentPage + 1), offset: 0 }],
+    staleTime: 0, // Fresh data always - no stale data served
+    refetchOnWindowFocus: true, // Refresh when user returns to tab
   });
 
-  // Scenarios only needed when viewing event details
-  const { data: scenarios = [] } = useQuery<Scenario[]>({
-    queryKey: ["/api/scenarios"],
-    staleTime: 300000, // 5 minutes
-  });
+  // Lazy load more events
+  const loadMore = () => {
+    if (feedData?.hasMore && !isFetching) {
+      setCurrentPage(prev => prev + 1);
+    }
+  };
 
   const publishedEvents = feedData?.events || [];
   
@@ -112,14 +118,13 @@ export default function ChroniclesPage() {
     return Array.from(categoryMap.values());
   }, [publishedEvents]);
 
-  const getScenarioById = (id: number | null) => {
-    if (!id) return null;
-    return scenarios.find((s: Scenario) => s.id === id);
-  };
+  // Scenario data is now fetched lazily in the event detail dialog
+  const [selectedScenario, setSelectedScenario] = useState<Scenario | null>(null);
 
   useEffect(() => {
     setHighlightIndex(0);
     setEventImageData(null);
+    setSelectedScenario(null);
     
     const fetchEventDetails = async () => {
       if (!selectedEvent) {
@@ -127,41 +132,68 @@ export default function ChroniclesPage() {
         return;
       }
 
-      // Fetch image data on demand for selected event
+      // Fetch image data and scenario data in parallel for selected event
       setLoadingImage(true);
-      try {
-        const imageResponse = await fetch(`/api/events/${selectedEvent.id}/image`);
-        if (imageResponse.ok) {
-          const imageData = await imageResponse.json();
-          setEventImageData(imageData);
-        }
-      } catch (error) {
-        console.error('Error fetching event image:', error);
-      } finally {
-        setLoadingImage(false);
+      setLoadingExecution(true);
+      
+      let imageDataResult: { imageUrl?: string; highlights?: EventHighlight[]; scenarioResults?: any } | null = null;
+      let executionResultsFromApi: any = null;
+      
+      const promises: Promise<void>[] = [];
+      
+      // Fetch image data on demand (includes scenarioResults for legacy fallback)
+      promises.push(
+        fetch(`/api/events/${selectedEvent.id}/image`)
+          .then(async (response) => {
+            if (response.ok) {
+              imageDataResult = await response.json();
+              setEventImageData(imageDataResult);
+            }
+          })
+          .catch((error) => console.error('Error fetching event image:', error))
+          .finally(() => setLoadingImage(false))
+      );
+
+      // Fetch scenario data lazily if event has a scenario
+      if ((selectedEvent as any).scenarioId) {
+        promises.push(
+          fetch(`/api/scenarios/${(selectedEvent as any).scenarioId}`)
+            .then(async (response) => {
+              if (response.ok) {
+                const scenario = await response.json();
+                setSelectedScenario(scenario);
+              }
+            })
+            .catch((error) => console.error('Error fetching scenario:', error))
+        );
       }
 
+      // Fetch execution results if available
       if ((selectedEvent as any).scenarioExecutionId) {
-        setLoadingExecution(true);
-        try {
-          const response = await fetch(`/api/scenario-executions/${(selectedEvent as any).scenarioExecutionId}`);
-          if (response.ok) {
-            const execution: ScenarioExecution = await response.json();
-            setExecutionResults(execution.results);
-          } else {
-            setExecutionResults((selectedEvent as any).scenarioResults || null);
-          }
-        } catch (error) {
-          console.error('Error fetching execution results:', error);
-          setExecutionResults((selectedEvent as any).scenarioResults || null);
-        } finally {
-          setLoadingExecution(false);
-        }
-      } else if ((selectedEvent as any).scenarioResults) {
-        setExecutionResults((selectedEvent as any).scenarioResults);
+        promises.push(
+          fetch(`/api/scenario-executions/${(selectedEvent as any).scenarioExecutionId}`)
+            .then(async (response) => {
+              if (response.ok) {
+                const execution: ScenarioExecution = await response.json();
+                executionResultsFromApi = execution.results;
+              }
+            })
+            .catch((error) => console.error('Error fetching execution results:', error))
+        );
+      }
+
+      await Promise.all(promises);
+      
+      // After all fetches complete, set execution results with fallback to lazy-loaded scenarioResults
+      if (executionResultsFromApi) {
+        setExecutionResults(executionResultsFromApi);
+      } else if (imageDataResult?.scenarioResults) {
+        // Legacy fallback: use scenarioResults from image data
+        setExecutionResults(imageDataResult.scenarioResults);
       } else {
         setExecutionResults(null);
       }
+      setLoadingExecution(false);
     };
 
     fetchEventDetails();
@@ -411,6 +443,27 @@ export default function ChroniclesPage() {
                 );
               })}
             </div>
+            
+            {/* Load More Button */}
+            {feedData?.hasMore && (
+              <div className="flex justify-center mt-8">
+                <Button 
+                  onClick={loadMore}
+                  disabled={isFetching}
+                  variant="outline"
+                  className="min-w-[200px]"
+                >
+                  {isFetching ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Loading...
+                    </>
+                  ) : (
+                    `Load More Events (${feedData.events.length} of ${feedData.total})`
+                  )}
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -581,14 +634,11 @@ export default function ChroniclesPage() {
                     )}
                   </h3>
                   
-                  {(() => {
-                    const scenario = getScenarioById(selectedEvent.scenarioId);
-                    return scenario && (
-                      <div className="mb-3 text-sm text-muted-foreground">
-                        Scenario: {scenario.name} ({scenario.type})
-                      </div>
-                    );
-                  })()}
+                  {selectedScenario && (
+                    <div className="mb-3 text-sm text-muted-foreground">
+                      Scenario: {selectedScenario.name} ({selectedScenario.type})
+                    </div>
+                  )}
 
                   {loadingExecution ? (
                     <div className="flex items-center gap-2 py-4 text-muted-foreground">

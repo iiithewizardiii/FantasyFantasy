@@ -81,7 +81,7 @@ export function registerLoreEngineRoutes(app: Express) {
         };
       });
 
-      res.set('Cache-Control', 'private, max-age=60'); // 1 minute cache
+      res.set('Cache-Control', 'private, no-cache, must-revalidate'); // Fresh data always
       res.json({
         events: enrichedEvents,
         total: feedData.total,
@@ -123,7 +123,8 @@ export function registerLoreEngineRoutes(app: Express) {
     }
   });
 
-  // Get event image on demand - for lazy loading in Chronicles
+  // Get event details on demand - for lazy loading in Chronicles
+  // Returns image, highlights, and scenarioResults (for legacy events without executionId)
   app.get("/api/events/:id/image", requireAuth, async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
@@ -136,10 +137,11 @@ export function registerLoreEngineRoutes(app: Express) {
         return res.status(404).json({ message: "Event not found" });
       }
 
-      res.set('Cache-Control', 'private, max-age=300'); // 5 minutes cache
+      res.set('Cache-Control', 'private, no-cache, must-revalidate'); // Fresh data always
       res.json({ 
         imageUrl: event.imageUrl,
-        highlights: event.highlights // Include full highlights with imageUrl
+        highlights: event.highlights, // Include full highlights with imageUrl
+        scenarioResults: event.scenarioResults, // Legacy fallback for events without executionId
       });
     } catch (error) {
       console.error("Error fetching event image:", error);

@@ -10333,14 +10333,26 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
-  // GET /api/scenarios/:id - Get a specific scenario
-  app.get("/api/scenarios/:id", requireRole("admin"), async (req: Request, res: Response) => {
+  // GET /api/scenarios/:id - Get a specific scenario (admin gets full data, users get lightweight)
+  app.get("/api/scenarios/:id", requireAuth, async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
       const scenario = await storage.getScenario(id);
       if (!scenario) {
         return res.status(404).json({ message: "Scenario not found" });
       }
+      
+      // Non-admin users get lightweight scenario info only (read-only display data)
+      if (!req.user || req.user.role !== 'admin') {
+        res.set('Cache-Control', 'private, no-cache, must-revalidate'); // Fresh data always
+        return res.json({
+          id: scenario.id,
+          name: scenario.name,
+          type: scenario.type,
+          description: scenario.description,
+        });
+      }
+      
       res.json(scenario);
     } catch (error) {
       console.error("Error fetching scenario:", error);
