@@ -78,6 +78,7 @@ import {
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
 import { openai, AI_MODEL } from "./openai";
+import { batchIncrementStatsAndCheckAchievements } from "./achievement-service";
 import { getUncachableGoogleSheetClient } from "./googleSheets";
 import "./types";
 
@@ -8653,24 +8654,26 @@ Roleplay as this character. Stay in character, respond based on your personality
 
       await Promise.all(parallelOps);
       
-      // Rotation - use optimized version that doesn't re-fetch pool
-      await storage.rotateToNextRewardOptimized(currentIndex, pool.length);
-
-      // Batch all achievement stats together (pending from reward + daily_claims)
-      const { batchIncrementStatsAndCheckAchievements } = await import("./achievement-service");
+      // Prepare pending stats for achievement checking
       const pendingStats = distributionResult.pendingStats || new Map();
       pendingStats.set('daily_claims', (pendingStats.get('daily_claims') || 0) + 1);
-      
+
+      // Parallel: rotation and achievement checking (neither depends on the other)
       let newAchievements: { achievementName: string; levelNumber: number; rewardDescription?: string }[] = [];
-      try {
-        const achievementResult = await batchIncrementStatsAndCheckAchievements(user.id, pendingStats);
-        newAchievements = achievementResult.newAchievements.map(a => ({
+      const [, achievementResult] = await Promise.all([
+        storage.rotateToNextRewardOptimized(currentIndex, pool.length),
+        batchIncrementStatsAndCheckAchievements(user.id, pendingStats).catch(err => {
+          console.error('[Daily Rewards] Failed to track achievement progress:', err);
+          return { newAchievements: [] };
+        })
+      ]);
+      
+      if (achievementResult.newAchievements) {
+        newAchievements = achievementResult.newAchievements.map((a: any) => ({
           achievementName: a.achievement.name,
           levelNumber: a.level.levelNumber,
           rewardDescription: a.level.rewardId ? 'Reward granted!' : undefined
         }));
-      } catch (err) {
-        console.error('[Daily Rewards] Failed to track achievement progress:', err);
       }
 
       let description = distributionResult.rewardDescription;
