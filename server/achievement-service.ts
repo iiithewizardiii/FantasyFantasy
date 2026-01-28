@@ -257,8 +257,20 @@ export async function batchIncrementStatsAndCheckAchievements(
     storage.getUserAchievements(userId),
   ]);
 
-  const earnedLevelIds = new Set(userAchievements.map(ua => ua.achievementLevelId).filter(Boolean));
   const achievementMap = new Map(allAchievements.map(a => [a.id, a]));
+  
+  // Build a map of achievementId -> highest earned level number
+  // Since user_achievements only stores ONE record per achievement (the current level),
+  // we need to track which level number that corresponds to
+  const earnedLevelNumbers = new Map<number, number>();
+  for (const ua of userAchievements) {
+    if (ua.achievementLevelId) {
+      const level = allLevels.find(l => l.id === ua.achievementLevelId);
+      if (level) {
+        earnedLevelNumbers.set(ua.achievementId, level.levelNumber);
+      }
+    }
+  }
   
   // Filter levels that match any of our stat types
   const relevantLevels = allLevels.filter(level => {
@@ -269,7 +281,10 @@ export async function batchIncrementStatsAndCheckAchievements(
   for (const level of relevantLevels) {
     const achievement = achievementMap.get(level.achievementId);
     if (!achievement || !achievement.isActive) continue;
-    if (earnedLevelIds.has(level.id)) continue; // Already earned
+    
+    // Check if we've already earned this level OR a higher level of this achievement
+    const highestEarnedLevel = earnedLevelNumbers.get(level.achievementId) || 0;
+    if (level.levelNumber <= highestEarnedLevel) continue; // Already passed this level
 
     const columnName = STAT_COLUMN_MAP[level.statType as StatType];
     const currentValue = (stats[columnName] as number) || 0;
@@ -279,6 +294,9 @@ export async function batchIncrementStatsAndCheckAchievements(
       // Award this level
       await storage.awardAchievementLevel(userId, level.id);
       await distributeAchievementReward(userId, level);
+      
+      // Update our tracking so we don't re-award lower levels in this batch
+      earnedLevelNumbers.set(level.achievementId, level.levelNumber);
       
       allNewAchievements.push({
         achievement,
