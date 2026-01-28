@@ -11415,18 +11415,21 @@ Return ONLY valid JSON, no markdown formatting.`;
         
         const earnedCount = levelsForAchievement.filter(l => earnedLevelIds.has(l.id)).length;
         
-        // Find the first unearned level (the "next" level to complete)
-        const nextLevel = levelsForAchievement.find(l => !earnedLevelIds.has(l.id));
+        // Get the player's current stat value for this achievement's stat type
+        // Use the first level's progress data to get the current value
+        const firstLevelKey = `${achievement.id}-${levelsForAchievement[0].id}`;
+        const firstProgressData = progressByAchievementAndLevel.get(firstLevelKey);
+        const currentStatValue = firstProgressData?.currentValue || 0;
+        
+        // Find the first level where currentValue < targetValue (the next level to work toward)
+        // This ensures we show progress toward levels the player hasn't exceeded yet,
+        // even if intermediate levels weren't formally awarded
+        const nextLevel = levelsForAchievement.find(l => currentStatValue < (l.targetValue || 0));
         
         if (nextLevel) {
-          // Get progress data for this specific level
-          const progressKey = `${achievement.id}-${nextLevel.id}`;
-          const progressData = progressByAchievementAndLevel.get(progressKey);
-          
-          // Use the progress data's currentValue (player's actual stat) but ensure targetValue is from the NEXT level
           achievementProgress[achievement.id] = {
-            currentValue: progressData?.currentValue || 0,
-            targetValue: nextLevel.targetValue || 0,  // Explicitly use the next level's target
+            currentValue: currentStatValue,
+            targetValue: nextLevel.targetValue || 0,
             levelNumber: nextLevel.levelNumber,
             statType: nextLevel.statType,
             earnedLevels: earnedCount,
