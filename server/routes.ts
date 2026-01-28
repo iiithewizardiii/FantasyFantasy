@@ -11413,8 +11413,6 @@ Return ONLY valid JSON, no markdown formatting.`;
         
         if (levelsForAchievement.length === 0) continue;
         
-        const earnedCount = levelsForAchievement.filter(l => earnedLevelIds.has(l.id)).length;
-        
         // Get the player's current stat value from an UNEARNED level's progress data
         // (earned levels have currentValue overwritten to equal targetValue)
         let currentStatValue = 0;
@@ -11428,6 +11426,13 @@ Return ONLY valid JSON, no markdown formatting.`;
           }
         }
         
+        // Count levels where player's current value meets or exceeds the target
+        // This shows "passed" levels based on current stats, not just formally awarded ones
+        // (handles cases where thresholds were changed after achievements were awarded)
+        const passedLevelsCount = levelsForAchievement.filter(l => 
+          currentStatValue >= (l.targetValue || 0)
+        ).length;
+        
         // Find the first level where currentValue < targetValue (the next level to work toward)
         // This ensures we show progress toward levels the player hasn't exceeded yet,
         // even if intermediate levels weren't formally awarded
@@ -11439,18 +11444,18 @@ Return ONLY valid JSON, no markdown formatting.`;
             targetValue: nextLevel.targetValue || 0,
             levelNumber: nextLevel.levelNumber,
             statType: nextLevel.statType,
-            earnedLevels: earnedCount,
+            earnedLevels: passedLevelsCount,
             totalLevels: levelsForAchievement.length,
           };
         } else {
-          // All levels earned - show completed state
+          // All levels passed - show completed state
           const lastLevel = levelsForAchievement[levelsForAchievement.length - 1];
           achievementProgress[achievement.id] = {
-            currentValue: lastLevel.targetValue || 0,
+            currentValue: currentStatValue,
             targetValue: lastLevel.targetValue || 0,
             levelNumber: lastLevel.levelNumber,
             statType: lastLevel.statType,
-            earnedLevels: earnedCount,
+            earnedLevels: levelsForAchievement.length, // All levels passed
             totalLevels: levelsForAchievement.length,
           };
         }
