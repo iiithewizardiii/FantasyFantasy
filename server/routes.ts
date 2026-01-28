@@ -11394,48 +11394,55 @@ Return ONLY valid JSON, no markdown formatting.`;
         totalLevels: number;
       }> = {};
       
-      // Sort progress by level number to ensure we pick the lowest unearned level first
-      const sortedProgressArray = [...achievementProgressArray].sort((a, b) => 
-        a.level.levelNumber - b.level.levelNumber
-      );
+      // Build a map of achievement ID -> progress data from the service
+      // This gives us the player's current stat values for each stat type
+      const progressByAchievementAndLevel = new Map<string, typeof achievementProgressArray[0]>();
+      for (const progress of achievementProgressArray) {
+        const key = `${progress.achievement.id}-${progress.level.id}`;
+        progressByAchievementAndLevel.set(key, progress);
+      }
       
-      for (const progress of sortedProgressArray) {
-        const achievementId = progress.achievement.id;
-        const levelId = progress.level.id;
-        const isLevelEarned = earnedLevelIds.has(levelId);
+      // For each achievement, find the next unearned level and compute progress
+      for (const achievement of allAchievements) {
+        if (!achievement.isActive) continue;
         
-        // Only track progress for unearned levels, pick the first (lowest) one
-        if (!isLevelEarned && !achievementProgress[achievementId]) {
-          const levelsForAchievement = allLevels.filter(l => l.achievementId === achievementId && l.isActive);
-          const earnedCount = levelsForAchievement.filter(l => earnedLevelIds.has(l.id)).length;
+        // Get all active levels for this achievement, sorted by level number
+        const levelsForAchievement = allLevels
+          .filter(l => l.achievementId === achievement.id && l.isActive)
+          .sort((a, b) => a.levelNumber - b.levelNumber);
+        
+        if (levelsForAchievement.length === 0) continue;
+        
+        const earnedCount = levelsForAchievement.filter(l => earnedLevelIds.has(l.id)).length;
+        
+        // Find the first unearned level (the "next" level to complete)
+        const nextLevel = levelsForAchievement.find(l => !earnedLevelIds.has(l.id));
+        
+        if (nextLevel) {
+          // Get progress data for this specific level
+          const progressKey = `${achievement.id}-${nextLevel.id}`;
+          const progressData = progressByAchievementAndLevel.get(progressKey);
           
-          achievementProgress[achievementId] = {
-            currentValue: progress.currentValue,
-            targetValue: progress.targetValue,
-            levelNumber: progress.level.levelNumber,
-            statType: progress.level.statType,
+          // Use the progress data's currentValue (player's actual stat) but ensure targetValue is from the NEXT level
+          achievementProgress[achievement.id] = {
+            currentValue: progressData?.currentValue || 0,
+            targetValue: nextLevel.targetValue || 0,  // Explicitly use the next level's target
+            levelNumber: nextLevel.levelNumber,
+            statType: nextLevel.statType,
             earnedLevels: earnedCount,
             totalLevels: levelsForAchievement.length,
           };
-        }
-      }
-      
-      // For achievements where all levels are earned, add summary data
-      for (const achievement of allAchievements) {
-        if (!achievementProgress[achievement.id]) {
-          const levelsForAchievement = allLevels.filter(l => l.achievementId === achievement.id && l.isActive);
-          const earnedCount = levelsForAchievement.filter(l => earnedLevelIds.has(l.id)).length;
-          if (levelsForAchievement.length > 0) {
-            const lastLevel = levelsForAchievement[levelsForAchievement.length - 1];
-            achievementProgress[achievement.id] = {
-              currentValue: lastLevel.targetValue || 0,
-              targetValue: lastLevel.targetValue || 0,
-              levelNumber: lastLevel.levelNumber,
-              statType: lastLevel.statType,
-              earnedLevels: earnedCount,
-              totalLevels: levelsForAchievement.length,
-            };
-          }
+        } else {
+          // All levels earned - show completed state
+          const lastLevel = levelsForAchievement[levelsForAchievement.length - 1];
+          achievementProgress[achievement.id] = {
+            currentValue: lastLevel.targetValue || 0,
+            targetValue: lastLevel.targetValue || 0,
+            levelNumber: lastLevel.levelNumber,
+            statType: lastLevel.statType,
+            earnedLevels: earnedCount,
+            totalLevels: levelsForAchievement.length,
+          };
         }
       }
       
