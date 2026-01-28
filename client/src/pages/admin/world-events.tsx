@@ -324,6 +324,7 @@ export default function WorldEventsPage() {
         scenarioExecuteWithPublish: event.scenarioExecuteWithPublish ?? true,
         scenarioExecuteAt: event.scenarioExecuteAt ?? null,
         scenarioIsScored: event.scenarioIsScored ?? true,
+        scenarioDurationMinutes: event.scenarioDurationMinutes ?? 0,
         createdBy: event.createdBy,
       });
     } else {
@@ -1061,6 +1062,29 @@ export default function WorldEventsPage() {
                               data-testid="switch-scenario-is-scored"
                             />
                           </FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={eventForm.control}
+                      name="scenarioDurationMinutes"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Active Battle Duration (minutes)</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              min={0}
+                              placeholder="0"
+                              value={field.value ?? 0}
+                              onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                              data-testid="input-scenario-duration"
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Time before results are revealed (0 = instant results)
+                          </FormDescription>
                         </FormItem>
                       )}
                     />
