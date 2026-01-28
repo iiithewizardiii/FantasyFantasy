@@ -10884,13 +10884,13 @@ Return ONLY valid JSON, no markdown formatting.`;
     try {
       const result = await db
         .select({
-          userId: users.id,
-          username: users.username,
-          influence: users.influence,
+          userId: authUsers.id,
+          username: authUsers.username,
+          influence: authUsers.influence,
         })
-        .from(users)
-        .where(gt(users.influence, 0))
-        .orderBy(desc(users.influence))
+        .from(authUsers)
+        .where(gt(authUsers.influence, 0))
+        .orderBy(desc(authUsers.influence))
         .limit(100);
       
       const leaderboard = result.map(r => ({
