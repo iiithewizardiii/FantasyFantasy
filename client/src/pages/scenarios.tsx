@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp, Heart, SkipForward, X, BarChart3 } from "lucide-react";
+import { Plus, Pencil, Trash2, Swords, Shield, Sparkles, Users, UserCircle, Shuffle, LayoutGrid, Target, Skull, Play, Trophy, Clock, ChevronDown, ChevronUp, Heart, SkipForward, X, BarChart3, ArrowRight } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
