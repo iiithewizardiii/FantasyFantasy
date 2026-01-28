@@ -2470,6 +2470,12 @@ export const insertScenarioSchema = createInsertSchema(scenarios).omit({
 // PVP Config Schema
 const pvpConfigSchema = z.object({
   selectionMode: z.enum(['random', 'all', 'specific']),
+  battleType: z.enum(['team', 'freeForAll']).optional().default('team'),
+  randomConfig: z.object({
+    side1Count: z.number().optional(),
+    side2Count: z.number().optional(),
+    ffaCount: z.number().optional(),
+  }).optional(),
   specificConfig: z.object({
     mode: z.enum(['faction', 'characters']),
     side1: z.object({
@@ -2480,6 +2486,8 @@ const pvpConfigSchema = z.object({
       factionIds: z.array(z.number()).optional(),
       characterIds: z.array(z.number()).optional(),
     }),
+    ffaCharacterIds: z.array(z.number()).optional(),
+    ffaFactionIds: z.array(z.number()).optional(),
   }).optional(),
 });
 

@@ -199,14 +199,18 @@ type ScenarioFormValues = z.infer<typeof scenarioFormSchema>;
 
 interface PvpConfig {
   selectionMode: 'random' | 'all' | 'specific';
+  battleType?: 'team' | 'freeForAll';
   randomConfig?: {
     side1Count: number;
     side2Count: number;
+    ffaCount?: number;
   };
   specificConfig?: {
     mode: 'faction' | 'characters';
     side1: { factionIds?: number[]; characterIds?: number[] };
     side2: { factionIds?: number[]; characterIds?: number[] };
+    ffaCharacterIds?: number[];
+    ffaFactionIds?: number[];
   };
 }
 
@@ -324,13 +328,17 @@ export default function ScenariosPage() {
   const watchedConfig = useWatch({ control: form.control, name: "config" });
 
   const [pvpSelectionMode, setPvpSelectionMode] = useState<'random' | 'all' | 'specific'>('random');
+  const [pvpBattleType, setPvpBattleType] = useState<'team' | 'freeForAll'>('team');
   const [pvpRandomSide1Count, setPvpRandomSide1Count] = useState(1);
   const [pvpRandomSide2Count, setPvpRandomSide2Count] = useState(1);
+  const [pvpRandomFfaCount, setPvpRandomFfaCount] = useState(3);
   const [pvpSpecificMode, setPvpSpecificMode] = useState<'faction' | 'characters'>('faction');
   const [pvpSide1Factions, setPvpSide1Factions] = useState<number[]>([]);
   const [pvpSide2Factions, setPvpSide2Factions] = useState<number[]>([]);
   const [pvpSide1Characters, setPvpSide1Characters] = useState<number[]>([]);
   const [pvpSide2Characters, setPvpSide2Characters] = useState<number[]>([]);
+  const [pvpFfaCharacters, setPvpFfaCharacters] = useState<number[]>([]);
+  const [pvpFfaFactions, setPvpFfaFactions] = useState<number[]>([]);
 
   const [pvePlayerMode, setPvePlayerMode] = useState<'random' | 'all' | 'specific'>('random');
   const [pvePlayerSpecificType, setPvePlayerSpecificType] = useState<'faction' | 'characters'>('faction');
@@ -342,13 +350,17 @@ export default function ScenariosPage() {
 
   const resetConfigState = () => {
     setPvpSelectionMode('random');
+    setPvpBattleType('team');
     setPvpRandomSide1Count(1);
     setPvpRandomSide2Count(1);
+    setPvpRandomFfaCount(3);
     setPvpSpecificMode('faction');
     setPvpSide1Factions([]);
     setPvpSide2Factions([]);
     setPvpSide1Characters([]);
     setPvpSide2Characters([]);
+    setPvpFfaCharacters([]);
+    setPvpFfaFactions([]);
     setPvePlayerMode('random');
     setPvePlayerSpecificType('faction');
     setPvePlayerFactions([]);
@@ -364,9 +376,11 @@ export default function ScenariosPage() {
     
     if (scenario.type === 'pvp' && config) {
       setPvpSelectionMode(config.selectionMode || 'random');
+      setPvpBattleType(config.battleType || 'team');
       if (config.randomConfig) {
         setPvpRandomSide1Count(config.randomConfig.side1Count || 1);
         setPvpRandomSide2Count(config.randomConfig.side2Count || 1);
+        setPvpRandomFfaCount(config.randomConfig.ffaCount || 3);
       }
       if (config.specificConfig) {
         setPvpSpecificMode(config.specificConfig.mode || 'faction');
@@ -374,6 +388,8 @@ export default function ScenariosPage() {
         setPvpSide2Factions(config.specificConfig.side2?.factionIds || []);
         setPvpSide1Characters(config.specificConfig.side1?.characterIds || []);
         setPvpSide2Characters(config.specificConfig.side2?.characterIds || []);
+        setPvpFfaCharacters(config.specificConfig.ffaCharacterIds || []);
+        setPvpFfaFactions(config.specificConfig.ffaFactionIds || []);
       }
     } else if (scenario.type === 'pve' && config) {
       if (config.playerSelection) {
@@ -394,22 +410,43 @@ export default function ScenariosPage() {
 
   const buildConfig = (): Record<string, any> => {
     if (watchedType === 'pvp') {
-      const config: PvpConfig = { selectionMode: pvpSelectionMode };
+      const config: PvpConfig = { 
+        selectionMode: pvpSelectionMode,
+        battleType: pvpBattleType,
+      };
       if (pvpSelectionMode === 'random') {
-        config.randomConfig = {
-          side1Count: pvpRandomSide1Count,
-          side2Count: pvpRandomSide2Count,
-        };
+        if (pvpBattleType === 'freeForAll') {
+          config.randomConfig = {
+            side1Count: 0,
+            side2Count: 0,
+            ffaCount: pvpRandomFfaCount,
+          };
+        } else {
+          config.randomConfig = {
+            side1Count: pvpRandomSide1Count,
+            side2Count: pvpRandomSide2Count,
+          };
+        }
       } else if (pvpSelectionMode === 'specific') {
-        config.specificConfig = {
-          mode: pvpSpecificMode,
-          side1: pvpSpecificMode === 'faction' 
-            ? { factionIds: pvpSide1Factions } 
-            : { characterIds: pvpSide1Characters },
-          side2: pvpSpecificMode === 'faction' 
-            ? { factionIds: pvpSide2Factions } 
-            : { characterIds: pvpSide2Characters },
-        };
+        if (pvpBattleType === 'freeForAll') {
+          config.specificConfig = {
+            mode: pvpSpecificMode,
+            side1: { factionIds: [], characterIds: [] },
+            side2: { factionIds: [], characterIds: [] },
+            ffaCharacterIds: pvpSpecificMode === 'characters' ? pvpFfaCharacters : undefined,
+            ffaFactionIds: pvpSpecificMode === 'faction' ? pvpFfaFactions : undefined,
+          };
+        } else {
+          config.specificConfig = {
+            mode: pvpSpecificMode,
+            side1: pvpSpecificMode === 'faction' 
+              ? { factionIds: pvpSide1Factions } 
+              : { characterIds: pvpSide1Characters },
+            side2: pvpSpecificMode === 'faction' 
+              ? { factionIds: pvpSide2Factions } 
+              : { characterIds: pvpSide2Characters },
+          };
+        }
       }
       return config;
     } else if (watchedType === 'pve') {
@@ -856,7 +893,35 @@ export default function ScenariosPage() {
               </Select>
             </div>
 
-            {pvpSelectionMode === 'random' && (
+            <div className="space-y-2">
+              <Label>Battle Type</Label>
+              <Select value={pvpBattleType} onValueChange={(v) => setPvpBattleType(v as 'team' | 'freeForAll')}>
+                <SelectTrigger data-testid="select-pvp-battle-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="team">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4" />
+                      <span>Team vs Team</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="freeForAll">
+                    <div className="flex items-center gap-2">
+                      <Skull className="h-4 w-4" />
+                      <span>Free-For-All</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {pvpBattleType === 'team' 
+                  ? 'Characters fight in two opposing teams' 
+                  : 'Every character fights against everyone else'}
+              </p>
+            </div>
+
+            {pvpSelectionMode === 'random' && pvpBattleType === 'team' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
@@ -887,6 +952,23 @@ export default function ScenariosPage() {
               </div>
             )}
 
+            {pvpSelectionMode === 'random' && pvpBattleType === 'freeForAll' && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">Number of Combatants</Label>
+                  <Input
+                    type="number"
+                    min={3}
+                    max={20}
+                    value={pvpRandomFfaCount}
+                    onChange={(e) => setPvpRandomFfaCount(Math.max(3, parseInt(e.target.value) || 3))}
+                    data-testid="input-pvp-ffa-count"
+                  />
+                  <p className="text-xs text-muted-foreground">Number of random characters to battle (minimum 3)</p>
+                </div>
+              </div>
+            )}
+
             {pvpSelectionMode === 'specific' && (
               <div className="space-y-4">
                 <div className="space-y-2">
@@ -912,7 +994,8 @@ export default function ScenariosPage() {
                   </Select>
                 </div>
 
-                {pvpSpecificMode === 'faction' && (
+                {/* Team mode - two sides */}
+                {pvpBattleType === 'team' && pvpSpecificMode === 'faction' && (
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label className="text-sm font-medium">Side 1 Factions</Label>
@@ -959,7 +1042,7 @@ export default function ScenariosPage() {
                   </div>
                 )}
 
-                {pvpSpecificMode === 'characters' && (
+                {pvpBattleType === 'team' && pvpSpecificMode === 'characters' && (
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label className="text-sm font-medium">Side 1 Characters</Label>
@@ -1003,6 +1086,73 @@ export default function ScenariosPage() {
                         )}
                       </ScrollArea>
                     </div>
+                  </div>
+                )}
+
+                {/* Free-For-All mode - single list */}
+                {pvpBattleType === 'freeForAll' && pvpSpecificMode === 'faction' && (
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">Factions (All will fight each other)</Label>
+                    <ScrollArea className="h-40 border rounded-md p-2">
+                      {factions.map((faction) => (
+                        <div key={faction.id} className="flex items-center space-x-2 py-1">
+                          <Checkbox
+                            id={`ffa-faction-${faction.id}`}
+                            checked={pvpFfaFactions.includes(faction.id)}
+                            onCheckedChange={() => {
+                              setPvpFfaFactions(prev => 
+                                prev.includes(faction.id) 
+                                  ? prev.filter(id => id !== faction.id)
+                                  : [...prev, faction.id]
+                              );
+                            }}
+                            data-testid={`checkbox-ffa-faction-${faction.id}`}
+                          />
+                          <Label htmlFor={`ffa-faction-${faction.id}`} className="text-sm">
+                            {faction.name}
+                          </Label>
+                        </div>
+                      ))}
+                      {factions.length === 0 && (
+                        <p className="text-xs text-muted-foreground">No factions available</p>
+                      )}
+                    </ScrollArea>
+                    <p className="text-xs text-muted-foreground">
+                      Selected: {pvpFfaFactions.length} faction(s)
+                    </p>
+                  </div>
+                )}
+
+                {pvpBattleType === 'freeForAll' && pvpSpecificMode === 'characters' && (
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">Characters (All will fight each other)</Label>
+                    <ScrollArea className="h-40 border rounded-md p-2">
+                      {characters.map((character) => (
+                        <div key={character.id} className="flex items-center space-x-2 py-1">
+                          <Checkbox
+                            id={`ffa-char-${character.id}`}
+                            checked={pvpFfaCharacters.includes(character.id)}
+                            onCheckedChange={() => {
+                              setPvpFfaCharacters(prev => 
+                                prev.includes(character.id) 
+                                  ? prev.filter(id => id !== character.id)
+                                  : [...prev, character.id]
+                              );
+                            }}
+                            data-testid={`checkbox-ffa-character-${character.id}`}
+                          />
+                          <Label htmlFor={`ffa-char-${character.id}`} className="text-sm">
+                            {character.name}
+                          </Label>
+                        </div>
+                      ))}
+                      {characters.length === 0 && (
+                        <p className="text-xs text-muted-foreground">No characters available</p>
+                      )}
+                    </ScrollArea>
+                    <p className="text-xs text-muted-foreground">
+                      Selected: {pvpFfaCharacters.length} character(s)
+                    </p>
                   </div>
                 )}
               </div>
