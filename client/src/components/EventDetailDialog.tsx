@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { MapPin as MapPinIcon, Users, Clock, Swords, Trophy, Loader2, Check, ChevronDown, ChevronUp, Target } from "lucide-react";
 import { type Event, type Scenario } from "@shared/schema";
-import { ActiveBattleCountdown, ActiveBattlePlaceholder, isScenarioBattleActive } from "@/components/ActiveBattleCountdown";
+import { ActiveBattleCountdown, ActiveBattlePlaceholder, useActiveBattleState } from "@/components/ActiveBattleCountdown";
 
 interface ScenarioExecution {
   id: number;
@@ -53,6 +53,11 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
   const [executionResults, setExecutionResults] = useState<any>(null);
   const [loadingExecution, setLoadingExecution] = useState(false);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
+  
+  const { isActive: isBattleActive } = useActiveBattleState(
+    event?.scenarioExecutedAt,
+    (event as any)?.scenarioDurationMinutes
+  );
 
   const toggleMatchExpanded = (matchId: string) => {
     setExpandedMatches(prev => {
@@ -240,7 +245,7 @@ export function EventDetailDialog({ event, open, onOpenChange }: EventDetailDial
 
               {event.scenarioExecutedAt ? (
                 <>
-                  {isScenarioBattleActive(event.scenarioExecutedAt, (event as any).scenarioDurationMinutes) ? (
+                  {isBattleActive ? (
                     <div className="space-y-4">
                       <ActiveBattleCountdown 
                         scenarioExecutedAt={event.scenarioExecutedAt} 

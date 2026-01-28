@@ -3118,6 +3118,7 @@ export class DatabaseStorage implements IStorage {
         scenarioId: events.scenarioId,
         scenarioExecutedAt: events.scenarioExecutedAt,
         scenarioExecutionId: events.scenarioExecutionId,
+        scenarioDurationMinutes: events.scenarioDurationMinutes,
         hasImage: sql<boolean>`${events.imageUrl} IS NOT NULL AND ${events.imageUrl} != ''`.as('has_image'),
         imageAltText: events.imageAltText,
       })
@@ -3157,6 +3158,7 @@ export class DatabaseStorage implements IStorage {
         scenarioId: events.scenarioId,
         scenarioExecutedAt: events.scenarioExecutedAt,
         scenarioExecutionId: events.scenarioExecutionId,
+        scenarioDurationMinutes: events.scenarioDurationMinutes,
         scenarioResults: events.scenarioResults,
       })
       .from(events)

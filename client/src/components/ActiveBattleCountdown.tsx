@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Swords, Clock } from "lucide-react";
 
@@ -7,6 +7,7 @@ interface ActiveBattleCountdownProps {
   scenarioDurationMinutes: number | null;
   className?: string;
   showBadge?: boolean;
+  onExpire?: () => void;
 }
 
 export function isScenarioBattleActive(
@@ -53,26 +54,59 @@ export function formatTimeRemaining(time: { hours: number; minutes: number; seco
   return `${time.minutes}:${String(time.seconds).padStart(2, '0')}`;
 }
 
-export function ActiveBattleCountdown({
-  scenarioExecutedAt,
-  scenarioDurationMinutes,
-  className = "",
-  showBadge = true,
-}: ActiveBattleCountdownProps) {
+export function useActiveBattleState(
+  scenarioExecutedAt: string | Date | null | undefined,
+  scenarioDurationMinutes: number | null | undefined
+): { isActive: boolean; timeRemaining: { hours: number; minutes: number; seconds: number; total: number } | null } {
   const [timeRemaining, setTimeRemaining] = useState<{ hours: number; minutes: number; seconds: number; total: number } | null>(null);
   const [isActive, setIsActive] = useState(false);
 
   useEffect(() => {
     const updateTimer = () => {
       const remaining = getTimeRemaining(scenarioExecutedAt, scenarioDurationMinutes);
+      const active = remaining !== null && remaining.total > 0;
       setTimeRemaining(remaining);
-      setIsActive(remaining !== null && remaining.total > 0);
+      setIsActive(active);
     };
 
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
   }, [scenarioExecutedAt, scenarioDurationMinutes]);
+
+  return { isActive, timeRemaining };
+}
+
+export function ActiveBattleCountdown({
+  scenarioExecutedAt,
+  scenarioDurationMinutes,
+  className = "",
+  showBadge = true,
+  onExpire,
+}: ActiveBattleCountdownProps) {
+  const [timeRemaining, setTimeRemaining] = useState<{ hours: number; minutes: number; seconds: number; total: number } | null>(null);
+  const [isActive, setIsActive] = useState(false);
+  const [hasExpired, setHasExpired] = useState(false);
+
+  useEffect(() => {
+    const updateTimer = () => {
+      const remaining = getTimeRemaining(scenarioExecutedAt, scenarioDurationMinutes);
+      const active = remaining !== null && remaining.total > 0;
+      setTimeRemaining(remaining);
+      setIsActive(active);
+      
+      if (!active && !hasExpired && isScenarioBattleActive(scenarioExecutedAt, scenarioDurationMinutes) === false) {
+        if (scenarioExecutedAt && scenarioDurationMinutes && scenarioDurationMinutes > 0) {
+          setHasExpired(true);
+          onExpire?.();
+        }
+      }
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [scenarioExecutedAt, scenarioDurationMinutes, hasExpired, onExpire]);
 
   if (!isActive) return null;
 

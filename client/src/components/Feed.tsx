@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { MapPin as MapPinIcon, Users, Clock, Swords, Trophy, Loader2, Check, ChevronDown, ChevronUp, Target } from "lucide-react";
 import { type Event, type Scenario } from "@shared/schema";
-import { ActiveBattleCountdown, ActiveBattlePlaceholder, isScenarioBattleActive } from "@/components/ActiveBattleCountdown";
+import { ActiveBattleCountdown, ActiveBattlePlaceholder, isScenarioBattleActive, useActiveBattleState } from "@/components/ActiveBattleCountdown";
 
 interface ScenarioExecution {
   id: number;
@@ -59,6 +59,11 @@ export function Feed({ variant = 'full' }: FeedProps) {
   const [executionResults, setExecutionResults] = useState<any>(null);
   const [loadingExecution, setLoadingExecution] = useState(false);
   const [expandedMatches, setExpandedMatches] = useState<Set<string>>(new Set());
+  
+  const { isActive: isBattleActive } = useActiveBattleState(
+    selectedEvent?.scenarioExecutedAt,
+    (selectedEvent as any)?.scenarioDurationMinutes
+  );
   
   // Use slim endpoint for dashboard, full endpoint otherwise
   const feedEndpoint = variant === 'dashboard' ? '/api/feed/dashboard' : '/api/feed';
@@ -334,7 +339,7 @@ export function Feed({ variant = 'full' }: FeedProps) {
 
                   {selectedEvent.scenarioExecutedAt ? (
                     <>
-                      {isScenarioBattleActive(selectedEvent.scenarioExecutedAt, (selectedEvent as any).scenarioDurationMinutes) ? (
+                      {isBattleActive ? (
                         <div className="space-y-4">
                           <ActiveBattleCountdown 
                             scenarioExecutedAt={selectedEvent.scenarioExecutedAt} 
