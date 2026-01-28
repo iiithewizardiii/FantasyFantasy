@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import type { Season } from "@shared/schema";
 import CharacterPreviewModal from "@/components/character/CharacterPreviewModal";
 
-type PlayerLeaderboardType = 'season' | 'missions' | 'tower';
+type PlayerLeaderboardType = 'season' | 'missions' | 'tower' | 'influence';
 
 const POSITION_FILTERS = [
   { slug: null, label: "All", icon: Users },
@@ -107,6 +107,16 @@ export default function LeaderboardsPage() {
   }>>({
     queryKey: ['/api/leaderboard/tower'],
     enabled: playerLeaderboardType === 'tower',
+    staleTime: 1000 * 60,
+  });
+
+  const { data: influenceLeaderboard = [], isLoading: influenceLeaderboardLoading } = useQuery<Array<{
+    playerId: number;
+    username: string;
+    influence: number;
+  }>>({
+    queryKey: ['/api/leaderboard/influence'],
+    enabled: playerLeaderboardType === 'influence',
     staleTime: 1000 * 60,
   });
 
@@ -296,7 +306,15 @@ export default function LeaderboardsPage() {
                       onClick={() => setPlayerLeaderboardType('tower')}
                     >
                       <Building2 className="h-4 w-4 mr-1" />
-                      Tpwer
+                      Tower
+                    </Button>
+                    <Button
+                      variant={playerLeaderboardType === 'influence' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setPlayerLeaderboardType('influence')}
+                    >
+                      <Zap className="h-4 w-4 mr-1" />
+                      Influence
                     </Button>
                   </div>
                 </CardHeader>
@@ -444,6 +462,55 @@ export default function LeaderboardsPage() {
                                 <span className="font-bold text-lg">Level {player.maxLevel}</span>
                                 <div className="text-xs text-muted-foreground">{player.moves} moves</div>
                               </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {playerLeaderboardType === 'influence' && (
+                    <>
+                      {influenceLeaderboardLoading ? (
+                        <div className="space-y-3">
+                          {[1, 2, 3, 4, 5].map(i => (
+                            <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
+                          ))}
+                        </div>
+                      ) : influenceLeaderboard.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Zap className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+                          <p className="text-muted-foreground">No players have earned influence yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {influenceLeaderboard.map((player, index) => (
+                            <div 
+                              key={player.playerId} 
+                              className={`flex items-center justify-between px-4 py-3 rounded-lg transition-colors ${
+                                player.playerId === user?.id 
+                                  ? 'bg-yellow-600/20 border border-yellow-600/40' 
+                                  : 'bg-muted/50 hover:bg-muted'
+                              }`}
+                              data-testid={`row-influence-rank-${index + 1}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-sm ${
+                                  index === 0 ? 'bg-yellow-500 text-yellow-950' :
+                                  index === 1 ? 'bg-gray-300 text-gray-800' :
+                                  index === 2 ? 'bg-amber-600 text-amber-950' :
+                                  'bg-muted-foreground/20 text-muted-foreground'
+                                }`}>
+                                  {index + 1}
+                                </span>
+                                <div>
+                                  <span className="font-medium">{player.username}</span>
+                                  {player.playerId === user?.id && (
+                                    <span className="ml-2 text-xs text-yellow-600">(You)</span>
+                                  )}
+                                </div>
+                              </div>
+                              <span className="font-bold text-lg">{player.influence} <span className="text-sm font-normal text-muted-foreground">influence</span></span>
                             </div>
                           ))}
                         </div>

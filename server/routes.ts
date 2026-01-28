@@ -7,7 +7,7 @@ import { storage } from "./storage";
 import { RewardDistributionService } from "./reward-distribution-service";
 import { db } from "./db";
 import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions, towerRuns, teamRoster } from "@shared/schema";
-import { sql, eq, desc, and, inArray } from "drizzle-orm";
+import { sql, eq, desc, and, inArray, gt } from "drizzle-orm";
 import {
   insertAuthUserSchema,
   loginAuthUserSchema,
@@ -10876,6 +10876,33 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error fetching tower leaderboard:", error);
       res.status(500).json({ message: "Failed to fetch tower leaderboard" });
+    }
+  });
+
+  // GET /api/leaderboard/influence - Get influence leaderboard (top players by influence)
+  app.get("/api/leaderboard/influence", async (_req: Request, res: Response) => {
+    try {
+      const result = await db
+        .select({
+          userId: users.id,
+          username: users.username,
+          influence: users.influence,
+        })
+        .from(users)
+        .where(gt(users.influence, 0))
+        .orderBy(desc(users.influence))
+        .limit(100);
+      
+      const leaderboard = result.map(r => ({
+        playerId: r.userId,
+        username: r.username,
+        influence: r.influence,
+      }));
+      
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching influence leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch influence leaderboard" });
     }
   });
 
