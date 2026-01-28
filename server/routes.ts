@@ -11394,7 +11394,12 @@ Return ONLY valid JSON, no markdown formatting.`;
         totalLevels: number;
       }> = {};
       
-      for (const progress of achievementProgressArray) {
+      // Sort progress by level number to ensure we pick the lowest unearned level first
+      const sortedProgressArray = [...achievementProgressArray].sort((a, b) => 
+        a.level.levelNumber - b.level.levelNumber
+      );
+      
+      for (const progress of sortedProgressArray) {
         const achievementId = progress.achievement.id;
         const levelId = progress.level.id;
         const isLevelEarned = earnedLevelIds.has(levelId);
