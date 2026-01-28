@@ -1943,6 +1943,7 @@ export const events = pgTable("events", {
   scenarioResults: jsonb("scenario_results").$type<Record<string, any>>(),
   scenarioExecutionId: integer("scenario_execution_id"),
   scenarioIsScored: boolean("scenario_is_scored").default(true).notNull(),
+  scenarioDurationMinutes: integer("scenario_duration_minutes").default(0),
   createdBy: integer("created_by").references(() => authUsers.id).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
