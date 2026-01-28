@@ -10,7 +10,7 @@ export interface ScenarioCombatant {
   name: string;
   portrait: string | null;
   type: 'character' | 'npc';
-  side: 1 | 2;
+  side: 0 | 1 | 2; // 0 for FFA, 1 or 2 for team battles
   currentHp: number;
   maxHp: number;
   stats: {
@@ -29,10 +29,14 @@ export interface ScenarioCombatant {
 export interface CombatantScore {
   combatantId: number;
   combatantName: string;
-  side: 1 | 2;
-  stats: ParticipantBattleStats | { damageDealt: number; kills: number };
+  side: 0 | 1 | 2; // 0 for FFA, 1 or 2 for team battles
+  stats?: ParticipantBattleStats | { damageDealt: number; kills: number };
+  kills?: number;
+  deaths?: number;
+  damageDealt?: number;
+  healingDone?: number;
   totalPoints: number;
-  breakdown: ScoreBreakdown[];
+  breakdown: ScoreBreakdown[] | { actionType: string; amount: number; points: number }[];
 }
 
 export interface ScoreBreakdown {
@@ -89,21 +93,78 @@ export interface ScenarioExecutionResult {
   scoringSummary: ScenarioScoreSummary;
   // New team battle fields
   teamBattleResult?: TeamBattleResult;
+  ffaResult?: FfaBattleResult;
   totalRounds?: number;
   side1Survivors?: number;
   side2Survivors?: number;
 }
 
+// Free-For-All Battle Types
+export interface FfaParticipant {
+  id: string;
+  characterId: number;
+  name: string;
+  portrait: string | null;
+  currentHp: number;
+  maxHp: number;
+  stats: {
+    strength: number;
+    intelligence: number;
+    awareness: number;
+    speed: number;
+    charisma: number;
+    accuracy: number;
+    xFactor: number;
+    constitution: number;
+  };
+  abilities: number[];
+  isAlive: boolean;
+  kills: number;
+  damageDealt: number;
+  placement: number;
+  eliminatedRound: number | null;
+}
+
+export interface FfaAction {
+  attackerId: string;
+  attackerName: string;
+  targetId: string;
+  targetName: string;
+  damage: number;
+  targetHpAfter: number;
+  killed: boolean;
+}
+
+export interface FfaRoundLog {
+  roundNumber: number;
+  actions: FfaAction[];
+  deaths: string[];
+  remainingAlive: number;
+}
+
+export interface FfaBattleResult {
+  totalRounds: number;
+  participants: FfaParticipant[];
+  roundLogs: FfaRoundLog[];
+  placements: { participantId: string; placement: number; name: string }[];
+  survivors: FfaParticipant[];
+  winner: FfaParticipant | null;
+}
+
 interface PvpConfig {
   selectionMode: 'random' | 'all' | 'specific';
+  battleType?: 'team' | 'freeForAll';
   randomConfig?: {
     side1Count: number;
     side2Count: number;
+    ffaCount?: number;
   };
   specificConfig?: {
     mode: 'faction' | 'characters';
     side1: { factionIds?: number[]; characterIds?: number[] };
     side2: { factionIds?: number[]; characterIds?: number[] };
+    ffaCharacterIds?: number[];
+    ffaFactionIds?: number[];
   };
 }
 
@@ -730,6 +791,7 @@ export class ScenarioExecutionService {
     allScoringEntries: ScoringEntry[]
   ): Promise<ScenarioExecutionResult> {
     const pvpConfig = scenario.config as PvpConfig;
+    const battleType = pvpConfig.battleType || 'team';
     
     const allCharacters = await db.query.characters.findMany();
     
@@ -737,6 +799,12 @@ export class ScenarioExecutionService {
       throw new Error("Not enough characters available for PVP scenario (minimum 2 required)");
     }
     
+    // Handle Free-For-All battles
+    if (battleType === 'freeForAll') {
+      return await this.executeFreeForAllBattle(scenario, pvpConfig, config, allScoringEntries, allCharacters);
+    }
+    
+    // Standard team-based PVP
     let side1Characters: Character[] = [];
     let side2Characters: Character[] = [];
     
@@ -841,6 +909,331 @@ export class ScenarioExecutionService {
       side1Survivors,
       side2Survivors,
     };
+  }
+
+  /**
+   * Execute a Free-For-All PVP battle where every character fights independently
+   */
+  private static async executeFreeForAllBattle(
+    scenario: Scenario,
+    pvpConfig: PvpConfig,
+    config: BattleConfig,
+    allScoringEntries: ScoringEntry[],
+    allCharacters: Character[]
+  ): Promise<ScenarioExecutionResult> {
+    let ffaCharacters: Character[] = [];
+    
+    if (pvpConfig.selectionMode === 'random') {
+      const ffaCount = Math.min(pvpConfig.randomConfig?.ffaCount ?? 3, allCharacters.length);
+      
+      if (ffaCount < 3) {
+        throw new Error("Free-For-All requires at least 3 combatants");
+      }
+      
+      const shuffled = [...allCharacters].sort(() => Math.random() - 0.5);
+      ffaCharacters = shuffled.slice(0, ffaCount);
+      
+    } else if (pvpConfig.selectionMode === 'all') {
+      ffaCharacters = allCharacters;
+      
+    } else if (pvpConfig.selectionMode === 'specific') {
+      const specificConfig = pvpConfig.specificConfig;
+      
+      if (specificConfig?.ffaFactionIds?.length) {
+        const factionList = await db.query.factions.findMany({
+          where: inArray(factions.id, specificConfig.ffaFactionIds),
+        });
+        const factionNames = factionList.map(f => f.name);
+        ffaCharacters = allCharacters.filter(c => factionNames.includes(c.faction));
+      } else if (specificConfig?.ffaCharacterIds?.length) {
+        ffaCharacters = allCharacters.filter(c => 
+          specificConfig.ffaCharacterIds!.includes(c.id)
+        );
+      }
+    }
+
+    if (ffaCharacters.length < 3) {
+      throw new Error("Free-For-All requires at least 3 combatants");
+    }
+
+    // Run the FFA battle
+    const ffaResult = await this.runFreeForAllBattle(ffaCharacters, config);
+    
+    // Convert all combatants for the result (use side 0 for FFA)
+    const allCombatants = ffaCharacters.map(c => this.characterToCombatant(c, 0));
+    
+    // Build FFA scoring summary
+    const scoringSummary = this.buildFfaScoringSummary(ffaResult, allScoringEntries);
+    
+    return {
+      scenarioId: scenario.id,
+      scenarioName: scenario.name,
+      scenarioType: scenario.type,
+      side1: allCombatants, // All combatants in side1 for FFA
+      side2: [], // Empty for FFA
+      matches: [],
+      side1Wins: 0, // Not applicable for FFA
+      side2Wins: 0,
+      overallWinner: 'tie', // FFA doesn't have team winners
+      executionTime: 0,
+      summary: this.generateFfaSummary(scenario.name, ffaResult),
+      scoringSummary,
+      ffaResult, // Include the FFA-specific result
+      totalRounds: ffaResult.totalRounds,
+      side1Survivors: ffaResult.survivors.length,
+      side2Survivors: 0,
+    };
+  }
+
+  /**
+   * Run a Free-For-All battle where each combatant fights independently
+   */
+  private static async runFreeForAllBattle(
+    characters: Character[],
+    config: ScenarioBattleConfig
+  ): Promise<FfaBattleResult> {
+    // Create FFA participants
+    const participants: FfaParticipant[] = characters.map((char, index) => ({
+      id: `ffa-char-${char.id}`,
+      characterId: char.id,
+      name: char.name,
+      portrait: char.portrait,
+      currentHp: this.calculateMaxHp(char, config as BattleConfig),
+      maxHp: this.calculateMaxHp(char, config as BattleConfig),
+      stats: {
+        strength: char.strength,
+        intelligence: char.intelligence,
+        awareness: char.awareness,
+        speed: char.speed,
+        charisma: char.charisma,
+        accuracy: char.accuracy,
+        xFactor: char.xFactor,
+        constitution: char.constitution,
+      },
+      abilities: char.abilities || [],
+      isAlive: true,
+      kills: 0,
+      damageDealt: 0,
+      placement: 0, // Will be set when eliminated or at end
+      eliminatedRound: null,
+    }));
+    
+    const maxRounds = 50;
+    let currentRound = 0;
+    const roundLogs: FfaRoundLog[] = [];
+    const placements: { participantId: string; placement: number; name: string }[] = [];
+    let nextPlacement = participants.length;
+    
+    while (currentRound < maxRounds) {
+      currentRound++;
+      const aliveParticipants = participants.filter(p => p.isAlive);
+      
+      // Check win condition: only one survivor or no survivors
+      if (aliveParticipants.length <= 1) {
+        if (aliveParticipants.length === 1) {
+          aliveParticipants[0].placement = 1;
+          placements.push({
+            participantId: aliveParticipants[0].id,
+            placement: 1,
+            name: aliveParticipants[0].name,
+          });
+        }
+        break;
+      }
+      
+      // Sort by speed for initiative
+      const turnOrder = [...aliveParticipants].sort((a, b) => {
+        const aSpeed = a.stats.speed + Math.floor(Math.random() * 20);
+        const bSpeed = b.stats.speed + Math.floor(Math.random() * 20);
+        return bSpeed - aSpeed;
+      });
+      
+      const roundActions: FfaAction[] = [];
+      const deathsThisRound: string[] = [];
+      
+      for (const attacker of turnOrder) {
+        if (!attacker.isAlive) continue;
+        
+        // Find random target (any other alive participant)
+        const possibleTargets = participants.filter(p => p.isAlive && p.id !== attacker.id);
+        if (possibleTargets.length === 0) continue;
+        
+        const target = possibleTargets[Math.floor(Math.random() * possibleTargets.length)];
+        
+        // Calculate damage
+        const damage = this.calculateFfaDamage(attacker, target, config);
+        target.currentHp -= damage;
+        attacker.damageDealt += damage;
+        
+        const action: FfaAction = {
+          attackerId: attacker.id,
+          attackerName: attacker.name,
+          targetId: target.id,
+          targetName: target.name,
+          damage,
+          targetHpAfter: Math.max(0, target.currentHp),
+          killed: false,
+        };
+        
+        // Check for kill
+        if (target.currentHp <= 0) {
+          target.isAlive = false;
+          target.eliminatedRound = currentRound;
+          target.placement = nextPlacement;
+          placements.push({
+            participantId: target.id,
+            placement: nextPlacement,
+            name: target.name,
+          });
+          nextPlacement--;
+          attacker.kills++;
+          action.killed = true;
+          deathsThisRound.push(target.id);
+        }
+        
+        roundActions.push(action);
+      }
+      
+      roundLogs.push({
+        roundNumber: currentRound,
+        actions: roundActions,
+        deaths: deathsThisRound,
+        remainingAlive: participants.filter(p => p.isAlive).length,
+      });
+    }
+    
+    // Sort placements by placement number
+    placements.sort((a, b) => a.placement - b.placement);
+    
+    return {
+      totalRounds: currentRound,
+      participants,
+      roundLogs,
+      placements,
+      survivors: participants.filter(p => p.isAlive),
+      winner: participants.find(p => p.placement === 1) || null,
+    };
+  }
+  
+  /**
+   * Calculate damage for FFA battle
+   */
+  private static calculateFfaDamage(
+    attacker: FfaParticipant,
+    defender: FfaParticipant,
+    config: ScenarioBattleConfig
+  ): number {
+    // Simple damage calculation based on strength and some randomness
+    const baseDamage = 10;
+    const strengthBonus = Math.floor(attacker.stats.strength * (config.strengthDamageMultiplier || 0.5));
+    const randomVariance = Math.floor(Math.random() * 10) - 5;
+    
+    // Defense reduction based on constitution
+    const defenseReduction = Math.floor(defender.stats.constitution * 0.3);
+    
+    const totalDamage = Math.max(1, baseDamage + strengthBonus + randomVariance - defenseReduction);
+    return totalDamage;
+  }
+  
+  /**
+   * Calculate max HP for a character in FFA
+   */
+  private static calculateMaxHp(char: Character, config: BattleConfig): number {
+    const baseHp = config.baseHp ?? 100;
+    const constitutionBonus = Math.floor(char.constitution * (config.constitutionHpMultiplier ?? 5));
+    return baseHp + constitutionBonus;
+  }
+  
+  /**
+   * Build scoring summary for FFA battles
+   */
+  private static buildFfaScoringSummary(
+    result: FfaBattleResult,
+    scoringEntries: ScoringEntry[]
+  ): ScenarioScoreSummary {
+    const combatantScores: CombatantScore[] = [];
+    
+    for (const participant of result.participants) {
+      // Calculate points based on kills, damage, and placement
+      const killPoints = participant.kills * 100;
+      const damagePoints = Math.floor(participant.damageDealt / 10);
+      const placementBonus = participant.placement === 1 ? 500 : 
+                             participant.placement === 2 ? 300 :
+                             participant.placement === 3 ? 150 : 0;
+      const survivalBonus = participant.isAlive ? 200 : 0;
+      
+      const totalPoints = killPoints + damagePoints + placementBonus + survivalBonus;
+      
+      combatantScores.push({
+        combatantId: participant.characterId,
+        combatantName: participant.name,
+        side: 0, // FFA has no sides
+        kills: participant.kills,
+        deaths: participant.isAlive ? 0 : 1,
+        damageDealt: participant.damageDealt,
+        healingDone: 0,
+        totalPoints,
+        breakdown: [
+          { actionType: 'kills', amount: participant.kills, points: killPoints },
+          { actionType: 'damage', amount: participant.damageDealt, points: damagePoints },
+          { actionType: 'placement', amount: participant.placement, points: placementBonus },
+          { actionType: 'survival', amount: participant.isAlive ? 1 : 0, points: survivalBonus },
+        ],
+      });
+    }
+    
+    // Sort by total points descending
+    combatantScores.sort((a, b) => b.totalPoints - a.totalPoints);
+    
+    return {
+      side1TotalPoints: combatantScores.reduce((sum, s) => sum + s.totalPoints, 0),
+      side2TotalPoints: 0, // Not applicable for FFA
+      combatantScores,
+      scoringEntriesUsed: scoringEntries,
+    };
+  }
+  
+  /**
+   * Generate summary text for FFA battle
+   */
+  private static generateFfaSummary(
+    scenarioName: string,
+    result: FfaBattleResult
+  ): string[] {
+    const summary: string[] = [];
+    
+    summary.push(`=== ${scenarioName} - Free-For-All Battle Results ===`);
+    summary.push('');
+    summary.push(`Combatants: ${result.participants.map(p => p.name).join(', ')}`);
+    summary.push('');
+    summary.push(`Total Rounds: ${result.totalRounds}`);
+    summary.push('');
+    
+    // Winner announcement
+    if (result.winner) {
+      summary.push(`WINNER: ${result.winner.name}`);
+      summary.push(`  Kills: ${result.winner.kills}`);
+      summary.push(`  Damage Dealt: ${result.winner.damageDealt}`);
+    } else {
+      summary.push('RESULT: No winner (mutual elimination or max rounds reached)');
+    }
+    summary.push('');
+    
+    // Placements
+    summary.push('=== Final Placements ===');
+    for (const placement of result.placements) {
+      summary.push(`  ${placement.placement}. ${placement.name}`);
+    }
+    summary.push('');
+    
+    // Stats for all participants
+    summary.push('=== Combatant Stats ===');
+    const sortedByKills = [...result.participants].sort((a, b) => b.kills - a.kills);
+    for (const p of sortedByKills) {
+      summary.push(`  ${p.name}: ${p.kills} kills, ${p.damageDealt} damage${p.isAlive ? ' (SURVIVED)' : ` (eliminated round ${p.eliminatedRound})`}`);
+    }
+    
+    return summary;
   }
 
   private static async executePveScenario(
