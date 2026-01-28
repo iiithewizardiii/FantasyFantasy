@@ -16,6 +16,50 @@ import { Badge } from "@/components/ui/badge";
 import { MapPin as MapPinIcon, Calendar, Swords, Trophy } from "lucide-react";
 import { type Image, type Location, type Event, type Scenario } from "@shared/schema";
 import { EventDetailDialog, type EventWithCategory } from "./EventDetailDialog";
+import { ActiveBattleCountdown, useActiveBattleState } from "./ActiveBattleCountdown";
+
+// Component to show battle status with Active Battle countdown support
+function LocationEventBattleStatus({ event }: { event: Event }) {
+  const eventAny = event as any;
+  const { isActive } = useActiveBattleState(
+    eventAny.scenarioExecutedAt,
+    eventAny.scenarioDurationMinutes
+  );
+
+  if (!event.scenarioExecutedAt) {
+    return (
+      <Badge variant="outline" className="mt-1 text-amber-600 border-amber-600 text-[10px] px-1.5 py-0" data-testid={`badge-pending-${event.id}`}>
+        Pending
+      </Badge>
+    );
+  }
+
+  if (isActive) {
+    return (
+      <div className="mt-1">
+        <ActiveBattleCountdown
+          executedAt={eventAny.scenarioExecutedAt}
+          durationMinutes={eventAny.scenarioDurationMinutes}
+          size="sm"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <Badge className="mt-1 bg-green-600 text-white text-[10px] px-1.5 py-0" data-testid={`badge-executed-${event.id}`}>
+        Battle Concluded
+      </Badge>
+      {eventAny.scenarioResults?.overallWinner && (
+        <div className="mt-1 flex items-center gap-1 text-green-600">
+          <Trophy className="h-3 w-3" />
+          <span className="font-medium">Winner: {eventAny.scenarioResults.overallWinner}</span>
+        </div>
+      )}
+    </>
+  );
+}
 
 // Component to display published events for a location
 function LocationEvents({ locationId, onEventClick }: { locationId: number; onEventClick?: (event: Event) => void }) {
@@ -80,24 +124,8 @@ function LocationEvents({ locationId, onEventClick }: { locationId: number; onEv
                       Type: {scenario.type}
                     </div>
                     
-                    {/* Show execution status */}
-                    {event.scenarioExecutedAt ? (
-                      <Badge className="mt-1 bg-green-600 text-white text-[10px] px-1.5 py-0" data-testid={`badge-executed-${event.id}`}>
-                        Battle Concluded
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="mt-1 text-amber-600 border-amber-600 text-[10px] px-1.5 py-0" data-testid={`badge-pending-${event.id}`}>
-                        Pending
-                      </Badge>
-                    )}
-                    
-                    {/* Show winner if executed and results available */}
-                    {event.scenarioExecutedAt && eventAny.scenarioResults?.overallWinner && (
-                      <div className="mt-1 flex items-center gap-1 text-green-600">
-                        <Trophy className="h-3 w-3" />
-                        <span className="font-medium">Winner: {eventAny.scenarioResults.overallWinner}</span>
-                      </div>
-                    )}
+                    {/* Show execution status with Active Battle support */}
+                    <LocationEventBattleStatus event={event} />
                   </div>
                 )}
               </div>

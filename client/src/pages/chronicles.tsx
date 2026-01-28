@@ -29,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2, Clock, Target, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Images } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type Event, type EventEffect, type Scenario, type EventHighlight } from "@shared/schema";
+import { ActiveBattleCountdown, useActiveBattleState } from "@/components/ActiveBattleCountdown";
 
 interface ScenarioExecution {
   id: number;
@@ -44,6 +45,7 @@ interface FeedEvent extends Event {
   category: { id: number; name: string; color: string } | null;
   hasImage?: boolean;
   imageAltText?: string | null;
+  scenarioDurationMinutes?: number | null;
 }
 
 interface FeedResponse {
@@ -62,6 +64,33 @@ const formatEventDate = (event: Event): string => {
   
   return `${monthNames[event.month - 1]} ${event.day}, ${event.year}`;
 };
+
+function ChroniclesScenarioBadge({ event }: { event: FeedEvent }) {
+  const { isActive } = useActiveBattleState(
+    event.scenarioExecutedAt,
+    event.scenarioDurationMinutes
+  );
+
+  if (isActive) {
+    return (
+      <div className="mt-3 pt-3 border-t">
+        <ActiveBattleCountdown
+          executedAt={event.scenarioExecutedAt!}
+          durationMinutes={event.scenarioDurationMinutes!}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 pt-3 border-t">
+      <Badge className="bg-amber-600 hover:bg-amber-700 text-white">
+        <Swords className="h-3 w-3 mr-1" />
+        Scenario Battle Concluded
+      </Badge>
+    </div>
+  );
+}
 
 export default function ChroniclesPage() {
   const [selectedEvent, setSelectedEvent] = useState<FeedEvent | null>(null);
@@ -434,14 +463,9 @@ export default function ChroniclesPage() {
                           </div>
                         )}
 
-                        {/* Scenario Badge */}
+                        {/* Scenario Badge with Active Battle support */}
                         {event.scenarioId && event.scenarioExecutedAt && (
-                          <div className="mt-3 pt-3 border-t">
-                            <Badge className="bg-amber-600 hover:bg-amber-700 text-white">
-                              <Swords className="h-3 w-3 mr-1" />
-                              Scenario Battle Concluded
-                            </Badge>
-                          </div>
+                          <ChroniclesScenarioBadge event={event} />
                         )}
                       </CardContent>
                     </Card>
