@@ -92,6 +92,37 @@ function ChroniclesScenarioBadge({ event }: { event: FeedEvent }) {
   );
 }
 
+function DialogActiveBattleCheck({ event, children }: { event: FeedEvent; children: React.ReactNode }) {
+  const { isActive, timeRemaining } = useActiveBattleState(
+    event.scenarioExecutedAt,
+    event.scenarioDurationMinutes
+  );
+
+  if (isActive) {
+    return (
+      <div className="pt-4 border-t">
+        <h3 className="font-semibold mb-3 flex items-center gap-2">
+          <Swords className="h-4 w-4" />
+          Battle In Progress
+        </h3>
+        <Card className="bg-green-900/20 border-green-600">
+          <CardContent className="py-6 text-center">
+            <ActiveBattleCountdown
+              executedAt={event.scenarioExecutedAt!}
+              durationMinutes={event.scenarioDurationMinutes!}
+            />
+            <p className="mt-4 text-muted-foreground">
+              Results will be revealed when the battle concludes.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
 export default function ChroniclesPage() {
   const [selectedEvent, setSelectedEvent] = useState<FeedEvent | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -653,29 +684,30 @@ export default function ChroniclesPage() {
 
               {/* Scenario Results Section */}
               {selectedEvent.scenarioId && selectedEvent.scenarioExecutedAt && (
-                <div className="pt-4 border-t">
-                  <h3 className="font-semibold mb-3 flex items-center gap-2">
-                    <Swords className="h-4 w-4" />
-                    Battle Scenario Results
-                    {(selectedEvent as any).scenarioExecutionId && (
-                      <Badge variant="outline" className="text-xs">
-                        Execution #{(selectedEvent as any).scenarioExecutionId}
-                      </Badge>
+                <DialogActiveBattleCheck event={selectedEvent}>
+                  <div className="pt-4 border-t">
+                    <h3 className="font-semibold mb-3 flex items-center gap-2">
+                      <Swords className="h-4 w-4" />
+                      Battle Scenario Results
+                      {(selectedEvent as any).scenarioExecutionId && (
+                        <Badge variant="outline" className="text-xs">
+                          Execution #{(selectedEvent as any).scenarioExecutionId}
+                        </Badge>
+                      )}
+                    </h3>
+                    
+                    {selectedScenario && (
+                      <div className="mb-3 text-sm text-muted-foreground">
+                        Scenario: {selectedScenario.name} ({selectedScenario.type})
+                      </div>
                     )}
-                  </h3>
-                  
-                  {selectedScenario && (
-                    <div className="mb-3 text-sm text-muted-foreground">
-                      Scenario: {selectedScenario.name} ({selectedScenario.type})
-                    </div>
-                  )}
 
-                  {loadingExecution ? (
-                    <div className="flex items-center gap-2 py-4 text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Loading execution results...
-                    </div>
-                  ) : executionResults ? (
+                    {loadingExecution ? (
+                      <div className="flex items-center gap-2 py-4 text-muted-foreground">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Loading execution results...
+                      </div>
+                    ) : executionResults ? (
                     <Tabs defaultValue="summary" className="w-full">
                       <TabsList className="mb-4">
                         <TabsTrigger value="summary">Summary</TabsTrigger>
@@ -1003,15 +1035,16 @@ export default function ChroniclesPage() {
                         ))}
                       </TabsContent>
                     </Tabs>
-                  ) : (
-                    <p className="text-sm text-muted-foreground py-2">No detailed results available</p>
-                  )}
+                    ) : (
+                      <p className="text-sm text-muted-foreground py-2">No detailed results available</p>
+                    )}
 
-                  <div className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
-                    <Check className="h-3 w-3" />
-                    Executed {new Date(selectedEvent.scenarioExecutedAt).toLocaleDateString()}
+                    <div className="mt-3 text-xs text-muted-foreground flex items-center gap-1">
+                      <Check className="h-3 w-3" />
+                      Executed {new Date(selectedEvent.scenarioExecutedAt).toLocaleDateString()}
+                    </div>
                   </div>
-                </div>
+                </DialogActiveBattleCheck>
               )}
             </div>
           </DialogContent>
