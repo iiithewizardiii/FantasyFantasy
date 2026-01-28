@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { MapPin as MapPinIcon, Users, Clock, Swords, Trophy, Loader2, Check, ChevronDown, ChevronUp, Target } from "lucide-react";
 import { type Event, type Scenario } from "@shared/schema";
+import { ActiveBattleCountdown, ActiveBattlePlaceholder, isScenarioBattleActive } from "@/components/ActiveBattleCountdown";
 
 interface ScenarioExecution {
   id: number;
@@ -195,6 +196,12 @@ export function Feed({ variant = 'full' }: FeedProps) {
                             {event.category.name}
                           </Badge>
                         )}
+                        {isScenarioBattleActive(event.scenarioExecutedAt, (event as any).scenarioDurationMinutes) && (
+                          <ActiveBattleCountdown 
+                            scenarioExecutedAt={event.scenarioExecutedAt} 
+                            scenarioDurationMinutes={(event as any).scenarioDurationMinutes}
+                          />
+                        )}
                         <h4 className="text-sm font-semibold leading-tight flex-1">
                           {event.title}
                         </h4>
@@ -327,7 +334,25 @@ export function Feed({ variant = 'full' }: FeedProps) {
 
                   {selectedEvent.scenarioExecutedAt ? (
                     <>
-                      {loadingExecution ? (
+                      {isScenarioBattleActive(selectedEvent.scenarioExecutedAt, (selectedEvent as any).scenarioDurationMinutes) ? (
+                        <div className="space-y-4">
+                          <ActiveBattleCountdown 
+                            scenarioExecutedAt={selectedEvent.scenarioExecutedAt} 
+                            scenarioDurationMinutes={(selectedEvent as any).scenarioDurationMinutes}
+                            className="mb-2"
+                          />
+                          <Tabs defaultValue="summary" className="w-full">
+                            <TabsList className="mb-4">
+                              <TabsTrigger value="summary">Active Battle</TabsTrigger>
+                              <TabsTrigger value="scores" disabled>Scores</TabsTrigger>
+                              <TabsTrigger value="matches" disabled>Matches</TabsTrigger>
+                            </TabsList>
+                            <TabsContent value="summary">
+                              <ActiveBattlePlaceholder />
+                            </TabsContent>
+                          </Tabs>
+                        </div>
+                      ) : loadingExecution ? (
                         <div className="flex items-center gap-2 py-4 text-muted-foreground">
                           <Loader2 className="h-4 w-4 animate-spin" />
                           Loading execution results...

@@ -50,6 +50,7 @@ import { Badge } from "@/components/ui/badge";
 import { PlusCircle, Trash2, Pencil, Sparkles, Calendar, Check, Image as ImageIcon, Swords, Play, Clock, Images, GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { insertEventCategorySchema, insertEventSchema, type InsertEventCategory, type InsertEvent, type EventCategory, type Event, type Scenario, type EventHighlight } from "@shared/schema";
+import { ActiveBattleCountdown, isScenarioBattleActive } from "@/components/ActiveBattleCountdown";
 
 export default function WorldEventsPage() {
   const { toast } = useToast();
@@ -442,7 +443,12 @@ export default function WorldEventsPage() {
                           {event.scenarioId ? (
                             <div className="flex flex-col gap-1">
                               <div className="flex items-center gap-1">
-                                {event.scenarioExecutedAt ? (
+                                {isScenarioBattleActive(event.scenarioExecutedAt, event.scenarioDurationMinutes) ? (
+                                  <ActiveBattleCountdown 
+                                    scenarioExecutedAt={event.scenarioExecutedAt} 
+                                    scenarioDurationMinutes={event.scenarioDurationMinutes}
+                                  />
+                                ) : event.scenarioExecutedAt ? (
                                   <Badge 
                                     variant="default" 
                                     className="bg-green-600 cursor-pointer hover:bg-green-700"
