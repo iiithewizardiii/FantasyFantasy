@@ -748,10 +748,19 @@ export default function CollectionPage() {
                   return a[1].setName.localeCompare(b[1].setName);
                 });
                 
-                return sortedGroups.map(([key, group]) => (
+                return sortedGroups.map(([key, group]) => {
+                  const totalInSet = group.treasures.length;
+                  const ownedInSet = group.treasures.filter(t => 
+                    inventory.some(i => i.itemType === 'treasure' && i.itemId === t.id)
+                  ).length;
+                  
+                  return (
                   <div key={key} className="space-y-3">
-                    <h3 className="text-lg font-semibold text-primary border-b border-border pb-2">
-                      {group.setName || 'No Set'}
+                    <h3 className="text-lg font-semibold text-primary border-b border-border pb-2 flex items-center justify-between">
+                      <span>{group.setName || 'No Set'}</span>
+                      <span className="text-sm text-muted-foreground font-normal">
+                        {ownedInSet} / {totalInSet}
+                      </span>
                     </h3>
                     <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
                       {group.treasures.sort((a, b) => a.name.localeCompare(b.name)).map((treasure) => {
@@ -806,7 +815,8 @@ export default function CollectionPage() {
                       })}
                     </div>
                   </div>
-                ));
+                );
+                });
               })()}
             </div>
           ) : (
