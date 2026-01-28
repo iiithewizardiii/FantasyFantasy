@@ -26,7 +26,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2, Clock, Target, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Images } from "lucide-react";
+import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2, Clock, Target, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Images, Shield, ArrowRight, Skull, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type Event, type EventEffect, type Scenario, type EventHighlight } from "@shared/schema";
 import { ActiveBattleCountdown, useActiveBattleState } from "@/components/ActiveBattleCountdown";
@@ -709,8 +709,9 @@ export default function ChroniclesPage() {
                       </div>
                     ) : executionResults ? (
                     <Tabs defaultValue="summary" className="w-full">
-                      <TabsList className="mb-4">
+                      <TabsList className="mb-4 flex-wrap h-auto gap-1">
                         <TabsTrigger value="summary">Summary</TabsTrigger>
+                        <TabsTrigger value="battlelog">Battle Log ({executionResults.ffaResult?.roundLogs?.length ?? executionResults.teamBattleResult?.roundLogs?.length ?? 0} rounds)</TabsTrigger>
                         <TabsTrigger value="scores">Scores</TabsTrigger>
                         <TabsTrigger value="matches">Matches ({executionResults.matches?.length ?? 0})</TabsTrigger>
                       </TabsList>
@@ -823,6 +824,258 @@ export default function ChroniclesPage() {
                             </div>
                           </CardContent>
                         </Card>
+                      </TabsContent>
+
+                      {/* Battle Log Tab */}
+                      <TabsContent value="battlelog" className="space-y-4">
+                        {/* FFA Battle Log */}
+                        {executionResults.ffaResult?.roundLogs && executionResults.ffaResult.roundLogs.length > 0 ? (
+                          <>
+                            {/* FFA Battle Stats Overview */}
+                            <Card>
+                              <CardHeader className="pb-2">
+                                <CardTitle className="flex items-center gap-2 text-lg">
+                                  <Swords className="h-5 w-5" />
+                                  Free-For-All Battle Overview
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                <div className="grid grid-cols-3 gap-4 text-center">
+                                  <div className="p-3 rounded-lg bg-blue-500/20 border border-blue-400">
+                                    <div className="text-2xl font-bold">{executionResults.ffaResult.totalRounds}</div>
+                                    <div className="text-sm text-muted-foreground">Total Rounds</div>
+                                  </div>
+                                  <div className="p-3 rounded-lg bg-purple-500/20 border border-purple-400">
+                                    <div className="text-2xl font-bold">{executionResults.ffaResult.participants?.length ?? 0}</div>
+                                    <div className="text-sm text-muted-foreground">Combatants</div>
+                                  </div>
+                                  <div className="p-3 rounded-lg bg-green-500/20 border border-green-400">
+                                    <div className="text-2xl font-bold">{executionResults.ffaResult.survivors?.length ?? 0}</div>
+                                    <div className="text-sm text-muted-foreground">Survivors</div>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+
+                            {/* FFA Round-by-Round Battle Log */}
+                            <Card>
+                              <CardHeader className="pb-3">
+                                <CardTitle className="flex items-center gap-2 text-lg">
+                                  <Shield className="h-5 w-5" />
+                                  Round-by-Round Combat Log
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                <ScrollArea className="max-h-[400px]">
+                                  <div className="space-y-3">
+                                    {executionResults.ffaResult.roundLogs.map((roundLog: any, roundIndex: number) => (
+                                      <Collapsible key={roundLog.roundNumber ?? roundIndex} defaultOpen={roundIndex < 3}>
+                                        <Card className="border">
+                                          <CollapsibleTrigger asChild>
+                                            <CardHeader className="cursor-pointer hover:bg-muted/50 py-2 px-3">
+                                              <div className="flex items-center justify-between">
+                                                <span className="font-medium text-sm flex items-center gap-2">
+                                                  <Shield className="h-4 w-4" />
+                                                  Round {roundLog.roundNumber ?? roundIndex + 1}
+                                                </span>
+                                                <div className="flex items-center gap-2">
+                                                  <Badge variant="outline" className="text-xs">
+                                                    {roundLog.actions?.length ?? 0} actions
+                                                  </Badge>
+                                                  <Badge className="bg-green-600 text-white text-xs">
+                                                    {roundLog.remainingAlive} alive
+                                                  </Badge>
+                                                  {roundLog.deaths?.length > 0 && (
+                                                    <Badge variant="destructive" className="text-xs">
+                                                      {roundLog.deaths.length} eliminated
+                                                    </Badge>
+                                                  )}
+                                                  <ChevronDown className="h-4 w-4" />
+                                                </div>
+                                              </div>
+                                            </CardHeader>
+                                          </CollapsibleTrigger>
+                                          <CollapsibleContent>
+                                            <CardContent className="pt-0 pb-2 px-3 space-y-1">
+                                              {(roundLog.actions ?? []).map((action: any, actionIndex: number) => (
+                                                <div 
+                                                  key={actionIndex} 
+                                                  className={`p-2 rounded text-sm ${action.killed ? 'bg-red-500/20 border border-red-500' : 'bg-muted/50'}`}
+                                                >
+                                                  <div className="flex items-center justify-between flex-wrap gap-1">
+                                                    <div className="flex items-center gap-1">
+                                                      <span className="font-semibold text-blue-400">{action.attackerName}</span>
+                                                      <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                                                      <span className={action.killed ? 'text-red-400 line-through' : ''}>{action.targetName}</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-1">
+                                                      <Badge variant="outline" className="text-xs">
+                                                        -{action.damage} HP
+                                                      </Badge>
+                                                      <span className="text-xs text-muted-foreground">
+                                                        ({action.targetHpAfter} HP left)
+                                                      </span>
+                                                      {action.killed && (
+                                                        <Badge variant="destructive" className="text-xs">
+                                                          <Skull className="h-3 w-3 mr-1" />
+                                                          ELIMINATED
+                                                        </Badge>
+                                                      )}
+                                                    </div>
+                                                  </div>
+                                                </div>
+                                              ))}
+                                            </CardContent>
+                                          </CollapsibleContent>
+                                        </Card>
+                                      </Collapsible>
+                                    ))}
+                                  </div>
+                                </ScrollArea>
+                              </CardContent>
+                            </Card>
+
+                            {/* FFA Placements */}
+                            {executionResults.ffaResult.placements && executionResults.ffaResult.placements.length > 0 && (
+                              <Card>
+                                <CardHeader className="pb-2">
+                                  <CardTitle className="flex items-center gap-2 text-lg">
+                                    <Trophy className="h-5 w-5" />
+                                    Final Placements
+                                  </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="space-y-2">
+                                    {executionResults.ffaResult.placements.map((placement: any) => {
+                                      const participant = executionResults.ffaResult?.participants?.find((p: any) => p.id === placement.participantId);
+                                      return (
+                                        <div 
+                                          key={placement.participantId}
+                                          className={`flex items-center justify-between p-3 rounded ${
+                                            placement.placement === 1 ? 'bg-yellow-500 text-white' :
+                                            placement.placement === 2 ? 'bg-slate-400 text-white' :
+                                            placement.placement === 3 ? 'bg-orange-500 text-white' :
+                                            'bg-muted'
+                                          }`}
+                                        >
+                                          <div className="flex items-center gap-3">
+                                            <span className="font-bold text-lg">#{placement.placement}</span>
+                                            <span className="font-semibold">{placement.name}</span>
+                                          </div>
+                                          <div className="flex items-center gap-4 text-sm">
+                                            <span>{participant?.kills ?? 0} kills</span>
+                                            <span>{participant?.damageDealt ?? 0} dmg</span>
+                                            {participant?.isAlive ? (
+                                              <Badge variant="outline" className="bg-green-500/20 border-green-400">
+                                                <Heart className="h-3 w-3 mr-1" />
+                                                Survived
+                                              </Badge>
+                                            ) : (
+                                              <span className="opacity-80">Round {participant?.eliminatedRound}</span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            )}
+                          </>
+                        ) : executionResults.teamBattleResult?.roundLogs && executionResults.teamBattleResult.roundLogs.length > 0 ? (
+                          <>
+                            {/* Team Battle Stats Overview */}
+                            <Card>
+                              <CardHeader className="pb-2">
+                                <CardTitle className="flex items-center gap-2 text-lg">
+                                  <Swords className="h-5 w-5" />
+                                  Team Battle Overview
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                <div className="grid grid-cols-3 gap-4 text-center">
+                                  <div className="p-3 rounded-lg bg-blue-500/20 border border-blue-400">
+                                    <div className="text-2xl font-bold">{executionResults.teamBattleResult.totalRounds}</div>
+                                    <div className="text-sm text-muted-foreground">Total Rounds</div>
+                                  </div>
+                                  <div className="p-3 rounded-lg bg-green-500/20 border border-green-400">
+                                    <div className="text-2xl font-bold">{executionResults.teamBattleResult.side1Stats?.survivors ?? 0}</div>
+                                    <div className="text-sm text-muted-foreground">Side 1 Survivors</div>
+                                  </div>
+                                  <div className="p-3 rounded-lg bg-red-500/20 border border-red-400">
+                                    <div className="text-2xl font-bold">{executionResults.teamBattleResult.side2Stats?.survivors ?? 0}</div>
+                                    <div className="text-sm text-muted-foreground">Side 2 Survivors</div>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+
+                            {/* Team Round-by-Round Battle Log */}
+                            <Card>
+                              <CardHeader className="pb-3">
+                                <CardTitle className="flex items-center gap-2 text-lg">
+                                  <Shield className="h-5 w-5" />
+                                  Round-by-Round Combat Log
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                <ScrollArea className="max-h-[400px]">
+                                  <div className="space-y-3">
+                                    {executionResults.teamBattleResult.roundLogs.map((roundLog: any, roundIndex: number) => (
+                                      <Collapsible key={roundLog.roundNumber ?? roundIndex} defaultOpen={roundIndex < 3}>
+                                        <Card className="border">
+                                          <CollapsibleTrigger asChild>
+                                            <CardHeader className="cursor-pointer hover:bg-muted/50 py-2 px-3">
+                                              <div className="flex items-center justify-between">
+                                                <span className="font-medium text-sm flex items-center gap-2">
+                                                  <Shield className="h-4 w-4" />
+                                                  Round {roundLog.roundNumber ?? roundIndex + 1}
+                                                </span>
+                                                <div className="flex items-center gap-2">
+                                                  <Badge variant="outline" className="text-xs">
+                                                    {roundLog.actions?.length ?? 0} actions
+                                                  </Badge>
+                                                  <ChevronDown className="h-4 w-4" />
+                                                </div>
+                                              </div>
+                                            </CardHeader>
+                                          </CollapsibleTrigger>
+                                          <CollapsibleContent>
+                                            <CardContent className="pt-0 pb-2 px-3 space-y-1">
+                                              {(roundLog.actions ?? []).map((action: any, actionIndex: number) => (
+                                                <div 
+                                                  key={actionIndex} 
+                                                  className="p-2 rounded text-sm bg-muted/50"
+                                                >
+                                                  <div className="flex items-center justify-between flex-wrap gap-1">
+                                                    <div className="flex items-center gap-1">
+                                                      <span className="font-semibold text-blue-400">{action.attackerName}</span>
+                                                      <ArrowRight className="h-3 w-3 text-muted-foreground" />
+                                                      <span>{action.targetName}</span>
+                                                    </div>
+                                                    <Badge variant="outline" className="text-xs">
+                                                      {action.damage} damage
+                                                    </Badge>
+                                                  </div>
+                                                </div>
+                                              ))}
+                                            </CardContent>
+                                          </CollapsibleContent>
+                                        </Card>
+                                      </Collapsible>
+                                    ))}
+                                  </div>
+                                </ScrollArea>
+                              </CardContent>
+                            </Card>
+                          </>
+                        ) : (
+                          <Card>
+                            <CardContent className="py-8 text-center text-muted-foreground">
+                              No detailed battle log available for this execution.
+                            </CardContent>
+                          </Card>
+                        )}
                       </TabsContent>
 
                       {/* Scores Tab */}
