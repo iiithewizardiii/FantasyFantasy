@@ -724,16 +724,98 @@ export default function CollectionPage() {
                 <Skeleton key={i} className="aspect-square" />
               ))}
             </div>
+          ) : treasureSortOrder === 'set' ? (
+            // Grouped by Set view
+            <div className="space-y-6">
+              {(() => {
+                // Group treasures by set, sorted alphabetically
+                const groupedBySet = new Map<string, { setName: string; setId: number | null; treasures: Treasure[] }>();
+                
+                treasureItems.forEach(treasure => {
+                  const setName = treasure.setId ? treasureSetMap.get(treasure.setId)?.name || 'Unknown Set' : '';
+                  const key = setName || '_no_set';
+                  
+                  if (!groupedBySet.has(key)) {
+                    groupedBySet.set(key, { setName, setId: treasure.setId, treasures: [] });
+                  }
+                  groupedBySet.get(key)!.treasures.push(treasure);
+                });
+                
+                // Sort groups alphabetically, with "No Set" items at the end
+                const sortedGroups = Array.from(groupedBySet.entries()).sort((a, b) => {
+                  if (a[0] === '_no_set') return 1;
+                  if (b[0] === '_no_set') return -1;
+                  return a[1].setName.localeCompare(b[1].setName);
+                });
+                
+                return sortedGroups.map(([key, group]) => (
+                  <div key={key} className="space-y-3">
+                    <h3 className="text-lg font-semibold text-primary border-b border-border pb-2">
+                      {group.setName || 'No Set'}
+                    </h3>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
+                      {group.treasures.sort((a, b) => a.name.localeCompare(b.name)).map((treasure) => {
+                        const ownedItem = inventory.find(i => i.itemType === 'treasure' && i.itemId === treasure.id);
+                        const isOwned = !!ownedItem;
+                        const rawRarity = treasure.rarity ?? null;
+                        const treasureRarity: RarityType = (rawRarity !== null && typeof rawRarity === 'string' && rawRarity in RARITY_CONFIG) ? rawRarity as RarityType : 'common';
+                        const rarityConfig = RARITY_CONFIG[treasureRarity];
+
+                        if (!isOwned) {
+                          return (
+                            <div
+                              key={treasure.id}
+                              className="aspect-square rounded-lg border-2 border-dashed border-muted-foreground/30 bg-muted/30 flex items-center justify-center"
+                              data-testid={`treasure-unknown-${treasure.id}`}
+                            >
+                              <span className="text-3xl font-bold text-muted-foreground/50">?</span>
+                            </div>
+                          );
+                        }
+
+                        return (
+                          <div
+                            key={treasure.id}
+                            className={`aspect-square rounded-lg border-2 ${rarityConfig.borderColor} bg-card p-2 flex flex-col items-center justify-between relative overflow-hidden`}
+                            data-testid={`treasure-item-${treasure.id}`}
+                          >
+                            <div className="flex-1 flex items-center justify-center w-full">
+                              <LazyThumbnail
+                                imageId={treasure.thumbnailId}
+                                alt={treasure.name}
+                                className={`w-12 h-12 sm:w-14 sm:h-14 object-cover rounded border ${rarityConfig.borderColor}`}
+                                fallback={
+                                  <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded border ${rarityConfig.borderColor} bg-muted flex items-center justify-center`}>
+                                    <Gem className={`h-6 w-6 ${rarityConfig.textColor}`} />
+                                  </div>
+                                }
+                              />
+                            </div>
+                            <div className="w-full text-center space-y-1">
+                              <p className={`text-xs font-medium ${rarityConfig.textColor} truncate`} title={treasure.name}>
+                                {treasure.name}
+                              </p>
+                            </div>
+                            {ownedItem && ownedItem.quantity > 1 && (
+                              <Badge variant="secondary" className="absolute top-1 right-1 text-[10px] px-1 py-0">
+                                ×{ownedItem.quantity}
+                              </Badge>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ));
+              })()}
+            </div>
           ) : (
+            // Flat grid view for other sort orders
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
               {[...treasureItems].sort((a, b) => {
                 const getRarityOrder = (rarity: string | null) => {
                   const r = rarity as RarityType;
                   return RARITY_CONFIG[r]?.order ?? 0;
-                };
-                const getSetName = (setId: number | null) => {
-                  if (!setId) return '';
-                  return treasureSetMap.get(setId)?.name ?? '';
                 };
                 
                 switch (treasureSortOrder) {
@@ -745,12 +827,6 @@ export default function CollectionPage() {
                     return getRarityOrder(b.rarity) - getRarityOrder(a.rarity);
                   case 'rarity-low':
                     return getRarityOrder(a.rarity) - getRarityOrder(b.rarity);
-                  case 'set':
-                    const setA = getSetName(a.setId);
-                    const setB = getSetName(b.setId);
-                    if (!setA && setB) return 1;
-                    if (setA && !setB) return -1;
-                    return setA.localeCompare(setB) || a.name.localeCompare(b.name);
                   default:
                     return 0;
                 }
