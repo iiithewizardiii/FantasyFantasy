@@ -26,7 +26,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2, Clock, Target, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Images, Shield, ArrowRight, Skull, Heart } from "lucide-react";
+import { MapPin as MapPinIcon, Users, Filter, Swords, Trophy, Check, Loader2, Clock, Target, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Images, Shield, ArrowRight, Skull, Heart, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type Event, type EventEffect, type Scenario, type EventHighlight } from "@shared/schema";
 import { ActiveBattleCountdown, useActiveBattleState } from "@/components/ActiveBattleCountdown";
@@ -1128,6 +1128,230 @@ export default function ChroniclesPage() {
                                 </div>
                               </CardContent>
                             </Card>
+
+                            {/* Round-by-Round Score Breakdown - Team Battle Format */}
+                            {executionResults.teamBattleResult?.roundLogs && executionResults.teamBattleResult.roundLogs.length > 0 && (
+                              <Card>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="flex items-center gap-2 text-lg">
+                                    <BarChart3 className="h-5 w-5" />
+                                    Round-by-Round Breakdown
+                                  </CardTitle>
+                                  <CardDescription>
+                                    Damage dealt and points scored per round
+                                  </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="overflow-x-auto max-h-[300px] overflow-y-auto">
+                                    <table className="w-full text-sm">
+                                      <thead className="sticky top-0 bg-card z-10">
+                                        <tr className="border-b">
+                                          <th className="text-left py-2 px-2 font-medium text-muted-foreground bg-card">Round</th>
+                                          {[...(executionResults.teamBattleResult?.side1Participants || []), ...(executionResults.teamBattleResult?.side2Participants || [])].map((p: any) => (
+                                            <th key={p.id} className="text-center py-2 px-2 font-medium text-xs bg-card">
+                                              <div>{p.name}</div>
+                                              <div className="text-muted-foreground font-normal">Dmg / Pts</div>
+                                            </th>
+                                          ))}
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {executionResults.teamBattleResult.roundLogs.map((roundLog: any, roundIdx: number) => {
+                                          const allParticipants = [...(executionResults.teamBattleResult?.side1Participants || []), ...(executionResults.teamBattleResult?.side2Participants || [])];
+                                          
+                                          const roundScoringMap = new Map<string, { damage: number; points: number; breakdown: any[] }>();
+                                          
+                                          if (roundLog.roundScoring && roundLog.roundScoring.length > 0) {
+                                            roundLog.roundScoring.forEach((score: any) => {
+                                              roundScoringMap.set(score.participantId, {
+                                                damage: score.damageDealt || 0,
+                                                points: score.points || 0,
+                                                breakdown: score.breakdown || [],
+                                              });
+                                            });
+                                          } else {
+                                            allParticipants.forEach((p: any) => {
+                                              roundScoringMap.set(p.id, { damage: 0, points: 0, breakdown: [] });
+                                            });
+                                            
+                                            (roundLog.actions || []).forEach((action: any) => {
+                                              if (action.attackerId && action.damage > 0) {
+                                                const existing = roundScoringMap.get(action.attackerId) || { damage: 0, points: 0, breakdown: [] };
+                                                roundScoringMap.set(action.attackerId, {
+                                                  damage: existing.damage + action.damage,
+                                                  points: existing.points,
+                                                  breakdown: existing.breakdown,
+                                                });
+                                              }
+                                            });
+                                          }
+                                          
+                                          return (
+                                            <tr key={roundIdx} className="border-b hover:bg-muted/50">
+                                              <td className="py-2 px-2 font-medium">R{roundLog.roundNumber || roundIdx + 1}</td>
+                                              {allParticipants.map((p: any) => {
+                                                const scoring = roundScoringMap.get(p.id) || { damage: 0, points: 0, breakdown: [] };
+                                                const hasBreakdown = scoring.breakdown && scoring.breakdown.length > 0;
+                                                
+                                                return (
+                                                  <td key={p.id} className="text-center py-2 px-2">
+                                                    <span className={`font-medium ${scoring.damage > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>
+                                                      {scoring.damage}
+                                                    </span>
+                                                    <span className="text-muted-foreground mx-1">/</span>
+                                                    {hasBreakdown ? (
+                                                      <span 
+                                                        className={`font-medium cursor-help underline decoration-dotted ${scoring.points > 0 ? 'text-amber-500' : 'text-muted-foreground'}`}
+                                                        title={`Points Breakdown:\n${scoring.breakdown.map((item: any) => `${item.actionType.replace(/_/g, ' ')}: +${item.points}`).join('\n')}`}
+                                                      >
+                                                        {scoring.points}
+                                                      </span>
+                                                    ) : (
+                                                      <span className={`font-medium ${scoring.points > 0 ? 'text-amber-500' : 'text-muted-foreground'}`}>
+                                                        {scoring.points}
+                                                      </span>
+                                                    )}
+                                                  </td>
+                                                );
+                                              })}
+                                            </tr>
+                                          );
+                                        })}
+                                        {/* Totals row */}
+                                        <tr className="bg-muted/30 font-bold sticky bottom-0">
+                                          <td className="py-2 px-2 bg-muted/30">Total</td>
+                                          {[...(executionResults.teamBattleResult?.side1Participants || []), ...(executionResults.teamBattleResult?.side2Participants || [])].map((p: any) => {
+                                            let totalDmg = 0;
+                                            let totalPts = 0;
+                                            
+                                            executionResults.teamBattleResult?.roundLogs?.forEach((roundLog: any) => {
+                                              if (roundLog.roundScoring) {
+                                                const score = roundLog.roundScoring.find((s: any) => s.participantId === p.id);
+                                                if (score) {
+                                                  totalDmg += score.damageDealt || 0;
+                                                  totalPts += score.points || 0;
+                                                }
+                                              } else {
+                                                (roundLog.actions || []).forEach((action: any) => {
+                                                  if (action.attackerId === p.id && action.damage > 0) {
+                                                    totalDmg += action.damage;
+                                                  }
+                                                });
+                                              }
+                                            });
+                                            
+                                            if (!executionResults.teamBattleResult?.roundLogs?.some((r: any) => r.roundScoring)) {
+                                              const numericId = typeof p.id === 'string' ? parseInt(p.id.split('-').pop() || '0') : p.id;
+                                              const combatantScore = executionResults.scoringSummary?.combatantScores?.find((s: any) => 
+                                                s.combatantId === p.id || s.combatantId === numericId || s.combatantId === p.sourceId
+                                              );
+                                              totalPts = combatantScore?.totalPoints || 0;
+                                            }
+                                            
+                                            return (
+                                              <td key={p.id} className="text-center py-2 px-2 bg-muted/30">
+                                                <span className="text-red-500">{totalDmg}</span>
+                                                <span className="text-muted-foreground mx-1">/</span>
+                                                <span className="text-amber-500">{totalPts} pts</span>
+                                              </td>
+                                            );
+                                          })}
+                                        </tr>
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            )}
+
+                            {/* Fallback: Match-based Round-by-Round for non-team battles */}
+                            {!executionResults.teamBattleResult?.roundLogs && !executionResults.ffaResult?.roundLogs && (executionResults.matches ?? []).length > 0 && (
+                              <Card>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="flex items-center gap-2 text-lg">
+                                    <BarChart3 className="h-5 w-5" />
+                                    Round-by-Round Breakdown
+                                  </CardTitle>
+                                  <CardDescription>
+                                    Points earned by each character per round
+                                  </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="space-y-6">
+                                    {(executionResults.matches ?? []).map((match: any, matchIndex: number) => (
+                                      <div key={match.matchId || matchIndex} className="space-y-3">
+                                        <div className="flex items-center gap-2 text-sm font-medium">
+                                          <span className="text-muted-foreground">Match {matchIndex + 1}:</span>
+                                          <span className={match.winner?.name === match.side1Combatant?.name ? 'text-green-600 font-bold' : ''}>
+                                            {match.side1Combatant?.name}
+                                          </span>
+                                          <span className="text-muted-foreground">vs</span>
+                                          <span className={match.winner?.name === match.side2Combatant?.name ? 'text-green-600 font-bold' : ''}>
+                                            {match.side2Combatant?.name}
+                                          </span>
+                                        </div>
+                                        
+                                        {match.scoring?.roundScores?.length > 0 ? (
+                                          <div className="overflow-x-auto">
+                                            <table className="w-full text-sm">
+                                              <thead>
+                                                <tr className="border-b">
+                                                  <th className="text-left py-2 px-2 font-medium text-muted-foreground">Round</th>
+                                                  <th className="text-center py-2 px-2 font-medium" style={{ color: 'var(--chart-1)' }}>
+                                                    {match.side1Combatant?.name} Dmg
+                                                  </th>
+                                                  <th className="text-center py-2 px-2 font-medium" style={{ color: 'var(--chart-1)' }}>
+                                                    Pts
+                                                  </th>
+                                                  <th className="text-center py-2 px-2 font-medium" style={{ color: 'var(--chart-2)' }}>
+                                                    {match.side2Combatant?.name} Dmg
+                                                  </th>
+                                                  <th className="text-center py-2 px-2 font-medium" style={{ color: 'var(--chart-2)' }}>
+                                                    Pts
+                                                  </th>
+                                                </tr>
+                                              </thead>
+                                              <tbody>
+                                                {match.scoring.roundScores.map((rs: any) => (
+                                                  <tr key={rs.round} className="border-b border-border/50 hover:bg-muted/30">
+                                                    <td className="py-2 px-2 font-medium">R{rs.round}</td>
+                                                    <td className="text-center py-2 px-2">{rs.side1DamageDealt}</td>
+                                                    <td className="text-center py-2 px-2 font-semibold text-amber-600 dark:text-amber-400">
+                                                      +{rs.side1PointsEarned.toFixed(1)}
+                                                    </td>
+                                                    <td className="text-center py-2 px-2">{rs.side2DamageDealt}</td>
+                                                    <td className="text-center py-2 px-2 font-semibold text-amber-600 dark:text-amber-400">
+                                                      +{rs.side2PointsEarned.toFixed(1)}
+                                                    </td>
+                                                  </tr>
+                                                ))}
+                                                <tr className="bg-muted/50 font-bold">
+                                                  <td className="py-2 px-2">Total</td>
+                                                  <td className="text-center py-2 px-2">
+                                                    {match.scoring.roundScores.reduce((sum: number, rs: any) => sum + rs.side1DamageDealt, 0)}
+                                                  </td>
+                                                  <td className="text-center py-2 px-2 text-amber-600 dark:text-amber-400">
+                                                    {match.scoring.roundScores.reduce((sum: number, rs: any) => sum + rs.side1PointsEarned, 0).toFixed(1)}
+                                                  </td>
+                                                  <td className="text-center py-2 px-2">
+                                                    {match.scoring.roundScores.reduce((sum: number, rs: any) => sum + rs.side2DamageDealt, 0)}
+                                                  </td>
+                                                  <td className="text-center py-2 px-2 text-amber-600 dark:text-amber-400">
+                                                    {match.scoring.roundScores.reduce((sum: number, rs: any) => sum + rs.side2PointsEarned, 0).toFixed(1)}
+                                                  </td>
+                                                </tr>
+                                              </tbody>
+                                            </table>
+                                          </div>
+                                        ) : (
+                                          <p className="text-sm text-muted-foreground italic">No round-by-round data available</p>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            )}
 
                             {/* Scoring Rules */}
                             {executionResults.scoringSummary.scoringEntriesUsed && (
