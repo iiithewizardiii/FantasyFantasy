@@ -15,9 +15,10 @@ interface TreasureAnalyticsItem {
   setName: string | null;
   rarity: string;
   totalOwned: number;
+  playerCount: number;
 }
 
-type SortField = 'name' | 'rarity' | 'description' | 'set' | 'number';
+type SortField = 'name' | 'rarity' | 'description' | 'set' | 'number' | 'players';
 type SortDirection = 'asc' | 'desc';
 
 const RARITY_CONFIG: Record<string, { label: string; color: string; badgeClass: string; order: number }> = {
@@ -69,6 +70,9 @@ export function AdminTreasureAnalytics() {
           break;
         case 'number':
           comparison = a.totalOwned - b.totalOwned;
+          break;
+        case 'players':
+          comparison = a.playerCount - b.playerCount;
           break;
       }
       
@@ -155,6 +159,7 @@ export function AdminTreasureAnalytics() {
                 <SortableHeader field="description" className="max-w-xs">Description</SortableHeader>
                 <SortableHeader field="set">Set</SortableHeader>
                 <SortableHeader field="number" className="text-right">Number</SortableHeader>
+                <SortableHeader field="players" className="text-right">Players</SortableHeader>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -194,12 +199,15 @@ export function AdminTreasureAnalytics() {
                     <TableCell className="text-right font-mono">
                       {item.totalOwned.toLocaleString()}
                     </TableCell>
+                    <TableCell className="text-right font-mono">
+                      {item.playerCount.toLocaleString()}
+                    </TableCell>
                   </TableRow>
                 );
               })}
               {sortedAnalytics.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                     No treasure items found
                   </TableCell>
                 </TableRow>

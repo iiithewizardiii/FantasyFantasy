@@ -3404,6 +3404,7 @@ export class DatabaseStorage implements IStorage {
     setName: string | null;
     rarity: string;
     totalOwned: number;
+    playerCount: number;
   }>> {
     // Get all treasures with their set names and ownership counts
     const allTreasures = await db
@@ -3419,20 +3420,24 @@ export class DatabaseStorage implements IStorage {
       .from(treasure)
       .leftJoin(treasureSets, eq(treasure.setId, treasureSets.id));
 
-    // Get ownership counts for each treasure from inventory
+    // Get ownership counts and unique player counts for each treasure from inventory
     const ownershipCounts = await db
       .select({
         itemId: inventory.itemId,
         totalOwned: sql<number>`COALESCE(SUM(${inventory.quantity}), 0)`.as('total_owned'),
+        playerCount: sql<number>`COUNT(DISTINCT ${inventory.userId})`.as('player_count'),
       })
       .from(inventory)
       .where(eq(inventory.itemType, 'treasure'))
       .groupBy(inventory.itemId);
 
-    // Create a map of itemId -> totalOwned
-    const countMap = new Map<number, number>();
+    // Create maps for itemId -> totalOwned and itemId -> playerCount
+    const countMap = new Map<number, { totalOwned: number; playerCount: number }>();
     for (const row of ownershipCounts) {
-      countMap.set(row.itemId, Number(row.totalOwned));
+      countMap.set(row.itemId, {
+        totalOwned: Number(row.totalOwned),
+        playerCount: Number(row.playerCount),
+      });
     }
 
     // Combine treasures with ownership counts
@@ -3444,7 +3449,8 @@ export class DatabaseStorage implements IStorage {
       setId: t.setId,
       setName: t.setName,
       rarity: t.rarity,
-      totalOwned: countMap.get(t.id) || 0,
+      totalOwned: countMap.get(t.id)?.totalOwned || 0,
+      playerCount: countMap.get(t.id)?.playerCount || 0,
     }));
   }
   
