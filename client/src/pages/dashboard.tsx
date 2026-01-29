@@ -725,7 +725,7 @@ export default function DashboardPage() {
                     />
                   </div>
                 )}
-                <div className={rewardStatus.config.thumbnailImageId ? "p-6" : ""}>
+                <div className={rewardStatus.config.thumbnailImageId ? "px-6 pt-3 pb-6" : ""}>
                   <DialogHeader>
                     <DialogTitle>Daily Reward</DialogTitle>
                     <DialogDescription>
@@ -733,7 +733,7 @@ export default function DashboardPage() {
                     </DialogDescription>
                   </DialogHeader>
                   
-                  <div className="space-y-4 mt-4">
+                  <div className="space-y-4 mt-2">
                     {rewardStatus.config.reward ? (
                       <div className="bg-muted/50 rounded-lg p-4 space-y-2">
                       <h3 className="font-semibold text-sm">Today's Reward:</h3>
