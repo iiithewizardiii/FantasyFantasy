@@ -8403,6 +8403,17 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // GET /api/treasure-analytics - Get treasure ownership counts across all player inventories (Admin only)
+  app.get("/api/treasure-analytics", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const analytics = await storage.getTreasureAnalytics();
+      res.json(analytics);
+    } catch (error) {
+      console.error("Error fetching treasure analytics:", error);
+      res.status(500).json({ message: "Failed to fetch treasure analytics" });
+    }
+  });
+
   // GET /api/recipes - Get all recipes (Authenticated users can view recipes)
   app.get("/api/recipes", requireAuth, async (_req: Request, res: Response) => {
     try {

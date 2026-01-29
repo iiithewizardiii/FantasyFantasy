@@ -84,6 +84,7 @@ import { AdminRecipes } from "@/pages/admin/recipes";
 import { AdminCrafting } from "@/pages/admin/crafting";
 import { AdminCraftingMaterials } from "@/pages/admin/crafting-materials";
 import { AdminTreasure } from "@/pages/admin/treasure";
+import { AdminTreasureAnalytics } from "@/pages/admin/treasure-analytics";
 import { AdminRewards } from "@/pages/admin/rewards";
 import AdminClasses from "@/pages/admin/classes";
 import AdminPositions from "@/pages/admin/positions";
@@ -178,7 +179,7 @@ function AdminSidebar() {
                 <SidebarMenuButton asChild isActive={location === '/admin/all-gear'}>
                   <Link href="/admin/all-gear" data-testid="nav-all-gear">
                     <BarChart3 className="h-4 w-4" />
-                    <span>All Gear</span>
+                    <span>Gear Analytics</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -230,6 +231,14 @@ function AdminSidebar() {
                   <Link href="/admin/treasure" data-testid="nav-treasure">
                     <Coins className="h-4 w-4" />
                     <span>Treasure</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/treasure-analytics'}>
+                  <Link href="/admin/treasure-analytics" data-testid="nav-treasure-analytics">
+                    <BarChart3 className="h-4 w-4" />
+                    <span>Treasure Analytics</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -968,6 +977,7 @@ export default function AdminPage() {
             <Route path="/admin/crafting" component={AdminCrafting} />
             <Route path="/admin/crafting-materials" component={AdminCraftingMaterials} />
             <Route path="/admin/treasure" component={AdminTreasure} />
+            <Route path="/admin/treasure-analytics" component={AdminTreasureAnalytics} />
             <Route path="/admin/rewards" component={AdminRewards} />
             <Route path="/admin/loot-tables" component={LootTablesPage} />
             <Route path="/admin/rewards-management" component={RewardsPage} />

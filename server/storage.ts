@@ -418,6 +418,16 @@ export interface IStorage {
   createTreasure(data: InsertTreasure): Promise<Treasure>;
   updateTreasure(id: number, data: Partial<InsertTreasure>): Promise<Treasure | undefined>;
   deleteTreasure(id: number): Promise<boolean>;
+  getTreasureAnalytics(): Promise<Array<{
+    id: number;
+    name: string;
+    thumbnailId: number | null;
+    description: string | null;
+    setId: number | null;
+    setName: string | null;
+    rarity: string;
+    totalOwned: number;
+  }>>;
   
   // Recipes methods
   getAllRecipes(): Promise<Recipe[]>;
@@ -3383,6 +3393,59 @@ export class DatabaseStorage implements IStorage {
       const result = await tx.delete(treasure).where(eq(treasure.id, id));
       return result.rowCount !== null && result.rowCount > 0;
     });
+  }
+  
+  async getTreasureAnalytics(): Promise<Array<{
+    id: number;
+    name: string;
+    thumbnailId: number | null;
+    description: string | null;
+    setId: number | null;
+    setName: string | null;
+    rarity: string;
+    totalOwned: number;
+  }>> {
+    // Get all treasures with their set names and ownership counts
+    const allTreasures = await db
+      .select({
+        id: treasure.id,
+        name: treasure.name,
+        thumbnailId: treasure.thumbnailId,
+        description: treasure.description,
+        setId: treasure.setId,
+        setName: treasureSets.name,
+        rarity: treasure.rarity,
+      })
+      .from(treasure)
+      .leftJoin(treasureSets, eq(treasure.setId, treasureSets.id));
+
+    // Get ownership counts for each treasure from inventory
+    const ownershipCounts = await db
+      .select({
+        itemId: inventory.itemId,
+        totalOwned: sql<number>`COALESCE(SUM(${inventory.quantity}), 0)`.as('total_owned'),
+      })
+      .from(inventory)
+      .where(eq(inventory.itemType, 'treasure'))
+      .groupBy(inventory.itemId);
+
+    // Create a map of itemId -> totalOwned
+    const countMap = new Map<number, number>();
+    for (const row of ownershipCounts) {
+      countMap.set(row.itemId, Number(row.totalOwned));
+    }
+
+    // Combine treasures with ownership counts
+    return allTreasures.map(t => ({
+      id: t.id,
+      name: t.name,
+      thumbnailId: t.thumbnailId,
+      description: t.description,
+      setId: t.setId,
+      setName: t.setName,
+      rarity: t.rarity,
+      totalOwned: countMap.get(t.id) || 0,
+    }));
   }
   
   // Recipes methods
