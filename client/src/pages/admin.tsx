@@ -147,14 +147,6 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location === '/admin/admin-dashboard'}>
-                  <Link href="/admin/admin-dashboard" data-testid="nav-admin-dashboard">
-                    <LayoutDashboard className="h-4 w-4" />
-                    <span>Admin Dashboard</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -594,6 +586,14 @@ function AdminSidebar() {
           <SidebarGroupLabel className="text-lg font-medieval text-muted-foreground">Deprecated</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/admin-dashboard'}>
+                  <Link href="/admin/admin-dashboard" data-testid="nav-admin-dashboard">
+                    <LayoutDashboard className="h-4 w-4" />
+                    <span>Admin Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location === '/admin/games'}>
                   <Link href="/admin/games" data-testid="nav-games">
