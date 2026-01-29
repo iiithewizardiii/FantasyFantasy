@@ -411,9 +411,41 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
     }
   }
 
+  // Calculate rarity from affix count
+  const hasRadiant = affixes.some(a => a.subsection === 'radiant');
+  const hasLegendary = affixes.some(a => a.subsection === 'legendary');
+  
+  let rarity: string;
+  if (hasRadiant) {
+    rarity = 'Radiant';
+  } else if (hasLegendary) {
+    rarity = 'Legendary';
+  } else {
+    // Count non-legendary, non-radiant affixes
+    const affixCount = affixes.filter(a => a.subsection !== 'legendary' && a.subsection !== 'radiant').length;
+    // Map affix count to rarity: 1=Common, 2=Uncommon, 3=Rare, 4=Epic
+    const rarityMap: Record<number, string> = {
+      1: 'Common',
+      2: 'Uncommon',
+      3: 'Rare',
+      4: 'Epic'
+    };
+    rarity = rarityMap[affixCount] || (affixCount >= 4 ? 'Epic' : 'Common');
+  }
+  
+  // Map section to gear type display name
+  const typeMap: Record<string, string> = {
+    weapon: 'Weapon',
+    armor: 'Armor',
+    item: 'Item'
+  };
+  const type = typeMap[resultGearPayload.section] || 'Item';
+
   return {
     section: resultGearPayload.section,
     baseItemId: resultGearPayload.baseItemId,
-    affixes
+    affixes,
+    rarity,
+    type
   };
 }
