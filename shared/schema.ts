@@ -2125,6 +2125,7 @@ export const dailyRewardsPool = pgTable("daily_rewards_pool", {
   id: serial("id").primaryKey(),
   rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'cascade' }).notNull(),
   position: integer("position").notNull().default(0), // For ordering in rotation
+  thumbnailImageId: integer("thumbnail_image_id").references(() => images.id, { onDelete: 'set null' }),
 });
 
 export const insertDailyRewardsConfigSchema = createInsertSchema(dailyRewardsConfig).omit({
