@@ -703,6 +703,28 @@ export class ScenarioExecutionService {
         // Get all players who have this character on their ACTIVE roster (not bench)
         const rosterEntries = await storage.getActiveRosterEntriesForCharacter(character.id);
         
+        // Always create a character-level score event for the log (regardless of roster)
+        // This ensures the character's battle log shows all battles, not just rostered ones
+        const characterEventKey = `char-${character.id}`;
+        if (!playerCharacterScored.has(characterEventKey)) {
+          playerCharacterScored.add(characterEventKey);
+          
+          await storage.createSeasonScoreEvent({
+            seasonId: activeSeason.id,
+            playerId: null, // No player - just character battle log entry
+            characterId: character.id,
+            factionId: faction?.id ?? null,
+            points,
+            scenarioExecutionId: executionId,
+            metadata: {
+              breakdown: combatantScore.breakdown,
+              stats: combatantScore.stats,
+              isCharacterLogEntry: true, // Mark as character-only entry
+            },
+          });
+          console.log(`[SeasonScoring] Created battle log entry for character ${character.name}`);
+        }
+        
         if (rosterEntries.length === 0) {
           console.log(`[SeasonScoring] Character ${character.name} is not on any active roster, no player points awarded`);
           continue;
@@ -719,7 +741,7 @@ export class ScenarioExecutionService {
           }
           playerCharacterScored.add(playerCharacterKey);
           
-          // Create score event with scoring breakdown
+          // Create score event with scoring breakdown for the player
           await storage.createSeasonScoreEvent({
             seasonId: activeSeason.id,
             playerId: entry.userId,
