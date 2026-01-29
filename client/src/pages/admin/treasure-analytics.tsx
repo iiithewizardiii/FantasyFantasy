@@ -1,9 +1,10 @@
+import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Gem, ImageIcon } from "lucide-react";
+import { Gem, ImageIcon, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 
 interface TreasureAnalyticsItem {
   id: number;
@@ -16,19 +17,87 @@ interface TreasureAnalyticsItem {
   totalOwned: number;
 }
 
-const RARITY_CONFIG: Record<string, { label: string; color: string; badgeClass: string }> = {
-  common: { label: "Common", color: "text-gray-400", badgeClass: "bg-gray-100 text-gray-700 border-gray-300" },
-  uncommon: { label: "Uncommon", color: "text-green-600", badgeClass: "bg-green-100 text-green-700 border-green-500" },
-  rare: { label: "Rare", color: "text-blue-500", badgeClass: "bg-blue-100 text-blue-700 border-blue-500" },
-  epic: { label: "Epic", color: "text-purple-500", badgeClass: "bg-purple-100 text-purple-700 border-purple-500" },
-  legendary: { label: "Legendary", color: "text-yellow-500", badgeClass: "bg-yellow-100 text-yellow-700 border-yellow-500" },
-  radiant: { label: "Radiant", color: "text-red-500", badgeClass: "bg-red-100 text-red-700 border-red-500" },
+type SortField = 'name' | 'rarity' | 'description' | 'set' | 'number';
+type SortDirection = 'asc' | 'desc';
+
+const RARITY_CONFIG: Record<string, { label: string; color: string; badgeClass: string; order: number }> = {
+  common: { label: "Common", color: "text-gray-400", badgeClass: "bg-gray-100 text-gray-700 border-gray-300", order: 1 },
+  uncommon: { label: "Uncommon", color: "text-green-600", badgeClass: "bg-green-100 text-green-700 border-green-500", order: 2 },
+  rare: { label: "Rare", color: "text-blue-500", badgeClass: "bg-blue-100 text-blue-700 border-blue-500", order: 3 },
+  epic: { label: "Epic", color: "text-purple-500", badgeClass: "bg-purple-100 text-purple-700 border-purple-500", order: 4 },
+  legendary: { label: "Legendary", color: "text-yellow-500", badgeClass: "bg-yellow-100 text-yellow-700 border-yellow-500", order: 5 },
+  radiant: { label: "Radiant", color: "text-red-500", badgeClass: "bg-red-100 text-red-700 border-red-500", order: 6 },
 };
 
 export function AdminTreasureAnalytics() {
+  const [sortField, setSortField] = useState<SortField>('name');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+
   const { data: analytics, isLoading, error } = useQuery<TreasureAnalyticsItem[]>({
     queryKey: ['/api/treasure-analytics'],
   });
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const sortedAnalytics = useMemo(() => {
+    if (!analytics) return [];
+    
+    return [...analytics].sort((a, b) => {
+      let comparison = 0;
+      
+      switch (sortField) {
+        case 'name':
+          comparison = a.name.localeCompare(b.name);
+          break;
+        case 'rarity':
+          const orderA = RARITY_CONFIG[a.rarity]?.order || 0;
+          const orderB = RARITY_CONFIG[b.rarity]?.order || 0;
+          comparison = orderA - orderB;
+          break;
+        case 'description':
+          comparison = (a.description || '').localeCompare(b.description || '');
+          break;
+        case 'set':
+          comparison = (a.setName || '').localeCompare(b.setName || '');
+          break;
+        case 'number':
+          comparison = a.totalOwned - b.totalOwned;
+          break;
+      }
+      
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+  }, [analytics, sortField, sortDirection]);
+
+  const SortableHeader = ({ field, children, className }: { field: SortField; children: React.ReactNode; className?: string }) => {
+    const isActive = sortField === field;
+    return (
+      <TableHead 
+        className={`cursor-pointer select-none hover:bg-muted/50 ${className || ''}`}
+        onClick={() => handleSort(field)}
+      >
+        <div className="flex items-center gap-1">
+          {children}
+          {isActive ? (
+            sortDirection === 'asc' ? (
+              <ArrowUp className="h-4 w-4" />
+            ) : (
+              <ArrowDown className="h-4 w-4" />
+            )
+          ) : (
+            <ArrowUpDown className="h-4 w-4 opacity-30" />
+          )}
+        </div>
+      </TableHead>
+    );
+  };
 
   if (isLoading) {
     return (
@@ -81,15 +150,15 @@ export function AdminTreasureAnalytics() {
             <TableHeader>
               <TableRow>
                 <TableHead className="w-16">Thumbnail</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Rarity</TableHead>
-                <TableHead className="max-w-xs">Description</TableHead>
-                <TableHead>Set</TableHead>
-                <TableHead className="text-right">Number</TableHead>
+                <SortableHeader field="name">Name</SortableHeader>
+                <SortableHeader field="rarity">Rarity</SortableHeader>
+                <SortableHeader field="description" className="max-w-xs">Description</SortableHeader>
+                <SortableHeader field="set">Set</SortableHeader>
+                <SortableHeader field="number" className="text-right">Number</SortableHeader>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {analytics?.map((item) => {
+              {sortedAnalytics.map((item) => {
                 const rarityConfig = RARITY_CONFIG[item.rarity] || RARITY_CONFIG.common;
                 return (
                   <TableRow key={item.id}>
@@ -128,7 +197,7 @@ export function AdminTreasureAnalytics() {
                   </TableRow>
                 );
               })}
-              {(!analytics || analytics.length === 0) && (
+              {sortedAnalytics.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                     No treasure items found
