@@ -723,6 +723,15 @@ export default function DashboardPage() {
                 <div className="space-y-4">
                   {rewardStatus.config.reward ? (
                     <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                      {rewardStatus.config.thumbnailImageId && (
+                        <div className="flex justify-center mb-3">
+                          <img
+                            src={`/api/images/${rewardStatus.config.thumbnailImageId}/file`}
+                            alt={rewardStatus.config.reward.name}
+                            className="w-24 h-24 object-cover rounded-lg border border-primary/30"
+                          />
+                        </div>
+                      )}
                       <h3 className="font-semibold text-sm">Today's Reward:</h3>
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">Name:</span>

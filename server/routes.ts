@@ -8533,6 +8533,11 @@ Roleplay as this character. Stay in character, respond based on your personality
       const user = req.user as AuthUser;
       const settings = await storage.getDailyRewardsSettings();
       const currentReward = await storage.getCurrentReward();
+      
+      // Get the current pool item to retrieve thumbnailImageId
+      const pool = await storage.getDailyRewardsPool();
+      const currentIndex = settings.currentRewardIndex % Math.max(pool.length, 1);
+      const currentPoolItem = pool.length > 0 ? pool[currentIndex] : null;
 
       // Build config object with current reward information
       const config = currentReward ? {
@@ -8543,11 +8548,13 @@ Roleplay as this character. Stay in character, respond based on your personality
           description: currentReward.description,
           type: currentReward.type,
         },
+        thumbnailImageId: currentPoolItem?.thumbnailImageId ?? null,
         cooldownHours: Math.floor(settings.cooldownMinutes / 60), // Convert to hours for display
         influenceAmount: settings.influenceAmount ?? 0,
       } : {
         isActive: settings.isActive,
         reward: null,
+        thumbnailImageId: null,
         cooldownHours: Math.floor(settings.cooldownMinutes / 60),
         influenceAmount: settings.influenceAmount ?? 0,
       };

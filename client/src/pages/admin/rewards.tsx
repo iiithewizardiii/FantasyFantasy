@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Gift, Save, Plus, Pencil, Trash2, Star, ArrowUp, ArrowDown } from "lucide-react";
+import { Loader2, Gift, Save, Plus, Pencil, Trash2, Star, ArrowUp, ArrowDown, Image as ImageIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useForm } from "react-hook-form";
@@ -13,6 +13,7 @@ import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { ImageSelector } from "@/components/ImageSelector";
 
 const settingsSchema = z.object({
   isActive: z.boolean(),
@@ -23,6 +24,7 @@ const settingsSchema = z.object({
 const rewardSchema = z.object({
   rewardId: z.number().min(1, "Please select a reward"),
   position: z.number().optional(),
+  thumbnailImageId: z.number().nullable().optional(),
 });
 
 type SettingsFormValues = z.infer<typeof settingsSchema>;
@@ -48,6 +50,7 @@ type DailyRewardsPoolReward = {
   id: number;
   rewardId: number;
   position: number;
+  thumbnailImageId?: number | null;
   reward?: Reward; // Joined from rewards table
 };
 
@@ -55,6 +58,7 @@ export function AdminRewards() {
   const { toast } = useToast();
   const [editingReward, setEditingReward] = useState<DailyRewardsPoolReward | null>(null);
   const [isRewardDialogOpen, setIsRewardDialogOpen] = useState(false);
+  const [thumbnailImage, setThumbnailImage] = useState<string>("");
 
   // Fetch settings
   const { data: settings, isLoading: settingsLoading } = useQuery<DailyRewardsSettings>({
@@ -94,6 +98,7 @@ export function AdminRewards() {
     resolver: zodResolver(rewardSchema),
     defaultValues: {
       rewardId: 0,
+      thumbnailImageId: null,
     },
   });
 
@@ -205,10 +210,19 @@ export function AdminRewards() {
   };
 
   const onRewardSubmit = (data: RewardFormValues) => {
+    let thumbnailImageId: number | null = null;
+    if (thumbnailImage) {
+      if (thumbnailImage.startsWith("imageref:")) {
+        thumbnailImageId = parseInt(thumbnailImage.replace("imageref:", ""), 10);
+      }
+    }
+    
+    const submitData = { ...data, thumbnailImageId };
+    
     if (editingReward) {
-      updateRewardMutation.mutate({ id: editingReward.id, data });
+      updateRewardMutation.mutate({ id: editingReward.id, data: submitData });
     } else {
-      createRewardMutation.mutate(data);
+      createRewardMutation.mutate(submitData);
     }
   };
 
@@ -216,7 +230,9 @@ export function AdminRewards() {
     setEditingReward(reward);
     rewardForm.reset({
       rewardId: reward.rewardId,
+      thumbnailImageId: reward.thumbnailImageId ?? null,
     });
+    setThumbnailImage(reward.thumbnailImageId ? `imageref:${reward.thumbnailImageId}` : "");
     setIsRewardDialogOpen(true);
   };
 
@@ -224,7 +240,9 @@ export function AdminRewards() {
     setEditingReward(null);
     rewardForm.reset({
       rewardId: 0,
+      thumbnailImageId: null,
     });
+    setThumbnailImage("");
     setIsRewardDialogOpen(true);
   };
 
@@ -425,12 +443,22 @@ export function AdminRewards() {
                       data-testid={`reward-item-${reward.id}`}
                     >
                       <div className="flex items-center gap-3">
-                        {isCurrent && (
+                        {reward.thumbnailImageId && (
+                          <img
+                            src={`/api/images/${reward.thumbnailImageId}/file`}
+                            alt=""
+                            className="w-10 h-10 object-cover rounded border border-primary/30"
+                          />
+                        )}
+                        {!reward.thumbnailImageId && isCurrent && (
                           <Star className="h-5 w-5 text-primary" data-testid="current-reward-indicator" />
                         )}
                         <div>
-                          <div className="font-semibold">
+                          <div className="font-semibold flex items-center gap-2">
                             {reward.reward?.name || `Reward #${reward.rewardId}`} {isCurrent && '(Current)'}
+                            {reward.thumbnailImageId && isCurrent && (
+                              <Star className="h-4 w-4 text-primary" data-testid="current-reward-indicator" />
+                            )}
                           </div>
                           <div className="text-sm text-muted-foreground">
                             {reward.reward?.description || 'No description'}
@@ -438,6 +466,12 @@ export function AdminRewards() {
                             Type: {reward.reward?.type || 'Unknown'}
                             {' • '}
                             Position: {reward.position + 1}
+                            {reward.thumbnailImageId && (
+                              <>
+                                {' • '}
+                                <ImageIcon className="h-3 w-3 inline" /> Has Thumbnail
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -531,6 +565,23 @@ export function AdminRewards() {
                   </FormItem>
                 )}
               />
+
+              <FormItem>
+                <FormLabel>Thumbnail Image (Optional)</FormLabel>
+                <FormControl>
+                  <ImageSelector
+                    value={thumbnailImage}
+                    onChange={setThumbnailImage}
+                    category="Item"
+                    label="Reward Thumbnail"
+                    allowUpload={true}
+                    useImageRef={true}
+                  />
+                </FormControl>
+                <FormDescription>
+                  Choose an optional image to display when this reward is claimed.
+                </FormDescription>
+              </FormItem>
 
               <DialogFooter>
                 <Button

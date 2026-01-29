@@ -4066,6 +4066,7 @@ export class DatabaseStorage implements IStorage {
         id: dailyRewardsPool.id,
         rewardId: dailyRewardsPool.rewardId,
         position: dailyRewardsPool.position,
+        thumbnailImageId: dailyRewardsPool.thumbnailImageId,
         reward: rewards,
       })
       .from(dailyRewardsPool)

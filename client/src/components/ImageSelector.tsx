@@ -101,8 +101,12 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
         title: "Image uploaded",
         description: "Image has been added to library.",
       });
-      // Select the newly uploaded image
-      onChange(newImage.imageData);
+      // Select the newly uploaded image - use imageref format if useImageRef is true
+      if (useImageRef) {
+        onChange(`imageref:${newImage.id}`);
+      } else {
+        onChange(newImage.imageData);
+      }
       setIsDialogOpen(false);
       // Reset form
       setNewImageName("");
