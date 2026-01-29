@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,31 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Flame, Plus, X, Sparkles, BookOpen, Package, ImageIcon, Star, CheckCircle } from "lucide-react";
+import { Flame, Plus, X, Sparkles, BookOpen, Package, ImageIcon, Star, CheckCircle, ArrowUpDown } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { InventoryItem, CraftingMaterial, Treasure, Recipe, Image } from "@shared/schema";
 import { getGearName } from "@shared/gearUtils";
+
+const RARITY_CONFIG = {
+  common: { label: "Common", textColor: "text-gray-400" },
+  uncommon: { label: "Uncommon", textColor: "text-green-500" },
+  rare: { label: "Rare", textColor: "text-blue-500" },
+  epic: { label: "Epic", textColor: "text-purple-500" },
+  legendary: { label: "Legendary", textColor: "text-yellow-500" },
+  radiant: { label: "Radiant", textColor: "text-red-500" },
+} as const;
+
+function getRarityFromCategory(category?: string): keyof typeof RARITY_CONFIG | null {
+  if (!category) return null;
+  const lower = category.toLowerCase();
+  if (lower.includes('radiant')) return 'radiant';
+  if (lower.includes('legendary')) return 'legendary';
+  if (lower.includes('epic')) return 'epic';
+  if (lower.includes('rare')) return 'rare';
+  if (lower.includes('uncommon')) return 'uncommon';
+  if (lower.includes('common')) return 'common';
+  return null;
+}
 
 interface IngredientSlot {
   inventoryId?: number;
@@ -589,7 +610,11 @@ export default function ForgePage() {
                     {forgeResult.resultItem.category}
                   </Badge>
                 )}
-                <h3 className="text-xl font-bold">{forgeResult.resultItem.name}</h3>
+                {(() => {
+                  const rarity = getRarityFromCategory(forgeResult.resultItem.category);
+                  const colorClass = rarity ? RARITY_CONFIG[rarity].textColor : '';
+                  return <h3 className={`text-xl font-bold ${colorClass}`}>{forgeResult.resultItem.name}</h3>;
+                })()}
               </div>
               
               {forgeResult.xpAwarded > 0 && (
@@ -626,9 +651,53 @@ interface ItemSelectorProps {
   onClose: () => void;
 }
 
+type SortField = 'name' | 'quantity' | 'type';
+type SortDirection = 'asc' | 'desc';
+
 function ItemSelector({ inventory, materialMap, treasureMap, imageMap, onSelect, onClose }: ItemSelectorProps) {
   const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [sortField, setSortField] = useState<SortField>('name');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+
+  const getItemName = (item: InventoryItem): string => {
+    if (item.itemType === 'craftingMaterial') {
+      const material = materialMap.get(item.itemId);
+      return material?.name || `Material #${item.itemId}`;
+    } else if (item.itemType === 'treasure') {
+      const treasure = treasureMap.get(item.itemId);
+      return treasure?.name || `Treasure #${item.itemId}`;
+    } else if (item.itemType === 'gear') {
+      return item.gearPayload ? getGearName(item.gearPayload) : `Gear #${item.itemId}`;
+    }
+    return `Item #${item.itemId}`;
+  };
+
+  const sortedInventory = useMemo(() => {
+    const sorted = [...inventory].sort((a, b) => {
+      let comparison = 0;
+      
+      if (sortField === 'name') {
+        comparison = getItemName(a).localeCompare(getItemName(b));
+      } else if (sortField === 'quantity') {
+        comparison = a.quantity - b.quantity;
+      } else if (sortField === 'type') {
+        comparison = a.itemType.localeCompare(b.itemType);
+      }
+      
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+    return sorted;
+  }, [inventory, sortField, sortDirection, materialMap, treasureMap]);
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
 
   const handleConfirm = () => {
     if (selectedItem) {
@@ -638,33 +707,52 @@ function ItemSelector({ inventory, materialMap, treasureMap, imageMap, onSelect,
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="text-sm text-muted-foreground flex items-center gap-1">
+          <ArrowUpDown className="h-4 w-4" /> Sort by:
+        </span>
+        <Button
+          variant={sortField === 'name' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => handleSort('name')}
+        >
+          Name {sortField === 'name' && (sortDirection === 'asc' ? '↑' : '↓')}
+        </Button>
+        <Button
+          variant={sortField === 'quantity' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => handleSort('quantity')}
+        >
+          Amount {sortField === 'quantity' && (sortDirection === 'asc' ? '↑' : '↓')}
+        </Button>
+        <Button
+          variant={sortField === 'type' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => handleSort('type')}
+        >
+          Type {sortField === 'type' && (sortDirection === 'asc' ? '↑' : '↓')}
+        </Button>
+      </div>
+
       <ScrollArea className="h-[400px] w-full rounded-md border p-4">
         <div className="grid grid-cols-2 gap-4">
-          {inventory.map((item) => {
-            let name = `Item #${item.itemId}`;
+          {sortedInventory.map((item) => {
+            let name = getItemName(item);
             let thumbnail = '';
 
             if (item.itemType === 'craftingMaterial') {
               const material = materialMap.get(item.itemId);
-              if (material) {
-                name = material.name;
-                if (material.thumbnailId) {
-                  const img = imageMap.get(material.thumbnailId);
-                  if (img) thumbnail = img.imageData;
-                }
+              if (material?.thumbnailId) {
+                const img = imageMap.get(material.thumbnailId);
+                if (img) thumbnail = img.imageData;
               }
             } else if (item.itemType === 'treasure') {
               const treasure = treasureMap.get(item.itemId);
-              if (treasure) {
-                name = treasure.name;
-                if (treasure.thumbnailId) {
-                  const img = imageMap.get(treasure.thumbnailId);
-                  if (img) thumbnail = img.imageData;
-                }
+              if (treasure?.thumbnailId) {
+                const img = imageMap.get(treasure.thumbnailId);
+                if (img) thumbnail = img.imageData;
               }
             } else if (item.itemType === 'gear') {
-              name = item.gearPayload ? getGearName(item.gearPayload) : `Gear #${item.itemId}`;
-              // Extract thumbnail from base item affix
               if (item.gearPayload?.affixes) {
                 const itemAffix = item.gearPayload.affixes.find((a: any) => 
                   a.subsection === 'item' || a.type === 'item'
