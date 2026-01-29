@@ -139,11 +139,15 @@ export async function forgeItems(
     const gearType = gearPayload.type || 'Item';
     const category = `${rarity} ${gearType}`;
 
+    // Extract thumbnail from base item affix (first affix is always the base item)
+    const baseItemThumbnailId = gearPayload?.affixes?.[0]?.thumbnailId || null;
+    
     resultItem = {
       itemType: 'gear' as const,
       itemId: uniqueGearId,
       name: getGearName(gearPayload),
       category,
+      thumbnailImageId: baseItemThumbnailId,
       gearPayload
     };
   } else {

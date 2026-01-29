@@ -573,18 +573,15 @@ export default function ForgePage() {
           
           {forgeResult?.resultItem && (
             <div className="space-y-4 py-4">
-              {(() => {
-                const thumbnailId = forgeResult.resultItem.gearPayload?.thumbnailId || forgeResult.resultItem.thumbnailImageId;
-                return thumbnailId ? (
-                  <div className="flex justify-center">
-                    <img
-                      src={`/api/images/${thumbnailId}/file`}
-                      alt={forgeResult.resultItem.name}
-                      className="w-32 h-32 object-cover rounded-lg border-2 border-primary/30"
-                    />
-                  </div>
-                ) : null;
-              })()}
+              {forgeResult.resultItem.thumbnailImageId && (
+                <div className="flex justify-center">
+                  <img
+                    src={`/api/images/${forgeResult.resultItem.thumbnailImageId}/file`}
+                    alt={forgeResult.resultItem.name}
+                    className="w-32 h-32 object-cover rounded-lg border-2 border-primary/30"
+                  />
+                </div>
+              )}
               
               <div className="text-center space-y-2">
                 {forgeResult.resultItem.category && (
