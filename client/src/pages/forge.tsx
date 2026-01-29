@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Flame, Plus, X, Sparkles, BookOpen, Package, ImageIcon } from "lucide-react";
+import { Flame, Plus, X, Sparkles, BookOpen, Package, ImageIcon, Star, CheckCircle } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { InventoryItem, CraftingMaterial, Treasure, Recipe, Image } from "@shared/schema";
 import { getGearName } from "@shared/gearUtils";
@@ -35,6 +35,7 @@ export default function ForgePage() {
   );
   const [activeSlotIndex, setActiveSlotIndex] = useState<number | null>(null);
   const [forgeResult, setForgeResult] = useState<any>(null);
+  const [successModalOpen, setSuccessModalOpen] = useState(false);
 
   // Fetch user's inventory
   const { data: inventory = [], isLoading: inventoryLoading } = useQuery<InventoryItem[]>({
@@ -117,12 +118,11 @@ export default function ForgePage() {
     onSuccess: async (result) => {
       setForgeResult(result);
       await queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
       
       if (result.success) {
-        toast({
-          title: "Forging Success!",
-          description: result.message,
-        });
+        setSuccessModalOpen(true);
+        setIngredientSlots(Array(5).fill({}));
       } else {
         toast({
           title: "Forging Failed",
@@ -555,6 +555,66 @@ export default function ForgePage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Success Modal */}
+      <Dialog open={successModalOpen} onOpenChange={setSuccessModalOpen}>
+        <DialogContent className="max-w-md" data-testid="dialog-forge-success">
+          <DialogHeader className="text-center">
+            <div className="flex justify-center mb-4">
+              <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
+                <CheckCircle className="h-10 w-10 text-green-600" />
+              </div>
+            </div>
+            <DialogTitle className="text-2xl text-center">Success!</DialogTitle>
+            <DialogDescription className="text-center">
+              Your forging was successful!
+            </DialogDescription>
+          </DialogHeader>
+          
+          {forgeResult?.resultItem && (
+            <div className="space-y-4 py-4">
+              {(() => {
+                const thumbnailId = forgeResult.resultItem.gearPayload?.thumbnailId || forgeResult.resultItem.thumbnailImageId;
+                return thumbnailId ? (
+                  <div className="flex justify-center">
+                    <img
+                      src={`/api/images/${thumbnailId}/file`}
+                      alt={forgeResult.resultItem.name}
+                      className="w-32 h-32 object-cover rounded-lg border-2 border-primary/30"
+                    />
+                  </div>
+                ) : null;
+              })()}
+              
+              <div className="text-center space-y-2">
+                {forgeResult.resultItem.category && (
+                  <Badge variant="secondary" className="text-sm">
+                    {forgeResult.resultItem.category}
+                  </Badge>
+                )}
+                <h3 className="text-xl font-bold">{forgeResult.resultItem.name}</h3>
+              </div>
+              
+              {forgeResult.xpAwarded > 0 && (
+                <div className="flex items-center justify-center gap-2 p-3 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                  <Star className="h-5 w-5 text-purple-600" />
+                  <span className="font-semibold text-purple-700 dark:text-purple-300">
+                    +{forgeResult.xpAwarded} XP Earned!
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+          
+          <Button
+            onClick={() => setSuccessModalOpen(false)}
+            className="w-full"
+            data-testid="button-close-success"
+          >
+            Continue
+          </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

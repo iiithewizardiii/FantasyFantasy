@@ -17,8 +17,11 @@ export interface ForgeResult {
     itemType: 'gear' | 'treasure' | 'craftingMaterial';
     itemId: number;
     name: string;
+    category?: string;
+    thumbnailImageId?: number | null;
     gearPayload?: any;
   };
+  xpAwarded?: number;
   message: string;
   debugInfo?: {
     recipeMatched: string | null;
@@ -131,10 +134,16 @@ export async function forgeItems(
       gearPayload
     );
 
+    // Build category string like "Uncommon Weapon"
+    const rarity = gearPayload.rarity || 'Common';
+    const gearType = gearPayload.type || 'Item';
+    const category = `${rarity} ${gearType}`;
+
     resultItem = {
       itemType: 'gear' as const,
       itemId: uniqueGearId,
       name: getGearName(gearPayload),
+      category,
       gearPayload
     };
   } else {
@@ -150,21 +159,43 @@ export async function forgeItems(
       1
     );
 
-    // Get the actual item name from storage
+    // Get the actual item name and details from storage
     let itemName = recipe.name;
+    let thumbnailImageId: number | null = null;
+    let category = recipe.resultType === 'treasure' ? 'Treasure' : 'Crafting Material';
+    
     if (recipe.resultType === 'treasure') {
       const treasure = await storage.getTreasureById(recipe.resultItemId);
-      if (treasure) itemName = treasure.name;
+      if (treasure) {
+        itemName = treasure.name;
+        thumbnailImageId = treasure.thumbnailImageId || null;
+        category = treasure.category ? `${treasure.category} Treasure` : 'Treasure';
+      }
     } else if (recipe.resultType === 'craftingMaterial') {
       const material = await storage.getCraftingMaterialById(recipe.resultItemId);
-      if (material) itemName = material.name;
+      if (material) {
+        itemName = material.name;
+        thumbnailImageId = material.thumbnailImageId || null;
+        category = 'Crafting Material';
+      }
     }
 
     resultItem = {
       itemType: recipe.resultType,
       itemId: recipe.resultItemId,
-      name: itemName
+      name: itemName,
+      category,
+      thumbnailImageId
     };
+  }
+
+  // Get forge settings for XP reward (clamp to non-negative for defense-in-depth)
+  const forgeSettings = await storage.getForgePageSettings();
+  const craftingXpReward = Math.max(0, forgeSettings?.craftingXpReward ?? 10);
+  
+  // Award XP to the user (only if XP > 0)
+  if (craftingXpReward > 0) {
+    await storage.awardUserXp(user.id, craftingXpReward);
   }
 
   // Track stats for achievements
@@ -181,6 +212,7 @@ export async function forgeItems(
   return {
     success: true,
     resultItem,
+    xpAwarded: craftingXpReward,
     message: `You successfully forged ${recipe.name}!`,
     debugInfo
   };

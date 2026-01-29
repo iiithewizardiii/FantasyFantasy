@@ -6556,11 +6556,15 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
-  // Update forge page settings (set the image ID) - Admin only
+  // Update forge page settings (set the image ID and/or crafting XP reward) - Admin only
   app.post("/api/forge-settings", requireRole('admin'), async (req: Request, res: Response) => {
     try {
-      const { imageId } = req.body;
-      const settings = await storage.updateForgePageSettings(imageId);
+      const { updateForgePageSettingsSchema } = await import("@shared/schema");
+      const parsed = updateForgePageSettingsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid forge settings", errors: parsed.error.errors });
+      }
+      const settings = await storage.updateForgePageSettings(parsed.data);
       res.json(settings);
     } catch (error) {
       console.error("Error updating forge settings:", error);

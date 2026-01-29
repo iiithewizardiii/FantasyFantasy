@@ -1211,13 +1211,19 @@ export type RpgPageSettings = typeof rpgPageSettings.$inferSelect;
 export type InsertRpgPageSettings = z.infer<typeof insertRpgPageSettingsSchema>;
 export type RpgPageSettingsFormValues = z.infer<typeof rpgPageSettingsSchema>;
 
-// Forge Page Settings table - stores reference to the forge header image
+// Forge Page Settings table - stores reference to the forge header image and crafting XP reward
 export const forgePageSettings = pgTable("forge_page_settings", {
   id: serial("id").primaryKey(),
   imageId: integer("image_id").references(() => images.id),
+  craftingXpReward: integer("crafting_xp_reward").default(10).notNull(),
 });
 
 export type ForgePageSettings = typeof forgePageSettings.$inferSelect;
+export const updateForgePageSettingsSchema = z.object({
+  imageId: z.number().nullable().optional(),
+  craftingXpReward: z.number().int().min(0).optional(),
+});
+export type UpdateForgePageSettings = z.infer<typeof updateForgePageSettingsSchema>;
 
 // RPG Explore Branches - main exploration branches
 export const exploreBranches = pgTable("explore_branches", {

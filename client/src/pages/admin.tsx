@@ -37,7 +37,8 @@ import {
   Share2,
   MessageCircle,
   Zap,
-  Calculator
+  Calculator,
+  Hammer
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -80,6 +81,7 @@ import WorldEventsPage from "@/pages/admin/world-events";
 import WorldMapPage from "@/pages/admin/world-map";
 import { AdminCharacterEvents } from "@/pages/admin/character-events";
 import { AdminRecipes } from "@/pages/admin/recipes";
+import { AdminCrafting } from "@/pages/admin/crafting";
 import { AdminCraftingMaterials } from "@/pages/admin/crafting-materials";
 import { AdminTreasure } from "@/pages/admin/treasure";
 import { AdminRewards } from "@/pages/admin/rewards";
@@ -124,6 +126,7 @@ function AdminSidebar() {
   const [aiRpgOpen, setAiRpgOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [scenariosOpen, setScenariosOpen] = useState(false);
+  const [craftingOpen, setCraftingOpen] = useState(false);
 
   return (
     <Sidebar>
@@ -179,22 +182,49 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location === '/admin/recipes'}>
-                  <Link href="/admin/recipes" data-testid="nav-recipes">
-                    <ScrollText className="h-4 w-4" />
-                    <span>Recipes</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location === '/admin/crafting-materials'}>
-                  <Link href="/admin/crafting-materials" data-testid="nav-crafting-materials">
-                    <Package className="h-4 w-4" />
-                    <span>Crafting Materials</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              <Collapsible open={craftingOpen} onOpenChange={setCraftingOpen}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton data-testid="nav-crafting-toggle">
+                      <Hammer className="h-4 w-4" />
+                      <span>Crafting</span>
+                      {craftingOpen ? (
+                        <ChevronDown className="ml-auto h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="ml-auto h-4 w-4" />
+                      )}
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={location === '/admin/crafting'}>
+                          <Link href="/admin/crafting" data-testid="nav-crafting-settings">
+                            <Settings className="h-4 w-4" />
+                            <span>Crafting Settings</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={location === '/admin/recipes'}>
+                          <Link href="/admin/recipes" data-testid="nav-recipes">
+                            <ScrollText className="h-4 w-4" />
+                            <span>Recipes</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={location === '/admin/crafting-materials'}>
+                          <Link href="/admin/crafting-materials" data-testid="nav-crafting-materials">
+                            <Package className="h-4 w-4" />
+                            <span>Materials</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location === '/admin/treasure'}>
                   <Link href="/admin/treasure" data-testid="nav-treasure">
@@ -935,6 +965,7 @@ export default function AdminPage() {
             <Route path="/admin/levels" component={AdminLevels} />
             <Route path="/admin/gear" component={AdminGear} />
             <Route path="/admin/recipes" component={AdminRecipes} />
+            <Route path="/admin/crafting" component={AdminCrafting} />
             <Route path="/admin/crafting-materials" component={AdminCraftingMaterials} />
             <Route path="/admin/treasure" component={AdminTreasure} />
             <Route path="/admin/rewards" component={AdminRewards} />

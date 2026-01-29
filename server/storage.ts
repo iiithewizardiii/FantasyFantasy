@@ -272,8 +272,8 @@ export interface IStorage {
   updateRpgPageSettings(settings: InsertRpgPageSettings): Promise<RpgPageSettings>;
   
   // Forge Page Settings methods
-  getForgePageSettings(): Promise<{ id: number; imageId: number | null } | null>;
-  updateForgePageSettings(imageId: number | null): Promise<{ id: number; imageId: number | null }>;
+  getForgePageSettings(): Promise<{ id: number; imageId: number | null; craftingXpReward: number } | null>;
+  updateForgePageSettings(data: { imageId?: number | null; craftingXpReward?: number }): Promise<{ id: number; imageId: number | null; craftingXpReward: number }>;
   
   // Explore Branch methods
   getExploreBranches(): Promise<ExploreBranch[]>;
@@ -2406,7 +2406,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Forge Page Settings methods
-  async getForgePageSettings(): Promise<{ id: number; imageId: number | null } | null> {
+  async getForgePageSettings(): Promise<{ id: number; imageId: number | null; craftingXpReward: number } | null> {
     const [settings] = await db
       .select()
       .from(forgePageSettings)
@@ -2414,20 +2414,20 @@ export class DatabaseStorage implements IStorage {
     return settings || null;
   }
 
-  async updateForgePageSettings(imageId: number | null): Promise<{ id: number; imageId: number | null }> {
+  async updateForgePageSettings(data: { imageId?: number | null; craftingXpReward?: number }): Promise<{ id: number; imageId: number | null; craftingXpReward: number }> {
     const existing = await this.getForgePageSettings();
     
     if (existing) {
       const [updated] = await db
         .update(forgePageSettings)
-        .set({ imageId })
+        .set(data)
         .where(eq(forgePageSettings.id, existing.id))
         .returning();
       return updated;
     } else {
       const [created] = await db
         .insert(forgePageSettings)
-        .values({ imageId })
+        .values({ imageId: data.imageId ?? null, craftingXpReward: data.craftingXpReward ?? 10 })
         .returning();
       return created;
     }
