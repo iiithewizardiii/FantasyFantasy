@@ -61,6 +61,12 @@ export default function DashboardPage() {
   const [isFactionPortraitDialogOpen, setIsFactionPortraitDialogOpen] = useState(false);
   const [isActiveKeepersDialogOpen, setIsActiveKeepersDialogOpen] = useState(false);
   const [isClaimDialogOpen, setIsClaimDialogOpen] = useState(false);
+  const [capturedRewardConfig, setCapturedRewardConfig] = useState<{
+    reward: any;
+    thumbnailImageId: number | null;
+    influenceAmount: number;
+    available: boolean;
+  } | null>(null);
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [isChatMinimized, setIsChatMinimized] = useState(true);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
@@ -672,7 +678,17 @@ export default function DashboardPage() {
         <aside className="flex flex-col gap-3">
           {/* Daily Claim Card */}
           {rewardStatus?.config.isActive && (
-            <Dialog open={isClaimDialogOpen} onOpenChange={setIsClaimDialogOpen}>
+            <Dialog open={isClaimDialogOpen} onOpenChange={(open) => {
+              setIsClaimDialogOpen(open);
+              if (open && rewardStatus) {
+                setCapturedRewardConfig({
+                  reward: rewardStatus.config.reward,
+                  thumbnailImageId: rewardStatus.config.thumbnailImageId,
+                  influenceAmount: rewardStatus.config.influenceAmount || 0,
+                  available: rewardStatus.available
+                });
+              }
+            }}>
               <DialogTrigger asChild>
                 <Card 
                   data-testid="card-daily-claim" 
@@ -714,18 +730,18 @@ export default function DashboardPage() {
               </DialogTrigger>
               <DialogContent 
                 data-testid="dialog-daily-claim"
-                className={rewardStatus.config.thumbnailImageId ? "max-w-sm p-0 overflow-hidden" : ""}
+                className={capturedRewardConfig?.thumbnailImageId ? "max-w-sm p-0 overflow-hidden" : ""}
               >
-                {rewardStatus.config.thumbnailImageId && (
+                {capturedRewardConfig?.thumbnailImageId && (
                   <div className="w-full aspect-video">
                     <img
-                      src={`/api/images/${rewardStatus.config.thumbnailImageId}/file`}
-                      alt={rewardStatus.config.reward?.name || "Daily Reward"}
+                      src={`/api/images/${capturedRewardConfig.thumbnailImageId}/file`}
+                      alt={capturedRewardConfig.reward?.name || "Daily Reward"}
                       className="w-full h-full object-cover"
                     />
                   </div>
                 )}
-                <div className={rewardStatus.config.thumbnailImageId ? "px-6 pt-3 pb-6" : ""}>
+                <div className={capturedRewardConfig?.thumbnailImageId ? "px-6 pt-3 pb-6" : ""}>
                   <DialogHeader>
                     <DialogTitle>Daily Reward</DialogTitle>
                     <DialogDescription>
@@ -734,24 +750,24 @@ export default function DashboardPage() {
                   </DialogHeader>
                   
                   <div className="space-y-4 mt-2">
-                    {rewardStatus.config.reward ? (
+                    {capturedRewardConfig?.reward ? (
                       <div className="bg-muted/50 rounded-lg p-4 space-y-2">
                       <h3 className="font-semibold text-sm">Today's Reward:</h3>
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">Name:</span>
-                        <span className="font-semibold">{rewardStatus.config.reward.name}</span>
+                        <span className="font-semibold">{capturedRewardConfig.reward.name}</span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">Type:</span>
-                        <span className="font-semibold capitalize">{rewardStatus.config.reward.type}</span>
+                        <span className="font-semibold capitalize">{capturedRewardConfig.reward.type}</span>
                       </div>
                       <div className="text-sm text-muted-foreground mt-2">
-                        {rewardStatus.config.reward.description}
+                        {capturedRewardConfig.reward.description}
                       </div>
-                      {rewardStatus.config.influenceAmount > 0 && (
+                      {capturedRewardConfig.influenceAmount > 0 && (
                         <div className="flex items-center justify-between mt-2 pt-2 border-t border-muted">
                           <span className="text-muted-foreground">Influence:</span>
-                          <span className="font-semibold text-purple-400">+{rewardStatus.config.influenceAmount}</span>
+                          <span className="font-semibold text-purple-400">+{capturedRewardConfig.influenceAmount}</span>
                         </div>
                       )}
                     </div>
@@ -761,7 +777,7 @@ export default function DashboardPage() {
                     </div>
                   )}
 
-                  {rewardStatus.available ? (
+                  {capturedRewardConfig?.available ? (
                     <Button
                       onClick={() => claimRewardMutation.mutate()}
                       disabled={claimRewardMutation.isPending}
