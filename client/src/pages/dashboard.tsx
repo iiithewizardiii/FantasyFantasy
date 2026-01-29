@@ -712,26 +712,30 @@ export default function DashboardPage() {
                   </CardContent>
                 </Card>
               </DialogTrigger>
-              <DialogContent data-testid="dialog-daily-claim">
-                <DialogHeader>
-                  <DialogTitle>Daily Reward</DialogTitle>
-                  <DialogDescription>
-                    Claim your free daily reward!
-                  </DialogDescription>
-                </DialogHeader>
-                
-                <div className="space-y-4">
-                  {rewardStatus.config.reward ? (
-                    <div className="bg-muted/50 rounded-lg p-4 space-y-2">
-                      {rewardStatus.config.thumbnailImageId && (
-                        <div className="flex justify-center mb-3">
-                          <img
-                            src={`/api/images/${rewardStatus.config.thumbnailImageId}/file`}
-                            alt={rewardStatus.config.reward.name}
-                            className="w-24 h-24 object-cover rounded-lg border border-primary/30"
-                          />
-                        </div>
-                      )}
+              <DialogContent 
+                data-testid="dialog-daily-claim"
+                className={rewardStatus.config.thumbnailImageId ? "max-w-sm p-0 overflow-hidden" : ""}
+              >
+                {rewardStatus.config.thumbnailImageId && (
+                  <div className="w-full aspect-video">
+                    <img
+                      src={`/api/images/${rewardStatus.config.thumbnailImageId}/file`}
+                      alt={rewardStatus.config.reward?.name || "Daily Reward"}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
+                <div className={rewardStatus.config.thumbnailImageId ? "p-6" : ""}>
+                  <DialogHeader>
+                    <DialogTitle>Daily Reward</DialogTitle>
+                    <DialogDescription>
+                      Claim your free daily reward!
+                    </DialogDescription>
+                  </DialogHeader>
+                  
+                  <div className="space-y-4 mt-4">
+                    {rewardStatus.config.reward ? (
+                      <div className="bg-muted/50 rounded-lg p-4 space-y-2">
                       <h3 className="font-semibold text-sm">Today's Reward:</h3>
                       <div className="flex items-center justify-between">
                         <span className="text-muted-foreground">Name:</span>
@@ -774,6 +778,7 @@ export default function DashboardPage() {
                       </p>
                     </div>
                   )}
+                  </div>
                 </div>
               </DialogContent>
             </Dialog>
