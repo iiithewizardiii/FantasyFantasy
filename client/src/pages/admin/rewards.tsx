@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Gift, Save, Plus, Pencil, Trash2, Star, ArrowUp, ArrowDown, Image as ImageIcon } from "lucide-react";
+import { Loader2, Gift, Save, Plus, Pencil, Trash2, Star, ArrowUp, ArrowDown, Image as ImageIcon, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useForm } from "react-hook-form";
@@ -14,6 +14,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { ImageSelector } from "@/components/ImageSelector";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const settingsSchema = z.object({
   isActive: z.boolean(),
@@ -54,11 +55,16 @@ type DailyRewardsPoolReward = {
   reward?: Reward; // Joined from rewards table
 };
 
+type SortField = 'position' | 'name' | 'description' | 'type' | 'hasThumbnail';
+type SortDirection = 'asc' | 'desc' | null;
+
 export function AdminRewards() {
   const { toast } = useToast();
   const [editingReward, setEditingReward] = useState<DailyRewardsPoolReward | null>(null);
   const [isRewardDialogOpen, setIsRewardDialogOpen] = useState(false);
   const [thumbnailImage, setThumbnailImage] = useState<string>("");
+  const [sortField, setSortField] = useState<SortField | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
 
   // Fetch settings
   const { data: settings, isLoading: settingsLoading } = useQuery<DailyRewardsSettings>({
@@ -272,6 +278,71 @@ export function AdminRewards() {
     reorderRewardMutation.mutate(orderedIds);
   };
 
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      if (sortDirection === 'asc') {
+        setSortDirection('desc');
+      } else if (sortDirection === 'desc') {
+        setSortField(null);
+        setSortDirection(null);
+      } else {
+        setSortDirection('asc');
+      }
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const sortedPool = useMemo(() => {
+    if (!pool || !sortField || !sortDirection) return pool;
+    
+    return [...pool].sort((a, b) => {
+      let aVal: any;
+      let bVal: any;
+      
+      switch (sortField) {
+        case 'position':
+          aVal = a.position;
+          bVal = b.position;
+          break;
+        case 'name':
+          aVal = a.reward?.name || '';
+          bVal = b.reward?.name || '';
+          break;
+        case 'description':
+          aVal = a.reward?.description || '';
+          bVal = b.reward?.description || '';
+          break;
+        case 'type':
+          aVal = a.reward?.type || '';
+          bVal = b.reward?.type || '';
+          break;
+        case 'hasThumbnail':
+          aVal = a.thumbnailImageId ? 1 : 0;
+          bVal = b.thumbnailImageId ? 1 : 0;
+          break;
+        default:
+          return 0;
+      }
+      
+      if (typeof aVal === 'string') {
+        aVal = aVal.toLowerCase();
+        bVal = bVal.toLowerCase();
+      }
+      
+      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }, [pool, sortField, sortDirection]);
+
+  const SortIcon = ({ field }: { field: SortField }) => {
+    if (sortField !== field) return <ChevronsUpDown className="h-4 w-4 ml-1" />;
+    if (sortDirection === 'asc') return <ChevronUp className="h-4 w-4 ml-1" />;
+    return <ChevronDown className="h-4 w-4 ml-1" />;
+  };
+
   const isLoading = settingsLoading || poolLoading || rewardsLoading;
 
   if (isLoading) {
@@ -421,7 +492,7 @@ export function AdminRewards() {
               </Button>
             </CardTitle>
             <CardDescription>
-              Manage the rotating pool of daily rewards. Players receive rewards in order.
+              Manage the rotating pool of daily rewards. Players receive rewards in order. Click column headers to sort.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -431,90 +502,151 @@ export function AdminRewards() {
                 <p>No rewards in pool. Add your first reward to get started.</p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {pool.map((reward, index) => {
-                  const isCurrent = index === currentRewardIndex;
-                  return (
-                    <div
-                      key={reward.id}
-                      className={`flex items-center justify-between p-4 rounded-lg border ${
-                        isCurrent ? 'border-primary bg-primary/5' : ''
-                      }`}
-                      data-testid={`reward-item-${reward.id}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        {reward.thumbnailImageId && (
-                          <img
-                            src={`/api/images/${reward.thumbnailImageId}/file`}
-                            alt=""
-                            className="w-10 h-10 object-cover rounded border border-primary/30"
-                          />
-                        )}
-                        {!reward.thumbnailImageId && isCurrent && (
-                          <Star className="h-5 w-5 text-primary" data-testid="current-reward-indicator" />
-                        )}
-                        <div>
-                          <div className="font-semibold flex items-center gap-2">
-                            {reward.reward?.name || `Reward #${reward.rewardId}`} {isCurrent && '(Current)'}
-                            {reward.thumbnailImageId && isCurrent && (
-                              <Star className="h-4 w-4 text-primary" data-testid="current-reward-indicator" />
-                            )}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {reward.reward?.description || 'No description'}
-                            {' • '}
-                            Type: {reward.reward?.type || 'Unknown'}
-                            {' • '}
-                            Position: {reward.position + 1}
-                            {reward.thumbnailImageId && (
-                              <>
-                                {' • '}
-                                <ImageIcon className="h-3 w-3 inline" /> Has Thumbnail
-                              </>
-                            )}
-                          </div>
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[60px]">Thumb</TableHead>
+                      <TableHead 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => handleSort('position')}
+                      >
+                        <div className="flex items-center">
+                          Position
+                          <SortIcon field="position" />
                         </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleMoveUp(reward, index)}
-                          disabled={index === 0 || reorderRewardMutation.isPending}
-                          data-testid={`button-move-up-reward-${reward.id}`}
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => handleSort('name')}
+                      >
+                        <div className="flex items-center">
+                          Name
+                          <SortIcon field="name" />
+                        </div>
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => handleSort('description')}
+                      >
+                        <div className="flex items-center">
+                          Description
+                          <SortIcon field="description" />
+                        </div>
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer hover:bg-muted/50"
+                        onClick={() => handleSort('type')}
+                      >
+                        <div className="flex items-center">
+                          Type
+                          <SortIcon field="type" />
+                        </div>
+                      </TableHead>
+                      <TableHead 
+                        className="cursor-pointer hover:bg-muted/50 w-[100px]"
+                        onClick={() => handleSort('hasThumbnail')}
+                      >
+                        <div className="flex items-center">
+                          Thumbnail
+                          <SortIcon field="hasThumbnail" />
+                        </div>
+                      </TableHead>
+                      <TableHead className="w-[80px]">Current</TableHead>
+                      <TableHead className="w-[180px] text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(sortedPool || []).map((reward) => {
+                      const originalIndex = pool?.findIndex(r => r.id === reward.id) ?? 0;
+                      const isCurrent = originalIndex === currentRewardIndex;
+                      return (
+                        <TableRow 
+                          key={reward.id}
+                          className={isCurrent ? 'bg-primary/5' : ''}
+                          data-testid={`reward-item-${reward.id}`}
                         >
-                          <ArrowUp className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleMoveDown(reward, index)}
-                          disabled={index === pool.length - 1 || reorderRewardMutation.isPending}
-                          data-testid={`button-move-down-reward-${reward.id}`}
-                        >
-                          <ArrowDown className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleEditReward(reward)}
-                          data-testid={`button-edit-reward-${reward.id}`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleDeleteReward(reward.id)}
-                          disabled={deleteRewardMutation.isPending}
-                          data-testid={`button-delete-reward-${reward.id}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
+                          <TableCell>
+                            {reward.thumbnailImageId ? (
+                              <img
+                                src={`/api/images/${reward.thumbnailImageId}/file`}
+                                alt=""
+                                className="w-10 h-10 object-cover rounded border border-primary/30"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded border border-muted flex items-center justify-center">
+                                <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="font-medium">{reward.position + 1}</TableCell>
+                          <TableCell className="font-medium">
+                            {reward.reward?.name || `Reward #${reward.rewardId}`}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground max-w-[200px] truncate">
+                            {reward.reward?.description || 'No description'}
+                          </TableCell>
+                          <TableCell>
+                            <span className="capitalize">{reward.reward?.type || 'Unknown'}</span>
+                          </TableCell>
+                          <TableCell>
+                            {reward.thumbnailImageId ? (
+                              <span className="text-green-500 flex items-center gap-1">
+                                <ImageIcon className="h-3 w-3" /> Yes
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">No</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {isCurrent && (
+                              <Star className="h-5 w-5 text-primary" data-testid="current-reward-indicator" />
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex gap-1 justify-end">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleMoveUp(reward, originalIndex)}
+                                disabled={originalIndex === 0 || reorderRewardMutation.isPending}
+                                data-testid={`button-move-up-reward-${reward.id}`}
+                              >
+                                <ArrowUp className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleMoveDown(reward, originalIndex)}
+                                disabled={originalIndex === (pool?.length ?? 1) - 1 || reorderRewardMutation.isPending}
+                                data-testid={`button-move-down-reward-${reward.id}`}
+                              >
+                                <ArrowDown className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleEditReward(reward)}
+                                data-testid={`button-edit-reward-${reward.id}`}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDeleteReward(reward.id)}
+                                disabled={deleteRewardMutation.isPending}
+                                data-testid={`button-delete-reward-${reward.id}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
               </div>
             )}
           </CardContent>
