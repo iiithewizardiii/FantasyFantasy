@@ -715,6 +715,10 @@ function AdminDashboard() {
     queryKey: ["/api/admin/analytics"],
   });
 
+  const { data: userStats, isLoading: userStatsLoading } = useQuery<{ total: number; byRole: Record<string, number> }>({
+    queryKey: ["/api/admin/user-stats"],
+  });
+
   // Fetch login image setting
   const { data: loginImageSetting } = useQuery<{ key: string; value: string | null }>({
     queryKey: ["/api/site-settings/login_image"],
@@ -829,6 +833,16 @@ function AdminDashboard() {
         { label: "Published Events", value: analytics.events.published },
       ] : [],
     },
+    {
+      title: "Players",
+      icon: Users,
+      path: "/users",
+      stats: userStats ? [
+        { label: "Total Players", value: userStats.total },
+        { label: "Admins", value: userStats.byRole?.admin || 0 },
+        { label: "Default Users", value: userStats.byRole?.default || 0 },
+      ] : [],
+    },
   ];
 
   return (
@@ -885,7 +899,7 @@ function AdminDashboard() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {analyticsLoading ? (
+                  {(analyticsLoading || userStatsLoading) ? (
                     <p className="text-sm text-muted-foreground">Loading...</p>
                   ) : card.stats.length > 0 ? (
                     <div className="space-y-2">
