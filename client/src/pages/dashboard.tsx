@@ -752,14 +752,9 @@ export default function DashboardPage() {
                   <div className="space-y-4 mt-2">
                     {capturedRewardConfig?.reward ? (
                       <div className="bg-muted/50 rounded-lg p-4 space-y-2">
-                      <h3 className="font-semibold text-sm">Today's Reward:</h3>
                       <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Name:</span>
+                        <span className="font-semibold text-sm">Reward:</span>
                         <span className="font-semibold">{capturedRewardConfig.reward.name}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Type:</span>
-                        <span className="font-semibold capitalize">{capturedRewardConfig.reward.type}</span>
                       </div>
                       <div className="text-sm text-muted-foreground mt-2">
                         {capturedRewardConfig.reward.description}
