@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,10 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Search, Plus, Edit, Trash2, Coins, Sword, Gem, Hammer, Zap, Fish } from "lucide-react";
+import { Search, Plus, Edit, Trash2, Coins, Sword, Gem, Hammer, Zap, Fish, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { 
   Reward, 
   rewardSchema, 
@@ -43,12 +44,17 @@ const REWARD_TYPES = [
   { value: 'influence', label: 'Influence', icon: Gem }
 ];
 
+type SortField = 'name' | 'description' | 'type' | 'config';
+type SortDirection = 'asc' | 'desc' | null;
+
 export default function RewardsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState("all");
   const [selectedReward, setSelectedReward] = useState<Reward | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [sortField, setSortField] = useState<SortField | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
   const { toast } = useToast();
   const previousTypeRef = useRef<string | null>(null);
   const isLoadingExistingDataRef = useRef(false);
@@ -220,6 +226,62 @@ export default function RewardsPage() {
     const matchesType = selectedType === "all" || reward.type === selectedType;
     return matchesSearch && matchesType;
   });
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      if (sortDirection === 'asc') {
+        setSortDirection('desc');
+      } else if (sortDirection === 'desc') {
+        setSortField(null);
+        setSortDirection(null);
+      } else {
+        setSortDirection('asc');
+      }
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const sortedRewards = useMemo(() => {
+    if (!sortField || !sortDirection) return filteredRewards;
+    
+    return [...filteredRewards].sort((a, b) => {
+      let aVal: string;
+      let bVal: string;
+      
+      switch (sortField) {
+        case 'name':
+          aVal = a.name.toLowerCase();
+          bVal = b.name.toLowerCase();
+          break;
+        case 'description':
+          aVal = (a.description || '').toLowerCase();
+          bVal = (b.description || '').toLowerCase();
+          break;
+        case 'type':
+          aVal = a.type;
+          bVal = b.type;
+          break;
+        case 'config':
+          aVal = getConfigSummary(a).toLowerCase();
+          bVal = getConfigSummary(b).toLowerCase();
+          break;
+        default:
+          return 0;
+      }
+      
+      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1;
+      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }, [filteredRewards, sortField, sortDirection]);
+
+  const SortIcon = ({ field }: { field: SortField }) => {
+    if (sortField !== field) return <ChevronsUpDown className="h-4 w-4 ml-1" />;
+    if (sortDirection === 'asc') return <ChevronUp className="h-4 w-4 ml-1" />;
+    return <ChevronDown className="h-4 w-4 ml-1" />;
+  };
 
   const handleDeleteReward = (reward: Reward) => {
     if (window.confirm(`Are you sure you want to delete "${reward.name}"?`)) {
@@ -1097,18 +1159,31 @@ export default function RewardsPage() {
         </div>
 
         {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} className="animate-pulse">
-                <CardContent className="p-6">
-                  <div className="space-y-3">
-                    <div className="h-4 bg-muted rounded w-3/4"></div>
-                    <div className="h-3 bg-muted rounded w-1/2"></div>
-                    <div className="h-8 bg-muted rounded w-16"></div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[50px]"></TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Config</TableHead>
+                  <TableHead className="w-[100px]">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <TableRow key={i} className="animate-pulse">
+                    <TableCell><div className="h-8 w-8 bg-muted rounded"></div></TableCell>
+                    <TableCell><div className="h-4 bg-muted rounded w-24"></div></TableCell>
+                    <TableCell><div className="h-4 bg-muted rounded w-32"></div></TableCell>
+                    <TableCell><div className="h-6 bg-muted rounded w-16"></div></TableCell>
+                    <TableCell><div className="h-4 bg-muted rounded w-20"></div></TableCell>
+                    <TableCell><div className="h-8 bg-muted rounded w-16"></div></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         ) : filteredRewards.length === 0 ? (
           <Card>
@@ -1127,24 +1202,74 @@ export default function RewardsPage() {
             </CardContent>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredRewards.map((reward) => (
-              <Card key={reward.id} className="fantasy-border p-[2px] hover:scale-[1.02] transition-transform" data-testid={`card-reward-${reward.id}`}>
-                <div className="bg-background rounded-lg">
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center border border-secondary">
-                          {getTypeIcon(reward.type)}
-                        </div>
-                        <div>
-                          <CardTitle className="font-medieval text-lg">{reward.name}</CardTitle>
-                          <Badge className={`${getTypeColor(reward.type)} text-xs mt-1`}>
-                            {reward.type.replace('_', ' ').charAt(0).toUpperCase() + reward.type.replace('_', ' ').slice(1)}
-                          </Badge>
-                        </div>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[50px]"></TableHead>
+                  <TableHead 
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => handleSort('name')}
+                  >
+                    <div className="flex items-center">
+                      Name
+                      <SortIcon field="name" />
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => handleSort('description')}
+                  >
+                    <div className="flex items-center">
+                      Description
+                      <SortIcon field="description" />
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => handleSort('type')}
+                  >
+                    <div className="flex items-center">
+                      Type
+                      <SortIcon field="type" />
+                    </div>
+                  </TableHead>
+                  <TableHead 
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => handleSort('config')}
+                  >
+                    <div className="flex items-center">
+                      Config
+                      <SortIcon field="config" />
+                    </div>
+                  </TableHead>
+                  <TableHead className="w-[100px] text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {sortedRewards.map((reward) => (
+                  <TableRow key={reward.id} data-testid={`row-reward-${reward.id}`}>
+                    <TableCell>
+                      <div className="w-8 h-8 rounded-lg bg-primary/20 flex items-center justify-center border border-secondary">
+                        {getTypeIcon(reward.type)}
                       </div>
-                      <div className="flex gap-1">
+                    </TableCell>
+                    <TableCell className="font-medium font-medieval">
+                      {reward.name}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground max-w-[250px] truncate">
+                      {reward.description || '-'}
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={`${getTypeColor(reward.type)} text-xs`}>
+                        {reward.type.replace('_', ' ').charAt(0).toUpperCase() + reward.type.replace('_', ' ').slice(1)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      {getConfigSummary(reward)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex gap-1 justify-end">
                         <Button 
                           variant="ghost" 
                           size="icon"
@@ -1163,22 +1288,11 @@ export default function RewardsPage() {
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    {reward.description && (
-                      <p className="text-sm text-muted-foreground mb-3">
-                        {reward.description}
-                      </p>
-                    )}
-                    <div className="text-sm">
-                      <span className="font-medium text-primary">Config: </span>
-                      <span className="text-foreground">{getConfigSummary(reward)}</span>
-                    </div>
-                  </CardContent>
-                </div>
-              </Card>
-            ))}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         )}
       </div>
