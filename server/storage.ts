@@ -126,6 +126,7 @@ export interface IStorage {
   getAuthUsers(): Promise<AuthUser[]>;
   getAuthUser(id: number): Promise<AuthUser | undefined>;
   getAuthUserByEmail(email: string): Promise<AuthUser | undefined>;
+  getUserStats(): Promise<{ total: number; byRole: Record<string, number> }>;
   createAuthUser(user: Omit<AuthUser, 'id'>): Promise<AuthUser>;
   updateAuthUser(id: number, updates: Partial<AuthUser>): Promise<AuthUser | undefined>;
   deleteAuthUser(id: number): Promise<boolean>;
@@ -834,6 +835,15 @@ export class DatabaseStorage implements IStorage {
   // Auth User methods
   async getAuthUsers(): Promise<AuthUser[]> {
     return await db.select().from(authUsers);
+  }
+
+  async getUserStats(): Promise<{ total: number; byRole: Record<string, number> }> {
+    const users = await db.select({ role: authUsers.role }).from(authUsers);
+    const byRole: Record<string, number> = {};
+    for (const user of users) {
+      byRole[user.role] = (byRole[user.role] || 0) + 1;
+    }
+    return { total: users.length, byRole };
   }
 
   async getAuthUser(id: number): Promise<AuthUser | undefined> {

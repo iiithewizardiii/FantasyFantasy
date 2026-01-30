@@ -8896,6 +8896,17 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // GET /api/admin/user-stats - Get user statistics by role (Admin only)
+  app.get("/api/admin/user-stats", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const stats = await storage.getUserStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching user stats:", error);
+      res.status(500).json({ message: "Failed to fetch user statistics" });
+    }
+  });
+
   // Battle Configuration Routes
   // GET /api/admin/battle-config - Get battle configuration (Admin only)
   app.get("/api/admin/battle-config", requireRole('admin'), async (_req: Request, res: Response) => {

@@ -3,9 +3,18 @@ import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { Character } from "@shared/schema";
 
+interface UserStats {
+  total: number;
+  byRole: Record<string, number>;
+}
+
 export default function AdminDashboardPage() {
   const { data: characters = [], isLoading } = useQuery<Character[]>({
     queryKey: ["/api/characters"],
+  });
+
+  const { data: userStats, isLoading: userStatsLoading } = useQuery<UserStats>({
+    queryKey: ["/api/admin/user-stats"],
   });
 
   // Get some stats for the dashboard
@@ -80,6 +89,48 @@ export default function AdminDashboardPage() {
             <h3 className="text-sm text-foreground/70 font-ui mb-1">Average Level</h3>
             <div className="flex items-baseline">
               <span className="text-3xl font-medieval text-primary">{isLoading ? "..." : averageLevel}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Players Section */}
+      <div className="mb-8">
+        <h2 className="text-2xl font-medieval text-secondary mb-4">Players</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="fantasy-border p-[2px] rounded-lg">
+            <div className="bg-background rounded-lg p-4">
+              <h3 className="text-sm text-foreground/70 font-ui mb-1">Total Players</h3>
+              <div className="flex items-baseline">
+                <span className="text-3xl font-medieval text-primary">
+                  {userStatsLoading ? "..." : userStats?.total || 0}
+                </span>
+                <Link href="/users" className="ml-2 text-xs text-secondary hover:underline">
+                  View All
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="fantasy-border p-[2px] rounded-lg">
+            <div className="bg-background rounded-lg p-4">
+              <h3 className="text-sm text-foreground/70 font-ui mb-1">Admins</h3>
+              <div className="flex items-baseline">
+                <span className="text-3xl font-medieval text-primary">
+                  {userStatsLoading ? "..." : userStats?.byRole?.admin || 0}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="fantasy-border p-[2px] rounded-lg">
+            <div className="bg-background rounded-lg p-4">
+              <h3 className="text-sm text-foreground/70 font-ui mb-1">Default Users</h3>
+              <div className="flex items-baseline">
+                <span className="text-3xl font-medieval text-primary">
+                  {userStatsLoading ? "..." : userStats?.byRole?.default || 0}
+                </span>
+              </div>
             </div>
           </div>
         </div>
