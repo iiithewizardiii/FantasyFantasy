@@ -874,6 +874,12 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteAuthUser(id: number): Promise<boolean> {
+    // Anonymize audit logs by setting user_id to NULL before deleting user
+    await db
+      .update(auditLogs)
+      .set({ userId: null })
+      .where(eq(auditLogs.userId, id));
+    
     const result = await db
       .delete(authUsers)
       .where(eq(authUsers.id, id))

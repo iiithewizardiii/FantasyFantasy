@@ -1964,7 +1964,7 @@ export const auditLogs = pgTable("audit_logs", {
   action: varchar("action", { length: 20 }).notNull(), // 'create', 'update', 'delete'
   entityType: varchar("entity_type", { length: 20 }).notNull(), // 'event', 'category', etc.
   entityId: varchar("entity_id", { length: 50 }).notNull(),
-  userId: integer("user_id").references(() => authUsers.id).notNull(),
+  userId: integer("user_id").references(() => authUsers.id), // nullable to support user deletion (anonymization)
   changes: jsonb("changes").$type<Record<string, any>>(),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
 });
