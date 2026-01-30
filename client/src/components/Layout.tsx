@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import ffLogo from "@assets/FF_Logo_PG_Hat3_transparent_256_1769801823393.png";
 
 interface LayoutProps {
   children: ReactNode;
@@ -44,7 +45,7 @@ export function Layout({ children }: LayoutProps) {
       <header className="bg-background border-b border-primary/40 shadow-lg">
         <div className="container mx-auto px-4 py-3 flex justify-between items-center">
           <Link href="/" className="flex items-center space-x-2 hover:opacity-80 transition" data-testid="link-logo">
-            <img src="/assets/FF_Logo_PG_Hat3_transparent_256_1769801823393.png" alt="Fantasy Fantasy Logo" className="h-10 w-10 object-contain" />
+            <img src={ffLogo} alt="Fantasy Fantasy Logo" className="h-10 w-10 object-contain" />
             <h1 className="text-2xl md:text-3xl font-medieval text-primary">Fantasy Fantasy</h1>
           </Link>
           <nav>
