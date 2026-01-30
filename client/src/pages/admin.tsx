@@ -101,7 +101,6 @@ import { AdminScenarioBattleConfig } from "@/pages/admin/scenario-battle-config"
 import { AdminExecutionHistory } from "@/pages/admin/execution-history";
 import { AdminSeasons } from "@/pages/admin/seasons";
 import { AdminPoolConfig, AdminPoolFish, AdminPoolRods, AdminPoolBaits, AdminPoolGear, AdminPoolQuests } from "@/pages/admin/pool";
-import AdminDashboardPage from "@/pages/admin-dashboard";
 import BreedingPage from "@/pages/breeding";
 import GamesPage from "@/pages/games";
 import { AdminEmbersConfig } from "@/pages/admin/embers-config";
@@ -626,14 +625,6 @@ function AdminSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location === '/admin/admin-dashboard'}>
-                  <Link href="/admin/admin-dashboard" data-testid="nav-admin-dashboard">
-                    <LayoutDashboard className="h-4 w-4" />
-                    <span>Admin Dashboard</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
                 <SidebarMenuButton asChild isActive={location === '/admin/games'}>
                   <Link href="/admin/games" data-testid="nav-games">
                     <Gamepad2 className="h-4 w-4" />
@@ -1026,7 +1017,6 @@ export default function AdminPage() {
             <Route path="/admin/battles" component={AdminBattles} />
             <Route path="/admin/battle-tester" component={BattleTester} />
             <Route path="/admin/mission-config" component={AdminMissionConfig} />
-            <Route path="/admin/admin-dashboard" component={AdminDashboardPage} />
             <Route path="/admin/breeding" component={BreedingPage} />
             <Route path="/admin/games" component={GamesPage} />
             <Route path="/admin/platform-achievements" component={AdminPlatformAchievements} />
