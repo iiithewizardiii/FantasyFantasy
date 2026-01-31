@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Character, Ability, Trait, CharacterLogEntry } from "@shared/schema";
-import { Shield, Swords, Crosshair, Heart, Trophy, X, ChevronDown } from "lucide-react";
+import { Shield, Swords, Crosshair, Heart, Trophy, X, ChevronDown, Send, Loader2, MessageCircle } from "lucide-react";
 
 interface CharacterPreviewModalProps {
   characterId: number | null;
@@ -21,7 +24,12 @@ interface CharacterModalStats {
   rosterPercentage: number;
 }
 
-type ModalTab = 'overview' | 'news' | 'stats' | 'log' | 'projections';
+type ModalTab = 'overview' | 'news' | 'stats' | 'log' | 'projections' | 'chat';
+
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 const POSITION_ICONS: Record<string, typeof Shield> = {
   tank: Shield,
@@ -41,6 +49,12 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
   const [activeTab, setActiveTab] = useState<ModalTab>('overview');
   const [selectedSeasonFilter, setSelectedSeasonFilter] = useState<string>('current');
   const [selectedLogEntry, setSelectedLogEntry] = useState<CharacterLogEntry | null>(null);
+  
+  // Chat state
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [newMessage, setNewMessage] = useState('');
+  const [isStreaming, setIsStreaming] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
 
   const { data: character, isLoading, isError } = useQuery<Character>({
     queryKey: [`/api/characters/${characterId}`],
@@ -123,7 +137,102 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
     { id: 'stats', label: 'Stats' },
     { id: 'log', label: 'Log' },
     { id: 'projections', label: 'Projections' },
+    { id: 'chat', label: 'Chat' },
   ];
+  
+  // Scroll chat to bottom when messages update
+  useEffect(() => {
+    if (chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [chatMessages]);
+  
+  // Clear chat when character changes or modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setChatMessages([]);
+      setNewMessage('');
+    }
+  }, [isOpen, characterId]);
+  
+  // Handle sending chat message
+  const handleSendMessage = async () => {
+    if (!newMessage.trim() || isStreaming || !characterId) return;
+    
+    const userMessage: ChatMessage = { role: 'user', content: newMessage };
+    setChatMessages(prev => [...prev, userMessage]);
+    setNewMessage('');
+    setIsStreaming(true);
+    
+    const assistantMessage: ChatMessage = { role: 'assistant', content: '' };
+    setChatMessages(prev => [...prev, assistantMessage]);
+    
+    try {
+      const response = await fetch(`/api/characters/${characterId}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          message: userMessage.content,
+          conversationHistory: chatMessages,
+        }),
+      });
+      
+      if (!response.ok) throw new Error('Chat request failed');
+      
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+          
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const data = line.slice(6);
+              if (data === '[DONE]') continue;
+              try {
+                const parsed = JSON.parse(data);
+                if (parsed.content) {
+                  setChatMessages(prev => {
+                    const updated = [...prev];
+                    const lastMsg = updated[updated.length - 1];
+                    if (lastMsg?.role === 'assistant') {
+                      lastMsg.content += parsed.content;
+                    }
+                    return updated;
+                  });
+                }
+              } catch {}
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Chat error:', error);
+      setChatMessages(prev => {
+        const updated = [...prev];
+        const lastMsg = updated[updated.length - 1];
+        if (lastMsg?.role === 'assistant' && !lastMsg.content) {
+          lastMsg.content = 'Sorry, I encountered an error. Please try again.';
+        }
+        return updated;
+      });
+    } finally {
+      setIsStreaming(false);
+    }
+  };
+  
+  const handleChatKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!open) { onClose(); setActiveTab('overview'); } }}>
@@ -404,6 +513,73 @@ export default function CharacterPreviewModal({ characterId, isOpen, onClose }: 
                     )}
                   </div>
                 </>
+              ) : activeTab === 'chat' ? (
+                <div className="flex flex-col h-full -mt-1">
+                  {/* Chat messages area */}
+                  <div 
+                    ref={chatScrollRef}
+                    className="flex-1 overflow-y-auto space-y-3 pb-3 min-h-[280px] max-h-[280px]"
+                  >
+                    {chatMessages.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center h-full text-center py-8">
+                        <MessageCircle className="w-12 h-12 text-muted-foreground/30 mb-3" />
+                        <p className="text-muted-foreground text-sm">No messages yet.</p>
+                        <p className="text-muted-foreground/60 text-xs mt-1">
+                          Start a conversation with {character?.name || 'this character'}!
+                        </p>
+                      </div>
+                    ) : (
+                      chatMessages.map((msg, idx) => (
+                        <div
+                          key={idx}
+                          className={`flex gap-2 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                        >
+                          {msg.role === 'assistant' && (
+                            <img
+                              src={character?.portrait || defaultPortrait}
+                              alt={character?.name}
+                              className="w-8 h-8 rounded-full object-cover flex-shrink-0 border border-secondary/50"
+                            />
+                          )}
+                          <div
+                            className={`max-w-[75%] rounded-lg px-3 py-2 text-sm ${
+                              msg.role === 'user'
+                                ? 'bg-primary text-primary-foreground'
+                                : 'bg-muted text-foreground'
+                            }`}
+                          >
+                            {msg.content || (isStreaming && idx === chatMessages.length - 1 ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : null)}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  
+                  {/* Chat input */}
+                  <div className="flex gap-2 pt-2 border-t border-border">
+                    <Input
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyDown={handleChatKeyDown}
+                      placeholder={`Message ${character?.name || 'character'}...`}
+                      disabled={isStreaming}
+                      className="flex-1 text-sm"
+                    />
+                    <Button
+                      onClick={handleSendMessage}
+                      disabled={!newMessage.trim() || isStreaming}
+                      size="icon"
+                    >
+                      {isStreaming ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Send className="w-4 h-4" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
               ) : (
                 <div className="py-12 text-center">
                   <div className="text-muted-foreground font-ui text-lg mb-2">Coming Soon</div>
