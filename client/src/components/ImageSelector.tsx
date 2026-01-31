@@ -70,12 +70,18 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
   const [newImageCategory, setNewImageCategory] = useState(category || "");
   const [newImageData, setNewImageData] = useState("");
 
-  // Query all images
+  // Query images - filtered by category if specified for faster loading
   const {
     data: images = [],
     isLoading,
   } = useQuery<Image[]>({
-    queryKey: ["/api/images"],
+    queryKey: category ? ["/api/images", { category }] : ["/api/images"],
+    queryFn: async () => {
+      const url = category ? `/api/images?category=${encodeURIComponent(category)}` : "/api/images";
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch images");
+      return res.json();
+    },
     enabled: isDialogOpen,
     staleTime: 1000 * 60,
   });
@@ -96,7 +102,11 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
       return await response.json();
     },
     onSuccess: (newImage) => {
+      // Invalidate both the category-specific and all-images queries
       queryClient.invalidateQueries({ queryKey: ["/api/images"] });
+      if (category) {
+        queryClient.invalidateQueries({ queryKey: ["/api/images", { category }] });
+      }
       toast({
         title: "Image uploaded",
         description: "Image has been added to library.",
@@ -223,10 +233,8 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
     });
   };
 
-  // Filter images by category if specified
-  const filteredImages = category
-    ? images.filter((img) => img.category === category)
-    : images;
+  // Images are already filtered by category server-side when category prop is provided
+  const filteredImages = images;
 
   return (
     <div className="space-y-2">
