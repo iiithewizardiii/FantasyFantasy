@@ -15,9 +15,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Save, MessageCircle, Settings, Info, Send, Loader2, User, Bot, Mic, MicOff, Volume2, VolumeX, Users, Plus, Pencil, Trash2, ChevronDown, ChevronUp, Copy } from "lucide-react";
+import { Save, MessageCircle, Settings, Info, Send, Loader2, User, Bot, Mic, MicOff, Volume2, VolumeX, Users, Plus, Pencil, Trash2, ChevronDown, ChevronUp, Copy, Image } from "lucide-react";
+import { ImageSelector } from "@/components/ImageSelector";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { AiChatConfig, Character, ChatNpc } from "@shared/schema";
+
+const getImageDisplayUrl = (val: string | undefined | null): string | undefined => {
+  if (!val) return undefined;
+  if (val.startsWith("imageref:")) {
+    const imageId = val.replace("imageref:", "");
+    return `/api/images/${imageId}/file`;
+  }
+  return val;
+};
 
 const DEFAULT_TEMPLATE = `You are {{character_name}}, a {{race}} {{class}} from {{faction}}.
 
@@ -74,6 +84,7 @@ export default function AdminChat() {
   const [hasChanges, setHasChanges] = useState(false);
   
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
+  const [selectedNpcId, setSelectedNpcId] = useState<number | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [newMessage, setNewMessage] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -274,7 +285,11 @@ export default function AdminChat() {
   };
 
   const handleSendMessage = async () => {
-    if (!newMessage.trim() || !selectedCharacterId || isStreaming) return;
+    const isNpcChat = selectedNpcId !== null;
+    const isCharacterChat = selectedCharacterId !== null && !isNpcChat;
+    
+    if (!newMessage.trim() || isStreaming) return;
+    if (!isNpcChat && !isCharacterChat) return;
 
     const userMessage: ChatMessage = { role: 'user', content: newMessage };
     setChatMessages(prev => [...prev, userMessage]);
@@ -285,14 +300,20 @@ export default function AdminChat() {
     setChatMessages(prev => [...prev, assistantMessage]);
 
     try {
-      // Use v2 endpoint if Conversations API is enabled
-      const endpoint = useConversationsApi 
-        ? `/api/characters/${selectedCharacterId}/chat-v2`
-        : `/api/characters/${selectedCharacterId}/chat`;
+      let endpoint: string;
+      let requestBody: Record<string, unknown>;
       
-      const requestBody = useConversationsApi
-        ? { message: userMessage.content, conversationId: currentConversationId }
-        : { message: userMessage.content, conversationHistory: chatMessages };
+      if (isNpcChat) {
+        endpoint = `/api/chat-npcs/${selectedNpcId}/chat`;
+        requestBody = { message: userMessage.content, conversationHistory: chatMessages };
+      } else {
+        endpoint = useConversationsApi 
+          ? `/api/characters/${selectedCharacterId}/chat-v2`
+          : `/api/characters/${selectedCharacterId}/chat`;
+        requestBody = useConversationsApi
+          ? { message: userMessage.content, conversationId: currentConversationId }
+          : { message: userMessage.content, conversationHistory: chatMessages };
+      }
 
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -327,8 +348,7 @@ export default function AdminChat() {
                   return updated;
                 });
               }
-              // Track conversation ID from v2 response
-              if (parsed.conversationId && useConversationsApi) {
+              if (parsed.conversationId && useConversationsApi && !isNpcChat) {
                 setCurrentConversationId(parsed.conversationId);
               }
             } catch {
@@ -443,6 +463,8 @@ export default function AdminChat() {
   }, [recordingError, toast]);
 
   const selectedCharacter = characters?.find(c => c.id === selectedCharacterId);
+  const selectedNpc = chatNpcs?.find(n => n.id === selectedNpcId);
+  const activeNpcs = chatNpcs?.filter(n => n.isActive) || [];
 
   if (isLoading) {
     return (
@@ -855,36 +877,68 @@ export default function AdminChat() {
         <TabsContent value="test" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>Test Character Chat</CardTitle>
+              <CardTitle>Test Chat</CardTitle>
               <CardDescription>
-                Select a character and test the AI chat with the current configuration
+                Select a character or NPC to test the AI chat
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label>Select Character</Label>
-                <Select
-                  value={selectedCharacterId?.toString() || ""}
-                  onValueChange={(v) => {
-                    setSelectedCharacterId(parseInt(v));
-                    setChatMessages([]);
-                    setCurrentConversationId(null);
-                  }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Choose a character to chat with..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {characters?.map(char => (
-                      <SelectItem key={char.id} value={char.id.toString()}>
-                        {char.name} - {char.race} {char.class}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Select Character</Label>
+                  <Select
+                    value={selectedCharacterId?.toString() || "none"}
+                    onValueChange={(v) => {
+                      setSelectedCharacterId(v === "none" ? null : parseInt(v));
+                      if (v !== "none") setSelectedNpcId(null);
+                      setChatMessages([]);
+                      setCurrentConversationId(null);
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose a character..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {characters?.map(char => (
+                        <SelectItem key={char.id} value={char.id.toString()}>
+                          {char.name} - {char.race} {char.class}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Select NPC</Label>
+                  <Select
+                    value={selectedNpcId?.toString() || "none"}
+                    onValueChange={(v) => {
+                      setSelectedNpcId(v === "none" ? null : parseInt(v));
+                      if (v !== "none") setSelectedCharacterId(null);
+                      setChatMessages([]);
+                      setCurrentConversationId(null);
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose an NPC..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {activeNpcs.map(npc => (
+                        <SelectItem key={npc.id} value={npc.id.toString()}>
+                          {npc.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {activeNpcs.length === 0 && (
+                    <p className="text-xs text-muted-foreground">No active NPCs. Create one in the NPCs tab.</p>
+                  )}
+                </div>
               </div>
 
-              {selectedCharacter && (
+              {selectedCharacter && !selectedNpc && (
                 <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
                   <div className={`relative transition-all duration-300 ${
                     portraitState === 'speaking' ? 'animate-pulse ring-2 ring-primary ring-offset-2' :
@@ -940,14 +994,70 @@ export default function AdminChat() {
                 </div>
               )}
 
-              {selectedCharacterId && (
+              {selectedNpc && !selectedCharacter && (
+                <div className="flex items-center gap-4 p-4 bg-muted rounded-lg">
+                  <div className={`relative transition-all duration-300 ${
+                    portraitState === 'speaking' ? 'animate-pulse ring-2 ring-primary ring-offset-2' :
+                    portraitState === 'listening' ? 'ring-2 ring-red-500 ring-offset-2' : ''
+                  }`}>
+                    <Avatar className="h-20 w-20">
+                      <AvatarImage src={getImageDisplayUrl(selectedNpc.portrait)} />
+                      <AvatarFallback className="text-2xl">{selectedNpc.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    {portraitState === 'speaking' && (
+                      <div className="absolute -bottom-1 -right-1 bg-primary rounded-full p-1">
+                        <Volume2 className="h-3 w-3 text-white" />
+                      </div>
+                    )}
+                    {portraitState === 'listening' && (
+                      <div className="absolute -bottom-1 -right-1 bg-red-500 rounded-full p-1 animate-pulse">
+                        <Mic className="h-3 w-3 text-white" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-medium text-lg">{selectedNpc.name}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {selectedNpc.description || 'Chat NPC'}
+                    </p>
+                    <div className="flex items-center gap-4 mt-2">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          id="npc-voice-enabled"
+                          checked={voiceEnabled}
+                          onCheckedChange={setVoiceEnabled}
+                        />
+                        <Label htmlFor="npc-voice-enabled" className="text-sm">Voice</Label>
+                      </div>
+                      {voiceEnabled && (
+                        <Select value={ttsVoice} onValueChange={setTtsVoice}>
+                          <SelectTrigger className="w-24 h-7 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="alloy">Alloy</SelectItem>
+                            <SelectItem value="echo">Echo</SelectItem>
+                            <SelectItem value="fable">Fable</SelectItem>
+                            <SelectItem value="onyx">Onyx</SelectItem>
+                            <SelectItem value="nova">Nova</SelectItem>
+                            <SelectItem value="shimmer">Shimmer</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </div>
+                  </div>
+                  <audio ref={audioRef} className="hidden" />
+                </div>
+              )}
+
+              {(selectedCharacterId || selectedNpcId) && (
                 <>
                   <ScrollArea className="h-[400px] border rounded-lg p-4">
                     {chatMessages.length === 0 ? (
                       <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
                         <MessageCircle className="h-12 w-12 mb-4 opacity-50" />
                         <p>No messages yet.</p>
-                        <p className="text-sm">Start a conversation with {selectedCharacter?.name}!</p>
+                        <p className="text-sm">Start a conversation with {selectedNpc?.name || selectedCharacter?.name}!</p>
                       </div>
                     ) : (
                       <div className="space-y-4">
@@ -958,7 +1068,7 @@ export default function AdminChat() {
                           >
                             {msg.role === 'assistant' && (
                               <Avatar className="h-8 w-8">
-                                <AvatarImage src={selectedCharacter?.portrait || undefined} />
+                                <AvatarImage src={selectedNpc ? getImageDisplayUrl(selectedNpc.portrait) : (selectedCharacter?.portrait || undefined)} />
                                 <AvatarFallback><Bot className="h-4 w-4" /></AvatarFallback>
                               </Avatar>
                             )}
@@ -1019,7 +1129,7 @@ export default function AdminChat() {
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
                       onKeyDown={handleKeyPress}
-                      placeholder={isRecording ? "Listening..." : `Say something to ${selectedCharacter?.name}...`}
+                      placeholder={isRecording ? "Listening..." : `Say something to ${selectedNpc?.name || selectedCharacter?.name}...`}
                       disabled={isStreaming || isRecording}
                       className="flex-1"
                     />
@@ -1065,12 +1175,17 @@ export default function AdminChat() {
                 />
               </div>
               <div className="space-y-2">
-                <Label>Portrait URL</Label>
-                <Input
+                <Label>Thumbnail</Label>
+                <ImageSelector
                   value={npcForm.portrait}
-                  onChange={(e) => setNpcForm({ ...npcForm, portrait: e.target.value })}
-                  placeholder="https://..."
+                  onChange={(imageData) => setNpcForm({ ...npcForm, portrait: imageData })}
+                  category="NPC"
+                  label="Thumbnail"
+                  useImageRef={true}
                 />
+                <p className="text-xs text-muted-foreground">
+                  Select from image library - shown next to NPC responses in chat
+                </p>
               </div>
             </div>
 
