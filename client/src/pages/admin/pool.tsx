@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import {
   Fish,
@@ -29,7 +30,12 @@ import {
   Save,
   Waves,
   ScrollText,
-  Image as ImageIcon
+  Image as ImageIcon,
+  ChevronUp,
+  ChevronDown,
+  ChevronsUpDown,
+  Check,
+  X
 } from "lucide-react";
 import { ImageSelector } from "@/components/ImageSelector";
 import type { PoolConfig, PoolRod, PoolBait, PoolGear, PoolFish, PoolQuestTemplate, InsertPoolRod, InsertPoolBait, InsertPoolGear, InsertPoolFish, InsertPoolQuestTemplate } from "@shared/schema";
@@ -44,6 +50,56 @@ const RARITY_COLORS: Record<string, string> = {
   legendary: "bg-orange-500",
   radiant: "bg-pink-500 animate-pulse",
 };
+
+type SortDirection = 'asc' | 'desc' | null;
+
+function SortIcon({ field, sortField, sortDirection }: { field: string; sortField: string | null; sortDirection: SortDirection }) {
+  if (sortField !== field) return <ChevronsUpDown className="h-4 w-4 ml-1" />;
+  if (sortDirection === 'asc') return <ChevronUp className="h-4 w-4 ml-1" />;
+  return <ChevronDown className="h-4 w-4 ml-1" />;
+}
+
+function useSorting<T>(items: T[] | undefined, getSortValue: (item: T, field: string) => string | number) {
+  const [sortField, setSortField] = useState<string | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(null);
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      if (sortDirection === 'asc') {
+        setSortDirection('desc');
+      } else if (sortDirection === 'desc') {
+        setSortField(null);
+        setSortDirection(null);
+      } else {
+        setSortDirection('asc');
+      }
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const sortedItems = useMemo(() => {
+    if (!items || !sortField || !sortDirection) return items ?? [];
+    
+    return [...items].sort((a, b) => {
+      const aVal = getSortValue(a, sortField);
+      const bVal = getSortValue(b, sortField);
+      
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return sortDirection === 'asc' ? aVal - bVal : bVal - aVal;
+      }
+      
+      const aStr = String(aVal).toLowerCase();
+      const bStr = String(bVal).toLowerCase();
+      if (aStr < bStr) return sortDirection === 'asc' ? -1 : 1;
+      if (aStr > bStr) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }, [items, sortField, sortDirection, getSortValue]);
+
+  return { sortedItems, sortField, sortDirection, handleSort };
+}
 
 export function AdminPoolConfig() {
   const { toast } = useToast();
@@ -342,6 +398,21 @@ export function AdminPoolFish() {
     queryKey: ["/api/pool/admin/fish"],
   });
 
+  const getFishSortValue = (f: PoolFish, field: string): string | number => {
+    switch (field) {
+      case 'name': return f.name;
+      case 'description': return f.description ?? '';
+      case 'rarity': return f.rarity;
+      case 'baseValue': return f.baseValue;
+      case 'xpReward': return f.xpReward;
+      case 'weight': return f.weight;
+      case 'isActive': return f.isActive ? 1 : 0;
+      default: return '';
+    }
+  };
+
+  const { sortedItems: sortedFish, sortField, sortDirection, handleSort } = useSorting(fish, getFishSortValue);
+
   const createMutation = useMutation({
     mutationFn: async (data: InsertPoolFish) => {
       return await apiRequest("POST", "/api/pool/fish", data);
@@ -448,60 +519,77 @@ export function AdminPoolFish() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {fish?.map((f) => (
-          <Card key={f.id} className={!f.isActive ? "opacity-50" : ""} data-testid={`card-fish-${f.id}`}>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <Fish className="h-5 w-5" />
-                  {f.name}
-                </CardTitle>
-                <Badge className={RARITY_COLORS[f.rarity]}>{f.rarity}</Badge>
-              </div>
-              <CardDescription>{f.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Value:</span>
-                  <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{f.baseValue}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">XP:</span>
-                  <span className="flex items-center gap-1"><Zap className="h-3 w-3" />{f.xpReward}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Weight:</span>
-                  <span>{f.weight}</span>
-                </div>
-              </div>
-              <Separator className="my-3" />
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEditDialog(f)} data-testid={`button-edit-fish-${f.id}`}>
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm" data-testid={`button-delete-fish-${f.id}`}>
-                      <Trash2 className="h-4 w-4" />
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('name')}>
+                <div className="flex items-center">Name<SortIcon field="name" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('description')}>
+                <div className="flex items-center">Description<SortIcon field="description" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('rarity')}>
+                <div className="flex items-center">Rarity<SortIcon field="rarity" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('baseValue')}>
+                <div className="flex items-center justify-end">Value<SortIcon field="baseValue" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('xpReward')}>
+                <div className="flex items-center justify-end">XP<SortIcon field="xpReward" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('weight')}>
+                <div className="flex items-center justify-end">Weight<SortIcon field="weight" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-center" onClick={() => handleSort('isActive')}>
+                <div className="flex items-center justify-center">Active<SortIcon field="isActive" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="w-[100px] text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sortedFish.map((f) => (
+              <TableRow key={f.id} className={!f.isActive ? "opacity-50" : ""} data-testid={`row-fish-${f.id}`}>
+                <TableCell className="font-medium">
+                  <div className="flex items-center gap-2">
+                    <Fish className="h-4 w-4 text-muted-foreground" />
+                    {f.name}
+                  </div>
+                </TableCell>
+                <TableCell className="text-muted-foreground max-w-[200px] truncate">{f.description || '-'}</TableCell>
+                <TableCell><Badge className={RARITY_COLORS[f.rarity]}>{f.rarity}</Badge></TableCell>
+                <TableCell className="text-right"><span className="flex items-center justify-end gap-1"><Coins className="h-3 w-3" />{f.baseValue}</span></TableCell>
+                <TableCell className="text-right"><span className="flex items-center justify-end gap-1"><Zap className="h-3 w-3" />{f.xpReward}</span></TableCell>
+                <TableCell className="text-right">{f.weight}</TableCell>
+                <TableCell className="text-center">{f.isActive ? <Check className="h-4 w-4 mx-auto text-green-500" /> : <X className="h-4 w-4 mx-auto text-red-500" />}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex gap-1 justify-end">
+                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(f)} data-testid={`button-edit-fish-${f.id}`}>
+                      <Edit className="h-4 w-4" />
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete {f.name}?</AlertDialogTitle>
-                      <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => deleteMutation.mutate(f.id)}>Delete</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="icon" data-testid={`button-delete-fish-${f.id}`}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete {f.name}?</AlertDialogTitle>
+                          <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => deleteMutation.mutate(f.id)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -608,6 +696,23 @@ export function AdminPoolRods() {
   const { data: rods, isLoading } = useQuery<PoolRod[]>({
     queryKey: ["/api/pool/admin/rods"],
   });
+
+  const getRodSortValue = (rod: PoolRod, field: string): string | number => {
+    switch (field) {
+      case 'name': return rod.name;
+      case 'description': return rod.description ?? '';
+      case 'rarity': return rod.rarity;
+      case 'price': return rod.price;
+      case 'fishBonus': return rod.fishBonus;
+      case 'goldBonus': return rod.goldBonus;
+      case 'xpBonus': return rod.xpBonus;
+      case 'gearBonus': return rod.gearBonus;
+      case 'isActive': return rod.isActive ? 1 : 0;
+      default: return '';
+    }
+  };
+
+  const { sortedItems: sortedRods, sortField, sortDirection, handleSort } = useSorting(rods, getRodSortValue);
 
   const createMutation = useMutation({
     mutationFn: async (data: InsertPoolRod) => {
@@ -719,58 +824,84 @@ export function AdminPoolRods() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {rods?.map((rod) => (
-          <Card key={rod.id} className={!rod.isActive ? "opacity-50" : ""} data-testid={`card-rod-${rod.id}`}>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <Anchor className="h-5 w-5" />
-                  {rod.name}
-                </CardTitle>
-                <Badge className={RARITY_COLORS[rod.rarity]}>{rod.rarity}</Badge>
-              </div>
-              <CardDescription>{rod.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Price:</span>
-                  <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{rod.price}</span>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  {rod.fishBonus > 0 && <Badge variant="secondary">🐟 +{rod.fishBonus}%</Badge>}
-                  {rod.goldBonus > 0 && <Badge variant="secondary">💰 +{rod.goldBonus}%</Badge>}
-                  {rod.xpBonus > 0 && <Badge variant="secondary">⚡ +{rod.xpBonus}%</Badge>}
-                  {rod.gearBonus > 0 && <Badge variant="secondary">✨ +{rod.gearBonus}%</Badge>}
-                </div>
-              </div>
-              <Separator className="my-3" />
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEditDialog(rod)} data-testid={`button-edit-rod-${rod.id}`}>
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm" data-testid={`button-delete-rod-${rod.id}`}>
-                      <Trash2 className="h-4 w-4" />
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('name')}>
+                <div className="flex items-center">Name<SortIcon field="name" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('rarity')}>
+                <div className="flex items-center">Rarity<SortIcon field="rarity" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('price')}>
+                <div className="flex items-center justify-end">Price<SortIcon field="price" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('fishBonus')}>
+                <div className="flex items-center justify-end">Fish<SortIcon field="fishBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('goldBonus')}>
+                <div className="flex items-center justify-end">Gold<SortIcon field="goldBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('xpBonus')}>
+                <div className="flex items-center justify-end">XP<SortIcon field="xpBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('gearBonus')}>
+                <div className="flex items-center justify-end">Gear<SortIcon field="gearBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-center" onClick={() => handleSort('isActive')}>
+                <div className="flex items-center justify-center">Active<SortIcon field="isActive" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="w-[100px] text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sortedRods.map((rod) => (
+              <TableRow key={rod.id} className={!rod.isActive ? "opacity-50" : ""} data-testid={`row-rod-${rod.id}`}>
+                <TableCell className="font-medium">
+                  <div className="flex items-center gap-2">
+                    <Anchor className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <div>{rod.name}</div>
+                      <div className="text-xs text-muted-foreground truncate max-w-[150px]">{rod.description || '-'}</div>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell><Badge className={RARITY_COLORS[rod.rarity]}>{rod.rarity}</Badge></TableCell>
+                <TableCell className="text-right"><span className="flex items-center justify-end gap-1"><Coins className="h-3 w-3" />{rod.price}</span></TableCell>
+                <TableCell className="text-right">{rod.fishBonus > 0 ? `+${rod.fishBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{rod.goldBonus > 0 ? `+${rod.goldBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{rod.xpBonus > 0 ? `+${rod.xpBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{rod.gearBonus > 0 ? `+${rod.gearBonus}%` : '-'}</TableCell>
+                <TableCell className="text-center">{rod.isActive ? <Check className="h-4 w-4 mx-auto text-green-500" /> : <X className="h-4 w-4 mx-auto text-red-500" />}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex gap-1 justify-end">
+                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(rod)} data-testid={`button-edit-rod-${rod.id}`}>
+                      <Edit className="h-4 w-4" />
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete {rod.name}?</AlertDialogTitle>
-                      <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => deleteMutation.mutate(rod.id)}>Delete</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="icon" data-testid={`button-delete-rod-${rod.id}`}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete {rod.name}?</AlertDialogTitle>
+                          <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => deleteMutation.mutate(rod.id)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -900,6 +1031,23 @@ export function AdminPoolBaits() {
     queryKey: ["/api/pool/admin/baits"],
   });
 
+  const getBaitSortValue = (bait: PoolBait, field: string): string | number => {
+    switch (field) {
+      case 'name': return bait.name;
+      case 'description': return bait.description ?? '';
+      case 'rarity': return bait.rarity;
+      case 'price': return bait.price;
+      case 'fishBonus': return bait.fishBonus;
+      case 'goldBonus': return bait.goldBonus;
+      case 'xpBonus': return bait.xpBonus;
+      case 'gearBonus': return bait.gearBonus;
+      case 'isActive': return bait.isActive ? 1 : 0;
+      default: return '';
+    }
+  };
+
+  const { sortedItems: sortedBaits, sortField, sortDirection, handleSort } = useSorting(baits, getBaitSortValue);
+
   const createMutation = useMutation({
     mutationFn: async (data: InsertPoolBait) => {
       return await apiRequest("POST", "/api/pool/baits", data);
@@ -1010,58 +1158,84 @@ export function AdminPoolBaits() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {baits?.map((bait) => (
-          <Card key={bait.id} className={!bait.isActive ? "opacity-50" : ""} data-testid={`card-bait-${bait.id}`}>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <Target className="h-5 w-5" />
-                  {bait.name}
-                </CardTitle>
-                <Badge className={RARITY_COLORS[bait.rarity]}>{bait.rarity}</Badge>
-              </div>
-              <CardDescription>{bait.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Price per unit:</span>
-                  <span className="flex items-center gap-1"><Coins className="h-3 w-3" />{bait.price}</span>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  {bait.fishBonus > 0 && <Badge variant="secondary">🐟 +{bait.fishBonus}%</Badge>}
-                  {bait.goldBonus > 0 && <Badge variant="secondary">💰 +{bait.goldBonus}%</Badge>}
-                  {bait.xpBonus > 0 && <Badge variant="secondary">⚡ +{bait.xpBonus}%</Badge>}
-                  {bait.gearBonus > 0 && <Badge variant="secondary">✨ +{bait.gearBonus}%</Badge>}
-                </div>
-              </div>
-              <Separator className="my-3" />
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEditDialog(bait)} data-testid={`button-edit-bait-${bait.id}`}>
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm" data-testid={`button-delete-bait-${bait.id}`}>
-                      <Trash2 className="h-4 w-4" />
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('name')}>
+                <div className="flex items-center">Name<SortIcon field="name" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('rarity')}>
+                <div className="flex items-center">Rarity<SortIcon field="rarity" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('price')}>
+                <div className="flex items-center justify-end">Price<SortIcon field="price" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('fishBonus')}>
+                <div className="flex items-center justify-end">Fish<SortIcon field="fishBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('goldBonus')}>
+                <div className="flex items-center justify-end">Gold<SortIcon field="goldBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('xpBonus')}>
+                <div className="flex items-center justify-end">XP<SortIcon field="xpBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('gearBonus')}>
+                <div className="flex items-center justify-end">Gear<SortIcon field="gearBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-center" onClick={() => handleSort('isActive')}>
+                <div className="flex items-center justify-center">Active<SortIcon field="isActive" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="w-[100px] text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sortedBaits.map((bait) => (
+              <TableRow key={bait.id} className={!bait.isActive ? "opacity-50" : ""} data-testid={`row-bait-${bait.id}`}>
+                <TableCell className="font-medium">
+                  <div className="flex items-center gap-2">
+                    <Target className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <div>{bait.name}</div>
+                      <div className="text-xs text-muted-foreground truncate max-w-[150px]">{bait.description || '-'}</div>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell><Badge className={RARITY_COLORS[bait.rarity]}>{bait.rarity}</Badge></TableCell>
+                <TableCell className="text-right"><span className="flex items-center justify-end gap-1"><Coins className="h-3 w-3" />{bait.price}</span></TableCell>
+                <TableCell className="text-right">{bait.fishBonus > 0 ? `+${bait.fishBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{bait.goldBonus > 0 ? `+${bait.goldBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{bait.xpBonus > 0 ? `+${bait.xpBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{bait.gearBonus > 0 ? `+${bait.gearBonus}%` : '-'}</TableCell>
+                <TableCell className="text-center">{bait.isActive ? <Check className="h-4 w-4 mx-auto text-green-500" /> : <X className="h-4 w-4 mx-auto text-red-500" />}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex gap-1 justify-end">
+                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(bait)} data-testid={`button-edit-bait-${bait.id}`}>
+                      <Edit className="h-4 w-4" />
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete {bait.name}?</AlertDialogTitle>
-                      <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => deleteMutation.mutate(bait.id)}>Delete</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="icon" data-testid={`button-delete-bait-${bait.id}`}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete {bait.name}?</AlertDialogTitle>
+                          <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => deleteMutation.mutate(bait.id)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -1191,6 +1365,23 @@ export function AdminPoolGear() {
     queryKey: ["/api/pool/admin/gear"],
   });
 
+  const getGearSortValue = (g: PoolGear, field: string): string | number => {
+    switch (field) {
+      case 'name': return g.name;
+      case 'description': return g.description ?? '';
+      case 'rarity': return g.rarity;
+      case 'dropWeight': return g.dropWeight;
+      case 'fishBonus': return g.fishBonus;
+      case 'goldBonus': return g.goldBonus;
+      case 'xpBonus': return g.xpBonus;
+      case 'gearBonus': return g.gearBonus;
+      case 'isActive': return g.isActive ? 1 : 0;
+      default: return '';
+    }
+  };
+
+  const { sortedItems: sortedGear, sortField, sortDirection, handleSort } = useSorting(gear, getGearSortValue);
+
   const createMutation = useMutation({
     mutationFn: async (data: InsertPoolGear) => {
       return await apiRequest("POST", "/api/pool/gear", data);
@@ -1301,58 +1492,84 @@ export function AdminPoolGear() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {gear?.map((g) => (
-          <Card key={g.id} className={!g.isActive ? "opacity-50" : ""} data-testid={`card-gear-${g.id}`}>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <Star className="h-5 w-5" />
-                  {g.name}
-                </CardTitle>
-                <Badge className={RARITY_COLORS[g.rarity]}>{g.rarity}</Badge>
-              </div>
-              <CardDescription>{g.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Drop Weight:</span>
-                  <span>{g.dropWeight}</span>
-                </div>
-                <div className="flex gap-2 flex-wrap">
-                  {g.fishBonus > 0 && <Badge variant="secondary">🐟 +{g.fishBonus}%</Badge>}
-                  {g.goldBonus > 0 && <Badge variant="secondary">💰 +{g.goldBonus}%</Badge>}
-                  {g.xpBonus > 0 && <Badge variant="secondary">⚡ +{g.xpBonus}%</Badge>}
-                  {g.gearBonus > 0 && <Badge variant="secondary">✨ +{g.gearBonus}%</Badge>}
-                </div>
-              </div>
-              <Separator className="my-3" />
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEditDialog(g)} data-testid={`button-edit-gear-${g.id}`}>
-                  <Edit className="h-4 w-4" />
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm" data-testid={`button-delete-gear-${g.id}`}>
-                      <Trash2 className="h-4 w-4" />
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('name')}>
+                <div className="flex items-center">Name<SortIcon field="name" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50" onClick={() => handleSort('rarity')}>
+                <div className="flex items-center">Rarity<SortIcon field="rarity" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('dropWeight')}>
+                <div className="flex items-center justify-end">Weight<SortIcon field="dropWeight" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('fishBonus')}>
+                <div className="flex items-center justify-end">Fish<SortIcon field="fishBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('goldBonus')}>
+                <div className="flex items-center justify-end">Gold<SortIcon field="goldBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('xpBonus')}>
+                <div className="flex items-center justify-end">XP<SortIcon field="xpBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-right" onClick={() => handleSort('gearBonus')}>
+                <div className="flex items-center justify-end">Gear<SortIcon field="gearBonus" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="cursor-pointer hover:bg-muted/50 text-center" onClick={() => handleSort('isActive')}>
+                <div className="flex items-center justify-center">Active<SortIcon field="isActive" sortField={sortField} sortDirection={sortDirection} /></div>
+              </TableHead>
+              <TableHead className="w-[100px] text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sortedGear.map((g) => (
+              <TableRow key={g.id} className={!g.isActive ? "opacity-50" : ""} data-testid={`row-gear-${g.id}`}>
+                <TableCell className="font-medium">
+                  <div className="flex items-center gap-2">
+                    <Star className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <div>{g.name}</div>
+                      <div className="text-xs text-muted-foreground truncate max-w-[150px]">{g.description || '-'}</div>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell><Badge className={RARITY_COLORS[g.rarity]}>{g.rarity}</Badge></TableCell>
+                <TableCell className="text-right">{g.dropWeight}</TableCell>
+                <TableCell className="text-right">{g.fishBonus > 0 ? `+${g.fishBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{g.goldBonus > 0 ? `+${g.goldBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{g.xpBonus > 0 ? `+${g.xpBonus}%` : '-'}</TableCell>
+                <TableCell className="text-right">{g.gearBonus > 0 ? `+${g.gearBonus}%` : '-'}</TableCell>
+                <TableCell className="text-center">{g.isActive ? <Check className="h-4 w-4 mx-auto text-green-500" /> : <X className="h-4 w-4 mx-auto text-red-500" />}</TableCell>
+                <TableCell className="text-right">
+                  <div className="flex gap-1 justify-end">
+                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(g)} data-testid={`button-edit-gear-${g.id}`}>
+                      <Edit className="h-4 w-4" />
                     </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete {g.name}?</AlertDialogTitle>
-                      <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction onClick={() => deleteMutation.mutate(g.id)}>Delete</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button variant="ghost" size="icon" data-testid={`button-delete-gear-${g.id}`}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Delete {g.name}?</AlertDialogTitle>
+                          <AlertDialogDescription>This action cannot be undone.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => deleteMutation.mutate(g.id)}>Delete</AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
