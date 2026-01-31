@@ -80,6 +80,7 @@ import { fromZodError } from "zod-validation-error";
 import { openai, AI_MODEL } from "./openai";
 import { batchIncrementStatsAndCheckAchievements } from "./achievement-service";
 import { getUncachableGoogleSheetClient } from "./googleSheets";
+import { ChatNpcPlaceholderService } from "./chat-npc-placeholder-service";
 import "./types";
 
 // Cache control middleware for different cache durations
@@ -4338,6 +4339,21 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // Get available placeholders for chat NPC system prompts
+  app.get("/api/chat-npcs/placeholders", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      if (user.role !== 'admin') {
+        return res.status(403).json({ message: "Admin access required" });
+      }
+      const placeholders = ChatNpcPlaceholderService.getAvailablePlaceholders();
+      res.json(placeholders);
+    } catch (error) {
+      console.error("Error fetching chat NPC placeholders:", error);
+      res.status(500).json({ message: "Failed to fetch placeholders" });
+    }
+  });
+
   // Get active chat NPCs (for player use)
   app.get("/api/chat-npcs/active", requireAuth, async (req: Request, res: Response) => {
     try {
@@ -4490,8 +4506,10 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(403).json({ message: "Access denied" });
       }
 
-      // Use NPC's own settings
-      const instructions = npc.systemPrompt;
+      // Use NPC's own settings with placeholder substitution
+      const instructions = await ChatNpcPlaceholderService.substitutePlaceholders(
+        npc.systemPrompt
+      );
       const model = npc.model || 'gpt-4o';
       const maxTokens = npc.maxTokens || 1000;
       const temperature = npc.temperature || 0.8;

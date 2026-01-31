@@ -15,7 +15,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Save, MessageCircle, Settings, Info, Send, Loader2, User, Bot, Mic, MicOff, Volume2, VolumeX, Users, Plus, Pencil, Trash2 } from "lucide-react";
+import { Save, MessageCircle, Settings, Info, Send, Loader2, User, Bot, Mic, MicOff, Volume2, VolumeX, Users, Plus, Pencil, Trash2, ChevronDown, ChevronUp, Copy } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { AiChatConfig, Character, ChatNpc } from "@shared/schema";
 
 const DEFAULT_TEMPLATE = `You are {{character_name}}, a {{race}} {{class}} from {{faction}}.
@@ -126,6 +127,12 @@ export default function AdminChat() {
   const { data: chatNpcs, isLoading: isLoadingNpcs } = useQuery<ChatNpc[]>({
     queryKey: ['/api/chat-npcs'],
   });
+
+  const { data: npcPlaceholders } = useQuery<{ placeholder: string; description: string }[]>({
+    queryKey: ['/api/chat-npcs/placeholders'],
+  });
+  
+  const [showPlaceholderGuide, setShowPlaceholderGuide] = useState(false);
 
   useEffect(() => {
     if (config) {
@@ -1087,6 +1094,47 @@ export default function AdminChat() {
               <p className="text-xs text-muted-foreground">
                 This is the instruction given to the AI to define the NPC's personality and behavior.
               </p>
+              
+              <Collapsible open={showPlaceholderGuide} onOpenChange={setShowPlaceholderGuide}>
+                <CollapsibleTrigger asChild>
+                  <Button variant="outline" size="sm" className="w-full justify-between">
+                    <span className="flex items-center gap-2">
+                      <Info className="h-4 w-4" />
+                      Game Data Placeholders
+                    </span>
+                    {showPlaceholderGuide ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="pt-2">
+                  <div className="bg-muted/50 border rounded-md p-3 space-y-2">
+                    <p className="text-xs text-muted-foreground mb-2">
+                      Use these placeholders in your prompt to inject live game data. The NPC will have access to current game state.
+                    </p>
+                    <div className="grid gap-1 max-h-[200px] overflow-y-auto">
+                      {npcPlaceholders?.map((p) => (
+                        <div key={p.placeholder} className="flex items-center justify-between text-xs hover:bg-muted rounded px-2 py-1">
+                          <div className="flex-1">
+                            <code className="bg-background px-1 py-0.5 rounded text-[11px]">{p.placeholder}</code>
+                            <span className="text-muted-foreground ml-2">{p.description}</span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6"
+                            onClick={() => {
+                              setNpcForm({ ...npcForm, systemPrompt: npcForm.systemPrompt + '\n' + p.placeholder });
+                              toast({ title: "Placeholder added", description: `Added ${p.placeholder} to prompt` });
+                            }}
+                          >
+                            <Copy className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </CollapsibleContent>
+              </Collapsible>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
