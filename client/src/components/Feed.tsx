@@ -469,7 +469,7 @@ export function Feed({ variant = 'full' }: FeedProps) {
                                   </div>
                                   <div>
                                     <div className="text-xl font-bold">
-                                      {(executionResults.matches ?? []).reduce((sum: number, m: any) => sum + m.rounds, 0)}
+                                      {executionResults.ffaResult?.totalRounds ?? executionResults.teamBattleResult?.totalRounds ?? (executionResults.matches ?? []).reduce((sum: number, m: any) => sum + (m.rounds ?? 0), 0)}
                                     </div>
                                     <div className="text-sm text-muted-foreground">Total Rounds</div>
                                   </div>
