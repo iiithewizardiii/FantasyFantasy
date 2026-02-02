@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Trophy, Swords, ChevronDown, ChevronRight, Gift, User } from "lucide-react";
 import type { Duel } from "@shared/schema";
@@ -28,6 +29,7 @@ interface BattleResults {
 
 export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsModalProps) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("summary");
   const [expandedRounds, setExpandedRounds] = useState<Set<number>>(new Set());
 
@@ -58,6 +60,7 @@ export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsM
   const player2Rewards = duel.player2Rewards as { influence: number; lootItems: any[] } | null;
 
   const isPlayer1Winner = duel.winnerId === duel.player1Id;
+  const isCurrentUserWinner = duel.winnerId === user?.id;
   const winnerUsername = isPlayer1Winner ? duel.player1Username : duel.player2Username;
   const loserUsername = isPlayer1Winner ? duel.player2Username : duel.player1Username;
 
@@ -115,10 +118,10 @@ export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsM
           <ScrollArea className="flex-1 mt-4">
             <TabsContent value="summary" className="m-0">
               <div className="space-y-6">
-                <Card className={`border-2 ${isPlayer1Winner ? 'border-green-500' : 'border-red-500'}`}>
+                <Card className={`border-2 ${isCurrentUserWinner ? 'border-green-500' : 'border-red-500'}`}>
                   <CardContent className="pt-6">
                     <div className="flex items-center justify-center gap-4">
-                      <Trophy className={`h-12 w-12 ${isPlayer1Winner ? 'text-green-500' : 'text-red-500'}`} />
+                      <Trophy className={`h-12 w-12 ${isCurrentUserWinner ? 'text-green-500' : 'text-red-500'}`} />
                       <div className="text-center">
                         <p className="text-2xl font-bold">{winnerUsername}</p>
                         <p className="text-muted-foreground">Winner</p>
