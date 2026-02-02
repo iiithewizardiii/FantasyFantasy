@@ -216,7 +216,7 @@ export default function DuelsPage() {
                     <div>
                       <p className="font-semibold">vs {opponentName}</p>
                       <p className="text-sm text-muted-foreground">
-                        {new Date(duel.createdAt).toLocaleDateString()}
+                        {new Date(duel.createdAt).toLocaleString()}
                       </p>
                     </div>
                     <Button size="sm">View Results</Button>
@@ -274,7 +274,7 @@ export default function DuelsPage() {
                       <div>
                         <p className="font-semibold">vs {opponentName}</p>
                         <p className="text-sm text-muted-foreground">
-                          {new Date(duel.createdAt).toLocaleDateString()}
+                          {new Date(duel.createdAt).toLocaleString()}
                         </p>
                       </div>
                     </div>
