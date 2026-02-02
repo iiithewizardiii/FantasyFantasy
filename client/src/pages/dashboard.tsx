@@ -769,7 +769,11 @@ export default function DashboardPage() {
                             <span className="text-lg font-semibold text-green-400">{claimedRewardResult.name}</span>
                           </div>
                           <div className="text-sm text-muted-foreground text-center">
-                            {claimedRewardResult.description}
+                            {claimedRewardResult.description
+                              .replace(/,?\s*and\s*\d+\s*Influence/i, '')
+                              .replace(/,?\s*\+\d+\s*Influence/i, '')
+                              .replace(/\s*Influence:\s*\d+/i, '')
+                              .trim()}
                           </div>
                           {claimedRewardResult.influenceAwarded > 0 && (
                             <div className="flex items-center justify-center gap-2 pt-2 border-t border-green-500/20">
