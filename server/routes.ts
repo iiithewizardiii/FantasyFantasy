@@ -12324,7 +12324,7 @@ async function executeDuelBattle(duel: any, config: any) {
   
   // Execute the battle using TeamBattleRunner
   const runner = new TeamBattleRunner(side1Participants, side2Participants, battleConfig, 50, []);
-  const battleResults = runner.runBattle();
+  const battleResults = await runner.execute();
   
   // Determine winner based on battle result
   const winnerId = battleResults.winner === 1 ? duel.player1Id : duel.player2Id;
