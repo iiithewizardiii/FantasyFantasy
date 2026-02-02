@@ -202,25 +202,25 @@ export default function DuelsPage() {
               <p className="text-muted-foreground text-center py-4">No pending results</p>
             ) : (
               <div className="space-y-2">
-                {pendingDuels?.map((duel) => (
+                {pendingDuels?.map((duel) => {
+                  const isCurrentUserPlayer1 = user?.id === duel.player1Id;
+                  const opponentName = isCurrentUserPlayer1 ? duel.player2Username : duel.player1Username;
+                  return (
                   <div
                     key={duel.id}
                     className="flex items-center justify-between p-3 bg-muted rounded-lg cursor-pointer hover:bg-muted/80 transition-colors"
                     onClick={() => handleViewResults(duel)}
                   >
                     <div>
-                      <p className="font-semibold">
-                        vs {duel.player1Username === duel.player2Username ? 
-                          "Unknown" : 
-                          (duel.player1Id === duel.winnerId ? duel.player1Username : duel.player2Username)}
-                      </p>
+                      <p className="font-semibold">vs {opponentName}</p>
                       <p className="text-sm text-muted-foreground">
                         {new Date(duel.createdAt).toLocaleDateString()}
                       </p>
                     </div>
                     <Button size="sm">View Results</Button>
                   </div>
-                ))}
+                );
+                })}
               </div>
             )}
           </CardContent>
@@ -244,12 +244,10 @@ export default function DuelsPage() {
           ) : (
             <div className="space-y-2">
               {completedDuels.map((duel) => {
-                const isPlayer1 = duel.player1Id === duel.winnerId;
-                const opponentName = isPlayer1 ? duel.player2Username : duel.player1Username;
-                const isWinner = duel.winnerId !== null && (
-                  (isPlayer1 && duel.player1Id) || 
-                  (!isPlayer1 && duel.player2Id)
-                );
+                const isCurrentUserPlayer1 = user?.id === duel.player1Id;
+                const opponentName = isCurrentUserPlayer1 ? duel.player2Username : duel.player1Username;
+                const currentUserId = isCurrentUserPlayer1 ? duel.player1Id : duel.player2Id;
+                const isWinner = duel.winnerId === currentUserId;
                 
                 return (
                   <div
@@ -258,13 +256,13 @@ export default function DuelsPage() {
                     onClick={() => handleViewResults(duel)}
                   >
                     <div className="flex items-center gap-3">
-                      {duel.winnerId === duel.player1Id || duel.winnerId === duel.player2Id ? (
+                      {duel.winnerId !== null ? (
                         <div className={`p-1.5 rounded-full ${
-                          duel.winnerId === duel.player1Id 
+                          isWinner 
                             ? "bg-green-500/20 text-green-500" 
                             : "bg-red-500/20 text-red-500"
                         }`}>
-                          {duel.winnerId === duel.player1Id ? (
+                          {isWinner ? (
                             <Trophy className="h-4 w-4" />
                           ) : (
                             <X className="h-4 w-4" />
