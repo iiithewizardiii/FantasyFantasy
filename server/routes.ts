@@ -73,7 +73,8 @@ import {
   insertMapRevealSettingsSchema,
   characterEventSchema,
   insertCharacterEventSchema,
-  insertSiteSettingSchema
+  insertSiteSettingSchema,
+  updateShoppeSettingsSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -12012,6 +12013,130 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error updating duel config:", error);
       res.status(500).json({ message: "Failed to update duel configuration" });
+    }
+  });
+
+  // ============ SHOPPE SETTINGS ============
+  app.get("/api/shoppe/settings", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      let settings = await storage.getShoppeSettings();
+      if (!settings) {
+        settings = await storage.updateShoppeSettings({});
+      }
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching shoppe settings:", error);
+      res.status(500).json({ message: "Failed to fetch shoppe settings" });
+    }
+  });
+
+  app.put("/api/shoppe/settings", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const parsed = updateShoppeSettingsSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid shoppe settings", errors: parsed.error.errors });
+      }
+      const settings = await storage.updateShoppeSettings(parsed.data);
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating shoppe settings:", error);
+      res.status(500).json({ message: "Failed to update shoppe settings" });
+    }
+  });
+
+  // Get shoppe data for players (includes settings + resolved loot tables/rewards)
+  app.get("/api/shoppe", requireAuth, async (_req: Request, res: Response) => {
+    try {
+      let settings = await storage.getShoppeSettings();
+      if (!settings) {
+        settings = await storage.updateShoppeSettings({});
+      }
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching shoppe:", error);
+      res.status(500).json({ message: "Failed to fetch shoppe" });
+    }
+  });
+
+  // Purchase from the shoppe
+  app.post("/api/shoppe/purchase", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const { productIndex } = req.body;
+      
+      if (!productIndex || productIndex < 1 || productIndex > 5) {
+        return res.status(400).json({ message: "Invalid product index" });
+      }
+      
+      const settings = await storage.getShoppeSettings();
+      if (!settings) {
+        return res.status(404).json({ message: "Shoppe not configured" });
+      }
+      
+      const productKey = `product${productIndex}` as const;
+      const type = settings[`${productKey}Type` as keyof typeof settings] as string;
+      const rewardId = settings[`${productKey}RewardId` as keyof typeof settings] as number | null;
+      const lootTableId = settings[`${productKey}LootTableId` as keyof typeof settings] as number | null;
+      const price = settings[`${productKey}Price` as keyof typeof settings] as number;
+      const currency = settings[`${productKey}Currency` as keyof typeof settings] as string;
+      
+      if (type === 'loot_table' && !lootTableId) {
+        return res.status(400).json({ message: "Product not available" });
+      }
+      if (type === 'reward' && !rewardId) {
+        return res.status(400).json({ message: "Product not available" });
+      }
+      
+      const authUser = await storage.getAuthUser(user.id);
+      if (!authUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (currency === 'gold') {
+        if ((authUser.gold || 0) < price) {
+          return res.status(400).json({ message: "Not enough gold" });
+        }
+        await storage.updateUserGold(user.id, -price);
+      } else if (currency === 'element') {
+        if ((authUser.element || 0) < price) {
+          return res.status(400).json({ message: "Not enough element" });
+        }
+        await storage.updateUserElement(user.id, -price);
+      }
+      
+      let rewardMessage = "Purchase successful!";
+      
+      if (type === 'loot_table' && lootTableId) {
+        const lootTableData = await storage.getLootTableWithRewards(lootTableId);
+        if (lootTableData && lootTableData.rewards && lootTableData.rewards.length > 0) {
+          const totalWeight = lootTableData.rewards.reduce((sum: number, entry: any) => sum + (parseFloat(entry.dropChance) || 1), 0);
+          let random = Math.random() * totalWeight;
+
+          for (const entry of lootTableData.rewards) {
+            random -= parseFloat(entry.dropChance as any) || 1;
+            if (random <= 0) {
+              const reward = entry.reward;
+              if (reward) {
+                const { RewardDistributionService } = await import("./reward-distribution-service");
+                const service = new RewardDistributionService();
+                const result = await service.distributeReward(user.id, reward.id, entry.quantity || 1);
+                rewardMessage = result ? `You received: ${result.name}` : "You received your loot!";
+              }
+              break;
+            }
+          }
+        }
+      } else if (type === 'reward' && rewardId) {
+        const { RewardDistributionService } = await import("./reward-distribution-service");
+        const service = new RewardDistributionService();
+        const result = await service.distributeReward(user.id, rewardId);
+        rewardMessage = result ? `You received: ${result.name}` : "You received your reward!";
+      }
+      
+      res.json({ success: true, message: rewardMessage });
+    } catch (error) {
+      console.error("Error processing shoppe purchase:", error);
+      res.status(500).json({ message: "Failed to process purchase" });
     }
   });
 

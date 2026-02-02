@@ -116,7 +116,8 @@ import {
   // Duels imports
   duelConfig, type DuelConfig, type InsertDuelConfig,
   duelQueue, type DuelQueue, type InsertDuelQueue,
-  duels, type Duel, type InsertDuel
+  duels, type Duel, type InsertDuel,
+  shoppeSettings, type ShoppeSettings, type InsertShoppeSettings
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, ilike, desc, asc, sql, and, inArray, notExists, ne, isNotNull, gte, lte } from "drizzle-orm";
@@ -848,6 +849,10 @@ export interface IStorage {
   createDuel(duel: InsertDuel): Promise<Duel>;
   updateDuel(id: number, updates: Partial<Duel>): Promise<Duel | undefined>;
   markDuelViewed(duelId: number, playerId: number): Promise<Duel | undefined>;
+  
+  // Shoppe methods
+  getShoppeSettings(): Promise<ShoppeSettings | undefined>;
+  updateShoppeSettings(settings: Partial<InsertShoppeSettings>): Promise<ShoppeSettings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -6552,6 +6557,27 @@ export class DatabaseStorage implements IStorage {
     return duel;
   }
   
+  // Shoppe Settings methods
+  async getShoppeSettings(): Promise<ShoppeSettings | undefined> {
+    const [settings] = await db.select().from(shoppeSettings).limit(1);
+    return settings;
+  }
+
+  async updateShoppeSettings(settings: Partial<InsertShoppeSettings>): Promise<ShoppeSettings> {
+    const existing = await this.getShoppeSettings();
+    if (existing) {
+      const [result] = await db.update(shoppeSettings)
+        .set({ ...settings, updatedAt: new Date() })
+        .where(eq(shoppeSettings.id, existing.id))
+        .returning();
+      return result;
+    } else {
+      const [result] = await db.insert(shoppeSettings)
+        .values(settings as InsertShoppeSettings)
+        .returning();
+      return result;
+    }
+  }
 }
 
 export const storage = new DatabaseStorage();

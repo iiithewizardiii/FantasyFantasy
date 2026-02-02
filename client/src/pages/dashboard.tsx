@@ -45,14 +45,179 @@ import {
   Target,
   Trophy,
   Crown,
-  Users
+  Users,
+  ShoppingBag,
+  Coins,
+  Sparkles
 } from "lucide-react";
-import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season, type AchievementCategory, type Achievement, type UserAchievement, type MissionConfig } from "@shared/schema";
+import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season, type AchievementCategory, type Achievement, type UserAchievement, type MissionConfig, type ShoppeSettings, type LootTable, type Reward, type AuthUser } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
 import CharacterPreviewModal from "@/components/character/CharacterPreviewModal";
+
+interface ShoppeTabProps {
+  user: AuthUser | null;
+}
+
+function ShoppeTab({ user }: ShoppeTabProps) {
+  const { toast } = useToast();
+  
+  const { data: shoppeSettings, isLoading: settingsLoading } = useQuery<ShoppeSettings>({
+    queryKey: ["/api/shoppe"],
+  });
+  
+  const { data: lootTables } = useQuery<LootTable[]>({
+    queryKey: ["/api/loot-tables"],
+  });
+  
+  const { data: rewards } = useQuery<Reward[]>({
+    queryKey: ["/api/rewards"],
+  });
+  
+  const { data: backgroundImage } = useQuery<Image | null>({
+    queryKey: ["/api/images", shoppeSettings?.shoppeImageId],
+    enabled: !!shoppeSettings?.shoppeImageId,
+    queryFn: async () => {
+      if (!shoppeSettings?.shoppeImageId) return null;
+      const res = await fetch(`/api/images/${shoppeSettings.shoppeImageId}`);
+      if (!res.ok) return null;
+      return res.json();
+    },
+  });
+
+  const purchaseMutation = useMutation({
+    mutationFn: async (productIndex: number) => {
+      const res = await apiRequest("POST", "/api/shoppe/purchase", { productIndex });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
+      toast({
+        title: "Purchase Complete!",
+        description: data.message || "You received your item.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Purchase Failed",
+        description: error.message || "Could not complete the purchase.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  if (settingsLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin w-8 h-8 border-4 border-primary border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  const products = [
+    { type: shoppeSettings?.product1Type, rewardId: shoppeSettings?.product1RewardId, lootTableId: shoppeSettings?.product1LootTableId, price: shoppeSettings?.product1Price || 10, currency: shoppeSettings?.product1Currency || 'gold', label: shoppeSettings?.product1Label || 'Product 1' },
+    { type: shoppeSettings?.product2Type, rewardId: shoppeSettings?.product2RewardId, lootTableId: shoppeSettings?.product2LootTableId, price: shoppeSettings?.product2Price || 10, currency: shoppeSettings?.product2Currency || 'gold', label: shoppeSettings?.product2Label || 'Product 2' },
+    { type: shoppeSettings?.product3Type, rewardId: shoppeSettings?.product3RewardId, lootTableId: shoppeSettings?.product3LootTableId, price: shoppeSettings?.product3Price || 10, currency: shoppeSettings?.product3Currency || 'gold', label: shoppeSettings?.product3Label || 'Product 3' },
+    { type: shoppeSettings?.product4Type, rewardId: shoppeSettings?.product4RewardId, lootTableId: shoppeSettings?.product4LootTableId, price: shoppeSettings?.product4Price || 10, currency: shoppeSettings?.product4Currency || 'gold', label: shoppeSettings?.product4Label || 'Product 4' },
+    { type: shoppeSettings?.product5Type, rewardId: shoppeSettings?.product5RewardId, lootTableId: shoppeSettings?.product5LootTableId, price: shoppeSettings?.product5Price || 10, currency: shoppeSettings?.product5Currency || 'gold', label: shoppeSettings?.product5Label || 'Product 5' },
+  ];
+
+  const getProductDescription = (product: typeof products[0]) => {
+    if (product.type === 'loot_table' && product.lootTableId) {
+      const lootTable = lootTables?.find(lt => lt.id === product.lootTableId);
+      return lootTable?.name || 'Random Loot';
+    }
+    if (product.type === 'reward' && product.rewardId) {
+      const reward = rewards?.find(r => r.id === product.rewardId);
+      return reward?.name || 'Specific Reward';
+    }
+    return 'Coming Soon';
+  };
+
+  const canAfford = (product: typeof products[0]) => {
+    if (!user) return false;
+    if (product.currency === 'gold') return (user.gold || 0) >= product.price;
+    if (product.currency === 'element') return (user.element || 0) >= product.price;
+    return false;
+  };
+
+  const hasProduct = (product: typeof products[0]) => {
+    return product.type === 'loot_table' ? !!product.lootTableId : !!product.rewardId;
+  };
+
+  return (
+    <Card className="relative overflow-hidden">
+      {backgroundImage?.data && (
+        <div 
+          className="absolute inset-0 opacity-20 bg-cover bg-center pointer-events-none"
+          style={{ backgroundImage: `url(${backgroundImage.data})` }}
+        />
+      )}
+      <CardHeader className="relative z-10">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <ShoppingBag className="h-8 w-8 text-amber-500" />
+            <div>
+              <CardTitle className="text-2xl font-medieval">The Shoppe</CardTitle>
+              <CardDescription>Spend your hard-earned currency on valuable goods</CardDescription>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 px-4 py-2 bg-yellow-500/20 rounded-lg">
+              <Coins className="h-5 w-5 text-yellow-500" />
+              <span className="font-bold text-yellow-400">{user?.gold || 0}</span>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-2 bg-purple-500/20 rounded-lg">
+              <Sparkles className="h-5 w-5 text-purple-500" />
+              <span className="font-bold text-purple-400">{user?.element || 0}</span>
+            </div>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="relative z-10">
+        <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+          {products.map((product, index) => (
+            <Card key={index} className={`relative ${!hasProduct(product) ? 'opacity-50' : ''}`}>
+              <CardHeader className="p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <Package className="h-5 w-5 text-amber-500" />
+                  <span className="font-semibold">{product.label}</span>
+                </div>
+                <p className="text-sm text-muted-foreground">{getProductDescription(product)}</p>
+              </CardHeader>
+              <CardContent className="p-4 pt-0">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-1">
+                    {product.currency === 'gold' ? (
+                      <Coins className="h-4 w-4 text-yellow-500" />
+                    ) : (
+                      <Sparkles className="h-4 w-4 text-purple-500" />
+                    )}
+                    <span className={product.currency === 'gold' ? 'text-yellow-400' : 'text-purple-400'}>
+                      {product.price}
+                    </span>
+                  </div>
+                </div>
+                <Button
+                  className="w-full"
+                  disabled={!hasProduct(product) || !canAfford(product) || purchaseMutation.isPending}
+                  onClick={() => purchaseMutation.mutate(index + 1)}
+                >
+                  {purchaseMutation.isPending ? 'Purchasing...' : 'Purchase'}
+                </Button>
+                {hasProduct(product) && !canAfford(product) && (
+                  <p className="text-xs text-red-400 text-center mt-2">Not enough {product.currency}</p>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -1084,6 +1249,9 @@ export default function DashboardPage() {
               <TabsTrigger value="fantasy" className="flex-1" data-testid="tab-fantasy">
                 Fantasy
               </TabsTrigger>
+              <TabsTrigger value="shoppe" className="flex-1" data-testid="tab-shoppe">
+                The Shoppe
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="world-map" className="mt-6">
@@ -1339,6 +1507,10 @@ export default function DashboardPage() {
                   <TeamRosterManager />
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            <TabsContent value="shoppe" className="mt-6">
+              <ShoppeTab user={user} />
             </TabsContent>
           </Tabs>
         </main>

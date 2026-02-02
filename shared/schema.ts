@@ -3816,3 +3816,65 @@ export const insertDuelSchema = createInsertSchema(duels).omit({
 
 export type Duel = typeof duels.$inferSelect;
 export type InsertDuel = z.infer<typeof insertDuelSchema>;
+
+// =============================================================================
+// THE SHOPPE - IN-GAME STORE
+// =============================================================================
+
+// Currency type for Shoppe prices
+export const shoppeCurrencyEnum = pgEnum('shoppe_currency', ['gold', 'element']);
+
+// Shoppe Settings - Admin configuration for the in-game store
+export const shoppeSettings = pgTable("shoppe_settings", {
+  id: serial("id").primaryKey(),
+  // Shoppe header image
+  shoppeImageId: integer("shoppe_image_id").references(() => images.id, { onDelete: 'set null' }),
+  // Product slot 1
+  product1Type: text("product1_type").$type<'reward' | 'loot_table'>().notNull().default('loot_table'),
+  product1RewardId: integer("product1_reward_id").references(() => rewards.id, { onDelete: 'set null' }),
+  product1LootTableId: integer("product1_loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  product1Price: integer("product1_price").notNull().default(10),
+  product1Currency: shoppeCurrencyEnum("product1_currency").notNull().default('gold'),
+  product1Label: text("product1_label").notNull().default('Mystery Item'),
+  // Product slot 2
+  product2Type: text("product2_type").$type<'reward' | 'loot_table'>().notNull().default('loot_table'),
+  product2RewardId: integer("product2_reward_id").references(() => rewards.id, { onDelete: 'set null' }),
+  product2LootTableId: integer("product2_loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  product2Price: integer("product2_price").notNull().default(10),
+  product2Currency: shoppeCurrencyEnum("product2_currency").notNull().default('gold'),
+  product2Label: text("product2_label").notNull().default('Mystery Item'),
+  // Product slot 3
+  product3Type: text("product3_type").$type<'reward' | 'loot_table'>().notNull().default('loot_table'),
+  product3RewardId: integer("product3_reward_id").references(() => rewards.id, { onDelete: 'set null' }),
+  product3LootTableId: integer("product3_loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  product3Price: integer("product3_price").notNull().default(10),
+  product3Currency: shoppeCurrencyEnum("product3_currency").notNull().default('gold'),
+  product3Label: text("product3_label").notNull().default('Mystery Item'),
+  // Product slot 4
+  product4Type: text("product4_type").$type<'reward' | 'loot_table'>().notNull().default('loot_table'),
+  product4RewardId: integer("product4_reward_id").references(() => rewards.id, { onDelete: 'set null' }),
+  product4LootTableId: integer("product4_loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  product4Price: integer("product4_price").notNull().default(10),
+  product4Currency: shoppeCurrencyEnum("product4_currency").notNull().default('gold'),
+  product4Label: text("product4_label").notNull().default('Mystery Item'),
+  // Product slot 5
+  product5Type: text("product5_type").$type<'reward' | 'loot_table'>().notNull().default('loot_table'),
+  product5RewardId: integer("product5_reward_id").references(() => rewards.id, { onDelete: 'set null' }),
+  product5LootTableId: integer("product5_loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  product5Price: integer("product5_price").notNull().default(10),
+  product5Currency: shoppeCurrencyEnum("product5_currency").notNull().default('gold'),
+  product5Label: text("product5_label").notNull().default('Mystery Item'),
+  // Metadata
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertShoppeSettingsSchema = createInsertSchema(shoppeSettings).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export const updateShoppeSettingsSchema = insertShoppeSettingsSchema.partial();
+
+export type ShoppeSettings = typeof shoppeSettings.$inferSelect;
+export type InsertShoppeSettings = z.infer<typeof insertShoppeSettingsSchema>;
+export type UpdateShoppeSettings = z.infer<typeof updateShoppeSettingsSchema>;
