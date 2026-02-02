@@ -12324,11 +12324,29 @@ async function executeDuelBattle(duel: any, config: any) {
   
   // Execute the battle using TeamBattleRunner
   const runner = new TeamBattleRunner(side1Participants, side2Participants, battleConfig, 50, []);
-  const battleResults = await runner.execute();
+  const rawBattleResults = await runner.execute();
+  
+  // Transform results to match frontend expected format
+  const characterScores: Record<string, { damage: number; healing: number; kills: number }> = {};
+  for (const stat of rawBattleResults.participantStats) {
+    characterScores[stat.participantId] = {
+      damage: stat.damageDealt,
+      healing: stat.healingDone,
+      kills: stat.kills,
+    };
+  }
+  
+  const battleResults = {
+    winningSide: rawBattleResults.winningSide,
+    totalRounds: rawBattleResults.totalRounds,
+    rounds: rawBattleResults.roundLogs,
+    characterScores,
+    summary: rawBattleResults.summary,
+  };
   
   // Determine winner based on battle result
-  const winnerId = battleResults.winner === 1 ? duel.player1Id : duel.player2Id;
-  const loserId = battleResults.winner === 1 ? duel.player2Id : duel.player1Id;
+  const winnerId = battleResults.winningSide === 1 ? duel.player1Id : duel.player2Id;
+  const loserId = battleResults.winningSide === 1 ? duel.player2Id : duel.player1Id;
   
   // Calculate rewards
   const winnerRewards = {
