@@ -1,0 +1,14 @@
+We are going to build a new feature called Duels, but let's develop a plan first. Here's the idea, please turn this into a plan and prompt:
+
+Asynchronous multiplayer dueling between one player's team and another's. It is possible for them both to have any given Character on their team and that is fine. 
+
+The user experience is the player enters the Duels queue, which makes his active roster available to be matched with another player's active roster. If another player's roster is already in the queue, then that player's roster is matched with the player. If no players are queued, show the player that they are waiting for opponent. 
+
+Once matched, execute a Battle scenario between the two teams with the usual Battle Scenario rules, and, when ready, show each of the two teams a button to display the results of the Battle (do NOT use the Bench Characters on either team, those slots are considered inactive). Show the results in the same format as we do with regular battles, with Summary, Scores, Battle Log and Matches tabs. 
+
+Create a Duels page in the CMS Admin and put the nav to it below Chat.  On this page allow the configuration of the rewards for a Duel. Configure an amount of Influence that goes to the winner of the Duel and an amount that goes to the loser (either can be zero). Also allow attaching a Loot Table to both the winner and the loser. When a Duel has executed, add a tab to the results modal for Rewards and show the player what Influence and reward from a Loot Table they got (if configured). 
+
+Track every player's Duel activity, including Duels played, won, and lost. 
+Add Stat Types to Achievement Levels including Duels Played, Duels Won, Duels Lost to the Achievements system so that we can make Achievements for Duels. 
+Add a Leaderboard under the Player leaderboards for Duels and rank all players who have Dueled by Duels Won.
+Duels scoring does not get recorded at part of a Season and doesn't go into Season totals or performance recording in any given Character.
