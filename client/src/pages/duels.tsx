@@ -121,7 +121,7 @@ export default function DuelsPage() {
         </div>
       </div>
 
-      {!queueStatus?.isEnabled && (
+      {queueStatus && queueStatus.isEnabled === false && (
         <Card className="mb-6 border-yellow-500/50 bg-yellow-500/10">
           <CardContent className="pt-6">
             <p className="text-center text-yellow-600 dark:text-yellow-400">
