@@ -47,7 +47,7 @@ import {
   Crown,
   Users
 } from "lucide-react";
-import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season, type AchievementCategory, type Achievement, type UserAchievement } from "@shared/schema";
+import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season, type AchievementCategory, type Achievement, type UserAchievement, type MissionConfig } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -154,6 +154,15 @@ export default function DashboardPage() {
 
   // Filter to only active missions
   const currentActiveMissions = activeMissions.filter(m => m.status === 'active');
+  
+  // Filter to only failed missions
+  const failedMissions = activeMissions.filter(m => m.status === 'failed');
+
+  // Fetch mission config for status strings
+  const { data: missionConfig } = useQuery<MissionConfig>({
+    queryKey: ["/api/admin/mission-config"],
+    staleTime: 60000, // Cache for 1 minute
+  });
 
   // Fetch inventory for Collection card
   const { data: inventory = [] } = useQuery<InventoryItem[]>({
@@ -875,11 +884,36 @@ export default function DashboardPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {currentActiveMissions.length > 0 ? (
+                  {failedMissions.length > 0 ? (
+                    <div className="text-sm">
+                      <p className="text-destructive font-medium flex items-center gap-1">
+                        <Clock className="h-3 w-3" />
+                        {(() => {
+                          const label = missionConfig?.failedStatusLabel || '{count} Mission{s} Failed';
+                          return label
+                            .replace('{count}', String(failedMissions.length))
+                            .replace('{s}', failedMissions.length > 1 ? 's' : '');
+                        })()}
+                      </p>
+                      <p className="text-destructive/70 text-xs mt-1">
+                        {(() => {
+                          const mission = failedMissions[0];
+                          const char = characters.find(c => c.id === mission.characterId);
+                          const message = missionConfig?.failedStatusMessage || '{characterName} has disgraced you.';
+                          return message.replace('{characterName}', char?.name || 'Unknown');
+                        })()}
+                      </p>
+                    </div>
+                  ) : currentActiveMissions.length > 0 ? (
                     <div className="text-sm">
                       <p className="text-primary font-medium flex items-center gap-1">
                         <Clock className="h-3 w-3" />
-                        {currentActiveMissions.length} Active Mission{currentActiveMissions.length > 1 ? 's' : ''}
+                        {(() => {
+                          const label = missionConfig?.activeStatusLabel || '{count} Active Mission{s}';
+                          return label
+                            .replace('{count}', String(currentActiveMissions.length))
+                            .replace('{s}', currentActiveMissions.length > 1 ? 's' : '');
+                        })()}
                       </p>
                       <p className="text-muted-foreground text-xs mt-1">
                         {(() => {

@@ -2285,6 +2285,10 @@ export const missionConfig = pgTable("mission_config", {
   checkNameConstitution: text("check_name_constitution").notNull().default('Default'),
   // HP penalty for failed checks
   checkFailHpPenalty: integer("check_fail_hp_penalty").notNull().default(5),
+  // Configurable status display strings for dashboard
+  activeStatusLabel: text("active_status_label").notNull().default('{count} Active Mission{s}'),
+  failedStatusLabel: text("failed_status_label").notNull().default('{count} Mission{s} Failed'),
+  failedStatusMessage: text("failed_status_message").notNull().default('{characterName} has disgraced you.'),
   // Metadata
   updatedAt: timestamp("updated_at").defaultNow(),
   updatedBy: integer("updated_by").references(() => authUsers.id),

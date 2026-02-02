@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Target, Clock, Percent, Calculator, Package, Tag, Zap, RotateCcw, Heart, TrendingUp, Layers } from "lucide-react";
+import { Target, Clock, Percent, Calculator, Package, Tag, Zap, RotateCcw, Heart, TrendingUp, Layers, MessageSquare } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { MissionConfig, LootTable, MissionLevelLootTable } from "@shared/schema";
 
@@ -353,6 +353,70 @@ export function AdminMissionConfig() {
                 <code className="text-xs">
                   On Failed Check: Current HP = Current HP - HP Penalty<br />
                   If Current HP ≤ 0: Character dies, Mission fails
+                </code>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Dashboard Status Strings Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5" />
+              Dashboard Status Strings
+            </CardTitle>
+            <CardDescription>
+              Customize the status messages shown on the Dashboard Missions card
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="activeStatusLabel">Active Mission Label</Label>
+                <Input
+                  id="activeStatusLabel"
+                  type="text"
+                  value={getTextValue('activeStatusLabel')}
+                  onChange={(e) => handleInputChange('activeStatusLabel' as keyof MissionConfig, e.target.value)}
+                  placeholder="{count} Active Mission{s}"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Use <code>{'{count}'}</code> for mission count, <code>{'{s}'}</code> for plural "s"
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="failedStatusLabel">Failed Mission Label</Label>
+                <Input
+                  id="failedStatusLabel"
+                  type="text"
+                  value={getTextValue('failedStatusLabel')}
+                  onChange={(e) => handleInputChange('failedStatusLabel' as keyof MissionConfig, e.target.value)}
+                  placeholder="{count} Mission{s} Failed"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Shown in <span className="text-destructive font-medium">red</span> when mission has failed. Use <code>{'{count}'}</code> and <code>{'{s}'}</code>.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="failedStatusMessage">Failed Mission Message</Label>
+                <Input
+                  id="failedStatusMessage"
+                  type="text"
+                  value={getTextValue('failedStatusMessage')}
+                  onChange={(e) => handleInputChange('failedStatusMessage' as keyof MissionConfig, e.target.value)}
+                  placeholder="{characterName} has disgraced you."
+                />
+                <p className="text-sm text-muted-foreground">
+                  Secondary message shown below the failed label. Use <code>{'{characterName}'}</code> for the character name.
+                </p>
+              </div>
+              <div className="p-4 bg-muted rounded-md">
+                <p className="text-sm font-medium mb-2">Available Placeholders:</p>
+                <code className="text-xs">
+                  {'{count}'} - Number of missions<br />
+                  {'{s}'} - Adds "s" if count {'>'} 1<br />
+                  {'{characterName}'} - Character's name
                 </code>
               </div>
             </div>
