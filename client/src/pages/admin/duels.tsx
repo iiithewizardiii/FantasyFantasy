@@ -24,6 +24,7 @@ export default function AdminDuels() {
   
   const { data: queueData } = useQuery<{ count: number; users: { id: number; username: string; queuedAt: string }[] }>({
     queryKey: ["/api/duels/queue"],
+    refetchInterval: 5000,
   });
 
   const [winnerInfluence, setWinnerInfluence] = useState<number>(0);
