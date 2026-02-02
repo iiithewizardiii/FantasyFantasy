@@ -12184,6 +12184,39 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // Duels leaderboard (must be before /api/duels/:id to avoid route collision)
+  app.get("/api/duels/leaderboard", async (req: Request, res: Response) => {
+    try {
+      const stats = await db.select({
+        id: playerStats.userId,
+        duelsPlayed: playerStats.duelsPlayed,
+        duelsWon: playerStats.duelsWon,
+        duelsLost: playerStats.duelsLost,
+      })
+      .from(playerStats)
+      .where(sql`${playerStats.duelsPlayed} > 0`)
+      .orderBy(desc(playerStats.duelsWon));
+      
+      // Get usernames
+      const leaderboard = await Promise.all(stats.map(async (stat) => {
+        const user = await storage.getAuthUser(stat.id);
+        return {
+          userId: stat.id,
+          username: user?.username || 'Unknown',
+          duelsPlayed: stat.duelsPlayed,
+          duelsWon: stat.duelsWon,
+          duelsLost: stat.duelsLost,
+          winRate: stat.duelsPlayed > 0 ? Math.round((stat.duelsWon / stat.duelsPlayed) * 100) : 0,
+        };
+      }));
+      
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching duels leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
   // Get specific duel
   app.get("/api/duels/:id", requireAuth, async (req: Request, res: Response) => {
     try {
@@ -12243,39 +12276,6 @@ Return ONLY valid JSON, no markdown formatting.`;
     } catch (error) {
       console.error("Error viewing duel:", error);
       res.status(500).json({ message: "Failed to view duel" });
-    }
-  });
-
-  // Duels leaderboard
-  app.get("/api/duels/leaderboard", async (req: Request, res: Response) => {
-    try {
-      const stats = await db.select({
-        id: playerStats.userId,
-        duelsPlayed: playerStats.duelsPlayed,
-        duelsWon: playerStats.duelsWon,
-        duelsLost: playerStats.duelsLost,
-      })
-      .from(playerStats)
-      .where(sql`${playerStats.duelsPlayed} > 0`)
-      .orderBy(desc(playerStats.duelsWon));
-      
-      // Get usernames
-      const leaderboard = await Promise.all(stats.map(async (stat) => {
-        const user = await storage.getAuthUser(stat.id);
-        return {
-          userId: stat.id,
-          username: user?.username || 'Unknown',
-          duelsPlayed: stat.duelsPlayed,
-          duelsWon: stat.duelsWon,
-          duelsLost: stat.duelsLost,
-          winRate: stat.duelsPlayed > 0 ? Math.round((stat.duelsWon / stat.duelsPlayed) * 100) : 0,
-        };
-      }));
-      
-      res.json(leaderboard);
-    } catch (error) {
-      console.error("Error fetching duels leaderboard:", error);
-      res.status(500).json({ message: "Failed to fetch leaderboard" });
     }
   });
 
