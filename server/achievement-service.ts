@@ -74,6 +74,9 @@ const STAT_COLUMN_MAP: Record<StatType, keyof PlayerStats> = {
   'tower_wins': 'towerWins',
   'tower_deaths': 'towerDeaths',
   'daily_claims': 'dailyClaims',
+  'duels_played': 'duelsPlayed',
+  'duels_won': 'duelsWon',
+  'duels_lost': 'duelsLost',
 };
 
 export interface AchievementLevelCheckResult {
