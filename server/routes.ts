@@ -8769,7 +8769,9 @@ Roleplay as this character. Stay in character, respond based on your personality
         message: "Reward claimed successfully",
         reward: {
           type: currentReward.type,
-          description
+          name: currentReward.name,
+          description,
+          thumbnailId: currentReward.thumbnailId || null,
         },
         influenceAwarded,
         newAchievements

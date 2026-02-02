@@ -67,6 +67,12 @@ export default function DashboardPage() {
     influenceAmount: number;
     available: boolean;
   } | null>(null);
+  const [claimedRewardResult, setClaimedRewardResult] = useState<{
+    name: string;
+    description: string;
+    thumbnailId: number | null;
+    influenceAwarded: number;
+  } | null>(null);
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
   const [isChatMinimized, setIsChatMinimized] = useState(true);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
@@ -371,11 +377,13 @@ export default function DashboardPage() {
       ]);
       
       const reward = data.reward;
-      const description = reward.description || "You received a reward!";
       
-      toast({
-        title: "Daily Reward Claimed!",
-        description,
+      // Show the claimed result in the modal
+      setClaimedRewardResult({
+        name: reward.name || "Daily Reward",
+        description: reward.description || "You received a reward!",
+        thumbnailId: reward.thumbnailId || null,
+        influenceAwarded: data.influenceAwarded || 0,
       });
       
       if (data.newAchievements && data.newAchievements.length > 0) {
@@ -386,8 +394,6 @@ export default function DashboardPage() {
           });
         }
       }
-      
-      setIsClaimDialogOpen(false);
     },
     onError: (error: any) => {
       console.error("Failed to claim reward:", error);
@@ -688,6 +694,10 @@ export default function DashboardPage() {
                   available: rewardStatus.available
                 });
               }
+              if (!open) {
+                // Clear claimed result when dialog closes
+                setClaimedRewardResult(null);
+              }
             }}>
               <DialogTrigger asChild>
                 <Card 
@@ -730,67 +740,119 @@ export default function DashboardPage() {
               </DialogTrigger>
               <DialogContent 
                 data-testid="dialog-daily-claim"
-                className={capturedRewardConfig?.thumbnailImageId ? "max-w-sm p-0 overflow-hidden" : ""}
+                className={(claimedRewardResult?.thumbnailId || capturedRewardConfig?.thumbnailImageId) ? "max-w-sm p-0 overflow-hidden" : ""}
               >
-                {capturedRewardConfig?.thumbnailImageId && (
-                  <div className="w-full aspect-video">
-                    <img
-                      src={`/api/images/${capturedRewardConfig.thumbnailImageId}/file`}
-                      alt={capturedRewardConfig.reward?.name || "Daily Reward"}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
-                <div className={capturedRewardConfig?.thumbnailImageId ? "px-6 pt-3 pb-6" : ""}>
-                  <DialogHeader>
-                    <DialogTitle>Daily Reward</DialogTitle>
-                    <DialogDescription>
-                      Claim your free daily reward!
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <div className="space-y-4 mt-2">
-                    {capturedRewardConfig?.reward ? (
-                      <div className="bg-muted/50 rounded-lg p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold text-sm">Reward:</span>
-                        <span className="font-semibold">{capturedRewardConfig.reward.name}</span>
+                {/* Show claimed result if reward was just claimed */}
+                {claimedRewardResult ? (
+                  <>
+                    {claimedRewardResult.thumbnailId && (
+                      <div className="w-full aspect-video">
+                        <img
+                          src={`/api/images/${claimedRewardResult.thumbnailId}/file`}
+                          alt={claimedRewardResult.name}
+                          className="w-full h-full object-cover"
+                        />
                       </div>
-                      <div className="text-sm text-muted-foreground mt-2">
-                        {capturedRewardConfig.reward.description}
+                    )}
+                    <div className={claimedRewardResult.thumbnailId ? "px-6 pt-3 pb-6" : ""}>
+                      <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                          <span className="text-green-500">✓</span> Reward Claimed!
+                        </DialogTitle>
+                        <DialogDescription>
+                          You received your daily reward
+                        </DialogDescription>
+                      </DialogHeader>
+                      
+                      <div className="space-y-4 mt-4">
+                        <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 space-y-3">
+                          <div className="text-center">
+                            <span className="text-lg font-semibold text-green-400">{claimedRewardResult.name}</span>
+                          </div>
+                          <div className="text-sm text-muted-foreground text-center">
+                            {claimedRewardResult.description}
+                          </div>
+                          {claimedRewardResult.influenceAwarded > 0 && (
+                            <div className="flex items-center justify-center gap-2 pt-2 border-t border-green-500/20">
+                              <span className="text-muted-foreground">Influence:</span>
+                              <span className="font-bold text-purple-400 text-lg">+{claimedRewardResult.influenceAwarded}</span>
+                            </div>
+                          )}
+                        </div>
+                        
+                        <Button
+                          onClick={() => setIsClaimDialogOpen(false)}
+                          className="w-full"
+                          variant="outline"
+                        >
+                          Close
+                        </Button>
                       </div>
-                      {capturedRewardConfig.influenceAmount > 0 && (
-                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-muted">
-                          <span className="text-muted-foreground">Influence:</span>
-                          <span className="font-semibold text-purple-400">+{capturedRewardConfig.influenceAmount}</span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {capturedRewardConfig?.thumbnailImageId && (
+                      <div className="w-full aspect-video">
+                        <img
+                          src={`/api/images/${capturedRewardConfig.thumbnailImageId}/file`}
+                          alt={capturedRewardConfig.reward?.name || "Daily Reward"}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                    <div className={capturedRewardConfig?.thumbnailImageId ? "px-6 pt-3 pb-6" : ""}>
+                      <DialogHeader>
+                        <DialogTitle>Daily Reward</DialogTitle>
+                        <DialogDescription>
+                          Claim your free daily reward!
+                        </DialogDescription>
+                      </DialogHeader>
+                      
+                      <div className="space-y-4 mt-2">
+                        {capturedRewardConfig?.reward ? (
+                          <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-sm">Reward:</span>
+                            <span className="font-semibold">{capturedRewardConfig.reward.name}</span>
+                          </div>
+                          <div className="text-sm text-muted-foreground mt-2">
+                            {capturedRewardConfig.reward.description}
+                          </div>
+                          {capturedRewardConfig.influenceAmount > 0 && (
+                            <div className="flex items-center justify-between mt-2 pt-2 border-t border-muted">
+                              <span className="text-muted-foreground">Influence:</span>
+                              <span className="font-semibold text-purple-400">+{capturedRewardConfig.influenceAmount}</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="bg-muted/50 rounded-lg p-4">
+                          <p className="text-sm text-muted-foreground text-center">No reward configured</p>
                         </div>
                       )}
-                    </div>
-                  ) : (
-                    <div className="bg-muted/50 rounded-lg p-4">
-                      <p className="text-sm text-muted-foreground text-center">No reward configured</p>
-                    </div>
-                  )}
 
-                  {capturedRewardConfig?.available ? (
-                    <Button
-                      onClick={() => claimRewardMutation.mutate()}
-                      disabled={claimRewardMutation.isPending}
-                      className="w-full"
-                      data-testid="button-claim-reward"
-                    >
-                      {claimRewardMutation.isPending ? "Claiming..." : "Claim Reward"}
-                    </Button>
-                  ) : (
-                    <div className="text-center space-y-2">
-                      <p className="text-sm text-muted-foreground">Reward available in:</p>
-                      <p className="text-2xl font-mono font-bold" data-testid="text-dialog-countdown">
-                        {formatCountdown(timeRemaining)}
-                      </p>
+                      {capturedRewardConfig?.available ? (
+                        <Button
+                          onClick={() => claimRewardMutation.mutate()}
+                          disabled={claimRewardMutation.isPending}
+                          className="w-full"
+                          data-testid="button-claim-reward"
+                        >
+                          {claimRewardMutation.isPending ? "Claiming..." : "Claim Reward"}
+                        </Button>
+                      ) : (
+                        <div className="text-center space-y-2">
+                          <p className="text-sm text-muted-foreground">Reward available in:</p>
+                          <p className="text-2xl font-mono font-bold" data-testid="text-dialog-countdown">
+                            {formatCountdown(timeRemaining)}
+                          </p>
+                        </div>
+                      )}
+                      </div>
                     </div>
-                  )}
-                  </div>
-                </div>
+                  </>
+                )}
               </DialogContent>
             </Dialog>
           )}
