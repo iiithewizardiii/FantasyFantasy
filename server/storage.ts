@@ -1176,10 +1176,32 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCharacter(id: number): Promise<boolean> {
-    // First, delete any associated rpg_battle_state records
+    // Delete all related records before deleting the character
+    
+    // Delete rpg_battle_state records
     await db
       .delete(rpgBattleState)
       .where(eq(rpgBattleState.playerCharacterId, id));
+    
+    // Delete active_missions records
+    await db
+      .delete(activeMissions)
+      .where(eq(activeMissions.characterId, id));
+    
+    // Delete team_roster records
+    await db
+      .delete(teamRoster)
+      .where(eq(teamRoster.characterId, id));
+    
+    // Delete character_conversations records
+    await db
+      .delete(characterConversations)
+      .where(eq(characterConversations.characterId, id));
+    
+    // Delete character_event_logs records
+    await db
+      .delete(characterEventLogs)
+      .where(eq(characterEventLogs.characterId, id));
     
     // Then delete the character
     const result = await db
