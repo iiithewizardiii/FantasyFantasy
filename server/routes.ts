@@ -12284,46 +12284,51 @@ Return ONLY valid JSON, no markdown formatting.`;
 
 // Helper function to execute a duel battle
 async function executeDuelBattle(duel: any, config: any) {
-  const { executeBattle } = await import('./fantasy-battle-core');
+  const { TeamBattleRunner } = await import('./rpg-battle-service');
+  
+  // Get battle config for duels (use default or fetch from storage)
+  const battleConfig = await storage.getBattleConfig();
   
   // Prepare combatants from roster snapshots
-  const player1Combatants = (duel.player1Roster as any[]).map((char: any) => ({
-    id: `p1_${char.id}`,
-    name: char.name,
-    displayName: `${char.name} (${duel.player1Username})`,
-    type: 'character' as const,
-    originalId: char.id,
-    side: 1,
-    ownerId: duel.player1Id,
-    ownerUsername: duel.player1Username,
-    ...char.stats,
-    abilities: char.abilities || [],
-    traits: char.traits || [],
-  }));
-  
-  const player2Combatants = (duel.player2Roster as any[]).map((char: any) => ({
-    id: `p2_${char.id}`,
-    name: char.name,
-    displayName: `${char.name} (${duel.player2Username})`,
-    type: 'character' as const,
-    originalId: char.id,
-    side: 2,
-    ownerId: duel.player2Id,
-    ownerUsername: duel.player2Username,
-    ...char.stats,
-    abilities: char.abilities || [],
-    traits: char.traits || [],
-  }));
-  
-  // Execute the battle
-  const battleResults = await executeBattle(
-    [...player1Combatants, ...player2Combatants],
-    { battleType: 'team' }
+  const side1Participants = (duel.player1Roster as any[]).map((char: any, index: number) => 
+    TeamBattleRunner.createParticipant(
+      {
+        id: char.id,
+        name: char.name,
+        portrait: char.portrait || null,
+        ...char.stats,
+        currentHp: char.stats?.constitution ? char.stats.constitution * 10 : 100,
+        maxHp: char.stats?.constitution ? char.stats.constitution * 10 : 100,
+      },
+      'character',
+      1,
+      index
+    )
   );
   
-  // Determine winner
-  const winnerId = battleResults.winningSide === 1 ? duel.player1Id : duel.player2Id;
-  const loserId = battleResults.winningSide === 1 ? duel.player2Id : duel.player1Id;
+  const side2Participants = (duel.player2Roster as any[]).map((char: any, index: number) => 
+    TeamBattleRunner.createParticipant(
+      {
+        id: char.id,
+        name: char.name,
+        portrait: char.portrait || null,
+        ...char.stats,
+        currentHp: char.stats?.constitution ? char.stats.constitution * 10 : 100,
+        maxHp: char.stats?.constitution ? char.stats.constitution * 10 : 100,
+      },
+      'character',
+      2,
+      index
+    )
+  );
+  
+  // Execute the battle using TeamBattleRunner
+  const runner = new TeamBattleRunner(side1Participants, side2Participants, battleConfig, 50, []);
+  const battleResults = runner.runBattle();
+  
+  // Determine winner based on battle result
+  const winnerId = battleResults.winner === 1 ? duel.player1Id : duel.player2Id;
+  const loserId = battleResults.winner === 1 ? duel.player2Id : duel.player1Id;
   
   // Calculate rewards
   const winnerRewards = {
