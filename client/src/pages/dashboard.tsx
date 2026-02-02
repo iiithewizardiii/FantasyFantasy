@@ -738,21 +738,22 @@ export default function DashboardPage() {
               </DialogTrigger>
               <DialogContent 
                 data-testid="dialog-daily-claim"
-                className={(claimedRewardResult?.thumbnailId || capturedRewardConfig?.thumbnailImageId) ? "max-w-sm p-0 overflow-hidden" : ""}
+                className={capturedRewardConfig?.thumbnailImageId ? "max-w-sm p-0 overflow-hidden" : ""}
               >
-                {/* Show claimed result if reward was just claimed */}
-                {claimedRewardResult ? (
-                  <>
-                    {claimedRewardResult.thumbnailId && (
-                      <div className="w-full aspect-video">
-                        <img
-                          src={`/api/images/${claimedRewardResult.thumbnailId}/file`}
-                          alt={claimedRewardResult.name}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    )}
-                    <div className={claimedRewardResult.thumbnailId ? "px-6 pt-3 pb-6" : ""}>
+                {/* Always show the same thumbnail for visual continuity */}
+                {capturedRewardConfig?.thumbnailImageId && (
+                  <div className="w-full aspect-video">
+                    <img
+                      src={`/api/images/${capturedRewardConfig.thumbnailImageId}/file`}
+                      alt={capturedRewardConfig.reward?.name || "Daily Reward"}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                )}
+                <div className={capturedRewardConfig?.thumbnailImageId ? "px-6 pt-3 pb-6" : ""}>
+                  {/* Show success state or pre-claim state */}
+                  {claimedRewardResult ? (
+                    <>
                       <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
                           <span className="text-green-500">✓</span> Reward Claimed!
@@ -786,20 +787,9 @@ export default function DashboardPage() {
                           Close
                         </Button>
                       </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    {capturedRewardConfig?.thumbnailImageId && (
-                      <div className="w-full aspect-video">
-                        <img
-                          src={`/api/images/${capturedRewardConfig.thumbnailImageId}/file`}
-                          alt={capturedRewardConfig.reward?.name || "Daily Reward"}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                    )}
-                    <div className={capturedRewardConfig?.thumbnailImageId ? "px-6 pt-3 pb-6" : ""}>
+                    </>
+                  ) : (
+                    <>
                       <DialogHeader>
                         <DialogTitle>Daily Reward</DialogTitle>
                         <DialogDescription>
@@ -848,9 +838,9 @@ export default function DashboardPage() {
                         </div>
                       )}
                       </div>
-                    </div>
-                  </>
-                )}
+                    </>
+                  )}
+                </div>
               </DialogContent>
             </Dialog>
           )}
