@@ -12289,7 +12289,7 @@ async function executeDuelBattle(duel: any, config: any) {
   // Get battle config for duels (use default or fetch from storage)
   const battleConfig = await storage.getBattleConfig();
   
-  // Prepare combatants from roster snapshots
+  // Prepare combatants from roster snapshots (including abilities!)
   const side1Participants = (duel.player1Roster as any[]).map((char: any, index: number) => 
     TeamBattleRunner.createParticipant(
       {
@@ -12299,6 +12299,9 @@ async function executeDuelBattle(duel: any, config: any) {
         ...char.stats,
         currentHp: char.stats?.constitution ? char.stats.constitution * 10 : 100,
         maxHp: char.stats?.constitution ? char.stats.constitution * 10 : 100,
+        abilities: Array.isArray(char.abilities) 
+          ? char.abilities.map((id: any) => typeof id === 'string' ? parseInt(id, 10) : id)
+          : [],
       },
       'character',
       1,
@@ -12315,6 +12318,9 @@ async function executeDuelBattle(duel: any, config: any) {
         ...char.stats,
         currentHp: char.stats?.constitution ? char.stats.constitution * 10 : 100,
         maxHp: char.stats?.constitution ? char.stats.constitution * 10 : 100,
+        abilities: Array.isArray(char.abilities) 
+          ? char.abilities.map((id: any) => typeof id === 'string' ? parseInt(id, 10) : id)
+          : [],
       },
       'character',
       2,
