@@ -74,16 +74,20 @@ export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsM
   };
 
   const getCharacterDisplayName = (charId: string, charName: string) => {
-    const isP1Char = charId.startsWith('p1_');
+    const isP1Char = charId?.includes('-1-') || charId?.startsWith('p1_');
     const ownerUsername = isP1Char ? duel.player1Username : duel.player2Username;
     
     const otherRoster = isP1Char ? player2Roster : player1Roster;
-    const hasDuplicate = otherRoster.some((c: any) => c.name === charName);
+    const hasDuplicate = otherRoster?.some((c: any) => c.name === charName);
     
     if (hasDuplicate) {
       return `${charName} (${ownerUsername})`;
     }
-    return charName;
+    return charName || 'Unknown';
+  };
+  
+  const getCharacterScoreKey = (charId: number, side: number, index: number) => {
+    return `character-${charId}-${side}-${index}`;
   };
 
   return (
@@ -192,12 +196,12 @@ export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsM
                       <div className="space-y-2 text-sm">
                         {round.actions?.map((action: any, actionIndex: number) => {
                           const attackerName = getCharacterDisplayName(
-                            action.attackerId || action.attacker,
-                            action.attackerName || action.attacker
+                            action.attackerId,
+                            action.attackerName
                           );
                           const targetName = getCharacterDisplayName(
-                            action.targetId || action.target,
-                            action.targetName || action.target
+                            action.defenderId,
+                            action.defenderName
                           );
                           
                           return (
@@ -205,7 +209,7 @@ export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsM
                               <p>
                                 <span className="font-medium">{attackerName}</span>
                                 {" "}used{" "}
-                                <span className="text-primary">{action.ability || action.abilityName}</span>
+                                <span className="text-primary">{action.abilityUsed || 'Attack'}</span>
                                 {" "}on{" "}
                                 <span className="font-medium">{targetName}</span>
                                 {action.damage > 0 && (
@@ -214,7 +218,7 @@ export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsM
                                 {action.healing > 0 && (
                                   <span className="text-green-500"> (+{action.healing} HP)</span>
                                 )}
-                                {action.killed && (
+                                {action.defenderDied && (
                                   <Badge variant="destructive" className="ml-2">KO</Badge>
                                 )}
                               </p>
@@ -239,8 +243,8 @@ export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsM
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-2">
-                      {player1Roster.map((char: any) => {
-                        const charId = `p1_${char.id}`;
+                      {player1Roster.map((char: any, index: number) => {
+                        const charId = getCharacterScoreKey(char.id, 1, index);
                         const scores = results?.characterScores?.[charId] || { damage: 0, healing: 0, kills: 0 };
                         const displayName = getCharacterDisplayName(charId, char.name);
                         
@@ -265,8 +269,8 @@ export default function DuelResultsModal({ duel, isOpen, onClose }: DuelResultsM
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-2">
-                      {player2Roster.map((char: any) => {
-                        const charId = `p2_${char.id}`;
+                      {player2Roster.map((char: any, index: number) => {
+                        const charId = getCharacterScoreKey(char.id, 2, index);
                         const scores = results?.characterScores?.[charId] || { damage: 0, healing: 0, kills: 0 };
                         const displayName = getCharacterDisplayName(charId, char.name);
                         
