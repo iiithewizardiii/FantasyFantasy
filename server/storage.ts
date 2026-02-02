@@ -112,7 +112,11 @@ import {
   chatNpcs, type ChatNpc, type InsertChatNpc,
   chatNpcConversations, type ChatNpcConversation, type InsertChatNpcConversation,
   // Site Settings imports
-  siteSettings, type SiteSetting, type InsertSiteSetting
+  siteSettings, type SiteSetting, type InsertSiteSetting,
+  // Duels imports
+  duelConfig, type DuelConfig, type InsertDuelConfig,
+  duelQueue, type DuelQueue, type InsertDuelQueue,
+  duels, type Duel, type InsertDuel
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, or, like, ilike, desc, asc, sql, and, inArray, notExists, ne, isNotNull, gte, lte } from "drizzle-orm";
@@ -829,6 +833,21 @@ export interface IStorage {
   // Site Settings methods
   getSiteSetting(key: string): Promise<SiteSetting | undefined>;
   upsertSiteSetting(key: string, value: string | null): Promise<SiteSetting>;
+  
+  // Duels methods
+  getDuelConfig(): Promise<DuelConfig | undefined>;
+  updateDuelConfig(config: Partial<InsertDuelConfig>): Promise<DuelConfig>;
+  getDuelQueue(): Promise<DuelQueue[]>;
+  getDuelQueueEntry(userId: number): Promise<DuelQueue | undefined>;
+  getFirstQueuedOpponent(excludeUserId: number): Promise<DuelQueue | undefined>;
+  addToQueue(entry: InsertDuelQueue): Promise<DuelQueue>;
+  removeFromQueue(userId: number): Promise<boolean>;
+  getDuel(id: number): Promise<Duel | undefined>;
+  getDuelsForUser(userId: number): Promise<Duel[]>;
+  getPendingDuelsForUser(userId: number): Promise<Duel[]>;
+  createDuel(duel: InsertDuel): Promise<Duel>;
+  updateDuel(id: number, updates: Partial<Duel>): Promise<Duel | undefined>;
+  markDuelViewed(duelId: number, playerId: number): Promise<Duel | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -6379,6 +6398,120 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return result;
+  }
+  
+  // Duels methods
+  async getDuelConfig(): Promise<DuelConfig | undefined> {
+    const [config] = await db.select().from(duelConfig).limit(1);
+    return config;
+  }
+
+  async updateDuelConfig(config: Partial<InsertDuelConfig>): Promise<DuelConfig> {
+    const existing = await this.getDuelConfig();
+    if (existing) {
+      const [result] = await db.update(duelConfig)
+        .set({ ...config, updatedAt: new Date() })
+        .where(eq(duelConfig.id, existing.id))
+        .returning();
+      return result;
+    } else {
+      const [result] = await db.insert(duelConfig)
+        .values({
+          winnerInfluence: config.winnerInfluence ?? 0,
+          loserInfluence: config.loserInfluence ?? 0,
+          winnerLootTableId: config.winnerLootTableId ?? null,
+          loserLootTableId: config.loserLootTableId ?? null,
+          isEnabled: config.isEnabled ?? true,
+        })
+        .returning();
+      return result;
+    }
+  }
+
+  async getDuelQueue(): Promise<DuelQueue[]> {
+    return await db.select().from(duelQueue).orderBy(asc(duelQueue.queuedAt));
+  }
+
+  async getDuelQueueEntry(userId: number): Promise<DuelQueue | undefined> {
+    const [entry] = await db.select().from(duelQueue).where(eq(duelQueue.userId, userId));
+    return entry;
+  }
+
+  async getFirstQueuedOpponent(excludeUserId: number): Promise<DuelQueue | undefined> {
+    const [entry] = await db.select()
+      .from(duelQueue)
+      .where(ne(duelQueue.userId, excludeUserId))
+      .orderBy(asc(duelQueue.queuedAt))
+      .limit(1);
+    return entry;
+  }
+
+  async addToQueue(entry: InsertDuelQueue): Promise<DuelQueue> {
+    const [result] = await db.insert(duelQueue).values(entry).returning();
+    return result;
+  }
+
+  async removeFromQueue(userId: number): Promise<boolean> {
+    const result = await db.delete(duelQueue).where(eq(duelQueue.userId, userId));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getDuel(id: number): Promise<Duel | undefined> {
+    const [duelRecord] = await db.select().from(duels).where(eq(duels.id, id));
+    return duelRecord;
+  }
+
+  async getDuelsForUser(userId: number): Promise<Duel[]> {
+    return await db.select()
+      .from(duels)
+      .where(or(eq(duels.player1Id, userId), eq(duels.player2Id, userId)))
+      .orderBy(desc(duels.createdAt));
+  }
+
+  async getPendingDuelsForUser(userId: number): Promise<Duel[]> {
+    return await db.select()
+      .from(duels)
+      .where(
+        and(
+          or(eq(duels.player1Id, userId), eq(duels.player2Id, userId)),
+          eq(duels.status, 'completed'),
+          or(
+            and(eq(duels.player1Id, userId), sql`${duels.player1ViewedAt} IS NULL`),
+            and(eq(duels.player2Id, userId), sql`${duels.player2ViewedAt} IS NULL`)
+          )
+        )
+      )
+      .orderBy(desc(duels.createdAt));
+  }
+
+  async createDuel(duel: InsertDuel): Promise<Duel> {
+    const [result] = await db.insert(duels).values(duel).returning();
+    return result;
+  }
+
+  async updateDuel(id: number, updates: Partial<Duel>): Promise<Duel | undefined> {
+    const [result] = await db.update(duels)
+      .set(updates)
+      .where(eq(duels.id, id))
+      .returning();
+    return result;
+  }
+
+  async markDuelViewed(duelId: number, playerId: number): Promise<Duel | undefined> {
+    const duel = await this.getDuel(duelId);
+    if (!duel) return undefined;
+    
+    const updates: Partial<Duel> = {};
+    if (duel.player1Id === playerId && !duel.player1ViewedAt) {
+      updates.player1ViewedAt = new Date();
+    } else if (duel.player2Id === playerId && !duel.player2ViewedAt) {
+      updates.player2ViewedAt = new Date();
+    }
+    
+    if (Object.keys(updates).length > 0) {
+      return this.updateDuel(duelId, updates);
+    }
+    return duel;
   }
   
 }

@@ -898,6 +898,22 @@ export default function DashboardPage() {
               </Card>
             </Link>
 
+            <Link href="/duels">
+              <Card data-testid="nav-duels" className="cursor-pointer hover:bg-accent transition-colors">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Swords className="h-4 w-4" />
+                    Duels
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground">
+                    Battle other players' teams
+                  </p>
+                </CardContent>
+              </Card>
+            </Link>
+
             <Link href="/rpg">
               <Card data-testid="nav-tower" className="cursor-pointer hover:bg-accent transition-colors">
                 <CardHeader className="pb-3">

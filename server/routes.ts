@@ -6,7 +6,7 @@ import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { RewardDistributionService } from "./reward-distribution-service";
 import { db } from "./db";
-import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions, towerRuns, teamRoster } from "@shared/schema";
+import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions, towerRuns, teamRoster, playerStats } from "@shared/schema";
 import { sql, eq, desc, and, inArray, gt } from "drizzle-orm";
 import {
   insertAuthUserSchema,
@@ -11973,5 +11973,398 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // =============================================================================
+  // DUELS API
+  // =============================================================================
+
+  // Get duel configuration (admin)
+  app.get("/api/duels/config", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const config = await storage.getDuelConfig();
+      if (!config) {
+        // Return default config if none exists
+        const defaultConfig = await storage.updateDuelConfig({
+          winnerInfluence: 10,
+          loserInfluence: 1,
+          isEnabled: true,
+        });
+        return res.json(defaultConfig);
+      }
+      res.json(config);
+    } catch (error) {
+      console.error("Error fetching duel config:", error);
+      res.status(500).json({ message: "Failed to fetch duel configuration" });
+    }
+  });
+
+  // Update duel configuration (admin)
+  app.put("/api/duels/config", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const { winnerInfluence, loserInfluence, winnerLootTableId, loserLootTableId, isEnabled } = req.body;
+      const config = await storage.updateDuelConfig({
+        winnerInfluence,
+        loserInfluence,
+        winnerLootTableId,
+        loserLootTableId,
+        isEnabled,
+      });
+      res.json(config);
+    } catch (error) {
+      console.error("Error updating duel config:", error);
+      res.status(500).json({ message: "Failed to update duel configuration" });
+    }
+  });
+
+  // Get duel queue (admin view)
+  app.get("/api/duels/queue", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const queue = await storage.getDuelQueue();
+      const users = await Promise.all(queue.map(async (entry) => {
+        const user = await storage.getAuthUser(entry.userId);
+        return {
+          id: entry.userId,
+          username: user?.username || 'Unknown',
+          queuedAt: entry.queuedAt,
+        };
+      }));
+      res.json({ count: queue.length, users });
+    } catch (error) {
+      console.error("Error fetching duel queue:", error);
+      res.status(500).json({ message: "Failed to fetch duel queue" });
+    }
+  });
+
+  // Get current user's queue status
+  app.get("/api/duels/queue/status", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const entry = await storage.getDuelQueueEntry(user.id);
+      const config = await storage.getDuelConfig();
+      res.json({
+        inQueue: !!entry,
+        queuedAt: entry?.queuedAt || null,
+        isEnabled: config?.isEnabled ?? true,
+      });
+    } catch (error) {
+      console.error("Error fetching queue status:", error);
+      res.status(500).json({ message: "Failed to fetch queue status" });
+    }
+  });
+
+  // Join the duel queue
+  app.post("/api/duels/queue/join", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      
+      // Check if duels are enabled
+      const config = await storage.getDuelConfig();
+      if (!config?.isEnabled) {
+        return res.status(400).json({ message: "Duels are currently disabled" });
+      }
+      
+      // Check if already in queue
+      const existing = await storage.getDuelQueueEntry(user.id);
+      if (existing) {
+        return res.status(400).json({ message: "Already in queue" });
+      }
+      
+      // Get user's active roster (excluding bench slots - slotIndex 0 only)
+      const roster = await storage.getTeamRoster(user.id);
+      const activeRoster = roster.filter(r => r.slotIndex === 0 && r.characterId);
+      
+      if (activeRoster.length === 0) {
+        return res.status(400).json({ message: "You need at least one character in your active roster to duel" });
+      }
+      
+      // Get character details for roster snapshot
+      const characterIds = activeRoster.map(r => r.characterId!);
+      const characters = await Promise.all(characterIds.map(id => storage.getCharacter(id)));
+      const rosterSnapshot = characters.filter(Boolean).map(c => ({
+        id: c!.id,
+        name: c!.name,
+        class: c!.class,
+        level: c!.level,
+        portrait: c!.portrait,
+        stats: {
+          strength: c!.strength,
+          intelligence: c!.intelligence,
+          awareness: c!.awareness,
+          speed: c!.speed,
+          charisma: c!.charisma,
+          accuracy: c!.accuracy,
+          xFactor: c!.xFactor,
+          constitution: c!.constitution,
+          currentHp: c!.currentHp,
+          maxHp: c!.maxHp,
+        },
+        abilities: c!.abilities,
+        traits: c!.traits,
+      }));
+      
+      // Check for an opponent in queue
+      const opponent = await storage.getFirstQueuedOpponent(user.id);
+      
+      if (opponent) {
+        // Match found! Remove opponent from queue and create duel
+        await storage.removeFromQueue(opponent.userId);
+        
+        const opponentUser = await storage.getAuthUser(opponent.userId);
+        
+        // Create the duel
+        const duel = await storage.createDuel({
+          player1Id: opponent.userId,
+          player2Id: user.id,
+          player1Username: opponentUser?.username || 'Unknown',
+          player2Username: user.username,
+          player1Roster: opponent.rosterSnapshot,
+          player2Roster: rosterSnapshot,
+          status: 'pending',
+        });
+        
+        // Execute the battle (we'll implement this later)
+        // For now, just mark as completed with placeholder results
+        const battleResults = await executeDuelBattle(duel, config);
+        
+        res.json({
+          matched: true,
+          duelId: battleResults.duel.id,
+          opponent: opponentUser?.username,
+        });
+      } else {
+        // No opponent, add to queue
+        await storage.addToQueue({
+          userId: user.id,
+          rosterSnapshot,
+        });
+        
+        res.json({
+          matched: false,
+          message: "Added to queue, waiting for opponent",
+        });
+      }
+    } catch (error) {
+      console.error("Error joining duel queue:", error);
+      res.status(500).json({ message: "Failed to join queue" });
+    }
+  });
+
+  // Leave the duel queue
+  app.post("/api/duels/queue/leave", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      await storage.removeFromQueue(user.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error leaving duel queue:", error);
+      res.status(500).json({ message: "Failed to leave queue" });
+    }
+  });
+
+  // Get user's duels
+  app.get("/api/duels", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const duels = await storage.getDuelsForUser(user.id);
+      res.json(duels);
+    } catch (error) {
+      console.error("Error fetching duels:", error);
+      res.status(500).json({ message: "Failed to fetch duels" });
+    }
+  });
+
+  // Get pending duels (unviewed results)
+  app.get("/api/duels/pending", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const duels = await storage.getPendingDuelsForUser(user.id);
+      res.json(duels);
+    } catch (error) {
+      console.error("Error fetching pending duels:", error);
+      res.status(500).json({ message: "Failed to fetch pending duels" });
+    }
+  });
+
+  // Get specific duel
+  app.get("/api/duels/:id", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const duelId = parseInt(req.params.id);
+      const duel = await storage.getDuel(duelId);
+      
+      if (!duel) {
+        return res.status(404).json({ message: "Duel not found" });
+      }
+      
+      // Verify user is a participant
+      if (duel.player1Id !== user.id && duel.player2Id !== user.id) {
+        return res.status(403).json({ message: "Not a participant in this duel" });
+      }
+      
+      res.json(duel);
+    } catch (error) {
+      console.error("Error fetching duel:", error);
+      res.status(500).json({ message: "Failed to fetch duel" });
+    }
+  });
+
+  // View duel results (marks as viewed and distributes rewards)
+  app.post("/api/duels/:id/view", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const duelId = parseInt(req.params.id);
+      const duel = await storage.getDuel(duelId);
+      
+      if (!duel) {
+        return res.status(404).json({ message: "Duel not found" });
+      }
+      
+      // Verify user is a participant
+      if (duel.player1Id !== user.id && duel.player2Id !== user.id) {
+        return res.status(403).json({ message: "Not a participant in this duel" });
+      }
+      
+      if (duel.status !== 'completed') {
+        return res.status(400).json({ message: "Duel not yet completed" });
+      }
+      
+      // Mark as viewed
+      const updatedDuel = await storage.markDuelViewed(duelId, user.id);
+      
+      // Get rewards for this player
+      const isPlayer1 = duel.player1Id === user.id;
+      const rewards = isPlayer1 ? duel.player1Rewards : duel.player2Rewards;
+      const isWinner = duel.winnerId === user.id;
+      
+      res.json({
+        duel: updatedDuel,
+        rewards,
+        isWinner,
+      });
+    } catch (error) {
+      console.error("Error viewing duel:", error);
+      res.status(500).json({ message: "Failed to view duel" });
+    }
+  });
+
+  // Duels leaderboard
+  app.get("/api/duels/leaderboard", async (req: Request, res: Response) => {
+    try {
+      const stats = await db.select({
+        id: playerStats.userId,
+        duelsPlayed: playerStats.duelsPlayed,
+        duelsWon: playerStats.duelsWon,
+        duelsLost: playerStats.duelsLost,
+      })
+      .from(playerStats)
+      .where(sql`${playerStats.duelsPlayed} > 0`)
+      .orderBy(desc(playerStats.duelsWon));
+      
+      // Get usernames
+      const leaderboard = await Promise.all(stats.map(async (stat) => {
+        const user = await storage.getAuthUser(stat.id);
+        return {
+          userId: stat.id,
+          username: user?.username || 'Unknown',
+          duelsPlayed: stat.duelsPlayed,
+          duelsWon: stat.duelsWon,
+          duelsLost: stat.duelsLost,
+          winRate: stat.duelsPlayed > 0 ? Math.round((stat.duelsWon / stat.duelsPlayed) * 100) : 0,
+        };
+      }));
+      
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching duels leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
   return httpServer;
+}
+
+// Helper function to execute a duel battle
+async function executeDuelBattle(duel: any, config: any) {
+  const { executeBattle } = await import('./fantasy-battle-core');
+  
+  // Prepare combatants from roster snapshots
+  const player1Combatants = (duel.player1Roster as any[]).map((char: any) => ({
+    id: `p1_${char.id}`,
+    name: char.name,
+    displayName: `${char.name} (${duel.player1Username})`,
+    type: 'character' as const,
+    originalId: char.id,
+    side: 1,
+    ownerId: duel.player1Id,
+    ownerUsername: duel.player1Username,
+    ...char.stats,
+    abilities: char.abilities || [],
+    traits: char.traits || [],
+  }));
+  
+  const player2Combatants = (duel.player2Roster as any[]).map((char: any) => ({
+    id: `p2_${char.id}`,
+    name: char.name,
+    displayName: `${char.name} (${duel.player2Username})`,
+    type: 'character' as const,
+    originalId: char.id,
+    side: 2,
+    ownerId: duel.player2Id,
+    ownerUsername: duel.player2Username,
+    ...char.stats,
+    abilities: char.abilities || [],
+    traits: char.traits || [],
+  }));
+  
+  // Execute the battle
+  const battleResults = await executeBattle(
+    [...player1Combatants, ...player2Combatants],
+    { battleType: 'team' }
+  );
+  
+  // Determine winner
+  const winnerId = battleResults.winningSide === 1 ? duel.player1Id : duel.player2Id;
+  const loserId = battleResults.winningSide === 1 ? duel.player2Id : duel.player1Id;
+  
+  // Calculate rewards
+  const winnerRewards = {
+    influence: config?.winnerInfluence || 0,
+    lootItems: [] as any[],
+  };
+  const loserRewards = {
+    influence: config?.loserInfluence || 0,
+    lootItems: [] as any[],
+  };
+  
+  // Distribute influence
+  if (winnerRewards.influence > 0) {
+    await storage.updateUserInfluence(winnerId, winnerRewards.influence);
+  }
+  if (loserRewards.influence > 0) {
+    await storage.updateUserInfluence(loserId, loserRewards.influence);
+  }
+  
+  // TODO: Roll loot tables and add items
+  
+  // Update player stats and check achievements
+  const { incrementStatAndCheckAchievements } = await import("./achievement-service");
+  await incrementStatAndCheckAchievements(winnerId, 'duels_played', 1);
+  await incrementStatAndCheckAchievements(winnerId, 'duels_won', 1);
+  await incrementStatAndCheckAchievements(loserId, 'duels_played', 1);
+  await incrementStatAndCheckAchievements(loserId, 'duels_lost', 1);
+  
+  // Update duel record
+  const player1Rewards = duel.player1Id === winnerId ? winnerRewards : loserRewards;
+  const player2Rewards = duel.player2Id === winnerId ? winnerRewards : loserRewards;
+  
+  const updatedDuel = await storage.updateDuel(duel.id, {
+    status: 'completed',
+    winnerId,
+    loserId,
+    scenarioResults: battleResults,
+    player1Rewards,
+    player2Rewards,
+    completedAt: new Date(),
+  });
+  
+  return { duel: updatedDuel, battleResults };
 }

@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import type { Season } from "@shared/schema";
 import CharacterPreviewModal from "@/components/character/CharacterPreviewModal";
 
-type PlayerLeaderboardType = 'season' | 'missions' | 'tower' | 'influence';
+type PlayerLeaderboardType = 'season' | 'missions' | 'tower' | 'influence' | 'duels';
 
 const POSITION_FILTERS = [
   { slug: null, label: "All", icon: Users },
@@ -117,6 +117,19 @@ export default function LeaderboardsPage() {
   }>>({
     queryKey: ['/api/leaderboard/influence'],
     enabled: playerLeaderboardType === 'influence',
+    staleTime: 1000 * 60,
+  });
+
+  const { data: duelsLeaderboard = [], isLoading: duelsLeaderboardLoading } = useQuery<Array<{
+    userId: number;
+    username: string;
+    duelsPlayed: number;
+    duelsWon: number;
+    duelsLost: number;
+    winRate: number;
+  }>>({
+    queryKey: ['/api/duels/leaderboard'],
+    enabled: playerLeaderboardType === 'duels',
     staleTime: 1000 * 60,
   });
 
@@ -316,6 +329,14 @@ export default function LeaderboardsPage() {
                       <Zap className="h-4 w-4 mr-1" />
                       Influence
                     </Button>
+                    <Button
+                      variant={playerLeaderboardType === 'duels' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setPlayerLeaderboardType('duels')}
+                    >
+                      <Sword className="h-4 w-4 mr-1" />
+                      Duels
+                    </Button>
                   </div>
                 </CardHeader>
                 <CardContent>
@@ -511,6 +532,60 @@ export default function LeaderboardsPage() {
                                 </div>
                               </div>
                               <span className="font-bold text-lg">{player.influence} <span className="text-sm font-normal text-muted-foreground">influence</span></span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {playerLeaderboardType === 'duels' && (
+                    <>
+                      {duelsLeaderboardLoading ? (
+                        <div className="space-y-3">
+                          {[1, 2, 3, 4, 5].map(i => (
+                            <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
+                          ))}
+                        </div>
+                      ) : duelsLeaderboard.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Sword className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+                          <p className="text-muted-foreground">No duels have been completed yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {duelsLeaderboard.map((player, index) => (
+                            <div 
+                              key={player.userId} 
+                              className={`flex items-center justify-between px-4 py-3 rounded-lg transition-colors ${
+                                player.userId === user?.id 
+                                  ? 'bg-yellow-600/20 border border-yellow-600/40' 
+                                  : 'bg-muted/50 hover:bg-muted'
+                              }`}
+                              data-testid={`row-duels-rank-${index + 1}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-sm ${
+                                  index === 0 ? 'bg-yellow-500 text-yellow-950' :
+                                  index === 1 ? 'bg-gray-300 text-gray-800' :
+                                  index === 2 ? 'bg-amber-600 text-amber-950' :
+                                  'bg-muted-foreground/20 text-muted-foreground'
+                                }`}>
+                                  {index + 1}
+                                </span>
+                                <div>
+                                  <span className="font-medium">{player.username}</span>
+                                  {player.userId === user?.id && (
+                                    <span className="ml-2 text-xs text-yellow-600">(You)</span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <span className="text-sm text-muted-foreground">
+                                  {player.duelsWon}W - {player.duelsLost}L
+                                </span>
+                                <span className="font-bold text-lg">{player.winRate}%</span>
+                              </div>
                             </div>
                           ))}
                         </div>

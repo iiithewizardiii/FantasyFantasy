@@ -110,6 +110,7 @@ import AdminTowerPage from "@/pages/admin-tower";
 import AdminShare from "@/pages/admin/share";
 import AdminChat from "@/pages/admin/chat";
 import AdminProjections from "@/pages/admin/projections";
+import AdminDuels from "@/pages/admin/duels";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -404,6 +405,14 @@ function AdminSidebar() {
                   <Link href="/admin/chat" data-testid="nav-chat">
                     <MessageCircle className="h-4 w-4" />
                     <span>Chat</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/duels'}>
+                  <Link href="/admin/duels" data-testid="nav-duels">
+                    <Swords className="h-4 w-4" />
+                    <span>Duels</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -1023,6 +1032,7 @@ export default function AdminPage() {
             <Route path="/admin/tower" component={AdminTowerPage} />
             <Route path="/admin/share" component={AdminShare} />
             <Route path="/admin/chat" component={AdminChat} />
+            <Route path="/admin/duels" component={AdminDuels} />
             <Route path="/admin" component={AdminDashboard} />
           </Switch>
         </main>

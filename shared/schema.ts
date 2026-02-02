@@ -3103,6 +3103,10 @@ export const playerStats = pgTable("player_stats", {
   towerWins: integer("tower_wins").default(0).notNull(),
   towerDeaths: integer("tower_deaths").default(0).notNull(),
   dailyClaims: integer("daily_claims").default(0).notNull(),
+  // Duels stats
+  duelsPlayed: integer("duels_played").default(0).notNull(),
+  duelsWon: integer("duels_won").default(0).notNull(),
+  duelsLost: integer("duels_lost").default(0).notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
@@ -3144,6 +3148,9 @@ export const STAT_TYPES = [
   'tower_wins',
   'tower_deaths',
   'daily_claims',
+  'duels_played',
+  'duels_won',
+  'duels_lost',
 ] as const;
 
 export type StatType = typeof STAT_TYPES[number];
@@ -3723,3 +3730,85 @@ export const insertSiteSettingSchema = createInsertSchema(siteSettings).omit({
 
 export type SiteSetting = typeof siteSettings.$inferSelect;
 export type InsertSiteSetting = z.infer<typeof insertSiteSettingSchema>;
+
+// =============================================================================
+// DUELS - ASYNCHRONOUS PVP BATTLES
+// =============================================================================
+
+// Duel Status Enum
+export const duelStatusEnum = pgEnum('duel_status', ['pending', 'completed', 'cancelled']);
+
+// Duel Config - Admin configuration for duel rewards
+export const duelConfig = pgTable("duel_config", {
+  id: serial("id").primaryKey(),
+  winnerInfluence: integer("winner_influence").notNull().default(0),
+  loserInfluence: integer("loser_influence").notNull().default(0),
+  winnerLootTableId: integer("winner_loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  loserLootTableId: integer("loser_loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertDuelConfigSchema = createInsertSchema(duelConfig).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type DuelConfig = typeof duelConfig.$inferSelect;
+export type InsertDuelConfig = z.infer<typeof insertDuelConfigSchema>;
+
+// Duel Queue - Players waiting to be matched
+export const duelQueue = pgTable("duel_queue", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull().unique(),
+  rosterSnapshot: jsonb("roster_snapshot").notNull(), // Array of character IDs and data at queue time
+  queuedAt: timestamp("queued_at").defaultNow().notNull(),
+}, (table) => ({
+  queuedAtIdx: index('duel_queue_queued_at_idx').on(table.queuedAt),
+}));
+
+export const insertDuelQueueSchema = createInsertSchema(duelQueue).omit({
+  id: true,
+  queuedAt: true,
+});
+
+export type DuelQueue = typeof duelQueue.$inferSelect;
+export type InsertDuelQueue = z.infer<typeof insertDuelQueueSchema>;
+
+// Duels - Records of completed/pending duels between players
+export const duels = pgTable("duels", {
+  id: serial("id").primaryKey(),
+  player1Id: integer("player1_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  player2Id: integer("player2_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  player1Username: varchar("player1_username", { length: 50 }).notNull(),
+  player2Username: varchar("player2_username", { length: 50 }).notNull(),
+  player1Roster: jsonb("player1_roster").notNull(), // Snapshot of player 1's active roster
+  player2Roster: jsonb("player2_roster").notNull(), // Snapshot of player 2's active roster
+  winnerId: integer("winner_id").references(() => authUsers.id, { onDelete: 'set null' }),
+  loserId: integer("loser_id").references(() => authUsers.id, { onDelete: 'set null' }),
+  scenarioResults: jsonb("scenario_results"), // Full battle results using same format as scenario executions
+  status: duelStatusEnum("status").notNull().default('pending'),
+  // Rewards tracking
+  player1Rewards: jsonb("player1_rewards"), // { influence: number, lootItems: [] }
+  player2Rewards: jsonb("player2_rewards"), // { influence: number, lootItems: [] }
+  player1ViewedAt: timestamp("player1_viewed_at"), // When player 1 viewed results
+  player2ViewedAt: timestamp("player2_viewed_at"), // When player 2 viewed results
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+}, (table) => ({
+  player1Idx: index('duels_player1_idx').on(table.player1Id),
+  player2Idx: index('duels_player2_idx').on(table.player2Id),
+  statusIdx: index('duels_status_idx').on(table.status),
+  createdAtIdx: index('duels_created_at_idx').on(table.createdAt),
+}));
+
+export const insertDuelSchema = createInsertSchema(duels).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+  player1ViewedAt: true,
+  player2ViewedAt: true,
+});
+
+export type Duel = typeof duels.$inferSelect;
+export type InsertDuel = z.infer<typeof insertDuelSchema>;

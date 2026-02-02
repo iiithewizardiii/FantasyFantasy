@@ -9,6 +9,7 @@ import NotFound from "@/pages/not-found";
 import DashboardPage from "@/pages/dashboard";
 import CharactersAdminPage from "@/pages/characters-admin";
 import CharactersListPage from "@/pages/characters-list";
+import DuelsPage from "@/pages/duels";
 import CharacterEditorPage from "@/pages/character-editor";
 import AbilitiesPage from "@/pages/abilities";
 import AbilityEditorPage from "@/pages/ability-editor";
@@ -98,6 +99,9 @@ function Router() {
         </Route>
         <Route path="/leaderboards">
           {() => <ProtectedRoute component={LeaderboardsPage} />}
+        </Route>
+        <Route path="/duels">
+          {() => <ProtectedRoute component={DuelsPage} />}
         </Route>
         <Route path="/characters">
           {() => <ProtectedRoute component={CharactersListPage} />}
