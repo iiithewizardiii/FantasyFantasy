@@ -12068,9 +12068,9 @@ Return ONLY valid JSON, no markdown formatting.`;
         return res.status(400).json({ message: "Already in queue" });
       }
       
-      // Get user's active roster (excluding bench slots - slotIndex 0 only)
+      // Get user's active roster (excluding bench position)
       const roster = await storage.getTeamRoster(user.id);
-      const activeRoster = roster.filter(r => r.slotIndex === 0 && r.characterId);
+      const activeRoster = roster.filter(r => r.positionSlug !== 'bench' && r.characterId);
       
       if (activeRoster.length === 0) {
         return res.status(400).json({ message: "You need at least one character in your active roster to duel" });
@@ -12290,6 +12290,7 @@ async function executeDuelBattle(duel: any, config: any) {
   const battleConfig = await storage.getBattleConfig();
   
   // Prepare combatants from roster snapshots (including abilities!)
+  
   const side1Participants = (duel.player1Roster as any[]).map((char: any, index: number) => 
     TeamBattleRunner.createParticipant(
       {
