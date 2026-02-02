@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Swords, Users, Clock, Trophy, ArrowLeft, Loader2, Check, X } from "lucide-react";
 import type { Duel } from "@shared/schema";
@@ -14,6 +15,7 @@ import DuelResultsModal from "@/components/duels/DuelResultsModal";
 
 export default function DuelsPage() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [selectedDuel, setSelectedDuel] = useState<Duel | null>(null);
   const [isResultsOpen, setIsResultsOpen] = useState(false);
 
