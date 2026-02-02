@@ -687,16 +687,14 @@ export default function DashboardPage() {
             <Dialog open={isClaimDialogOpen} onOpenChange={(open) => {
               setIsClaimDialogOpen(open);
               if (open && rewardStatus) {
+                // Clear any previous claimed result when opening
+                setClaimedRewardResult(null);
                 setCapturedRewardConfig({
                   reward: rewardStatus.config.reward,
                   thumbnailImageId: rewardStatus.config.thumbnailImageId,
                   influenceAmount: rewardStatus.config.influenceAmount || 0,
                   available: rewardStatus.available
                 });
-              }
-              if (!open) {
-                // Clear claimed result when dialog closes
-                setClaimedRewardResult(null);
               }
             }}>
               <DialogTrigger asChild>
