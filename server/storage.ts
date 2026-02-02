@@ -1183,6 +1183,19 @@ export class DatabaseStorage implements IStorage {
       .delete(rpgBattleState)
       .where(eq(rpgBattleState.playerCharacterId, id));
     
+    // Get all active missions for this character to delete their events
+    const missions = await db
+      .select({ id: activeMissions.id })
+      .from(activeMissions)
+      .where(eq(activeMissions.characterId, id));
+    
+    // Delete mission_events for each mission
+    for (const mission of missions) {
+      await db
+        .delete(missionEvents)
+        .where(eq(missionEvents.missionId, mission.id));
+    }
+    
     // Delete active_missions records
     await db
       .delete(activeMissions)
