@@ -636,7 +636,7 @@ export default function MissionsPage() {
                           <div>
                             <h4 className="font-medium">{char.name}</h4>
                             <p className="text-xs text-muted-foreground">
-                              Lvl {char.level} | STR {char.strength} | AWR {char.awareness}
+                              Lvl {char.level} | HP {char.currentHp}/{char.maxHp} | STR {char.strength} | AWR {char.awareness}
                             </p>
                           </div>
                         </div>
