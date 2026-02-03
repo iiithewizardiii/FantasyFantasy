@@ -150,10 +150,10 @@ function ShoppeTab({ user }: ShoppeTabProps) {
 
   return (
     <Card className="relative overflow-hidden">
-      {backgroundImage?.data && (
+      {backgroundImage?.imageData && (
         <div 
           className="absolute inset-0 opacity-20 bg-cover bg-center pointer-events-none"
-          style={{ backgroundImage: `url(${backgroundImage.data})` }}
+          style={{ backgroundImage: `url(${backgroundImage.imageData})` }}
         />
       )}
       <CardHeader className="relative z-10">
