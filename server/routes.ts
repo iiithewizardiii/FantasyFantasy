@@ -12118,19 +12118,22 @@ Return ONLY valid JSON, no markdown formatting.`;
               const reward = entry.reward;
               if (reward) {
                 const { RewardDistributionService } = await import("./reward-distribution-service");
-                const service = new RewardDistributionService();
-                const result = await service.distributeReward(user.id, reward.id, entry.quantity || 1);
-                rewardMessage = result ? `You received: ${result.name}` : "You received your loot!";
+                const service = new RewardDistributionService(storage);
+                const result = await service.distributeReward(user.id, reward, entry.quantity || 1);
+                rewardMessage = result ? `You received: ${result.rewardDescription}` : "You received your loot!";
               }
               break;
             }
           }
         }
       } else if (type === 'reward' && rewardId) {
-        const { RewardDistributionService } = await import("./reward-distribution-service");
-        const service = new RewardDistributionService();
-        const result = await service.distributeReward(user.id, rewardId);
-        rewardMessage = result ? `You received: ${result.name}` : "You received your reward!";
+        const specificReward = await storage.getReward(rewardId);
+        if (specificReward) {
+          const { RewardDistributionService } = await import("./reward-distribution-service");
+          const service = new RewardDistributionService(storage);
+          const result = await service.distributeReward(user.id, specificReward);
+          rewardMessage = result ? `You received: ${result.rewardDescription}` : "You received your reward!";
+        }
       }
       
       res.json({ success: true, message: rewardMessage });
