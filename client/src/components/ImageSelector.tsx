@@ -37,11 +37,14 @@ interface ImageSelectorProps {
 }
 
 const IMAGE_CATEGORIES = [
+  "Background",
   "Character",
   "NPC",
   "Item",
   "Location",
   "Faction",
+  "Header",
+  "Scene",
   "Other"
 ];
 
@@ -151,7 +154,19 @@ export function ImageSelector({ value, onChange, category, label = "Portrait", a
     const reader = new FileReader();
     reader.onload = (e) => {
       const base64 = e.target?.result as string;
-      onChange(base64);
+      
+      // If useImageRef is true, upload to library first to get an image reference
+      if (useImageRef) {
+        const nameWithoutExt = file.name.replace(/\.[^/.]+$/, "");
+        createImageMutation.mutate({
+          name: nameWithoutExt,
+          description: "",
+          category: category || "Other",
+          imageData: base64,
+        });
+      } else {
+        onChange(base64);
+      }
     };
     reader.readAsDataURL(file);
   };

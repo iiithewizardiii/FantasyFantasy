@@ -111,6 +111,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 const IMAGE_CATEGORIES = [
+  "Background",
   "Character",
   "NPC",
   "Item",

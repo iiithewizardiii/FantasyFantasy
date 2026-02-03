@@ -192,6 +192,7 @@ export default function AdminShoppe() {
               }
             }}
             category="Background"
+            useImageRef={true}
           />
         </CardContent>
       </Card>
