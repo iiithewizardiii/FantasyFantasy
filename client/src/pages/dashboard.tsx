@@ -94,6 +94,7 @@ function ShoppeTab({ user }: ShoppeTabProps) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       toast({
         title: "Purchase Complete!",
         description: data.message || "You received your item.",
