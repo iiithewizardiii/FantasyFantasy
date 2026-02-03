@@ -12119,8 +12119,15 @@ Return ONLY valid JSON, no markdown formatting.`;
               if (reward) {
                 const { RewardDistributionService } = await import("./reward-distribution-service");
                 const service = new RewardDistributionService(storage);
+                console.log(`[ShoppePurchase] Distributing reward ${reward.id} (${reward.type}) to user ${user.id}`);
                 const result = await service.distributeReward(user.id, reward, entry.quantity || 1);
-                rewardMessage = result ? `You received: ${result.rewardDescription}` : "You received your loot!";
+                console.log(`[ShoppePurchase] Distribution result:`, JSON.stringify(result));
+                if (result.success) {
+                  rewardMessage = `You received: ${result.rewardDescription}`;
+                } else {
+                  console.error(`[ShoppePurchase] Distribution failed:`, result.message);
+                  rewardMessage = result.rewardDescription || "You received your loot!";
+                }
               }
               break;
             }
