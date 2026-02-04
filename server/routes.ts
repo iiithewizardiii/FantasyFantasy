@@ -2950,7 +2950,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // Faction routes
 
   // Get all factions
-  app.get("/api/factions", cacheMedium, async (_req: Request, res: Response) => {
+  app.get("/api/factions", async (_req: Request, res: Response) => {
     try {
       const factions = await storage.getFactions();
       res.json(factions);
