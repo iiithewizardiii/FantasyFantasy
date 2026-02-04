@@ -155,6 +155,14 @@ function AdminSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/performance'}>
+                  <Link href="/admin/performance" data-testid="nav-performance">
+                    <Activity className="h-4 w-4" />
+                    <span>Performance</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
