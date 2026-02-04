@@ -50,9 +50,14 @@ export default function FactionEditorPage() {
     },
   });
 
-  // Query images for the Faction category
-  const { data: images = [] } = useQuery<Image[]>({
-    queryKey: ["/api/images"],
+  // Query images for the Faction category directly
+  const { data: factionImages = [], isLoading: imagesLoading } = useQuery<Image[]>({
+    queryKey: ["/api/images/category/Faction"],
+    queryFn: async () => {
+      const res = await fetch("/api/images/category/Faction", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch Faction images");
+      return res.json();
+    },
   });
 
   // Fetch existing faction if editing
@@ -69,9 +74,6 @@ export default function FactionEditorPage() {
     },
     enabled: isEditing,
   });
-
-  // Filter images for Faction category
-  const factionImages = images.filter(img => img.category === "Faction");
 
   // Set form values when editing an existing faction
   useEffect(() => {
@@ -274,7 +276,12 @@ export default function FactionEditorPage() {
                         </FormControl>
                         <FormDescription>
                           Select a thumbnail from the Faction category in the Images library.
-                          {factionImages.length === 0 && (
+                          {imagesLoading && (
+                            <span className="text-muted-foreground">
+                              {" "}Loading images...
+                            </span>
+                          )}
+                          {!imagesLoading && factionImages.length === 0 && (
                             <span className="text-orange-500">
                               {" "}No Faction images available. Upload images in the Images page first.
                             </span>
