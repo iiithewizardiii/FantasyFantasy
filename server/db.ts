@@ -13,3 +13,27 @@ if (!process.env.DATABASE_URL) {
 
 export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 export const db = drizzle({ client: pool, schema });
+
+let performanceMonitorInstance: { recordQuery: (query: string, duration: number) => void } | null = null;
+
+export function setPerformanceMonitor(monitor: { recordQuery: (query: string, duration: number) => void }) {
+  performanceMonitorInstance = monitor;
+}
+
+export async function timedQuery<T>(queryFn: () => Promise<T>, description: string): Promise<T> {
+  const start = Date.now();
+  try {
+    const result = await queryFn();
+    const duration = Date.now() - start;
+    if (performanceMonitorInstance && duration > 50) {
+      performanceMonitorInstance.recordQuery(description, duration);
+    }
+    return result;
+  } catch (error) {
+    const duration = Date.now() - start;
+    if (performanceMonitorInstance) {
+      performanceMonitorInstance.recordQuery(`[ERROR] ${description}`, duration);
+    }
+    throw error;
+  }
+}

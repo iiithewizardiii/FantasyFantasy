@@ -119,7 +119,7 @@ import {
   duels, type Duel, type InsertDuel,
   shoppeSettings, type ShoppeSettings, type InsertShoppeSettings
 } from "@shared/schema";
-import { db } from "./db";
+import { db, timedQuery } from "./db";
 import { eq, or, like, ilike, desc, asc, sql, and, inArray, notExists, ne, isNotNull, gte, lte } from "drizzle-orm";
 import { getGearKey, getGearName, getGearSection } from "@shared/gearUtils";
 import { getCached, setCache, clearCache } from "./request-cache";
@@ -978,7 +978,10 @@ export class DatabaseStorage implements IStorage {
 
   // Character methods
   async getCharacters(): Promise<Character[]> {
-    const characterList = await db.select().from(characters);
+    const characterList = await timedQuery(
+      () => db.select().from(characters),
+      "SELECT * FROM characters"
+    );
     
     // Process each character to ensure abilities are arrays
     return characterList.map(character => {
@@ -2168,16 +2171,19 @@ export class DatabaseStorage implements IStorage {
 
   // Faction methods
   async getFactions(): Promise<any[]> {
-    const results = await db
-      .select({
-        id: factions.id,
-        name: factions.name,
-        description: factions.description,
-        thumbnailId: factions.thumbnailId,
-        thumbnailData: images.imageData,
-      })
-      .from(factions)
-      .leftJoin(images, eq(factions.thumbnailId, images.id));
+    const results = await timedQuery(
+      () => db
+        .select({
+          id: factions.id,
+          name: factions.name,
+          description: factions.description,
+          thumbnailId: factions.thumbnailId,
+          thumbnailData: images.imageData,
+        })
+        .from(factions)
+        .leftJoin(images, eq(factions.thumbnailId, images.id)),
+      "SELECT factions with thumbnails"
+    );
     
     return results;
   }
@@ -2295,7 +2301,10 @@ export class DatabaseStorage implements IStorage {
 
   // Image methods
   async getImages(): Promise<Image[]> {
-    return await db.select().from(images).orderBy(desc(images.id));
+    return await timedQuery(
+      () => db.select().from(images).orderBy(desc(images.id)),
+      "SELECT * FROM images"
+    );
   }
 
   async getImagesMetadata(): Promise<Omit<Image, 'imageData'>[]> {

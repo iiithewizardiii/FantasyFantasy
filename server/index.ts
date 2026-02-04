@@ -6,11 +6,16 @@ import bcrypt from "bcrypt";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { storage } from "./storage";
+import { performanceMiddleware, performanceMonitor } from "./performance-monitor";
+import { setPerformanceMonitor } from "./db";
 import type { AuthUser } from "@shared/schema";
+
+setPerformanceMonitor(performanceMonitor);
 
 const app = express();
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ extended: false, limit: '100mb' }));
+app.use(performanceMiddleware);
 
 app.use(
   session({

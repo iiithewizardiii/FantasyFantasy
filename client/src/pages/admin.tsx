@@ -39,7 +39,8 @@ import {
   Zap,
   Calculator,
   Hammer,
-  ShoppingBag
+  ShoppingBag,
+  Activity
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -72,6 +73,7 @@ import { AdminMapSettings } from "@/pages/admin/map-settings";
 import { AdminRpgImages } from "@/pages/admin/rpg-images";
 import { AdminExploreBranches } from "@/pages/admin/explore-branches";
 import { AdminTavernAnalytics } from "@/pages/admin/tavern-analytics";
+import { AdminPerformance } from "@/pages/admin/performance";
 import { AdminAllGear } from "@/pages/admin/all-gear";
 import { AdminNpcs } from "@/pages/admin/npcs";
 import AdminLevels from "@/pages/admin/levels";
@@ -829,6 +831,12 @@ function AdminDashboard() {
       stats: [],
     },
     {
+      title: "Performance",
+      icon: Activity,
+      path: "/admin/performance",
+      stats: [],
+    },
+    {
       title: "Stronghold",
       icon: Castle,
       path: "/admin/stronghold-config",
@@ -1026,6 +1034,7 @@ export default function AdminPage() {
             <Route path="/admin/explore-branches" component={AdminExploreBranches} />
             <Route path="/admin/rpg-images" component={AdminRpgImages} />
             <Route path="/admin/tavern-analytics" component={AdminTavernAnalytics} />
+            <Route path="/admin/performance" component={AdminPerformance} />
             <Route path="/admin/embers-config" component={AdminEmbersConfig} />
             <Route path="/admin/chase-config" component={AdminChaseConfig} />
             <Route path="/admin/all-gear" component={AdminAllGear} />

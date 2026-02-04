@@ -5,6 +5,7 @@ import passport from "passport";
 import bcrypt from "bcrypt";
 import { storage } from "./storage";
 import { RewardDistributionService } from "./reward-distribution-service";
+import { performanceMonitor } from "./performance-monitor";
 import { db } from "./db";
 import { characters, strongholds, authUsers, inventory, gearAnalytics, activeMissions, towerRuns, teamRoster, playerStats } from "@shared/schema";
 import { sql, eq, desc, and, inArray, gt } from "drizzle-orm";
@@ -8925,6 +8926,28 @@ Roleplay as this character. Stay in character, respond based on your personality
     } catch (error) {
       console.error("Error fetching user stats:", error);
       res.status(500).json({ message: "Failed to fetch user statistics" });
+    }
+  });
+
+  // GET /api/admin/performance - Get performance metrics (Admin only)
+  app.get("/api/admin/performance", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const stats = performanceMonitor.getStats();
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching performance stats:", error);
+      res.status(500).json({ message: "Failed to fetch performance statistics" });
+    }
+  });
+
+  // POST /api/admin/performance/clear - Clear performance metrics (Admin only)
+  app.post("/api/admin/performance/clear", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      performanceMonitor.clearMetrics();
+      res.json({ message: "Performance metrics cleared" });
+    } catch (error) {
+      console.error("Error clearing performance metrics:", error);
+      res.status(500).json({ message: "Failed to clear performance metrics" });
     }
   });
 
