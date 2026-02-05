@@ -180,10 +180,20 @@ export function TeamRosterManager() {
 
           return (
             <div key={`${slug}-${slotIndex}`} className="flex items-center gap-4">
-              <div className="flex items-center gap-2 w-40">
-                <Icon className="h-5 w-5 text-muted-foreground" />
-                <span className="font-medium">{displayName}</span>
-              </div>
+              {assignedCharacter ? (
+                <button
+                  onClick={() => setSelectedCharacterId(assignedCharacter.id)}
+                  className="flex items-center gap-2 w-40 hover:text-primary transition-colors text-left"
+                >
+                  <Icon className="h-5 w-5 text-muted-foreground" />
+                  <span className="font-medium">{displayName}</span>
+                </button>
+              ) : (
+                <div className="flex items-center gap-2 w-40">
+                  <Icon className="h-5 w-5 text-muted-foreground" />
+                  <span className="font-medium">{displayName}</span>
+                </div>
+              )}
               {assignedCharacter ? (
                 <button 
                   onClick={() => setSelectedCharacterId(assignedCharacter.id)}
