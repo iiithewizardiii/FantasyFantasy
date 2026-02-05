@@ -117,7 +117,9 @@ import {
   duelConfig, type DuelConfig, type InsertDuelConfig,
   duelQueue, type DuelQueue, type InsertDuelQueue,
   duels, type Duel, type InsertDuel,
-  shoppeSettings, type ShoppeSettings, type InsertShoppeSettings
+  shoppeSettings, type ShoppeSettings, type InsertShoppeSettings,
+  notifications, type Notification, type InsertNotification, type UpdateNotification,
+  playerNotifications, type PlayerNotification, type InsertPlayerNotification
 } from "@shared/schema";
 import { db, timedQuery } from "./db";
 import { eq, or, like, ilike, desc, asc, sql, and, inArray, notExists, ne, isNotNull, gte, lte } from "drizzle-orm";
@@ -853,6 +855,18 @@ export interface IStorage {
   // Shoppe methods
   getShoppeSettings(): Promise<ShoppeSettings | undefined>;
   updateShoppeSettings(settings: Partial<InsertShoppeSettings>): Promise<ShoppeSettings>;
+  
+  // Notifications methods
+  getAllNotifications(): Promise<Notification[]>;
+  getNotification(id: number): Promise<Notification | undefined>;
+  createNotification(data: InsertNotification): Promise<Notification>;
+  updateNotification(id: number, data: UpdateNotification): Promise<Notification | undefined>;
+  deleteNotification(id: number): Promise<boolean>;
+  getPlayerNotifications(userId: number, options?: { limit?: number; offset?: number; includeDismissed?: boolean }): Promise<(PlayerNotification & { notification: Notification })[]>;
+  getPlayerNotificationCount(userId: number): Promise<number>;
+  dismissPlayerNotification(userId: number, notificationId: number): Promise<boolean>;
+  markPlayerNotificationRead(userId: number, notificationId: number): Promise<boolean>;
+  distributeNotification(notificationId: number): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -6589,6 +6603,127 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return result;
     }
+  }
+
+  // Notifications methods
+  async getAllNotifications(): Promise<Notification[]> {
+    return await db.select().from(notifications).orderBy(desc(notifications.createdAt));
+  }
+
+  async getNotification(id: number): Promise<Notification | undefined> {
+    const [notification] = await db.select().from(notifications).where(eq(notifications.id, id));
+    return notification;
+  }
+
+  async createNotification(data: InsertNotification): Promise<Notification> {
+    const [notification] = await db.insert(notifications).values(data).returning();
+    return notification;
+  }
+
+  async updateNotification(id: number, data: UpdateNotification): Promise<Notification | undefined> {
+    const [updated] = await db
+      .update(notifications)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(notifications.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteNotification(id: number): Promise<boolean> {
+    const result = await db.delete(notifications).where(eq(notifications.id, id));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async getPlayerNotifications(
+    userId: number, 
+    options?: { limit?: number; offset?: number; includeDismissed?: boolean }
+  ): Promise<(PlayerNotification & { notification: Notification })[]> {
+    const { limit = 50, offset = 0, includeDismissed = false } = options || {};
+    
+    let query = db
+      .select({
+        id: playerNotifications.id,
+        userId: playerNotifications.userId,
+        notificationId: playerNotifications.notificationId,
+        dismissed: playerNotifications.dismissed,
+        readAt: playerNotifications.readAt,
+        dismissedAt: playerNotifications.dismissedAt,
+        createdAt: playerNotifications.createdAt,
+        notification: notifications,
+      })
+      .from(playerNotifications)
+      .innerJoin(notifications, eq(playerNotifications.notificationId, notifications.id))
+      .where(
+        includeDismissed 
+          ? eq(playerNotifications.userId, userId)
+          : and(eq(playerNotifications.userId, userId), eq(playerNotifications.dismissed, false))
+      )
+      .orderBy(desc(playerNotifications.createdAt))
+      .limit(limit)
+      .offset(offset);
+    
+    return await query;
+  }
+
+  async getPlayerNotificationCount(userId: number): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(playerNotifications)
+      .where(and(
+        eq(playerNotifications.userId, userId),
+        eq(playerNotifications.dismissed, false)
+      ));
+    return result[0]?.count ?? 0;
+  }
+
+  async dismissPlayerNotification(userId: number, notificationId: number): Promise<boolean> {
+    const result = await db
+      .update(playerNotifications)
+      .set({ dismissed: true, dismissedAt: new Date() })
+      .where(and(
+        eq(playerNotifications.userId, userId),
+        eq(playerNotifications.notificationId, notificationId)
+      ));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async markPlayerNotificationRead(userId: number, notificationId: number): Promise<boolean> {
+    const result = await db
+      .update(playerNotifications)
+      .set({ readAt: new Date() })
+      .where(and(
+        eq(playerNotifications.userId, userId),
+        eq(playerNotifications.notificationId, notificationId),
+        sql`${playerNotifications.readAt} IS NULL`
+      ));
+    return (result.rowCount ?? 0) > 0;
+  }
+
+  async distributeNotification(notificationId: number): Promise<number> {
+    const notification = await this.getNotification(notificationId);
+    if (!notification || !notification.active) {
+      return 0;
+    }
+
+    // For system notifications, send to all users
+    if (notification.type === 'system') {
+      const users = await db.select({ id: authUsers.id }).from(authUsers);
+      const insertData = users.map(user => ({
+        userId: user.id,
+        notificationId: notification.id,
+      }));
+      
+      if (insertData.length > 0) {
+        await db.insert(playerNotifications)
+          .values(insertData)
+          .onConflictDoNothing();
+      }
+      return insertData.length;
+    }
+    
+    // For player notifications with criteria, we'll handle this later
+    // For now, return 0 as criteria is not implemented yet
+    return 0;
   }
 }
 

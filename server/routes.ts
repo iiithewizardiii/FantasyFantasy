@@ -12188,6 +12188,158 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
+  // ============ Notifications System ============
+
+  // Admin: Get all notifications (for CMS log)
+  app.get("/api/admin/notifications", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const notifications = await storage.getAllNotifications();
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
+  // Admin: Get single notification
+  app.get("/api/admin/notifications/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const notification = await storage.getNotification(id);
+      if (!notification) {
+        return res.status(404).json({ message: "Notification not found" });
+      }
+      res.json(notification);
+    } catch (error) {
+      console.error("Error fetching notification:", error);
+      res.status(500).json({ message: "Failed to fetch notification" });
+    }
+  });
+
+  // Admin: Create notification
+  app.post("/api/admin/notifications", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const { type, headline, message, active, criteria } = req.body;
+      
+      if (!headline) {
+        return res.status(400).json({ message: "Headline is required" });
+      }
+      
+      const notification = await storage.createNotification({
+        type: type || 'system',
+        headline,
+        message: message || null,
+        active: active !== undefined ? active : true,
+        criteria: criteria || null,
+      });
+      
+      // If active and system type, distribute to all players
+      if (notification.active && notification.type === 'system') {
+        const count = await storage.distributeNotification(notification.id);
+        console.log(`[Notifications] Distributed to ${count} users`);
+      }
+      
+      res.json(notification);
+    } catch (error) {
+      console.error("Error creating notification:", error);
+      res.status(500).json({ message: "Failed to create notification" });
+    }
+  });
+
+  // Admin: Update notification
+  app.put("/api/admin/notifications/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { type, headline, message, active, criteria } = req.body;
+      
+      const notification = await storage.updateNotification(id, {
+        type,
+        headline,
+        message,
+        active,
+        criteria,
+      });
+      
+      if (!notification) {
+        return res.status(404).json({ message: "Notification not found" });
+      }
+      
+      // If just activated and system type, distribute to all players
+      if (notification.active && notification.type === 'system') {
+        const count = await storage.distributeNotification(notification.id);
+        console.log(`[Notifications] Distributed update to ${count} users`);
+      }
+      
+      res.json(notification);
+    } catch (error) {
+      console.error("Error updating notification:", error);
+      res.status(500).json({ message: "Failed to update notification" });
+    }
+  });
+
+  // Admin: Delete notification
+  app.delete("/api/admin/notifications/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteNotification(id);
+      
+      if (!deleted) {
+        return res.status(404).json({ message: "Notification not found" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting notification:", error);
+      res.status(500).json({ message: "Failed to delete notification" });
+    }
+  });
+
+  // Player: Get my notifications feed (default: 3 most recent, not dismissed)
+  app.get("/api/notifications", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const limit = parseInt(req.query.limit as string) || 3;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const includeDismissed = req.query.includeDismissed === 'true';
+      
+      const notifications = await storage.getPlayerNotifications(user.id, { limit, offset, includeDismissed });
+      const totalCount = await storage.getPlayerNotificationCount(user.id);
+      
+      res.json({ notifications, totalCount });
+    } catch (error) {
+      console.error("Error fetching player notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
+  // Player: Mark notification as read
+  app.post("/api/notifications/:notificationId/read", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const notificationId = parseInt(req.params.notificationId);
+      
+      await storage.markPlayerNotificationRead(user.id, notificationId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ message: "Failed to mark notification as read" });
+    }
+  });
+
+  // Player: Dismiss notification
+  app.post("/api/notifications/:notificationId/dismiss", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as any;
+      const notificationId = parseInt(req.params.notificationId);
+      
+      await storage.dismissPlayerNotification(user.id, notificationId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error dismissing notification:", error);
+      res.status(500).json({ message: "Failed to dismiss notification" });
+    }
+  });
+
   // Get duel queue (admin view)
   app.get("/api/duels/queue", requireRole('admin'), async (req: Request, res: Response) => {
     try {
