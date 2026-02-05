@@ -48,9 +48,13 @@ import {
   Users,
   ShoppingBag,
   Coins,
-  Sparkles
+  Sparkles,
+  Bell,
+  X,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
-import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season, type AchievementCategory, type Achievement, type UserAchievement, type MissionConfig, type ShoppeSettings, type LootTable, type Reward, type AuthUser } from "@shared/schema";
+import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season, type AchievementCategory, type Achievement, type UserAchievement, type MissionConfig, type ShoppeSettings, type LootTable, type Reward, type AuthUser, type Notification, type PlayerNotification } from "@shared/schema";
 import { useState, useEffect } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -481,6 +485,60 @@ export default function DashboardPage() {
     queryKey: [factionLeaderboardUrl],
     enabled: !!factionLeaderboardUrl,
     staleTime: 1000 * 60, // Consider fresh for 1 minute
+  });
+
+  // Notifications state
+  const [selectedNotification, setSelectedNotification] = useState<(PlayerNotification & { notification: Notification }) | null>(null);
+  const [showAllNotifications, setShowAllNotifications] = useState(false);
+  const [allNotificationsPage, setAllNotificationsPage] = useState(1);
+  const NOTIFICATIONS_PER_PAGE = 50;
+
+  // Fetch player notifications (3 for feed, more for all notifications view)
+  const { data: notificationsFeedData } = useQuery<{
+    notifications: (PlayerNotification & { notification: Notification })[];
+    totalCount: number;
+  }>({
+    queryKey: ["/api/notifications", { limit: 3 }],
+    queryFn: async () => {
+      const res = await fetch("/api/notifications?limit=3", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch notifications");
+      return res.json();
+    },
+    staleTime: 30000,
+  });
+
+  // Fetch all notifications for full view (paginated)
+  const { data: allNotificationsData, isLoading: allNotificationsLoading } = useQuery<{
+    notifications: (PlayerNotification & { notification: Notification })[];
+    totalCount: number;
+  }>({
+    queryKey: ["/api/notifications", { limit: NOTIFICATIONS_PER_PAGE, offset: (allNotificationsPage - 1) * NOTIFICATIONS_PER_PAGE, includeDismissed: true }],
+    queryFn: async () => {
+      const offset = (allNotificationsPage - 1) * NOTIFICATIONS_PER_PAGE;
+      const res = await fetch(`/api/notifications?limit=${NOTIFICATIONS_PER_PAGE}&offset=${offset}&includeDismissed=true`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch notifications");
+      return res.json();
+    },
+    enabled: showAllNotifications,
+    staleTime: 30000,
+  });
+
+  const dismissNotificationMutation = useMutation({
+    mutationFn: async (notificationId: number) => {
+      return await apiRequest("POST", `/api/notifications/${notificationId}/dismiss`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const markNotificationReadMutation = useMutation({
+    mutationFn: async (notificationId: number) => {
+      return await apiRequest("POST", `/api/notifications/${notificationId}/read`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
   });
 
   // Mutation to update user's faction
@@ -1265,6 +1323,140 @@ export default function DashboardPage() {
             </TabsList>
 
             <TabsContent value="world-map" className="mt-6">
+              {showAllNotifications ? (
+                <Card>
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Bell className="h-5 w-5 text-primary" />
+                        <CardTitle>All Notifications</CardTitle>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={() => setShowAllNotifications(false)}
+                        data-testid="button-close-all-notifications"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    {allNotificationsLoading ? (
+                      <div className="text-center py-8 text-muted-foreground">Loading notifications...</div>
+                    ) : allNotificationsData?.notifications.length === 0 ? (
+                      <div className="text-center py-8 text-muted-foreground">No notifications yet.</div>
+                    ) : (
+                      <div className="space-y-2">
+                        {allNotificationsData?.notifications.map((pn) => (
+                          <div 
+                            key={pn.id}
+                            className={`flex items-center justify-between p-3 rounded-lg border ${pn.dismissed ? 'opacity-50' : ''}`}
+                          >
+                            <button
+                              onClick={() => {
+                                setSelectedNotification(pn);
+                                if (!pn.readAt) {
+                                  markNotificationReadMutation.mutate(pn.notificationId);
+                                }
+                              }}
+                              className="flex-1 text-left hover:text-primary transition-colors"
+                            >
+                              <span className={!pn.readAt ? 'font-semibold' : ''}>
+                                {pn.notification.headline}
+                              </span>
+                            </button>
+                            {!pn.dismissed && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => dismissNotificationMutation.mutate(pn.notificationId)}
+                                className="ml-2 h-6 w-6 p-0"
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
+                        ))}
+                        {allNotificationsData && allNotificationsData.totalCount > NOTIFICATIONS_PER_PAGE && (
+                          <div className="flex items-center justify-between pt-4 border-t">
+                            <span className="text-sm text-muted-foreground">
+                              Page {allNotificationsPage} of {Math.ceil(allNotificationsData.totalCount / NOTIFICATIONS_PER_PAGE)}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setAllNotificationsPage(p => Math.max(1, p - 1))}
+                                disabled={allNotificationsPage === 1}
+                              >
+                                <ChevronLeft className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setAllNotificationsPage(p => p + 1)}
+                                disabled={allNotificationsPage >= Math.ceil(allNotificationsData.totalCount / NOTIFICATIONS_PER_PAGE)}
+                              >
+                                <ChevronRight className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="space-y-4">
+                  {notificationsFeedData && notificationsFeedData.notifications.length > 0 && (
+                    <Card>
+                      <CardHeader className="py-3">
+                        <div className="flex items-center gap-2">
+                          <Bell className="h-4 w-4 text-primary" />
+                          <CardTitle className="text-sm">Notifications</CardTitle>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="py-2">
+                        <div className="space-y-1">
+                          {notificationsFeedData.notifications.slice(0, 3).map((pn) => (
+                            <div key={pn.id} className="flex items-center justify-between py-1 border-b last:border-0">
+                              <button
+                                onClick={() => {
+                                  setSelectedNotification(pn);
+                                  if (!pn.readAt) {
+                                    markNotificationReadMutation.mutate(pn.notificationId);
+                                  }
+                                }}
+                                className={`flex-1 text-left text-sm truncate hover:text-primary transition-colors ${!pn.readAt ? 'font-semibold' : ''}`}
+                                data-testid={`notification-${pn.id}`}
+                              >
+                                {pn.notification.headline}
+                              </button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => dismissNotificationMutation.mutate(pn.notificationId)}
+                                className="ml-2 h-5 w-5 p-0"
+                                data-testid={`dismiss-notification-${pn.id}`}
+                              >
+                                <X className="h-3 w-3" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                        {notificationsFeedData.totalCount > 3 && (
+                          <button
+                            onClick={() => setShowAllNotifications(true)}
+                            className="text-xs text-primary hover:underline mt-2 block"
+                            data-testid="link-all-notifications"
+                          >
+                            All Notifications ({notificationsFeedData.totalCount})
+                          </button>
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
               <Card>
                 <CardHeader>
                   <div className="flex items-center justify-between">
@@ -1354,6 +1546,23 @@ export default function DashboardPage() {
                   )}
                 </CardContent>
               </Card>
+                </div>
+              )}
+
+              <Dialog open={!!selectedNotification} onOpenChange={(open) => !open && setSelectedNotification(null)}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>{selectedNotification?.notification.headline}</DialogTitle>
+                  </DialogHeader>
+                  <div className="py-4">
+                    {selectedNotification?.notification.message ? (
+                      <p className="text-muted-foreground">{selectedNotification.notification.message}</p>
+                    ) : (
+                      <p className="text-muted-foreground italic">No additional details.</p>
+                    )}
+                  </div>
+                </DialogContent>
+              </Dialog>
             </TabsContent>
 
             <TabsContent value="fantasy" className="mt-6 space-y-6">
