@@ -940,6 +940,15 @@ export default function DashboardPage() {
                       
                       <div className="space-y-4 mt-4">
                         <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 space-y-3">
+                          {claimedRewardResult.thumbnailId && (
+                            <div className="flex justify-center">
+                              <img
+                                src={`/api/images/${claimedRewardResult.thumbnailId}/file`}
+                                alt={claimedRewardResult.name}
+                                className="w-24 h-24 object-contain rounded-lg border border-green-500/30"
+                              />
+                            </div>
+                          )}
                           <div className="text-center">
                             <span className="text-lg font-semibold text-green-400">{claimedRewardResult.name}</span>
                           </div>
