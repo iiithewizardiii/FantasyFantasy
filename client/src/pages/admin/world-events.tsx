@@ -804,7 +804,7 @@ export default function WorldEventsPage() {
                       <FormControl>
                         <Input
                           type="file"
-                          accept="image/*"
+                          accept="image/*,video/*"
                           onChange={handleImageUpload}
                           data-testid="input-event-image-upload"
                         />
@@ -812,7 +812,11 @@ export default function WorldEventsPage() {
                     </FormItem>
                   </div>
                   {imagePreview && (
-                    <img src={imagePreview} alt="Preview" className="mt-2 w-full max-h-48 object-contain rounded border" />
+                    /\.(mp4|webm|ogg|mov)$/i.test(imagePreview) || /^data:video\//i.test(imagePreview) ? (
+                      <video src={imagePreview} controls autoPlay muted loop className="mt-2 w-full max-h-48 object-contain rounded border" />
+                    ) : (
+                      <img src={imagePreview} alt="Preview" className="mt-2 w-full max-h-48 object-contain rounded border" />
+                    )
                   )}
                 </div>
               </div>

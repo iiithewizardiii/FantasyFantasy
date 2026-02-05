@@ -267,11 +267,22 @@ export function Feed({ variant = 'full' }: FeedProps) {
                 </div>
               ) : fullEventData?.imageUrl ? (
                 <div className="rounded-lg overflow-hidden">
-                  <img
-                    src={fullEventData.imageUrl}
-                    alt={fullEventData.imageAltText || selectedEvent.title}
-                    className="w-full aspect-[16/9] object-cover"
-                  />
+                  {/\.(mp4|webm|ogg|mov)$/i.test(fullEventData.imageUrl) || /^data:video\//i.test(fullEventData.imageUrl) ? (
+                    <video
+                      src={fullEventData.imageUrl}
+                      controls
+                      autoPlay
+                      muted
+                      loop
+                      className="w-full aspect-[16/9] object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={fullEventData.imageUrl}
+                      alt={fullEventData.imageAltText || selectedEvent.title}
+                      className="w-full aspect-[16/9] object-cover"
+                    />
+                  )}
                 </div>
               ) : null}
 
