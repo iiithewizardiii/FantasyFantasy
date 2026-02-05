@@ -8767,13 +8767,26 @@ Roleplay as this character. Stay in character, respond based on your personality
         description += `, +${influenceAwarded} Influence`;
       }
 
+      // For gear rewards, extract thumbnailId from the generated gear's item affix
+      let thumbnailId = currentReward.thumbnailId || null;
+      if (currentReward.type === 'gear' && distributionResult.itemsGranted?.length > 0) {
+        const gearItem = distributionResult.itemsGranted[0];
+        const gearPayload = gearItem?.details?.gearPayload;
+        if (gearPayload?.affixes) {
+          const itemAffix = gearPayload.affixes.find((a: any) => a.subsection === 'item' || a.type === 'item');
+          if (itemAffix?.thumbnailId) {
+            thumbnailId = itemAffix.thumbnailId;
+          }
+        }
+      }
+
       res.json({
         message: "Reward claimed successfully",
         reward: {
           type: currentReward.type,
           name: currentReward.name,
           description,
-          thumbnailId: currentReward.thumbnailId || null,
+          thumbnailId,
         },
         influenceAwarded,
         newAchievements
