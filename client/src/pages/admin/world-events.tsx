@@ -119,6 +119,11 @@ export default function WorldEventsPage() {
       aiSystemPrompt: null,
       aiUserPrompt: null,
       aiResponse: null,
+      scenarioId: null,
+      scenarioExecuteWithPublish: true,
+      scenarioExecuteAt: null,
+      scenarioIsScored: true,
+      scenarioDurationMinutes: 0,
     },
   });
 
@@ -352,6 +357,11 @@ export default function WorldEventsPage() {
         aiSystemPrompt: null,
         aiUserPrompt: null,
         aiResponse: null,
+        scenarioId: null,
+        scenarioExecuteWithPublish: true,
+        scenarioExecuteAt: null,
+        scenarioIsScored: true,
+        scenarioDurationMinutes: 0,
       });
     }
     setEventDialogOpen(true);
@@ -1102,12 +1112,15 @@ export default function WorldEventsPage() {
                           <Input
                             type="datetime-local"
                             value={
-                              eventForm.watch("scenarioExecuteAt") 
-                                ? new Date(eventForm.watch("scenarioExecuteAt") as string).toISOString().slice(0, 16)
-                                : ""
+                              (() => {
+                                const val = eventForm.watch("scenarioExecuteAt");
+                                if (!val) return "";
+                                const date = val instanceof Date ? val : new Date(val as string);
+                                return date.toISOString().slice(0, 16);
+                              })()
                             }
                             onChange={(e) => {
-                              eventForm.setValue("scenarioExecuteAt", e.target.value ? new Date(e.target.value).toISOString() : null);
+                              eventForm.setValue("scenarioExecuteAt", e.target.value ? new Date(e.target.value) : null);
                             }}
                             data-testid="input-scenario-execute-at"
                           />
