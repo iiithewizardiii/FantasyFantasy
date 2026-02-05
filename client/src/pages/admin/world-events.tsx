@@ -114,6 +114,7 @@ export default function WorldEventsPage() {
       effects: [],
       highlights: [],
       status: "draft",
+      scheduledPublishAt: null,
       autoShare: false,
       aiAssistance: false,
       aiSystemPrompt: null,
@@ -321,6 +322,7 @@ export default function WorldEventsPage() {
         effects: event.effects ?? [],
         highlights: event.highlights ?? [],
         status: event.status,
+        scheduledPublishAt: event.scheduledPublishAt ?? null,
         autoShare: event.autoShare,
         aiAssistance: event.aiAssistance,
         aiSystemPrompt: event.aiSystemPrompt ?? null,
@@ -352,6 +354,7 @@ export default function WorldEventsPage() {
         effects: [],
         highlights: [],
         status: "draft",
+        scheduledPublishAt: null,
         autoShare: false,
         aiAssistance: false,
         aiSystemPrompt: null,
@@ -855,6 +858,37 @@ export default function WorldEventsPage() {
                   </FormItem>
                 )}
               />
+
+              {eventForm.watch("status") === "draft" && (
+                <FormItem>
+                  <FormLabel>Schedule Publish (Optional)</FormLabel>
+                  <FormControl>
+                    <Input
+                      type="datetime-local"
+                      value={
+                        (() => {
+                          const val = eventForm.watch("scheduledPublishAt");
+                          if (!val) return "";
+                          const date = val instanceof Date ? val : new Date(val as string);
+                          const year = date.getFullYear();
+                          const month = String(date.getMonth() + 1).padStart(2, '0');
+                          const day = String(date.getDate()).padStart(2, '0');
+                          const hours = String(date.getHours()).padStart(2, '0');
+                          const minutes = String(date.getMinutes()).padStart(2, '0');
+                          return `${year}-${month}-${day}T${hours}:${minutes}`;
+                        })()
+                      }
+                      onChange={(e) => {
+                        eventForm.setValue("scheduledPublishAt", e.target.value ? new Date(e.target.value) : null);
+                      }}
+                      data-testid="input-scheduled-publish-at"
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Automatically publish this event at the scheduled time
+                  </FormDescription>
+                </FormItem>
+              )}
 
               {/* Highlights Section */}
               <div className="border rounded-lg p-4 space-y-4 bg-muted/30">
