@@ -8752,6 +8752,8 @@ Roleplay as this character. Stay in character, respond based on your personality
           return { newAchievements: [] };
         })
       ]);
+      // Invalidate cache after rotation so next claim uses updated index
+      invalidateDailyRewardsCache();
       console.log(`[DailyClaim] Rotate+Achieve: ${Date.now() - rotateAchieveStart}ms, Total: ${Date.now() - claimStart}ms`);
       
       if (achievementResult.newAchievements) {
