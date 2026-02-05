@@ -864,6 +864,7 @@ export interface IStorage {
   deleteNotification(id: number): Promise<boolean>;
   getPlayerNotifications(userId: number, options?: { limit?: number; offset?: number; includeDismissed?: boolean }): Promise<(PlayerNotification & { notification: Notification })[]>;
   getPlayerNotificationCount(userId: number): Promise<number>;
+  getPlayerNotificationCountAll(userId: number): Promise<number>;
   dismissPlayerNotification(userId: number, notificationId: number): Promise<boolean>;
   markPlayerNotificationRead(userId: number, notificationId: number): Promise<boolean>;
   distributeNotification(notificationId: number): Promise<number>;
@@ -6673,6 +6674,14 @@ export class DatabaseStorage implements IStorage {
         eq(playerNotifications.userId, userId),
         eq(playerNotifications.dismissed, false)
       ));
+    return result[0]?.count ?? 0;
+  }
+
+  async getPlayerNotificationCountAll(userId: number): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(playerNotifications)
+      .where(eq(playerNotifications.userId, userId));
     return result[0]?.count ?? 0;
   }
 

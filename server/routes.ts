@@ -12304,8 +12304,9 @@ Return ONLY valid JSON, no markdown formatting.`;
       
       const notifications = await storage.getPlayerNotifications(user.id, { limit, offset, includeDismissed });
       const totalCount = await storage.getPlayerNotificationCount(user.id);
+      const totalAll = await storage.getPlayerNotificationCountAll(user.id);
       
-      res.json({ notifications, totalCount });
+      res.json({ notifications, totalCount, totalAll });
     } catch (error) {
       console.error("Error fetching player notifications:", error);
       res.status(500).json({ message: "Failed to fetch notifications" });

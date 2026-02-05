@@ -497,6 +497,7 @@ export default function DashboardPage() {
   const { data: notificationsFeedData } = useQuery<{
     notifications: (PlayerNotification & { notification: Notification })[];
     totalCount: number;
+    totalAll: number;
   }>({
     queryKey: ["/api/notifications", { limit: 3 }],
     queryFn: async () => {
@@ -507,10 +508,10 @@ export default function DashboardPage() {
     staleTime: 30000,
   });
 
-  // Fetch all notifications for full view (paginated)
   const { data: allNotificationsData, isLoading: allNotificationsLoading } = useQuery<{
     notifications: (PlayerNotification & { notification: Notification })[];
     totalCount: number;
+    totalAll: number;
   }>({
     queryKey: ["/api/notifications", { limit: NOTIFICATIONS_PER_PAGE, offset: (allNotificationsPage - 1) * NOTIFICATIONS_PER_PAGE, includeDismissed: true }],
     queryFn: async () => {
@@ -1378,10 +1379,10 @@ export default function DashboardPage() {
                             )}
                           </div>
                         ))}
-                        {allNotificationsData && allNotificationsData.totalCount > NOTIFICATIONS_PER_PAGE && (
+                        {allNotificationsData && allNotificationsData.totalAll > NOTIFICATIONS_PER_PAGE && (
                           <div className="flex items-center justify-between pt-4 border-t">
                             <span className="text-sm text-muted-foreground">
-                              Page {allNotificationsPage} of {Math.ceil(allNotificationsData.totalCount / NOTIFICATIONS_PER_PAGE)}
+                              Page {allNotificationsPage} of {Math.ceil(allNotificationsData.totalAll / NOTIFICATIONS_PER_PAGE)}
                             </span>
                             <div className="flex items-center gap-2">
                               <Button
@@ -1396,7 +1397,7 @@ export default function DashboardPage() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setAllNotificationsPage(p => p + 1)}
-                                disabled={allNotificationsPage >= Math.ceil(allNotificationsData.totalCount / NOTIFICATIONS_PER_PAGE)}
+                                disabled={allNotificationsPage >= Math.ceil(allNotificationsData.totalAll / NOTIFICATIONS_PER_PAGE)}
                               >
                                 <ChevronRight className="h-4 w-4" />
                               </Button>
@@ -1409,52 +1410,54 @@ export default function DashboardPage() {
                 </Card>
               ) : (
                 <div className="space-y-4">
-                  {notificationsFeedData && notificationsFeedData.notifications.length > 0 && (
+                  {notificationsFeedData && (notificationsFeedData.notifications.length > 0 || notificationsFeedData.totalAll > 0) && (
                     <Card>
                       <CardHeader className="py-3">
-                        <div className="flex items-center gap-2">
-                          <Bell className="h-4 w-4 text-primary" />
-                          <CardTitle className="text-sm">Notifications</CardTitle>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="py-2">
-                        <div className="space-y-1">
-                          {notificationsFeedData.notifications.slice(0, 3).map((pn) => (
-                            <div key={pn.id} className="flex items-center justify-between py-1 border-b last:border-0">
-                              <button
-                                onClick={() => {
-                                  setSelectedNotification(pn);
-                                  if (!pn.readAt) {
-                                    markNotificationReadMutation.mutate(pn.notificationId);
-                                  }
-                                }}
-                                className={`flex-1 text-left text-sm truncate hover:text-primary transition-colors ${!pn.readAt ? 'font-semibold' : ''}`}
-                                data-testid={`notification-${pn.id}`}
-                              >
-                                {pn.notification.headline}
-                              </button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => dismissNotificationMutation.mutate(pn.notificationId)}
-                                className="ml-2 h-5 w-5 p-0"
-                                data-testid={`dismiss-notification-${pn.id}`}
-                              >
-                                <X className="h-3 w-3" />
-                              </Button>
-                            </div>
-                          ))}
-                        </div>
-                        {notificationsFeedData.totalCount > 3 && (
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <Bell className="h-4 w-4 text-primary" />
+                            <CardTitle className="text-sm">Notifications</CardTitle>
+                          </div>
                           <button
                             onClick={() => setShowAllNotifications(true)}
-                            className="text-xs text-primary hover:underline mt-2 block"
+                            className="text-xs text-primary hover:underline"
                             data-testid="link-all-notifications"
                           >
-                            All Notifications ({notificationsFeedData.totalCount})
+                            All Notifications ({notificationsFeedData.totalAll})
                           </button>
-                        )}
-                      </CardContent>
+                        </div>
+                      </CardHeader>
+                      {notificationsFeedData.notifications.length > 0 && (
+                        <CardContent className="py-2">
+                          <div className="space-y-1">
+                            {notificationsFeedData.notifications.slice(0, 3).map((pn) => (
+                              <div key={pn.id} className="flex items-center justify-between py-1 border-b last:border-0">
+                                <button
+                                  onClick={() => {
+                                    setSelectedNotification(pn);
+                                    if (!pn.readAt) {
+                                      markNotificationReadMutation.mutate(pn.notificationId);
+                                    }
+                                  }}
+                                  className={`flex-1 text-left text-sm truncate hover:text-primary transition-colors ${!pn.readAt ? 'font-semibold' : ''}`}
+                                  data-testid={`notification-${pn.id}`}
+                                >
+                                  {pn.notification.headline}
+                                </button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => dismissNotificationMutation.mutate(pn.notificationId)}
+                                  className="ml-2 h-5 w-5 p-0"
+                                  data-testid={`dismiss-notification-${pn.id}`}
+                                >
+                                  <X className="h-3 w-3" />
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      )}
                     </Card>
                   )}
               <Card>
