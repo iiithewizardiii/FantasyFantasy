@@ -40,7 +40,8 @@ import {
   Calculator,
   Hammer,
   ShoppingBag,
-  Activity
+  Activity,
+  Bell
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -115,6 +116,7 @@ import AdminChat from "@/pages/admin/chat";
 import AdminProjections from "@/pages/admin/projections";
 import AdminDuels from "@/pages/admin/duels";
 import AdminShoppe from "@/pages/admin/shoppe";
+import AdminNotifications from "@/pages/admin/notifications";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -433,6 +435,14 @@ function AdminSidebar() {
                   <Link href="/admin/shoppe" data-testid="nav-shoppe">
                     <ShoppingBag className="h-4 w-4" />
                     <span>The Shoppe</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/notifications'}>
+                  <Link href="/admin/notifications" data-testid="nav-notifications">
+                    <Bell className="h-4 w-4" />
+                    <span>Notifications</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -1061,6 +1071,7 @@ export default function AdminPage() {
             <Route path="/admin/chat" component={AdminChat} />
             <Route path="/admin/duels" component={AdminDuels} />
             <Route path="/admin/shoppe" component={AdminShoppe} />
+            <Route path="/admin/notifications" component={AdminNotifications} />
             <Route path="/admin" component={AdminDashboard} />
           </Switch>
         </main>
