@@ -3885,3 +3885,49 @@ export const updateShoppeSettingsSchema = insertShoppeSettingsSchema.partial();
 export type ShoppeSettings = typeof shoppeSettings.$inferSelect;
 export type InsertShoppeSettings = z.infer<typeof insertShoppeSettingsSchema>;
 export type UpdateShoppeSettings = z.infer<typeof updateShoppeSettingsSchema>;
+
+// ============ Notifications System ============
+
+export const notificationTypeEnum = pgEnum('notification_type', ['system', 'player']);
+
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  type: notificationTypeEnum("type").notNull().default('system'),
+  headline: text("headline").notNull(),
+  message: text("message"),
+  active: boolean("active").notNull().default(true),
+  criteria: text("criteria"), // For player notifications - criteria to determine recipients
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateNotificationSchema = insertNotificationSchema.partial();
+
+export type Notification = typeof notifications.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type UpdateNotification = z.infer<typeof updateNotificationSchema>;
+
+// Player notifications - tracks which notifications each player has received/dismissed
+export const playerNotifications = pgTable("player_notifications", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  notificationId: integer("notification_id").notNull().references(() => notifications.id, { onDelete: 'cascade' }),
+  dismissed: boolean("dismissed").notNull().default(false),
+  readAt: timestamp("read_at"),
+  dismissedAt: timestamp("dismissed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertPlayerNotificationSchema = createInsertSchema(playerNotifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PlayerNotification = typeof playerNotifications.$inferSelect;
+export type InsertPlayerNotification = z.infer<typeof insertPlayerNotificationSchema>;
