@@ -273,11 +273,11 @@ export default function ImagesPage() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith("image/")) {
+    // Validate file type (images and videos)
+    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
       toast({
         title: "Invalid file",
-        description: "Please select an image file.",
+        description: "Please select an image or video file.",
         variant: "destructive",
       });
       return;
@@ -350,11 +350,11 @@ export default function ImagesPage() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith("image/")) {
+    // Validate file type (images and videos)
+    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
       toast({
         title: "Invalid file",
-        description: "Please select an image file.",
+        description: "Please select an image or video file.",
         variant: "destructive",
       });
       return;
@@ -541,18 +541,29 @@ export default function ImagesPage() {
                   <Input
                     id="image-file"
                     type="file"
-                    accept="image/*"
+                    accept="image/*,video/*"
                     ref={fileInputRef}
                     onChange={handleFileSelect}
                     data-testid="input-image-file"
                   />
                 </div>
                 {newImageData && (
-                  <img
-                    src={newImageData}
-                    alt="Preview"
-                    className="mt-2 max-h-40 rounded border"
-                  />
+                  /^data:video\//i.test(newImageData) ? (
+                    <video
+                      src={newImageData}
+                      controls
+                      autoPlay
+                      muted
+                      loop
+                      className="mt-2 max-h-40 rounded border"
+                    />
+                  ) : (
+                    <img
+                      src={newImageData}
+                      alt="Preview"
+                      className="mt-2 max-h-40 rounded border"
+                    />
+                  )
                 )}
               </div>
 
@@ -648,12 +659,12 @@ export default function ImagesPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="replace-image-file">New Image File</Label>
+              <Label htmlFor="replace-image-file">New Image/Video File</Label>
               <div className="flex gap-2">
                 <Input
                   id="replace-image-file"
                   type="file"
-                  accept="image/*"
+                  accept="image/*,video/*"
                   ref={replaceFileInputRef}
                   onChange={handleReplaceFileSelect}
                   data-testid="input-replace-image-file"
@@ -661,12 +672,23 @@ export default function ImagesPage() {
               </div>
               {replaceImageData && (
                 <div className="border rounded p-2 bg-muted">
-                  <img
-                    src={replaceImageData}
-                    alt="New preview"
-                    className="max-h-40 mx-auto rounded"
-                  />
-                  <p className="text-sm text-center mt-2 text-muted-foreground">New image preview</p>
+                  {/^data:video\//i.test(replaceImageData) ? (
+                    <video
+                      src={replaceImageData}
+                      controls
+                      autoPlay
+                      muted
+                      loop
+                      className="max-h-40 mx-auto rounded"
+                    />
+                  ) : (
+                    <img
+                      src={replaceImageData}
+                      alt="New preview"
+                      className="max-h-40 mx-auto rounded"
+                    />
+                  )}
+                  <p className="text-sm text-center mt-2 text-muted-foreground">New media preview</p>
                 </div>
               )}
             </div>
