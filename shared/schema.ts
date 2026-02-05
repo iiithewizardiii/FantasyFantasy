@@ -2054,6 +2054,11 @@ export const insertEventCategorySchema = createInsertSchema(eventCategories).omi
   createdAt: true,
 });
 
+const dateOrStringToDate = z.union([
+  z.date(),
+  z.string().transform((val) => new Date(val)),
+]).nullable().optional();
+
 export const insertEventSchema = createInsertSchema(events).omit({
   id: true,
   createdAt: true,
@@ -2061,6 +2066,8 @@ export const insertEventSchema = createInsertSchema(events).omit({
   createdBy: true, // Set from authenticated user
 }).extend({
   effects: z.array(eventEffectSchema).optional(),
+  scheduledPublishAt: dateOrStringToDate,
+  scenarioExecuteAt: dateOrStringToDate,
 });
 
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({
