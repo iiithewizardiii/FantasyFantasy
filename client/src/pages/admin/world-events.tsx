@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -51,6 +51,43 @@ import { PlusCircle, Trash2, Pencil, Sparkles, Calendar, Check, Image as ImageIc
 import { useToast } from "@/hooks/use-toast";
 import { insertEventCategorySchema, insertEventSchema, type InsertEventCategory, type InsertEvent, type EventCategory, type Event, type Scenario, type EventHighlight } from "@shared/schema";
 import { ActiveBattleCountdown, isScenarioBattleActive } from "@/components/ActiveBattleCountdown";
+
+function ExecutionCountdown({ targetDate }: { targetDate: Date | string }) {
+  const [timeLeft, setTimeLeft] = useState("");
+  
+  useEffect(() => {
+    const target = targetDate instanceof Date ? targetDate : new Date(targetDate);
+    
+    const updateCountdown = () => {
+      const now = new Date();
+      const diff = target.getTime() - now.getTime();
+      
+      if (diff <= 0) {
+        setTimeLeft("Executing soon...");
+        return;
+      }
+      
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+      
+      if (days > 0) {
+        setTimeLeft(`${days}d ${hours}h ${minutes}m`);
+      } else if (hours > 0) {
+        setTimeLeft(`${hours}h ${minutes}m ${seconds}s`);
+      } else {
+        setTimeLeft(`${minutes}m ${seconds}s`);
+      }
+    };
+    
+    updateCountdown();
+    const interval = setInterval(updateCountdown, 1000);
+    return () => clearInterval(interval);
+  }, [targetDate]);
+  
+  return <span className="text-xs text-amber-600 font-mono">{timeLeft}</span>;
+}
 
 export default function WorldEventsPage() {
   const { toast } = useToast();
@@ -475,10 +512,13 @@ export default function WorldEventsPage() {
                                     Executed
                                   </Badge>
                                 ) : event.scenarioExecuteAt ? (
-                                  <Badge variant="outline" className="text-amber-600 border-amber-600" data-testid={`badge-scenario-scheduled-${event.id}`}>
-                                    <Clock className="h-3 w-3 mr-1" />
-                                    Scheduled
-                                  </Badge>
+                                  <div className="flex items-center gap-2">
+                                    <Badge variant="outline" className="text-amber-600 border-amber-600" data-testid={`badge-scenario-scheduled-${event.id}`}>
+                                      <Clock className="h-3 w-3 mr-1" />
+                                      Scheduled
+                                    </Badge>
+                                    <ExecutionCountdown targetDate={event.scenarioExecuteAt} />
+                                  </div>
                                 ) : (
                                   <Badge variant="secondary" data-testid={`badge-scenario-pending-${event.id}`}>
                                     <Swords className="h-3 w-3 mr-1" />
