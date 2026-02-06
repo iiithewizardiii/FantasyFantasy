@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { TowerSettings, TowerLevel, Npc, LootTable, Image as RpgImage, Treasure, Reward } from "@shared/schema";
 import { useState } from "react";
-import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2, Copy } from "lucide-react";
+import { Loader2, Save, Wand2, Settings, Layers, ChevronDown, ChevronUp, Trash2, Copy, BookOpen } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 export default function AdminTowerPage() {
@@ -23,7 +23,7 @@ export default function AdminTowerPage() {
       </div>
 
       <Tabs defaultValue="settings" className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-6">
+        <TabsList className="grid w-full grid-cols-3 mb-6">
           <TabsTrigger value="settings" data-testid="tab-settings">
             <Settings className="h-4 w-4 mr-2" />
             Settings
@@ -31,6 +31,10 @@ export default function AdminTowerPage() {
           <TabsTrigger value="levels" data-testid="tab-levels">
             <Layers className="h-4 w-4 mr-2" />
             Levels
+          </TabsTrigger>
+          <TabsTrigger value="rules" data-testid="tab-rules">
+            <BookOpen className="h-4 w-4 mr-2" />
+            Rules
           </TabsTrigger>
         </TabsList>
 
@@ -40,6 +44,10 @@ export default function AdminTowerPage() {
 
         <TabsContent value="levels">
           <TowerLevelsTab />
+        </TabsContent>
+
+        <TabsContent value="rules">
+          <TowerRulesTab />
         </TabsContent>
       </Tabs>
     </div>
@@ -1083,5 +1091,328 @@ function LevelEditor({ level, npcs, treasures, rewards, isExpanded, onToggle, on
         </CollapsibleContent>
       </Card>
     </Collapsible>
+  );
+}
+
+function TowerRulesTab() {
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <BookOpen className="h-5 w-5" />
+            Tower Rules & Gameplay Reference
+          </CardTitle>
+          <CardDescription>
+            Complete reference for how The Tower works, including all player actions and outcomes.
+          </CardDescription>
+        </CardHeader>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Overview</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>
+            The Tower is a roguelike game mode where players ascend through 100 levels of increasing danger. 
+            Players choose a character from their <strong>roster</strong> and begin with configurable starting AF (Attack Factor) and DF (Defense Factor). 
+            Each level has an NPC enemy, configurable stat boost ranges, trap damage, heal ranges, and up to 3 treasures.
+          </p>
+          <p>
+            The goal is to reach Level 100 and ascend to achieve victory. Players can exit at any time to keep collected treasures, 
+            or they risk dying and forfeiting everything.
+          </p>
+          <p>
+            Only one active Tower run is allowed per player at a time. Character HP from the character sheet is used as starting HP.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Starting a Run — "Begin Ascent" Button</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>When the player clicks <strong>Begin Ascent</strong>:</p>
+          <ul className="list-disc pl-6 space-y-1">
+            <li>A new Tower Run is created with status <code className="bg-muted px-1 rounded">active</code>.</li>
+            <li>The selected character's <strong>currentHp</strong> and <strong>maxHp</strong> are used as starting HP.</li>
+            <li>AF is set to the configured <strong>Default AF</strong> from Settings (default: 10).</li>
+            <li>DF is set to the configured <strong>Default DF</strong> from Settings (default: 5).</li>
+            <li>The run starts on <strong>Level 1</strong> with <strong>0 moves</strong>.</li>
+            <li>Tower inventory (temporary gear) starts empty. No weapon or armor equipped.</li>
+            <li>The player cannot start another run until this one ends (death, exit, or victory).</li>
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Gameplay Actions</CardTitle>
+          <CardDescription>Three main actions are available on every level, plus Exit.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6 text-sm">
+
+          <div className="border rounded-lg p-4 space-y-3">
+            <h4 className="font-bold text-base flex items-center gap-2">
+              <span className="bg-secondary text-secondary-foreground px-2 py-1 rounded text-xs">1</span>
+              Explore Button
+            </h4>
+            <p>Exploring the current level produces one of three equally-weighted random outcomes (33% chance each):</p>
+
+            <div className="ml-4 space-y-3">
+              <div className="border-l-4 border-green-500 pl-3">
+                <p className="font-semibold text-green-600">Stat Boost (1/3 chance)</p>
+                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+                  <li>Randomly picks one stat: <strong>AF</strong>, <strong>DF</strong>, or <strong>HP</strong>.</li>
+                  <li>Boost amount is random between the level's <strong>Boost Min</strong> and <strong>Boost Max</strong> (default: 1–5).</li>
+                  <li>AF/DF boosts are added directly to the run's stats.</li>
+                  <li>HP boosts increase both current HP and max HP by the boost amount.</li>
+                  <li>The Boost Image (from Settings) is displayed.</li>
+                </ul>
+              </div>
+
+              <div className="border-l-4 border-purple-500 pl-3">
+                <p className="font-semibold text-purple-600">Treasure (1/3 chance)</p>
+                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+                  <li>Randomly picks one of the level's 3 configured treasures (Treasure 1, 2, or 3).</li>
+                  <li>If no treasures are configured for this level, falls back to a <strong>Stat Boost</strong> instead.</li>
+                  <li>Found treasures are <strong>held</strong> during the run — not awarded until the run ends.</li>
+                  <li>The TSR (Treasures) counter increments.</li>
+                  <li>The treasure's thumbnail image is displayed with a rarity-colored border.</li>
+                </ul>
+              </div>
+
+              <div className="border-l-4 border-red-500 pl-3">
+                <p className="font-semibold text-red-600">Trap (1/3 chance)</p>
+                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+                  <li>The player takes damage equal to the level's <strong>Trap Damage</strong> (default: 10).</li>
+                  <li>If HP drops to 0 or below, the character <strong>dies</strong> and the run ends immediately.</li>
+                  <li>On death: all held treasures are <strong>forfeited</strong>, the Death Loot Table (if configured) is rolled, and an end-of-run overlay appears.</li>
+                  <li>The Trap Image (from Settings) is displayed.</li>
+                </ul>
+              </div>
+            </div>
+
+            <p className="text-muted-foreground">Each Explore action costs <strong>1 move</strong>. There is no limit on how many times you can explore a level.</p>
+          </div>
+
+          <div className="border rounded-lg p-4 space-y-3">
+            <h4 className="font-bold text-base flex items-center gap-2">
+              <span className="bg-destructive text-destructive-foreground px-2 py-1 rounded text-xs">2</span>
+              Battle Button
+            </h4>
+            <p>Battles the NPC assigned to the current level. Disabled if no NPC is configured for the level.</p>
+
+            <div className="ml-4 space-y-3">
+              <div className="border-l-4 border-orange-500 pl-3">
+                <p className="font-semibold">Combat Formula</p>
+                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+                  <li>Turn-based combat runs for up to <strong>Max Battle Turns</strong> (default: 20).</li>
+                  <li>Player AF includes base AF + equipped weapon AF bonus (based on weapon rarity).</li>
+                  <li>Player DF includes base DF + equipped armor DF bonus (based on armor rarity).</li>
+                  <li><strong>Hit Roll:</strong> Roll 1–100. Hit if roll &gt; (Base Hit Threshold − (Attacker AF − Defender DF)).</li>
+                  <li><strong>Damage:</strong> Attacker AF × (Damage Multiplier / 100).</li>
+                  <li>Player attacks first each turn. If the NPC dies, combat ends immediately (player wins).</li>
+                  <li>If max turns are reached with both alive, the <strong>player loses</strong>.</li>
+                </ul>
+              </div>
+
+              <div className="border-l-4 border-green-500 pl-3">
+                <p className="font-semibold text-green-600">Victory</p>
+                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+                  <li>Player is healed for a random amount between the level's <strong>Heal Min</strong> and <strong>Heal Max</strong> (default: 5–15).</li>
+                  <li>If healed HP exceeds max HP, max HP is increased to match.</li>
+                  <li>If the level has a <strong>Reward</strong> configured, it is distributed:
+                    <ul className="list-disc pl-6 mt-1 space-y-1">
+                      <li><strong>Gear rewards:</strong> Generated and added to <em>Tower Inventory</em> (temporary, this run only). Player is prompted to equip as weapon or armor.</li>
+                      <li><strong>Non-gear rewards</strong> (gold, XP, materials, etc.): Distributed permanently to the player's account.</li>
+                    </ul>
+                  </li>
+                  <li>Battle can only be won <strong>once per level</strong> (the Ascend button becomes available after a victory).</li>
+                </ul>
+              </div>
+
+              <div className="border-l-4 border-red-500 pl-3">
+                <p className="font-semibold text-red-600">Defeat (Death)</p>
+                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+                  <li>The run ends immediately with status <code className="bg-muted px-1 rounded">death</code>.</li>
+                  <li>All held treasures are <strong>forfeited</strong>.</li>
+                  <li>The Death Loot Table (if configured in Settings) is rolled.</li>
+                  <li>An end-of-run overlay shows level reached, total moves, and a Share to X button.</li>
+                  <li>Admin users see an additional <strong>Death Analysis</strong> panel with the full math log.</li>
+                </ul>
+              </div>
+            </div>
+
+            <p className="text-muted-foreground">Each Battle action costs <strong>1 move</strong>.</p>
+          </div>
+
+          <div className="border rounded-lg p-4 space-y-3">
+            <h4 className="font-bold text-base flex items-center gap-2">
+              <span className="bg-primary text-primary-foreground px-2 py-1 rounded text-xs">3</span>
+              Ascend Button
+            </h4>
+            <p>Moves the player up to the next level. Only enabled after winning a battle on the current level.</p>
+
+            <div className="ml-4 space-y-3">
+              <div className="border-l-4 border-blue-500 pl-3">
+                <p className="font-semibold">Normal Ascent (Levels 1–99)</p>
+                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+                  <li>Current level increments by 1.</li>
+                  <li>The "battled on this level" flag resets, requiring a new battle victory before ascending again.</li>
+                  <li>A new NPC enemy appears for the next level.</li>
+                </ul>
+              </div>
+
+              <div className="border-l-4 border-yellow-500 pl-3">
+                <p className="font-semibold text-yellow-600">Victory (Level 100)</p>
+                <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+                  <li>Ascending from Level 100 triggers <strong>Victory</strong>.</li>
+                  <li>The run ends with status <code className="bg-muted px-1 rounded">victory</code>.</li>
+                  <li>All held treasures are <strong>awarded</strong> to the player's inventory.</li>
+                  <li>The Victory Loot Table (if configured in Settings) is rolled.</li>
+                  <li>An end-of-run overlay shows level reached, total moves, treasures collected, and a Share to X button.</li>
+                </ul>
+              </div>
+            </div>
+
+            <p className="text-muted-foreground">Each Ascend action costs <strong>1 move</strong>.</p>
+          </div>
+
+          <div className="border rounded-lg p-4 space-y-3">
+            <h4 className="font-bold text-base flex items-center gap-2">
+              <span className="bg-muted text-muted-foreground px-2 py-1 rounded text-xs">4</span>
+              Exit Button
+            </h4>
+            <p>Voluntarily ends the run and leaves The Tower.</p>
+            <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+              <li>The run ends with status <code className="bg-muted px-1 rounded">exit</code>.</li>
+              <li>All held treasures are <strong>awarded</strong> to the player's inventory.</li>
+              <li>The Exit Loot Table (if configured in Settings) is rolled.</li>
+              <li>An end-of-run overlay shows level reached, total moves, treasures collected, and a Share to X button.</li>
+              <li>Available at any time during an active run.</li>
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Gear System</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>
+            Gear found in The Tower is <strong>temporary</strong> — it only exists for the duration of the current run and is not added to the player's permanent collection.
+          </p>
+          <ul className="list-disc pl-6 space-y-2">
+            <li>When a gear reward drops after a battle victory, the player is prompted to equip it as either a <strong>Weapon</strong> or <strong>Armor</strong> (validated by gear type).</li>
+            <li>Equipping a weapon adds an <strong>AF bonus</strong> to battles based on the gear's rarity (number of affixes):
+              <div className="grid grid-cols-3 gap-2 mt-2 ml-4">
+                <div className="bg-muted/50 p-2 rounded text-center"><span className="text-gray-500">Common (1)</span></div>
+                <div className="bg-muted/50 p-2 rounded text-center"><span className="text-green-500">Uncommon (2)</span></div>
+                <div className="bg-muted/50 p-2 rounded text-center"><span className="text-blue-500">Rare (3)</span></div>
+                <div className="bg-muted/50 p-2 rounded text-center"><span className="text-purple-500">Epic (4)</span></div>
+                <div className="bg-muted/50 p-2 rounded text-center"><span className="text-yellow-500">Legendary (5)</span></div>
+                <div className="bg-muted/50 p-2 rounded text-center"><span className="text-red-500">Radiant (6+)</span></div>
+              </div>
+            </li>
+            <li>Equipping armor adds a <strong>DF bonus</strong> to battles, following the same rarity tiers.</li>
+            <li>AF/DF bonuses from gear are configurable in the Settings tab under "Weapon Rarity AF Bonuses" and "Armor Rarity DF Bonuses".</li>
+            <li>Only one weapon and one armor can be equipped at a time. New gear replaces the old.</li>
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Treasures</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <ul className="list-disc pl-6 space-y-2">
+            <li>Each level can have up to <strong>3 treasures</strong> assigned (Treasure 1, 2, 3).</li>
+            <li>When the Explore action rolls "Treasure," one of the configured treasures is picked randomly.</li>
+            <li>Found treasures are <strong>held in escrow</strong> during the run — shown by the TSR counter.</li>
+            <li>On <strong>Exit or Victory</strong>: held treasures are permanently awarded to the player's inventory.</li>
+            <li>On <strong>Death</strong>: all held treasures are <strong>forfeited</strong> (lost).</li>
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">End-of-Run Loot Tables</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>Three separate Loot Tables can be configured in the Settings tab, one for each run-ending outcome:</p>
+          <ul className="list-disc pl-6 space-y-2">
+            <li><strong>Death Loot Table:</strong> Rolled when the player dies (battle defeat or trap). Treasures are forfeited but this loot table still fires.</li>
+            <li><strong>Exit Loot Table:</strong> Rolled when the player voluntarily exits. Treasures are awarded.</li>
+            <li><strong>Victory Loot Table:</strong> Rolled when the player conquers Level 100 and ascends. Treasures are awarded.</li>
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Display Stats During a Run</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>The gameplay screen shows a 3-column layout with the following stats:</p>
+          <div className="grid grid-cols-2 gap-3 mt-2">
+            <div className="bg-muted/50 p-3 rounded">
+              <p className="font-semibold">Left Column</p>
+              <ul className="list-disc pl-4 text-muted-foreground space-y-1 mt-1">
+                <li><strong>Portrait:</strong> The run character's portrait and name</li>
+                <li><strong>HP:</strong> Current/Max with progress bar</li>
+                <li><strong>AF:</strong> Attack Factor (includes weapon bonus if equipped)</li>
+                <li><strong>WPN:</strong> Equipped weapon thumbnail or empty state</li>
+              </ul>
+            </div>
+            <div className="bg-muted/50 p-3 rounded">
+              <p className="font-semibold">Right Column</p>
+              <ul className="list-disc pl-4 text-muted-foreground space-y-1 mt-1">
+                <li><strong>Exit:</strong> Button to leave The Tower</li>
+                <li><strong>TSR:</strong> Treasures found count</li>
+                <li><strong>DF:</strong> Defense Factor (includes armor bonus if equipped)</li>
+                <li><strong>ARM:</strong> Equipped armor thumbnail or empty state</li>
+              </ul>
+            </div>
+          </div>
+          <div className="bg-muted/50 p-3 rounded mt-2">
+            <p className="font-semibold">Center Column</p>
+            <p className="text-muted-foreground mt-1">The Tower image with current <strong>Level</strong> and <strong>Moves</strong> counter overlaid at the bottom.</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Achievement Tracking</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p>The following stats are tracked and can trigger achievements:</p>
+          <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
+            <li><strong>tower_runs:</strong> Incremented whenever any run ends (death, exit, or victory).</li>
+            <li><strong>tower_wins:</strong> Incremented on victory (reaching Level 100).</li>
+            <li><strong>tower_deaths:</strong> Incremented on death (battle defeat or trap death).</li>
+            <li><strong>treasures_found:</strong> Incremented by the number of treasures awarded on exit/victory.</li>
+          </ul>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Admin-Only Features</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <ul className="list-disc pl-6 space-y-2">
+            <li><strong>Death Analysis:</strong> When an admin's character dies, a detailed math log panel appears showing every action taken during the run (explores, battles with roll details, damage, heals). Non-admin players do not see this.</li>
+            <li><strong>Math Log Toggle:</strong> Admin users can expand/collapse the full math log during an active run to inspect all combat rolls and explore outcomes.</li>
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
