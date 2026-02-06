@@ -1445,6 +1445,7 @@ interface TowerStartScreenProps {
 function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenProps) {
   const [selectedCharacter, setSelectedCharacter] = useState<Character>(character);
   const [showCharacterSelect, setShowCharacterSelect] = useState(false);
+  const [hasInitialized, setHasInitialized] = useState(false);
   
   const { data: settings } = useQuery<TowerSettings>({
     queryKey: ["/api/tower/settings"],
@@ -1455,9 +1456,23 @@ function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenPr
     enabled: !!settings?.towerImageId,
   });
 
-  const { data: allCharacters = [] } = useQuery<Character[]>({
-    queryKey: ["/api/characters"],
+  const { data: rosterData = [] } = useQuery<any[]>({
+    queryKey: ["/api/team-roster"],
   });
+  const rosterCharacters = rosterData
+    .filter((entry: any) => entry.characterId && entry.character)
+    .map((entry: any) => entry.character as Character)
+    .filter((char, index, self) => self.findIndex(c => c.id === char.id) === index);
+
+  useEffect(() => {
+    if (!hasInitialized && rosterCharacters.length > 0) {
+      const isOnRoster = rosterCharacters.some(c => c.id === selectedCharacter.id);
+      if (!isOnRoster) {
+        setSelectedCharacter(rosterCharacters[0]);
+      }
+      setHasInitialized(true);
+    }
+  }, [rosterCharacters, hasInitialized]);
 
   return (
     <Card className="relative overflow-hidden">
@@ -1512,7 +1527,7 @@ function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenPr
         <Button
           size="lg"
           onClick={() => onStart({ id: selectedCharacter.id, currentHp: selectedCharacter.currentHp, maxHp: selectedCharacter.maxHp })}
-          disabled={isStarting}
+          disabled={isStarting || rosterCharacters.length === 0 || !rosterCharacters.some(c => c.id === selectedCharacter.id)}
           data-testid="button-start-tower"
         >
           {isStarting ? (
@@ -1534,7 +1549,11 @@ function TowerStartScreen({ character, onStart, isStarting }: TowerStartScreenPr
           </DialogHeader>
           <ScrollArea className="max-h-[400px]">
             <div className="space-y-2">
-              {allCharacters.map((char) => (
+              {rosterCharacters.length === 0 ? (
+                <p className="text-center text-muted-foreground py-4">
+                  No characters on your roster. Add characters to your roster on the Fantasy tab first.
+                </p>
+              ) : rosterCharacters.map((char) => (
                 <div
                   key={char.id}
                   className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors ${
