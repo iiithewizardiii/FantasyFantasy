@@ -90,10 +90,13 @@ export function AdminCraftingMaterials() {
 
   // Create mutation
   const createMutation = useMutation({
-    mutationFn: async (data: CraftingMaterialFormValues) =>
-      apiRequest("POST", "/api/crafting-materials", data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+    mutationFn: async (data: CraftingMaterialFormValues) => {
+      const res = await apiRequest("POST", "/api/crafting-materials", data);
+      return await res.json();
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/crafting-materials"] });
       toast({ title: "Success", description: "Crafting material created successfully" });
       resetAndCloseDialog();
     },
@@ -122,8 +125,9 @@ export function AdminCraftingMaterials() {
   // Delete mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => apiRequest("DELETE", `/api/crafting-materials/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/crafting-materials"] });
       toast({ title: "Success", description: "Crafting material deleted successfully" });
     },
     onError: () => {
