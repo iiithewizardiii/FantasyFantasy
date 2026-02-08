@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, Trash2, Edit, Loader2, BookOpen, PackagePlus, Upload, Check } from "lucide-react";
+import { Plus, Trash2, Edit, Loader2, BookOpen, PackagePlus, Upload, Check, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { CraftingMaterial, Recipe } from "@shared/schema";
@@ -62,6 +62,8 @@ export function AdminCraftingMaterials() {
   const [quantity, setQuantity] = useState<number>(1);
   const [uploadedImagePreview, setUploadedImagePreview] = useState<string | null>(null);
   const [uploadedImageName, setUploadedImageName] = useState<string>("");
+  const [sortColumn, setSortColumn] = useState<"name" | "description" | "type">("type");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const form = useForm<CraftingMaterialFormValues>({
     resolver: zodResolver(craftingMaterialFormSchema),
@@ -86,6 +88,51 @@ export function AdminCraftingMaterials() {
   // Fetch all recipes for tome assignment
   const { data: recipes = [] } = useQuery<Recipe[]>({
     queryKey: ["/api/recipes"],
+  });
+
+  const toggleSort = (column: "name" | "description" | "type") => {
+    if (sortColumn === column) {
+      setSortDirection(prev => prev === "asc" ? "desc" : "asc");
+    } else {
+      setSortColumn(column);
+      setSortDirection("asc");
+    }
+  };
+
+  const SortIcon = ({ column }: { column: "name" | "description" | "type" }) => {
+    if (sortColumn !== column) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-40" />;
+    return sortDirection === "asc"
+      ? <ArrowUp className="h-3 w-3 ml-1" />
+      : <ArrowDown className="h-3 w-3 ml-1" />;
+  };
+
+  const sortedMaterials = [...materials].sort((a, b) => {
+    const aIsTome = !!a.recipeId;
+    const bIsTome = !!b.recipeId;
+    const dir = sortDirection === "asc" ? 1 : -1;
+
+    if (sortColumn === "type") {
+      if (aIsTome !== bIsTome) return aIsTome ? dir : -dir;
+      return a.name.localeCompare(b.name);
+    }
+
+    if (sortColumn === "name") {
+      const cmp = a.name.localeCompare(b.name);
+      if (cmp !== 0) return cmp * dir;
+      if (aIsTome !== bIsTome) return aIsTome ? 1 : -1;
+      return 0;
+    }
+
+    if (sortColumn === "description") {
+      const aDesc = a.description || "";
+      const bDesc = b.description || "";
+      const cmp = aDesc.localeCompare(bDesc);
+      if (cmp !== 0) return cmp * dir;
+      if (aIsTome !== bIsTome) return aIsTome ? 1 : -1;
+      return a.name.localeCompare(b.name);
+    }
+
+    return 0;
   });
 
   // Create mutation
@@ -302,21 +349,33 @@ export function AdminCraftingMaterials() {
             <TableHeader>
               <TableRow>
                 <TableHead>Thumbnail</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Type</TableHead>
+                <TableHead>
+                  <button onClick={() => toggleSort("name")} className="flex items-center hover:text-foreground transition-colors">
+                    Name <SortIcon column="name" />
+                  </button>
+                </TableHead>
+                <TableHead>
+                  <button onClick={() => toggleSort("description")} className="flex items-center hover:text-foreground transition-colors">
+                    Description <SortIcon column="description" />
+                  </button>
+                </TableHead>
+                <TableHead>
+                  <button onClick={() => toggleSort("type")} className="flex items-center hover:text-foreground transition-colors">
+                    Type <SortIcon column="type" />
+                  </button>
+                </TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {materials.length === 0 ? (
+              {sortedMaterials.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-muted-foreground">
                     No crafting materials found. Create one to get started.
                   </TableCell>
                 </TableRow>
               ) : (
-                materials.map((material) => {
+                sortedMaterials.map((material) => {
                   const recipeName = getRecipeName(material.recipeId);
                   const isTome = !!material.recipeId;
                   
