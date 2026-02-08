@@ -26,7 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown, LayoutGrid, List, ChevronUp, ChevronDown, BookOpen, Minus, Plus } from "lucide-react";
+import { Package, Gem, Scroll, Sparkles, Zap, Trash2, Sword, Shield, Boxes, ArrowUpDown, LayoutGrid, List, ChevronUp, ChevronDown, BookOpen, Minus, Plus, Fish } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -35,7 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { InventoryItem, CraftingMaterial, Treasure, TreasureSet } from "@shared/schema";
+import type { InventoryItem, CraftingMaterial, Treasure, TreasureSet, PoolFish } from "@shared/schema";
 import { LazyThumbnail } from "@/components/ui/lazy-thumbnail";
 import { getGearName, getGearColorClass, getGearRarity } from "@shared/gearUtils";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -52,6 +52,24 @@ const RARITY_CONFIG = {
 } as const;
 
 type RarityType = keyof typeof RARITY_CONFIG;
+
+const FISH_RARITY_COLORS: Record<string, string> = {
+  common: "bg-gray-500",
+  uncommon: "bg-green-500",
+  rare: "bg-blue-500",
+  epic: "bg-purple-500",
+  legendary: "bg-orange-500",
+  radiant: "bg-pink-500 animate-pulse",
+};
+
+const FISH_RARITY_TEXT_COLORS: Record<string, string> = {
+  common: "text-gray-400",
+  uncommon: "text-green-400",
+  rare: "text-blue-400",
+  epic: "text-purple-400",
+  legendary: "text-orange-400",
+  radiant: "text-pink-400",
+};
 
 // Helper function to format effect descriptions
 function formatEffect(effect: any): string {
@@ -138,6 +156,16 @@ export default function CollectionPage() {
     queryKey: ["/api/treasure-sets"],
   });
 
+  // Fetch pool fish data and player state for fishing tab
+  const { data: poolFish = [], isLoading: fishLoading } = useQuery<PoolFish[]>({
+    queryKey: ["/api/pool/fish"],
+  });
+
+  const { data: poolPlayerState, isLoading: poolPlayerLoading } = useQuery<{
+    fishCollection: Array<{ fishId: number; timesCaught: number }>;
+  }>({
+    queryKey: ["/api/pool/player"],
+  });
 
   // Create lookup maps
   const materialMap = new Map(craftingMaterials.map(m => [m.id, m]));
@@ -270,7 +298,7 @@ export default function CollectionPage() {
       </div>
 
       <Tabs defaultValue="gear" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="gear" data-testid="tab-gear">
             <Sparkles className="h-4 w-4 mr-2" />
             Gear ({gearItems.length})
@@ -282,6 +310,10 @@ export default function CollectionPage() {
           <TabsTrigger value="materials" data-testid="tab-materials">
             <Scroll className="h-4 w-4 mr-2" />
             Crafting Materials ({materialInventory.length})
+          </TabsTrigger>
+          <TabsTrigger value="fishing" data-testid="tab-fishing">
+            <Fish className="h-4 w-4 mr-2" />
+            Fishing ({poolPlayerState?.fishCollection?.length || 0}/{poolFish.length})
           </TabsTrigger>
         </TabsList>
 
@@ -1064,6 +1096,59 @@ export default function CollectionPage() {
                 );
               })()}
             </div>
+          )}
+        </TabsContent>
+
+        {/* Fishing Tab */}
+        <TabsContent value="fishing" className="space-y-4" data-testid="content-fishing">
+          {fishLoading || poolPlayerLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} className="h-32 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : poolFish.length === 0 ? (
+            <Card>
+              <CardContent className="pt-6 text-center">
+                <Fish className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                <p className="text-muted-foreground">No fish species available yet. Visit The Pool to start fishing!</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Fish className="h-5 w-5 text-blue-400" />
+                  Fish Collection
+                </CardTitle>
+                <CardDescription>
+                  {poolPlayerState?.fishCollection?.length || 0} / {poolFish.length} species discovered
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  {poolFish.map((f) => {
+                    const caught = poolPlayerState?.fishCollection?.find(fc => fc.fishId === f.id);
+                    return (
+                      <div
+                        key={f.id}
+                        className={`p-4 rounded-lg border text-center ${caught ? 'bg-muted' : 'bg-muted/30 opacity-50'}`}
+                        data-testid={`fishing-collection-fish-${f.id}`}
+                      >
+                        <Fish className={`h-8 w-8 mx-auto mb-2 ${caught ? FISH_RARITY_TEXT_COLORS[f.rarity] || 'text-gray-400' : 'text-muted-foreground'}`} />
+                        <p className="font-medium text-sm">{caught ? f.name : "???"}</p>
+                        <Badge className={`mt-1 ${FISH_RARITY_COLORS[f.rarity] || 'bg-gray-500'}`} variant="secondary">
+                          {f.rarity}
+                        </Badge>
+                        {caught && (
+                          <p className="text-xs text-muted-foreground mt-1">Caught {caught.timesCaught}x</p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
           )}
         </TabsContent>
       </Tabs>
