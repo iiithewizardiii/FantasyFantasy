@@ -1,989 +1,972 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link } from "wouter";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
-import { Loader2, Castle, Coins, Wand2, Shield, Landmark, TrendingUp, RotateCcw, Clock, Swords } from "lucide-react";
-import type { Stronghold, StrongholdConfig, AuthUser, StrongholdEventFeed } from "@shared/schema";
+import {
+  Loader2, Castle, Shield, Swords, Crown, Hammer, Users, ChevronLeft,
+  Pickaxe, Check, X, Clock, AlertTriangle, ScrollText, Plus, Pencil,
+  Heart, Crosshair, MapPin, Package
+} from "lucide-react";
+import type {
+  PlayerStronghold, ShPlayerResource, ShPlayerBuilding, ShAssignment,
+  ShPlayerDefense, ShSiege, ShResourceType, ShBuildingType, ShCastleTier,
+  ShDefenseType, Character
+} from "@shared/schema";
 
-interface StrongholdState {
-  stronghold: Stronghold;
-  config: StrongholdConfig;
-  gamePhase: "Build" | "Attack";
-  timeSinceLastUpdate: number;
+interface ShEvent {
+  id: number;
+  userId: number;
+  eventType: string;
+  message: string;
+  timestamp: number;
 }
 
-const ITEM_CATEGORIES = {
-  monetary: { name: "Monetary", items: ["granary", "dungeon", "greathall", "tavern", "pool", "forge"], icon: Coins, color: "text-yellow-500" },
-  military: { name: "Military", items: ["stables", "garrison", "walls", "towers", "battlements", "machines"], icon: Shield, color: "text-red-500" },
-  magic: { name: "Magic", items: ["spells", "enchantments", "artifacts"], icon: Wand2, color: "text-purple-500" },
-};
+interface StrongholdState {
+  stronghold: PlayerStronghold;
+  resources: ShPlayerResource[];
+  buildings: ShPlayerBuilding[];
+  assignments: ShAssignment[];
+  defenses: ShPlayerDefense[];
+  activeSiege: ShSiege | null;
+  events: ShEvent[];
+  resourceTypes: ShResourceType[];
+  buildingTypes: ShBuildingType[];
+  castleTiers: ShCastleTier[];
+  defenseTypes: ShDefenseType[];
+  rosterCharacters: Character[];
+  availableCharacters: Character[];
+}
 
-// Helper function to format item names for display
-const formatItemName = (itemName: string): string => {
-  const nameMap: Record<string, string> = {
-    greathall: "Great Hall",
-  };
-  return nameMap[itemName] || itemName.charAt(0).toUpperCase() + itemName.slice(1);
-};
+function formatTime(seconds: number): string {
+  if (seconds <= 0) return "Done";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  if (h > 0) return `${h}h ${m}m ${s}s`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
 
 export default function StrongholdPage() {
   const { toast } = useToast();
-  const { isAdmin } = useAuth();
-  const [buyModalOpen, setBuyModalOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<keyof typeof ITEM_CATEGORIES | null>(null);
-  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<string | null>(null);
-  const [powerDialogOpen, setPowerDialogOpen] = useState(false);
-  const [powerValues, setPowerValues] = useState({ magic: 1, military: 1, monetary: 1 });
-  const [resetDialogOpen, setResetDialogOpen] = useState(false);
-  const [attackDialogOpen, setAttackDialogOpen] = useState(false);
-  const [countdown, setCountdown] = useState(60);
-  const [attackCountdown, setAttackCountdown] = useState(0);
-  const [showAttackResult, setShowAttackResult] = useState(false);
-  const [attackResultMessage, setAttackResultMessage] = useState("");
-  const [previousGamePhase, setPreviousGamePhase] = useState<"Build" | "Attack">("Build");
-  const [showAttackImage, setShowAttackImage] = useState(false);
-  const [lastAttackEventId, setLastAttackEventId] = useState<number | null>(null);
+  const { user } = useAuth();
+  const [now, setNow] = useState(Math.floor(Date.now() / 1000));
+  const [editingName, setEditingName] = useState(false);
+  const [castleName, setCastleName] = useState("");
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [assignWorkerType, setAssignWorkerType] = useState<"villager" | "character">("villager");
+  const [assignCharId, setAssignCharId] = useState<string>("");
+  const [assignTaskType, setAssignTaskType] = useState<string>("gather");
+  const [assignResourceId, setAssignResourceId] = useState<string>("");
+  const [assignBuildingId, setAssignBuildingId] = useState<string>("");
+  const [buildDialogOpen, setBuildDialogOpen] = useState(false);
+  const [selectedBuildingTypeId, setSelectedBuildingTypeId] = useState<string>("");
+  const [defenseDialogOpen, setDefenseDialogOpen] = useState(false);
+  const [selectedDefenseTypeId, setSelectedDefenseTypeId] = useState<string>("");
+  const [defensePosition, setDefensePosition] = useState<string>("north");
+  const [defenseAssignDialog, setDefenseAssignDialog] = useState<number | null>(null);
+  const [defenseAssignCharId, setDefenseAssignCharId] = useState<string>("");
+  const [defenseAssignVillagers, setDefenseAssignVillagers] = useState<string>("0");
 
-  const { data: currentUser } = useQuery<AuthUser>({
-    queryKey: ["/api/auth/session"],
-  });
-
-  const { data: state, isLoading, isError } = useQuery<StrongholdState>({
-    queryKey: ["/api/stronghold/state"],
-    refetchInterval: 10000, // Auto-refresh every 10 seconds
-    gcTime: 0, // Don't cache data after component unmounts - ensures fresh data on page refresh
-    refetchOnMount: true, // Always fetch fresh data when component mounts
-  });
-  
-  const { data: events } = useQuery<StrongholdEventFeed[]>({
-    queryKey: ["/api/stronghold/events"],
-    refetchInterval: 10000, // Auto-refresh every 10 seconds
-  });
-
-  // Update power values when stronghold loads
   useEffect(() => {
-    if (state?.stronghold) {
-      setPowerValues({
-        magic: state.stronghold.powerMagic,
-        military: state.stronghold.powerMilitary,
-        monetary: state.stronghold.powerMonetary,
-      });
-    }
-  }, [state?.stronghold]);
-
-  // Countdown timer until next refresh (60 seconds)
-  useEffect(() => {
-    if (!state?.stronghold) return;
-    
-    // Calculate seconds since last update (lastUpdated is Unix timestamp in seconds)
-    const lastUpdate = state.stronghold.lastUpdated * 1000; // Convert to milliseconds
-    const now = Date.now();
-    const secondsSinceUpdate = Math.floor((now - lastUpdate) / 1000);
-    
-    // Calculate position in current 60-second cycle
-    const cyclePosition = secondsSinceUpdate % 60;
-    const initialCountdown = cyclePosition === 0 ? 60 : 60 - cyclePosition;
-    
-    setCountdown(initialCountdown);
-
-    const interval = setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          return 60; // Restart at 60 when it hits 0
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
+    const interval = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
     return () => clearInterval(interval);
-  }, [state?.stronghold]);
+  }, []);
 
-  // Attack countdown timer - calculate next attack time using createdAt as stable reference
+  const { data: state, isLoading } = useQuery<StrongholdState>({
+    queryKey: ["/api/sh/state"],
+    refetchInterval: 10000,
+  });
+
   useEffect(() => {
-    if (!state?.stronghold || !state?.config) return;
-    
-    const attackIntervalMinutes = state.config.attackIntervalMinutes;
-    const createdAt = state.stronghold.createdAt;
-    
-    const updateCountdown = () => {
-      const now = Math.floor(Date.now() / 1000);
-      
-      // Calculate total minutes since stronghold creation
-      const minutesSinceCreation = Math.floor((now - createdAt) / 60);
-      
-      // Calculate which attack interval we're in (0-indexed)
-      const currentAttackInterval = Math.floor(minutesSinceCreation / attackIntervalMinutes);
-      
-      // Calculate when the next attack interval begins (as absolute timestamp)
-      const nextAttackInterval = currentAttackInterval + 1;
-      const nextAttackTimestamp = createdAt + (nextAttackInterval * attackIntervalMinutes * 60);
-      
-      // Calculate seconds until next attack
-      const secondsUntilAttack = Math.max(0, nextAttackTimestamp - now);
-      
-      setAttackCountdown(secondsUntilAttack);
-    };
-    
-    // Update immediately
-    updateCountdown();
-    
-    // Then update every second
-    const interval = setInterval(updateCountdown, 1000);
-    
-    return () => clearInterval(interval);
-  }, [state?.stronghold?.createdAt, state?.config?.attackIntervalMinutes]);
-
-  // Detect phase changes and show attack results
-  useEffect(() => {
-    if (!state) return;
-    
-    const currentPhase = state.gamePhase;
-    
-    // When entering Attack phase, show attack image
-    if (currentPhase === "Attack" && previousGamePhase === "Build") {
-      setShowAttackImage(true);
+    if (state?.stronghold && !editingName) {
+      setCastleName(state.stronghold.castleName);
     }
-    
-    // When leaving Attack phase (Attack -> Build), show notification then overlay
-    if (currentPhase === "Build" && previousGamePhase === "Attack") {
-      // Find the most recent attack event
-      const attackEvent = events?.find(e => 
-        e.eventType === 'attack_victory' || e.eventType === 'attack_defeat'
-      );
-      
-      if (attackEvent) {
-        setAttackResultMessage(attackEvent.message);
-        // Keep attack image visible until user dismisses
-        setShowAttackImage(true);
-        
-        // Show toast notification first
-        toast({
-          title: attackEvent.eventType === 'attack_victory' ? '⚔️ Victory!' : '💥 Defeated!',
-          description: attackEvent.message,
-          variant: attackEvent.eventType === 'attack_victory' ? 'default' : 'destructive',
-        });
-        
-        // Then show overlay after a 2-second delay
-        setTimeout(() => {
-          setShowAttackResult(true);
-        }, 2000);
-      }
-    }
-    
-    setPreviousGamePhase(currentPhase);
-  }, [state?.gamePhase, events, previousGamePhase, toast]);
+  }, [state?.stronghold?.castleName, editingName]);
 
-  // Detect new attack events (for manual attack triggers)
-  useEffect(() => {
-    if (!events || events.length === 0) return;
-    
-    // Find the most recent attack event
-    const latestAttackEvent = events.find(e => 
-      e.eventType === 'attack_victory' || e.eventType === 'attack_defeat'
-    );
-    
-    if (latestAttackEvent && latestAttackEvent.id !== lastAttackEventId) {
-      // New attack event detected
-      setLastAttackEventId(latestAttackEvent.id);
-      
-      // Only show notification and overlay if we already have a previous attack event ID (not on initial load)
-      if (lastAttackEventId !== null) {
-        setAttackResultMessage(latestAttackEvent.message);
-        setShowAttackImage(true);
-        
-        // Show toast notification first
-        toast({
-          title: latestAttackEvent.eventType === 'attack_victory' ? '⚔️ Victory!' : '💥 Defeated!',
-          description: latestAttackEvent.message,
-          variant: latestAttackEvent.eventType === 'attack_victory' ? 'default' : 'destructive',
-        });
-        
-        // Then show overlay after a 2-second delay
-        setTimeout(() => {
-          setShowAttackResult(true);
-        }, 2000);
-      }
-    }
-  }, [events, lastAttackEventId, toast]);
-
-  const handleDismissAttackResult = () => {
-    setShowAttackResult(false);
-    setShowAttackImage(false);
-  };
-
-  const distributePowerMutation = useMutation({
-    mutationFn: async (values: { magic: number; military: number; monetary: number }) => {
-      return await apiRequest("POST", "/api/stronghold/distribute-power", {
-        powerMagic: values.magic,
-        powerMilitary: values.military,
-        powerMonetary: values.monetary,
-      });
+  const renameMutation = useMutation({
+    mutationFn: async (name: string) => {
+      await apiRequest("PATCH", "/api/sh/rename", { name });
     },
     onSuccess: async () => {
-      await queryClient.refetchQueries({ queryKey: ["/api/stronghold/state"] });
-      toast({
-        title: "Power Distributed",
-        description: "Your power distribution has been updated.",
-      });
-      setPowerDialogOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      setEditingName(false);
+      toast({ title: "Castle Renamed", description: "Your stronghold has been renamed." });
     },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error?.message || "Failed to distribute power",
-        variant: "destructive",
-      });
-    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const purchaseItemMutation = useMutation({
-    mutationFn: async ({ itemName, resourceType }: { itemName: string; resourceType: string }) => {
-      return await apiRequest("POST", "/api/stronghold/purchase-item", { itemName, resourceType });
+  const assignMutation = useMutation({
+    mutationFn: async (body: any) => {
+      await apiRequest("POST", "/api/sh/assign", body);
     },
     onSuccess: async () => {
-      await queryClient.refetchQueries({ queryKey: ["/api/stronghold/state"] });
-      toast({
-        title: "Item Purchased",
-        description: "Your new item has been added to your stronghold.",
-      });
-      setBuyModalOpen(false);
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      setAssignDialogOpen(false);
+      resetAssignForm();
+      toast({ title: "Worker Assigned" });
     },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error?.message || "Failed to purchase item",
-        variant: "destructive",
-      });
-    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const upgradeItemMutation = useMutation({
-    mutationFn: async (itemName: string) => {
-      return await apiRequest("POST", "/api/stronghold/upgrade-item", { itemName });
+  const collectMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("POST", `/api/sh/collect/${id}`);
     },
     onSuccess: async () => {
-      await queryClient.refetchQueries({ queryKey: ["/api/stronghold/state"] });
-      toast({
-        title: "Item Upgraded",
-        description: "Your item has been upgraded successfully.",
-      });
-      setUpgradeDialogOpen(false);
-      setSelectedItem(null);
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      toast({ title: "Collected!" });
     },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error?.message || "Failed to upgrade item",
-        variant: "destructive",
-      });
-    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const resetStrongholdMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/stronghold/reset", {});
+  const cancelMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await apiRequest("DELETE", `/api/sh/assign/${id}`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
-      toast({
-        title: "Stronghold Reset",
-        description: "Your stronghold has been reset to its default state.",
-      });
-      setResetDialogOpen(false);
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      toast({ title: "Assignment Cancelled" });
     },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error?.message || "Failed to reset stronghold",
-        variant: "destructive",
-      });
-    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const triggerAttackMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/stronghold/trigger-attack", {});
+  const buildMutation = useMutation({
+    mutationFn: async (buildingTypeId: number) => {
+      await apiRequest("POST", "/api/sh/build", { buildingTypeId });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/stronghold/state"] });
-      toast({
-        title: "Attack Triggered!",
-        description: "An attack phase has been initiated. Your stronghold has been tested in battle.",
-      });
-      setAttackDialogOpen(false);
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      setBuildDialogOpen(false);
+      setSelectedBuildingTypeId("");
+      toast({ title: "Construction Started" });
     },
-    onError: (error: any) => {
-      toast({
-        title: "Error",
-        description: error?.message || "Failed to trigger attack",
-        variant: "destructive",
-      });
-    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const handleBuyClick = (category: keyof typeof ITEM_CATEGORIES) => {
-    setSelectedCategory(category);
-    setBuyModalOpen(true);
-  };
+  const buildDefenseMutation = useMutation({
+    mutationFn: async (body: { defenseTypeId: number; position: string }) => {
+      await apiRequest("POST", "/api/sh/defense", body);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      setDefenseDialogOpen(false);
+      setSelectedDefenseTypeId("");
+      toast({ title: "Defense Built" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
 
-  const handleItemClick = (itemName: string) => {
-    setSelectedItem(itemName);
-    setUpgradeDialogOpen(true);
-  };
+  const assignDefenseMutation = useMutation({
+    mutationFn: async ({ id, body }: { id: number; body: any }) => {
+      await apiRequest("PATCH", `/api/sh/defense/${id}/assign`, body);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      setDefenseAssignDialog(null);
+      toast({ title: "Defenders Assigned" });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
 
-  const handlePurchase = (itemName: string) => {
-    if (!selectedCategory) return;
-    
-    // Map category to resource type
-    const resourceType = selectedCategory; // monetary, military, or magic
-    purchaseItemMutation.mutate({ itemName, resourceType });
-  };
-
-  const handleUpgrade = () => {
-    if (selectedItem) {
-      upgradeItemMutation.mutate(selectedItem);
-    }
-  };
-
-  const handlePowerDistribute = () => {
-    const total = powerValues.magic + powerValues.military + powerValues.monetary;
-    if (!state?.stronghold) return;
-
-    if (total !== state.stronghold.powerTotal) {
-      toast({
-        title: "Invalid Distribution",
-        description: `Total must equal ${state.stronghold.powerTotal}, got ${total}`,
-        variant: "destructive",
-      });
-      return;
-    }
-
-    distributePowerMutation.mutate(powerValues);
-  };
-
-  const getResourceForCategory = (category: keyof typeof ITEM_CATEGORIES): string => {
-    if (!state?.stronghold) return "0";
-    const key = `resources${category.charAt(0).toUpperCase() + category.slice(1)}` as keyof Stronghold;
-    return state.stronghold[key] as string;
-  };
-
-  const getItemsForCategory = (category: keyof typeof ITEM_CATEGORIES) => {
-    const categoryData = ITEM_CATEGORIES[category];
-    return categoryData.items.map((itemName) => {
-      const items = state?.stronghold.items as Record<string, { count: number; level: number }> || {};
-      const item = items[itemName];
-      return {
-        name: itemName,
-        count: item?.count || 0,
-        level: item?.level || 0,
+  const resolveSiegeMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await apiRequest("POST", `/api/sh/siege/${id}/resolve`);
+      return res.json();
+    },
+    onSuccess: async (data: any) => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      const labels: Record<string, string> = {
+        flawless: "Flawless Victory!", victory: "Victory!", pyrrhic: "Pyrrhic Victory",
+        defeat: "Defeat", catastrophic: "Catastrophic Defeat!",
       };
-    });
-  };
+      toast({
+        title: labels[data.outcome] || data.outcome,
+        description: `Defense: ${data.totalDefensePower} vs Attack: ${data.attackPower}. +${data.honorEarned} honor, +${data.goldReward} gold`,
+      });
+    },
+    onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
 
-  const formatTime = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}m ${secs}s`;
-  };
+  function resetAssignForm() {
+    setAssignWorkerType("villager");
+    setAssignCharId("");
+    setAssignTaskType("gather");
+    setAssignResourceId("");
+    setAssignBuildingId("");
+  }
 
-  // Calculate XP progress toward next level
-  const getXpProgress = () => {
-    if (!state) return { current: 0, needed: 0, percentage: 0 };
-    
-    const { stronghold, config } = state;
-    const currentLevel = stronghold.level;
-    const currentXp = stronghold.xp;
-    const xpThresholds = config.xpLevelThresholds as Record<string, number>;
-    
-    // Get XP needed for next level
-    const nextLevel = currentLevel + 1;
-    const xpNeededForNextLevel = xpThresholds[nextLevel.toString()];
-    
-    // If no threshold found, player is at max level
-    if (!xpNeededForNextLevel) {
-      return { current: currentXp, needed: currentXp, percentage: 100 };
+  const resourcesByCategory = useMemo(() => {
+    if (!state) return {};
+    const groups: Record<string, { type: ShResourceType; amount: number }[]> = {};
+    for (const rt of state.resourceTypes) {
+      const pr = state.resources.find(r => r.resourceTypeId === rt.id);
+      const amount = pr ? parseFloat(String(pr.amount)) : 0;
+      if (!groups[rt.category]) groups[rt.category] = [];
+      groups[rt.category].push({ type: rt, amount });
     }
-    
-    // Get XP required for current level (starting point)
-    const xpForCurrentLevel = xpThresholds[currentLevel.toString()] || 0;
-    
-    // Calculate progress within current level
-    const xpInCurrentLevel = currentXp - xpForCurrentLevel;
-    const xpRequiredForLevel = xpNeededForNextLevel - xpForCurrentLevel;
-    const percentage = Math.min(100, Math.max(0, (xpInCurrentLevel / xpRequiredForLevel) * 100));
-    
+    return groups;
+  }, [state]);
+
+  const currentTier = useMemo(() => {
+    if (!state) return null;
+    return state.castleTiers.find(t => t.tier === state.stronghold.castleTier) || null;
+  }, [state]);
+
+  const totalWorkers = useMemo(() => {
+    if (!state) return { total: 0, available: 0 };
+    const charCount = state.rosterCharacters.length;
+    const availableChars = state.availableCharacters.length;
     return {
-      current: currentXp,
-      needed: xpNeededForNextLevel,
-      percentage,
+      total: state.stronghold.villagersTotal + charCount,
+      available: state.stronghold.villagersAvailable + availableChars,
     };
-  };
+  }, [state]);
 
-  // Only show full-page spinner on initial load (when there's no data yet)
-  if (isLoading && !state) {
+  if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex items-center justify-center min-h-screen bg-stone-950">
+        <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
       </div>
     );
   }
 
-  if (isError || !state) {
+  if (!state) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-destructive">Error</h1>
-          <p className="text-muted-foreground mt-2">Failed to load stronghold data</p>
-        </div>
+      <div className="flex items-center justify-center min-h-screen bg-stone-950 text-stone-400">
+        Failed to load stronghold data.
       </div>
     );
   }
 
-  const { stronghold, config, gamePhase } = state;
+  const { stronghold, assignments, buildings, defenses, activeSiege, events,
+    resourceTypes, buildingTypes, defenseTypes, rosterCharacters, availableCharacters } = state;
 
   return (
     <TooltipProvider>
-    <div className="container mx-auto py-6 max-w-6xl space-y-6">
-      {/* Header */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3 flex-1">
-              <Castle className="h-8 w-8 text-primary" />
-              <div className="flex-1">
-                <CardTitle className="text-2xl font-medieval" data-testid="text-stronghold-title">
-                  {currentUser?.username}'s Stronghold
-                </CardTitle>
-                <div className="flex gap-4 mt-1">
-                  <Badge variant="outline" data-testid="text-stronghold-level">
-                    Level {stronghold.level}
-                  </Badge>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Badge variant="outline" data-testid="text-stronghold-power" className="cursor-help">
-                        Power: {stronghold.powerTotal}
-                      </Badge>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      <div className="text-sm space-y-1">
-                        <p className="font-semibold">Power Distribution</p>
-                        <p>Magic: {stronghold.powerMagic}</p>
-                        <p>Military: {stronghold.powerMilitary}</p>
-                        <p>Monetary: {stronghold.powerMonetary}</p>
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                  <Badge variant="outline" className="flex items-center gap-1" data-testid="text-stronghold-element">
-                    <Wand2 className="h-3 w-3" />
-                    Element: {stronghold.currencyElement}
-                  </Badge>
-                  <Badge variant="outline" className="flex items-center gap-1" data-testid="text-countdown">
-                    <Clock className="h-3 w-3" />
-                    Next Refresh: {countdown}s
-                  </Badge>
+      <div className="min-h-screen bg-stone-950 text-stone-100">
+        {activeSiege && activeSiege.status !== "resolved" && (
+          <div className="bg-red-950/80 border-b-2 border-red-700 px-4 py-3">
+            <div className="max-w-6xl mx-auto flex items-center justify-between flex-wrap gap-2">
+              <div className="flex items-center gap-3">
+                <AlertTriangle className="h-6 w-6 text-red-400 animate-pulse" />
+                <div>
+                  <span className="font-bold text-red-300 text-lg">SIEGE INCOMING!</span>
+                  {activeSiege.siegeStartsAt && activeSiege.siegeStartsAt > now && (
+                    <span className="ml-3 text-red-400">
+                      Arrives in {formatTime(activeSiege.siegeStartsAt - now)}
+                    </span>
+                  )}
+                  {activeSiege.siegeStartsAt && activeSiege.siegeStartsAt <= now && (
+                    <span className="ml-3 text-red-400 font-bold">SIEGE IN PROGRESS</span>
+                  )}
                 </div>
-                {/* XP Progress Bar */}
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <div className="mt-3 max-w-md" data-testid="xp-progress-container">
-                      <Progress 
-                        value={getXpProgress().percentage} 
-                        className="h-2"
-                        data-testid="progress-xp"
-                      />
-                    </div>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p data-testid="text-xp-tooltip">
-                      {getXpProgress().current} / {getXpProgress().needed} XP
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="destructive">Level {activeSiege.siegeLevel}</Badge>
+                {activeSiege.siegeStartsAt && activeSiege.siegeStartsAt <= now && (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    onClick={() => resolveSiegeMutation.mutate(activeSiege.id)}
+                    disabled={resolveSiegeMutation.isPending}
+                  >
+                    {resolveSiegeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Swords className="h-4 w-4 mr-1" />}
+                    Resolve Siege
+                  </Button>
+                )}
               </div>
             </div>
-            <div className="flex gap-2">
-              <Button onClick={() => setPowerDialogOpen(true)} data-testid="button-distribute-power">
-                <TrendingUp className="mr-2 h-4 w-4" />
-                Distribute Power
-              </Button>
-              {isAdmin && (
-                <>
-                  <Button
-                    onClick={() => setAttackDialogOpen(true)}
-                    variant="destructive"
-                    data-testid="button-trigger-attack"
-                  >
-                    <Swords className="mr-2 h-4 w-4" />
-                    Attack
-                  </Button>
-                  <Button
-                    onClick={() => setResetDialogOpen(true)}
-                    variant="destructive"
-                    data-testid="button-reset-stronghold"
-                  >
-                    <RotateCcw className="mr-2 h-4 w-4" />
-                    Reset
-                  </Button>
-                </>
-              )}
-            </div>
           </div>
-        </CardHeader>
-      </Card>
+        )}
 
-      {/* Main Image with Phase Overlay */}
-      <Card>
-        <CardContent className="p-0">
-          <div className="relative">
-            <AspectRatio ratio={16 / 9}>
-              {config.strongholdDefaultImageUrl ? (
-                <img
-                  src={showAttackImage && config.attackImageUrl ? config.attackImageUrl : config.strongholdDefaultImageUrl}
-                  alt="Stronghold"
-                  className="rounded-md object-contain w-full h-full"
-                  data-testid="img-stronghold"
-                />
+        <div className="max-w-6xl mx-auto p-4 space-y-6">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-3">
+              <Link href="/dashboard">
+                <Button variant="ghost" size="icon" className="text-stone-400 hover:text-amber-400">
+                  <ChevronLeft className="h-5 w-5" />
+                </Button>
+              </Link>
+              <Castle className="h-8 w-8 text-amber-500" />
+              {editingName ? (
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={castleName}
+                    onChange={(e) => setCastleName(e.target.value)}
+                    className="bg-stone-800 border-amber-700 text-amber-100 w-64"
+                    maxLength={100}
+                  />
+                  <Button size="sm" variant="ghost" onClick={() => renameMutation.mutate(castleName)}
+                    disabled={renameMutation.isPending}>
+                    <Check className="h-4 w-4 text-green-400" />
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setEditingName(false); setCastleName(stronghold.castleName); }}>
+                    <X className="h-4 w-4 text-red-400" />
+                  </Button>
+                </div>
               ) : (
-                <div className="w-full h-full bg-gradient-to-br from-primary/20 to-secondary/20 rounded-md flex items-center justify-center">
-                  <Castle className="h-24 w-24 text-primary/40" />
+                <div className="flex items-center gap-2">
+                  <h1 className="text-2xl font-bold text-amber-100">{stronghold.castleName}</h1>
+                  <Button size="icon" variant="ghost" onClick={() => setEditingName(true)}
+                    className="text-stone-500 hover:text-amber-400 h-6 w-6">
+                    <Pencil className="h-3 w-3" />
+                  </Button>
                 </div>
               )}
-            </AspectRatio>
-            <Badge
-              className="absolute top-4 left-4 text-lg px-4 py-2"
-              variant={gamePhase === "Attack" ? "destructive" : "default"}
-              data-testid="text-game-phase"
-            >
-              {gamePhase} Phase
-            </Badge>
-            <Badge
-              className="absolute bottom-4 right-4 text-lg px-4 py-2"
-              variant="destructive"
-              data-testid="text-attack-countdown"
-            >
-              Next Attack: {formatTime(attackCountdown)}
-            </Badge>
-            
-            {/* Attack Result Overlay */}
-            {showAttackResult && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/60 rounded-md" data-testid="overlay-attack-result">
-                <Card className="w-96 shadow-2xl">
-                  <CardHeader>
-                    <CardTitle className="text-center text-2xl">
-                      {attackResultMessage.includes("successfully") ? "⚔️ Victory!" : "💥 Defeated!"}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <p className="text-center text-lg" data-testid="text-attack-result">
-                      {attackResultMessage}
-                    </p>
-                    <Button 
-                      onClick={handleDismissAttackResult}
-                      className="w-full"
-                      size="lg"
-                      data-testid="button-build"
-                    >
-                      <Castle className="mr-2 h-5 w-5" />
-                      Build
-                    </Button>
-                  </CardContent>
-                </Card>
+            </div>
+            <div className="flex items-center gap-3 flex-wrap">
+              <Tooltip>
+                <TooltipTrigger>
+                  <Badge className="bg-amber-900/60 text-amber-300 border border-amber-700 px-3 py-1">
+                    <Crown className="h-3.5 w-3.5 mr-1" />
+                    Tier {stronghold.castleTier}{currentTier ? ` — ${currentTier.name}` : ""}
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent>{currentTier?.description || "Castle tier"}</TooltipContent>
+              </Tooltip>
+              <Badge className="bg-purple-900/60 text-purple-300 border border-purple-700 px-3 py-1">
+                <Shield className="h-3.5 w-3.5 mr-1" />
+                Honor: {stronghold.honor}
+              </Badge>
+              <Badge className="bg-red-900/60 text-red-300 border border-red-700 px-3 py-1">
+                <Swords className="h-3.5 w-3.5 mr-1" />
+                Siege Lvl: {stronghold.siegeLevel}
+              </Badge>
+              <Badge className="bg-stone-800 text-stone-300 border border-stone-600 px-3 py-1">
+                <Users className="h-3.5 w-3.5 mr-1" />
+                Workers: {totalWorkers.available}/{totalWorkers.total}
+              </Badge>
+            </div>
+          </div>
+
+          <Card className="bg-stone-900/50 border-stone-800">
+            <CardHeader className="py-3 px-4">
+              <CardTitle className="text-sm text-stone-400 flex items-center gap-2">
+                <Package className="h-4 w-4" /> Resources
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-4 pb-3">
+              {Object.keys(resourcesByCategory).length === 0 ? (
+                <p className="text-stone-500 text-sm">No resources discovered yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {Object.entries(resourcesByCategory).map(([category, items]) => (
+                    <div key={category}>
+                      <span className="text-xs uppercase tracking-wider text-stone-500 font-semibold">{category}</span>
+                      <div className="flex flex-wrap gap-3 mt-1">
+                        {items.sort((a, b) => a.type.sortOrder - b.type.sortOrder).map(({ type, amount }) => (
+                          <Tooltip key={type.id}>
+                            <TooltipTrigger>
+                              <div className="flex items-center gap-1.5 bg-stone-800/60 rounded px-2.5 py-1 border border-stone-700/50">
+                                <span className="text-amber-400 font-medium text-sm">{Math.floor(amount)}</span>
+                                <span className="text-stone-400 text-xs">{type.name}</span>
+                              </div>
+                            </TooltipTrigger>
+                            <TooltipContent>{type.description || type.name} (Tier {type.tier})</TooltipContent>
+                          </Tooltip>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-semibold text-amber-200 flex items-center gap-2">
+                <Users className="h-5 w-5" /> Active Workers
+              </h2>
+              <Button size="sm" onClick={() => { resetAssignForm(); setAssignDialogOpen(true); }}
+                className="bg-amber-700 hover:bg-amber-600 text-white">
+                <Plus className="h-4 w-4 mr-1" /> Assign Worker
+              </Button>
+            </div>
+            {assignments.length === 0 ? (
+              <Card className="bg-stone-900/50 border-stone-800">
+                <CardContent className="py-6 text-center text-stone-500">
+                  No active assignments. Assign workers to gather resources or construct buildings.
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {assignments.map((a) => {
+                  const char = a.characterId ? rosterCharacters.find(c => c.id === a.characterId) : null;
+                  const workerName = a.isVillager ? "Villager" : (char?.name || "Unknown");
+                  const resourceType = a.targetResourceTypeId ? resourceTypes.find(r => r.id === a.targetResourceTypeId) : null;
+                  const building = a.targetBuildingId ? buildings.find(b => b.id === a.targetBuildingId) : null;
+                  const buildingType = building ? buildingTypes.find(bt => bt.id === building.buildingTypeId) : null;
+                  const totalDuration = a.collectableAt - a.startedAt;
+                  const elapsed = Math.min(now - a.startedAt, totalDuration);
+                  const progress = totalDuration > 0 ? Math.min((elapsed / totalDuration) * 100, 100) : 100;
+                  const remaining = Math.max(a.collectableAt - now, 0);
+                  const isReady = now >= a.collectableAt;
+
+                  let target = a.taskType;
+                  if (a.taskType === "gather" && resourceType) target = `Gathering ${resourceType.name}`;
+                  else if (a.taskType === "build" && buildingType) target = `Building ${buildingType.name}`;
+                  else if (a.taskType === "defend") target = "Defending";
+
+                  return (
+                    <Card key={a.id} className={`bg-stone-900/50 border-stone-800 ${isReady ? "border-green-700/50 ring-1 ring-green-700/30" : ""}`}>
+                      <CardContent className="p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            {a.isVillager ? (
+                              <div className="w-8 h-8 rounded-full bg-stone-700 flex items-center justify-center">
+                                <Users className="h-4 w-4 text-stone-400" />
+                              </div>
+                            ) : char?.portrait ? (
+                              <img src={char.portrait} alt={char.name} className="w-8 h-8 rounded-full object-cover border border-amber-700" />
+                            ) : (
+                              <div className="w-8 h-8 rounded-full bg-amber-900 flex items-center justify-center text-amber-300 text-xs font-bold">
+                                {workerName[0]}
+                              </div>
+                            )}
+                            <div>
+                              <p className="text-sm font-medium text-stone-200">{workerName}</p>
+                              <p className="text-xs text-stone-500">{target}</p>
+                            </div>
+                          </div>
+                          <Badge variant="outline" className="text-xs border-stone-700 text-stone-400">{a.taskType}</Badge>
+                        </div>
+                        <div className="space-y-1">
+                          <Progress value={progress}
+                            className={`h-2 ${isReady ? "[&>div]:bg-green-500" : "[&>div]:bg-amber-500"}`} />
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-stone-500 flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {isReady ? "Ready!" : formatTime(remaining)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          {isReady && (
+                            <Button size="sm" className="bg-green-700 hover:bg-green-600 text-white flex-1"
+                              onClick={() => collectMutation.mutate(a.id)} disabled={collectMutation.isPending}>
+                              {collectMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3 mr-1" />}
+                              Collect
+                            </Button>
+                          )}
+                          <Button size="sm" variant="outline" className="border-stone-700 text-stone-400 hover:text-red-400"
+                            onClick={() => cancelMutation.mutate(a.id)} disabled={cancelMutation.isPending}>
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Item Columns */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Monetary Column (Left) */}
-        <Card data-testid="card-monetary">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Coins className="h-5 w-5 text-yellow-500" />
-              Monetary
-            </CardTitle>
-            <CardDescription>
-              Resources: {parseFloat(getResourceForCategory("monetary")).toFixed(2)}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {getItemsForCategory("monetary").map((item) => (
-              <div
-                key={item.name}
-                className={`flex items-center justify-between p-3 border rounded-lg transition ${
-                  item.count > 0 ? 'hover:bg-accent cursor-pointer' : 'opacity-50 cursor-not-allowed'
-                }`}
-                onClick={() => item.count > 0 && handleItemClick(item.name)}
-                data-testid={`item-${item.name}`}
-              >
-                <div>
-                  <p className="font-medium">{formatItemName(item.name)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    Count: {item.count} | Level: {item.level}
-                  </p>
-                </div>
-              </div>
-            ))}
-            <Button
-              className="w-full"
-              variant="outline"
-              onClick={() => handleBuyClick("monetary")}
-              data-testid="button-buy-monetary"
-            >
-              Buy Monetary Items
-            </Button>
-          </CardContent>
-        </Card>
+          <Separator className="border-stone-800" />
 
-        {/* Military Column (Right) */}
-        <Card data-testid="card-military">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-red-500" />
-              Military
-            </CardTitle>
-            <CardDescription>
-              Resources: {parseFloat(getResourceForCategory("military")).toFixed(2)}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {getItemsForCategory("military").map((item) => (
-              <div
-                key={item.name}
-                className={`flex items-center justify-between p-3 border rounded-lg transition ${
-                  item.count > 0 ? 'hover:bg-accent cursor-pointer' : 'opacity-50 cursor-not-allowed'
-                }`}
-                onClick={() => item.count > 0 && handleItemClick(item.name)}
-                data-testid={`item-${item.name}`}
-              >
-                <div>
-                  <p className="font-medium">{formatItemName(item.name)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    Count: {item.count} | Level: {item.level}
-                  </p>
-                </div>
-              </div>
-            ))}
-            <Button
-              className="w-full"
-              variant="outline"
-              onClick={() => handleBuyClick("military")}
-              data-testid="button-buy-military"
-            >
-              Buy Military Items
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-semibold text-amber-200 flex items-center gap-2">
+                <Hammer className="h-5 w-5" /> Buildings
+              </h2>
+              <Button size="sm" onClick={() => { setSelectedBuildingTypeId(""); setBuildDialogOpen(true); }}
+                className="bg-amber-700 hover:bg-amber-600 text-white">
+                <Plus className="h-4 w-4 mr-1" /> Build New
+              </Button>
+            </div>
+            {buildings.length === 0 && buildingTypes.length === 0 ? (
+              <Card className="bg-stone-900/50 border-stone-800">
+                <CardContent className="py-6 text-center text-stone-500">
+                  No buildings available yet.
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {buildings.map((b) => {
+                  const bt = buildingTypes.find(t => t.id === b.buildingTypeId);
+                  if (!bt) return null;
+                  const isConstructing = b.isConstructing && b.constructionEndsAt;
+                  let constructProgress = 0;
+                  let constructRemaining = 0;
+                  if (isConstructing && b.constructionStartedAt && b.constructionEndsAt) {
+                    const total = b.constructionEndsAt - b.constructionStartedAt;
+                    const elapsed = Math.min(now - b.constructionStartedAt, total);
+                    constructProgress = total > 0 ? Math.min((elapsed / total) * 100, 100) : 100;
+                    constructRemaining = Math.max(b.constructionEndsAt - now, 0);
+                  }
+                  const canUpgrade = !b.isConstructing && b.level < bt.maxLevel;
 
-      {/* Magic Column (Below) */}
-      <Card data-testid="card-magic">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Wand2 className="h-5 w-5 text-purple-500" />
-            Magic
-          </CardTitle>
-          <CardDescription>
-            Resources: {parseFloat(getResourceForCategory("magic")).toFixed(2)}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
-            {getItemsForCategory("magic").map((item) => (
-              <div
-                key={item.name}
-                className={`flex items-center justify-between p-3 border rounded-lg transition ${
-                  item.count > 0 ? 'hover:bg-accent cursor-pointer' : 'opacity-50 cursor-not-allowed'
-                }`}
-                onClick={() => item.count > 0 && handleItemClick(item.name)}
-                data-testid={`item-${item.name}`}
-              >
-                <div>
-                  <p className="font-medium">{formatItemName(item.name)}</p>
-                  <p className="text-sm text-muted-foreground">
-                    Count: {item.count} | Level: {item.level}
-                  </p>
-                </div>
+                  return (
+                    <Card key={b.id} className={`bg-stone-900/50 border-stone-800 ${isConstructing ? "border-amber-700/40" : ""}`}>
+                      <CardContent className="p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-medium text-stone-200">{bt.name}</p>
+                            <p className="text-xs text-stone-500">{bt.description || bt.category}</p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-xs border-stone-700 text-stone-400">{bt.category}</Badge>
+                            <Badge className="bg-amber-900/60 text-amber-300 text-xs">Lv {b.level}</Badge>
+                          </div>
+                        </div>
+                        {isConstructing && (
+                          <div className="space-y-1">
+                            <Progress value={constructProgress} className="h-2 [&>div]:bg-amber-500" />
+                            <p className="text-xs text-amber-400 flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {constructRemaining > 0 ? formatTime(constructRemaining) : "Completing..."}
+                            </p>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-stone-500">
+                            Workers: {bt.workerSlots} slots | Max Lv: {bt.maxLevel}
+                          </span>
+                          {canUpgrade && (
+                            <Button size="sm" variant="outline" className="border-amber-700 text-amber-400 hover:bg-amber-700/20 text-xs h-7"
+                              onClick={() => buildMutation.mutate(bt.id)} disabled={buildMutation.isPending}>
+                              Upgrade
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
               </div>
-            ))}
+            )}
           </div>
-          <Button
-            className="w-full"
-            variant="outline"
-            onClick={() => handleBuyClick("magic")}
-            data-testid="button-buy-magic"
-          >
-            Buy Magic Items
-          </Button>
-        </CardContent>
-      </Card>
 
-      {/* Event Feed */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Event Feed</CardTitle>
-          <CardDescription>Recent stronghold events</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-[400px]" data-testid="scroll-event-feed">
-            <div className="space-y-2">
-              {events && events.length > 0 ? (
-                events.map((event) => (
-                  <div key={event.id} className="pb-2" data-testid={`event-${event.id}`}>
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm flex-1">{event.message}</p>
-                      <span className="text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(event.timestamp * 1000).toLocaleTimeString()}
-                      </span>
-                    </div>
-                    <Separator className="mt-2" />
-                  </div>
-                ))
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">Welcome to your Stronghold!</p>
-                  <p className="text-sm text-muted-foreground">
-                    Current Phase: {gamePhase} - Level: {stronghold.level} - XP: {stronghold.xp}
-                  </p>
-                  <Separator className="my-2" />
-                  <p className="text-xs text-muted-foreground">Event feed will populate as you play...</p>
+          <Separator className="border-stone-800" />
+
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-semibold text-amber-200 flex items-center gap-2">
+                <Shield className="h-5 w-5" /> Defenses
+              </h2>
+              <Button size="sm" onClick={() => { setSelectedDefenseTypeId(""); setDefensePosition("north"); setDefenseDialogOpen(true); }}
+                className="bg-amber-700 hover:bg-amber-600 text-white">
+                <Plus className="h-4 w-4 mr-1" /> Build Defense
+              </Button>
+            </div>
+            {defenses.length === 0 ? (
+              <Card className="bg-stone-900/50 border-stone-800">
+                <CardContent className="py-6 text-center text-stone-500">
+                  No defenses built. Build defenses to protect against sieges.
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {defenses.map((d) => {
+                  const dt = defenseTypes.find(t => t.id === d.defenseTypeId);
+                  if (!dt) return null;
+                  const assignedChar = d.assignedCharacterId ? rosterCharacters.find(c => c.id === d.assignedCharacterId) : null;
+                  const hpPercent = dt.hp > 0 ? (d.currentHp / dt.hp) * 100 : 100;
+
+                  return (
+                    <Card key={d.id} className="bg-stone-900/50 border-stone-800">
+                      <CardContent className="p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-medium text-stone-200">{dt.name}</p>
+                            <p className="text-xs text-stone-500">{dt.description || dt.category}</p>
+                          </div>
+                          <Badge className="bg-stone-800 text-stone-300 text-xs">Lv {d.level}</Badge>
+                        </div>
+                        <div className="flex items-center gap-4 text-xs text-stone-400">
+                          <span className="flex items-center gap-1"><Crosshair className="h-3 w-3 text-red-400" /> DMG: {dt.damage}</span>
+                          <span className="flex items-center gap-1"><Heart className="h-3 w-3 text-green-400" /> HP: {d.currentHp}/{dt.hp}</span>
+                          <span className="flex items-center gap-1"><MapPin className="h-3 w-3 text-blue-400" /> {d.position}</span>
+                        </div>
+                        <Progress value={hpPercent} className="h-1.5 [&>div]:bg-green-500" />
+                        <div className="flex items-center justify-between">
+                          <div className="text-xs text-stone-500">
+                            {assignedChar ? (
+                              <span className="text-amber-400">{assignedChar.name}</span>
+                            ) : d.assignedVillagers > 0 ? (
+                              <span>{d.assignedVillagers} villager(s)</span>
+                            ) : (
+                              <span className="text-stone-600">No operators</span>
+                            )}
+                            {dt.operatorsNeeded > 0 && <span className="ml-1">(needs {dt.operatorsNeeded})</span>}
+                          </div>
+                          <Button size="sm" variant="outline" className="border-stone-700 text-stone-400 text-xs h-7"
+                            onClick={() => {
+                              setDefenseAssignDialog(d.id);
+                              setDefenseAssignCharId(d.assignedCharacterId?.toString() || "");
+                              setDefenseAssignVillagers(d.assignedVillagers.toString());
+                            }}>
+                            Assign
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <Separator className="border-stone-800" />
+
+          <div>
+            <h2 className="text-lg font-semibold text-amber-200 flex items-center gap-2 mb-3">
+              <ScrollText className="h-5 w-5" /> Event Log
+            </h2>
+            <Card className="bg-stone-900/50 border-stone-800">
+              <ScrollArea className="h-48">
+                <CardContent className="p-3 space-y-1">
+                  {events.length === 0 ? (
+                    <p className="text-stone-500 text-sm text-center py-4">No events yet.</p>
+                  ) : (
+                    events.map((e) => {
+                      const d = new Date(e.timestamp * 1000);
+                      const timeStr = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+                      return (
+                        <div key={e.id} className="flex items-start gap-2 text-sm py-1 border-b border-stone-800/50 last:border-0">
+                          <span className="text-stone-600 text-xs min-w-[52px] mt-0.5">{timeStr}</span>
+                          <Badge variant="outline" className="text-[10px] border-stone-700 text-stone-500 px-1.5 py-0">{e.eventType}</Badge>
+                          <span className="text-stone-300 flex-1">{e.message}</span>
+                        </div>
+                      );
+                    })
+                  )}
+                </CardContent>
+              </ScrollArea>
+            </Card>
+          </div>
+        </div>
+
+        <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
+          <DialogContent className="bg-stone-900 border-stone-700">
+            <DialogHeader>
+              <DialogTitle className="text-amber-200">Assign Worker</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm text-stone-400 mb-1 block">Worker Type</label>
+                <Select value={assignWorkerType} onValueChange={(v) => {
+                  setAssignWorkerType(v as "villager" | "character");
+                  setAssignCharId("");
+                }}>
+                  <SelectTrigger className="bg-stone-800 border-stone-700">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-stone-800 border-stone-700">
+                    <SelectItem value="villager">Villager ({stronghold.villagersAvailable} available)</SelectItem>
+                    <SelectItem value="character">Character ({availableCharacters.length} available)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {assignWorkerType === "character" && (
+                <div>
+                  <label className="text-sm text-stone-400 mb-1 block">Character</label>
+                  <Select value={assignCharId} onValueChange={setAssignCharId}>
+                    <SelectTrigger className="bg-stone-800 border-stone-700">
+                      <SelectValue placeholder="Select character" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-stone-800 border-stone-700">
+                      {availableCharacters.map(c => (
+                        <SelectItem key={c.id} value={c.id.toString()}>{c.name} (Lv {c.level})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               )}
+              <div>
+                <label className="text-sm text-stone-400 mb-1 block">Task</label>
+                <Select value={assignTaskType} onValueChange={(v) => {
+                  setAssignTaskType(v);
+                  setAssignResourceId("");
+                  setAssignBuildingId("");
+                }}>
+                  <SelectTrigger className="bg-stone-800 border-stone-700">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-stone-800 border-stone-700">
+                    <SelectItem value="gather">Gather Resources</SelectItem>
+                    <SelectItem value="build">Assist Construction</SelectItem>
+                    <SelectItem value="defend">Defend</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {assignTaskType === "gather" && (
+                <div>
+                  <label className="text-sm text-stone-400 mb-1 block">Resource</label>
+                  <Select value={assignResourceId} onValueChange={setAssignResourceId}>
+                    <SelectTrigger className="bg-stone-800 border-stone-700">
+                      <SelectValue placeholder="Select resource" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-stone-800 border-stone-700">
+                      {resourceTypes
+                        .filter(r => r.requiredCastleTier <= stronghold.castleTier)
+                        .sort((a, b) => a.sortOrder - b.sortOrder)
+                        .map(r => (
+                          <SelectItem key={r.id} value={r.id.toString()}>
+                            {r.name} ({formatTime(r.gatherTimeSeconds)}, yields {r.baseYield})
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              {assignTaskType === "build" && (
+                <div>
+                  <label className="text-sm text-stone-400 mb-1 block">Building</label>
+                  <Select value={assignBuildingId} onValueChange={setAssignBuildingId}>
+                    <SelectTrigger className="bg-stone-800 border-stone-700">
+                      <SelectValue placeholder="Select building" />
+                    </SelectTrigger>
+                    <SelectContent className="bg-stone-800 border-stone-700">
+                      {buildings.filter(b => b.isConstructing).map(b => {
+                        const bt = buildingTypes.find(t => t.id === b.buildingTypeId);
+                        return (
+                          <SelectItem key={b.id} value={b.id.toString()}>
+                            {bt?.name || "Building"} (Under Construction)
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <Button className="w-full bg-amber-700 hover:bg-amber-600"
+                disabled={assignMutation.isPending ||
+                  (assignWorkerType === "villager" && stronghold.villagersAvailable <= 0) ||
+                  (assignWorkerType === "character" && !assignCharId) ||
+                  (assignTaskType === "gather" && !assignResourceId) ||
+                  (assignTaskType === "build" && !assignBuildingId)}
+                onClick={() => {
+                  const body: any = { taskType: assignTaskType };
+                  if (assignWorkerType === "villager") {
+                    body.isVillager = true;
+                  } else {
+                    body.characterId = parseInt(assignCharId);
+                  }
+                  if (assignTaskType === "gather") body.targetResourceTypeId = parseInt(assignResourceId);
+                  if (assignTaskType === "build") body.targetBuildingId = parseInt(assignBuildingId);
+                  assignMutation.mutate(body);
+                }}>
+                {assignMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                Assign
+              </Button>
             </div>
-          </ScrollArea>
-        </CardContent>
-      </Card>
+          </DialogContent>
+        </Dialog>
 
-      {/* Admin Debug Section */}
-      {isAdmin && (
-        <Card className="border-dashed">
-          <CardHeader>
-            <CardTitle className="text-sm">Admin Debug Info</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-xs font-mono space-y-1">
-              <p>Last Updated: {new Date(stronghold.lastUpdated * 1000).toLocaleString()}</p>
-              <p>XP: {stronghold.xp}</p>
-              <p>Power Distribution: Magic {stronghold.powerMagic} | Military {stronghold.powerMilitary} | Monetary {stronghold.powerMonetary}</p>
-              <p>Items: {JSON.stringify(stronghold.items)}</p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Buy Items Modal */}
-      <Dialog open={buyModalOpen} onOpenChange={setBuyModalOpen}>
-        <DialogContent data-testid="dialog-buy-items">
-          <DialogHeader>
-            <DialogTitle>
-              Buy {selectedCategory && ITEM_CATEGORIES[selectedCategory].name} Items
-            </DialogTitle>
-            <DialogDescription>
-              Select an item to purchase with your resources
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            {selectedCategory &&
-              ITEM_CATEGORIES[selectedCategory].items.map((itemName) => {
-                const itemCosts = config.itemCosts as Record<string, number> || {};
-                const cost = itemCosts[itemName] || 0;
+        <Dialog open={buildDialogOpen} onOpenChange={setBuildDialogOpen}>
+          <DialogContent className="bg-stone-900 border-stone-700">
+            <DialogHeader>
+              <DialogTitle className="text-amber-200">Build / Upgrade Structure</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm text-stone-400 mb-1 block">Building</label>
+                <Select value={selectedBuildingTypeId} onValueChange={setSelectedBuildingTypeId}>
+                  <SelectTrigger className="bg-stone-800 border-stone-700">
+                    <SelectValue placeholder="Select building type" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-stone-800 border-stone-700">
+                    {buildingTypes
+                      .filter(bt => bt.requiredCastleTier <= stronghold.castleTier)
+                      .sort((a, b) => a.sortOrder - b.sortOrder)
+                      .map(bt => {
+                        const existing = buildings.find(b => b.buildingTypeId === bt.id);
+                        const label = existing
+                          ? `${bt.name} (Upgrade Lv ${existing.level} → ${existing.level + 1})`
+                          : `${bt.name} (New)`;
+                        const disabled = existing?.isConstructing || (existing && existing.level >= bt.maxLevel);
+                        return (
+                          <SelectItem key={bt.id} value={bt.id.toString()} disabled={disabled}>
+                            {label}{disabled ? " (unavailable)" : ""}
+                          </SelectItem>
+                        );
+                      })}
+                  </SelectContent>
+                </Select>
+              </div>
+              {selectedBuildingTypeId && (() => {
+                const bt = buildingTypes.find(b => b.id === parseInt(selectedBuildingTypeId));
+                if (!bt) return null;
+                const existing = buildings.find(b => b.buildingTypeId === bt.id);
+                const costs = (existing ? bt.upgradeCostsJson : bt.costsJson) as Array<{ resourceSlug: string; amount: number }>;
                 return (
-                  <div
-                    key={itemName}
-                    className="flex items-center justify-between p-3 border rounded-lg"
-                  >
-                    <div>
-                      <p className="font-medium">{formatItemName(itemName)}</p>
-                      <p className="text-sm text-muted-foreground">Cost: {cost} resources</p>
-                    </div>
-                    <Button
-                      onClick={() => handlePurchase(itemName)}
-                      disabled={purchaseItemMutation.isPending}
-                      data-testid={`button-purchase-${itemName}`}
-                    >
-                      {purchaseItemMutation.isPending ? "Buying..." : "Buy"}
-                    </Button>
-                  </div>
-                );
-              })}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Upgrade Item Dialog */}
-      <AlertDialog open={upgradeDialogOpen} onOpenChange={setUpgradeDialogOpen}>
-        <AlertDialogContent data-testid="dialog-upgrade-item">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Upgrade {selectedItem && formatItemName(selectedItem)}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {selectedItem && (() => {
-                const items = stronghold.items as Record<string, any>;
-                const item = items[selectedItem];
-                const upgradeCost = (item?.level || 0) * config.upgradeItemCostMultiplier;
-                return (
-                  <div className="space-y-2 mt-2">
-                    <p>This will upgrade your {formatItemName(selectedItem)} to level {item?.level ? item.level + 1 : 1} using Element currency.</p>
-                    <div className="flex justify-between items-center p-3 bg-accent/10 rounded-lg">
-                      <span className="font-medium">Upgrade Cost:</span>
-                      <span className="text-lg font-bold">{upgradeCost} Element</span>
-                    </div>
-                    <div className="flex justify-between items-center p-3 bg-accent/10 rounded-lg">
-                      <span className="font-medium">Current Element:</span>
-                      <span className="text-lg font-bold">{stronghold.currencyElement} Element</span>
-                    </div>
-                    {stronghold.currencyElement < upgradeCost && (
-                      <p className="text-sm text-destructive">Insufficient Element currency!</p>
+                  <div className="space-y-2">
+                    <p className="text-sm text-stone-400">{bt.description || "No description"}</p>
+                    <p className="text-xs text-stone-500">Build time: {formatTime(bt.buildTimeSeconds)}</p>
+                    {Array.isArray(costs) && costs.length > 0 && (
+                      <div>
+                        <span className="text-xs text-stone-500">Costs:</span>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          {costs.map((c, i) => {
+                            const rt = resourceTypes.find(r => r.slug === c.resourceSlug);
+                            return (
+                              <Badge key={i} variant="outline" className="text-xs border-stone-700 text-stone-400">
+                                {c.amount} {rt?.name || c.resourceSlug}
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      </div>
                     )}
                   </div>
                 );
               })()}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel data-testid="button-cancel-upgrade">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleUpgrade}
-              disabled={upgradeItemMutation.isPending}
-              data-testid="button-confirm-upgrade"
-            >
-              {upgradeItemMutation.isPending ? "Upgrading..." : "Upgrade"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Power Distribution Dialog */}
-      <Dialog open={powerDialogOpen} onOpenChange={setPowerDialogOpen}>
-        <DialogContent data-testid="dialog-distribute-power">
-          <DialogHeader>
-            <DialogTitle>Distribute Power</DialogTitle>
-            <DialogDescription>
-              Allocate your {stronghold.powerTotal} power points across the three categories
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Magic Power ({powerValues.magic})
-              </label>
-              <Input
-                type="number"
-                min={0}
-                value={powerValues.magic}
-                onChange={(e) =>
-                  setPowerValues({ ...powerValues, magic: parseInt(e.target.value) || 0 })
-                }
-                data-testid="input-power-magic"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Military Power ({powerValues.military})
-              </label>
-              <Input
-                type="number"
-                min={0}
-                value={powerValues.military}
-                onChange={(e) =>
-                  setPowerValues({ ...powerValues, military: parseInt(e.target.value) || 0 })
-                }
-                data-testid="input-power-military"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-sm font-medium">
-                Monetary Power ({powerValues.monetary})
-              </label>
-              <Input
-                type="number"
-                min={0}
-                value={powerValues.monetary}
-                onChange={(e) =>
-                  setPowerValues({ ...powerValues, monetary: parseInt(e.target.value) || 0 })
-                }
-                data-testid="input-power-monetary"
-              />
-            </div>
-            <div className="flex items-center justify-between pt-2">
-              <p className="text-sm text-muted-foreground">
-                Total: {powerValues.magic + powerValues.military + powerValues.monetary} / {stronghold.powerTotal}
-              </p>
-              <Button
-                onClick={handlePowerDistribute}
-                disabled={distributePowerMutation.isPending}
-                data-testid="button-save-power"
-              >
-                {distributePowerMutation.isPending ? "Saving..." : "Save"}
+              <Button className="w-full bg-amber-700 hover:bg-amber-600"
+                disabled={buildMutation.isPending || !selectedBuildingTypeId}
+                onClick={() => buildMutation.mutate(parseInt(selectedBuildingTypeId))}>
+                {buildMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Hammer className="h-4 w-4 mr-2" />}
+                Start Construction
               </Button>
             </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+          </DialogContent>
+        </Dialog>
 
-      {/* Trigger Attack Dialog (Admin only) */}
-      {isAdmin && (
-        <AlertDialog open={attackDialogOpen} onOpenChange={setAttackDialogOpen}>
-          <AlertDialogContent data-testid="dialog-trigger-attack">
-            <AlertDialogHeader>
-              <AlertDialogTitle>Trigger Attack Phase?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will immediately trigger an attack phase, bypassing the normal timer. Your stronghold will be tested in combat, and XP will be awarded based on the outcome. After the attack, a new timer will begin and the game will progress normally.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel data-testid="button-cancel-attack">Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => triggerAttackMutation.mutate()}
-                disabled={triggerAttackMutation.isPending}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                data-testid="button-confirm-attack"
-              >
-                {triggerAttackMutation.isPending ? "Triggering..." : "Trigger Attack"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
+        <Dialog open={defenseDialogOpen} onOpenChange={setDefenseDialogOpen}>
+          <DialogContent className="bg-stone-900 border-stone-700">
+            <DialogHeader>
+              <DialogTitle className="text-amber-200">Build Defense</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm text-stone-400 mb-1 block">Defense Type</label>
+                <Select value={selectedDefenseTypeId} onValueChange={setSelectedDefenseTypeId}>
+                  <SelectTrigger className="bg-stone-800 border-stone-700">
+                    <SelectValue placeholder="Select defense" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-stone-800 border-stone-700">
+                    {defenseTypes
+                      .filter(dt => dt.requiredCastleTier <= stronghold.castleTier)
+                      .map(dt => (
+                        <SelectItem key={dt.id} value={dt.id.toString()}>
+                          {dt.name} (DMG: {dt.damage}, HP: {dt.hp})
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-sm text-stone-400 mb-1 block">Position</label>
+                <Select value={defensePosition} onValueChange={setDefensePosition}>
+                  <SelectTrigger className="bg-stone-800 border-stone-700">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="bg-stone-800 border-stone-700">
+                    <SelectItem value="north">North Wall</SelectItem>
+                    <SelectItem value="south">South Wall</SelectItem>
+                    <SelectItem value="east">East Wall</SelectItem>
+                    <SelectItem value="west">West Wall</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {selectedDefenseTypeId && (() => {
+                const dt = defenseTypes.find(d => d.id === parseInt(selectedDefenseTypeId));
+                if (!dt) return null;
+                const costs = dt.costsJson as Array<{ resourceSlug: string; amount: number }>;
+                return (
+                  <div className="space-y-2">
+                    <p className="text-sm text-stone-400">{dt.description || dt.category}</p>
+                    {dt.operatorsNeeded > 0 && (
+                      <p className="text-xs text-stone-500">Requires {dt.operatorsNeeded} operator(s)</p>
+                    )}
+                    {Array.isArray(costs) && costs.length > 0 && (
+                      <div>
+                        <span className="text-xs text-stone-500">Costs:</span>
+                        <div className="flex flex-wrap gap-2 mt-1">
+                          {costs.map((c, i) => {
+                            const rt = resourceTypes.find(r => r.slug === c.resourceSlug);
+                            return (
+                              <Badge key={i} variant="outline" className="text-xs border-stone-700 text-stone-400">
+                                {c.amount} {rt?.name || c.resourceSlug}
+                              </Badge>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+              <Button className="w-full bg-amber-700 hover:bg-amber-600"
+                disabled={buildDefenseMutation.isPending || !selectedDefenseTypeId}
+                onClick={() => buildDefenseMutation.mutate({
+                  defenseTypeId: parseInt(selectedDefenseTypeId),
+                  position: defensePosition,
+                })}>
+                {buildDefenseMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Shield className="h-4 w-4 mr-2" />}
+                Build Defense
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
 
-      {/* Reset Stronghold Dialog (Admin only) */}
-      {isAdmin && (
-        <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
-          <AlertDialogContent data-testid="dialog-reset-stronghold">
-            <AlertDialogHeader>
-              <AlertDialogTitle>Reset Stronghold?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will permanently reset your stronghold to its default state. All progress, items, resources, and Element currency will be lost. This action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel data-testid="button-cancel-reset">Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => resetStrongholdMutation.mutate()}
-                disabled={resetStrongholdMutation.isPending}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                data-testid="button-confirm-reset"
-              >
-                {resetStrongholdMutation.isPending ? "Resetting..." : "Reset Stronghold"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
-    </div>
+        <Dialog open={defenseAssignDialog !== null} onOpenChange={(open) => { if (!open) setDefenseAssignDialog(null); }}>
+          <DialogContent className="bg-stone-900 border-stone-700">
+            <DialogHeader>
+              <DialogTitle className="text-amber-200">Assign Operators</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm text-stone-400 mb-1 block">Character (optional)</label>
+                <Select value={defenseAssignCharId} onValueChange={setDefenseAssignCharId}>
+                  <SelectTrigger className="bg-stone-800 border-stone-700">
+                    <SelectValue placeholder="None" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-stone-800 border-stone-700">
+                    <SelectItem value="none">None</SelectItem>
+                    {rosterCharacters.map(c => (
+                      <SelectItem key={c.id} value={c.id.toString()}>{c.name} (Lv {c.level})</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-sm text-stone-400 mb-1 block">Villagers</label>
+                <Input type="number" min="0" max={stronghold.villagersAvailable}
+                  value={defenseAssignVillagers} onChange={(e) => setDefenseAssignVillagers(e.target.value)}
+                  className="bg-stone-800 border-stone-700" />
+              </div>
+              <Button className="w-full bg-amber-700 hover:bg-amber-600"
+                disabled={assignDefenseMutation.isPending}
+                onClick={() => {
+                  if (defenseAssignDialog === null) return;
+                  const body: any = {};
+                  if (defenseAssignCharId && defenseAssignCharId !== "none") {
+                    body.characterId = parseInt(defenseAssignCharId);
+                  } else {
+                    body.characterId = null;
+                  }
+                  body.villagerCount = parseInt(defenseAssignVillagers) || 0;
+                  assignDefenseMutation.mutate({ id: defenseAssignDialog, body });
+                }}>
+                {assignDefenseMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                Assign Operators
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
     </TooltipProvider>
   );
 }

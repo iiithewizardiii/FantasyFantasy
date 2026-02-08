@@ -3931,3 +3931,247 @@ export const insertPlayerNotificationSchema = createInsertSchema(playerNotificat
 
 export type PlayerNotification = typeof playerNotifications.$inferSelect;
 export type InsertPlayerNotification = z.infer<typeof insertPlayerNotificationSchema>;
+
+// ============================================================
+// STRONGHOLD V2 - Castle Builder & Siege Defense System
+// ============================================================
+
+// CMS: Resource Types - defines all gatherable/craftable resources
+export const shResourceTypes = pgTable("sh_resource_types", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  slug: varchar("slug", { length: 50 }).notNull().unique(),
+  tier: integer("tier").notNull().default(1),
+  category: varchar("category", { length: 50 }).notNull().default("raw"),
+  gatherTimeSeconds: integer("gather_time_seconds").notNull().default(300),
+  baseYield: integer("base_yield").notNull().default(1),
+  description: text("description"),
+  iconImageId: integer("icon_image_id").references(() => images.id),
+  requiredBuildingSlug: varchar("required_building_slug", { length: 50 }),
+  requiredCastleTier: integer("required_castle_tier").notNull().default(1),
+  refinedFromJson: jsonb("refined_from_json").default([]),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+});
+
+export const insertShResourceTypeSchema = createInsertSchema(shResourceTypes).omit({ id: true });
+export const updateShResourceTypeSchema = insertShResourceTypeSchema.partial();
+export type ShResourceType = typeof shResourceTypes.$inferSelect;
+export type InsertShResourceType = z.infer<typeof insertShResourceTypeSchema>;
+
+// CMS: Building Types - defines all constructable structures
+export const shBuildingTypes = pgTable("sh_building_types", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  slug: varchar("slug", { length: 50 }).notNull().unique(),
+  category: varchar("category", { length: 50 }).notNull().default("gathering"),
+  tier: integer("tier").notNull().default(1),
+  maxLevel: integer("max_level").notNull().default(5),
+  buildTimeSeconds: integer("build_time_seconds").notNull().default(600),
+  description: text("description"),
+  iconImageId: integer("icon_image_id").references(() => images.id),
+  costsJson: jsonb("costs_json").notNull().default([]),
+  upgradeCostsJson: jsonb("upgrade_costs_json").notNull().default([]),
+  effectsJson: jsonb("effects_json").notNull().default({}),
+  prerequisitesJson: jsonb("prerequisites_json").notNull().default([]),
+  workerSlots: integer("worker_slots").notNull().default(1),
+  requiredCastleTier: integer("required_castle_tier").notNull().default(1),
+  gathersResourceSlug: varchar("gathers_resource_slug", { length: 50 }),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+});
+
+export const insertShBuildingTypeSchema = createInsertSchema(shBuildingTypes).omit({ id: true });
+export const updateShBuildingTypeSchema = insertShBuildingTypeSchema.partial();
+export type ShBuildingType = typeof shBuildingTypes.$inferSelect;
+export type InsertShBuildingType = z.infer<typeof insertShBuildingTypeSchema>;
+
+// CMS: Castle Tiers - defines progression tiers
+export const shCastleTiers = pgTable("sh_castle_tiers", {
+  id: serial("id").primaryKey(),
+  tier: integer("tier").notNull().unique(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  workerCap: integer("worker_cap").notNull().default(10),
+  requirementsJson: jsonb("requirements_json").notNull().default({}),
+  unlocksJson: jsonb("unlocks_json").notNull().default([]),
+  iconImageId: integer("icon_image_id").references(() => images.id),
+});
+
+export const insertShCastleTierSchema = createInsertSchema(shCastleTiers).omit({ id: true });
+export const updateShCastleTierSchema = insertShCastleTierSchema.partial();
+export type ShCastleTier = typeof shCastleTiers.$inferSelect;
+export type InsertShCastleTier = z.infer<typeof insertShCastleTierSchema>;
+
+// CMS: Enemy Factions - defines siege enemy groups
+export const shEnemyFactions = pgTable("sh_enemy_factions", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  slug: varchar("slug", { length: 50 }).notNull().unique(),
+  theme: text("theme"),
+  minSiegeLevel: integer("min_siege_level").notNull().default(1),
+  maxSiegeLevel: integer("max_siege_level").notNull().default(10),
+  unitsJson: jsonb("units_json").notNull().default([]),
+  bossJson: jsonb("boss_json"),
+  lootTableJson: jsonb("loot_table_json").notNull().default([]),
+  iconImageId: integer("icon_image_id").references(() => images.id),
+  active: boolean("active").notNull().default(true),
+});
+
+export const insertShEnemyFactionSchema = createInsertSchema(shEnemyFactions).omit({ id: true });
+export const updateShEnemyFactionSchema = insertShEnemyFactionSchema.partial();
+export type ShEnemyFaction = typeof shEnemyFactions.$inferSelect;
+export type InsertShEnemyFaction = z.infer<typeof insertShEnemyFactionSchema>;
+
+// CMS: Defense Types - defines passive, manned, and consumable defenses
+export const shDefenseTypes = pgTable("sh_defense_types", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  slug: varchar("slug", { length: 50 }).notNull().unique(),
+  category: varchar("category", { length: 50 }).notNull().default("passive"),
+  tier: integer("tier").notNull().default(1),
+  damage: integer("damage").notNull().default(0),
+  hp: integer("hp").notNull().default(100),
+  operatorsNeeded: integer("operators_needed").notNull().default(0),
+  description: text("description"),
+  effectsJson: jsonb("effects_json").notNull().default({}),
+  costsJson: jsonb("costs_json").notNull().default([]),
+  requiredCastleTier: integer("required_castle_tier").notNull().default(1),
+  iconImageId: integer("icon_image_id").references(() => images.id),
+  active: boolean("active").notNull().default(true),
+});
+
+export const insertShDefenseTypeSchema = createInsertSchema(shDefenseTypes).omit({ id: true });
+export const updateShDefenseTypeSchema = insertShDefenseTypeSchema.partial();
+export type ShDefenseType = typeof shDefenseTypes.$inferSelect;
+export type InsertShDefenseType = z.infer<typeof insertShDefenseTypeSchema>;
+
+// CMS: Stronghold Global Config
+export const shConfig = pgTable("sh_config", {
+  id: serial("id").primaryKey(),
+  siegeWarningHours: integer("siege_warning_hours").notNull().default(8),
+  siegeIntervalHours: integer("siege_interval_hours").notNull().default(48),
+  baseVillagerArrivalMinutes: integer("base_villager_arrival_minutes").notNull().default(480),
+  maxIdleCollectHours: integer("max_idle_collect_hours").notNull().default(8),
+  characterStatMultiplier: decimal("character_stat_multiplier", { precision: 5, scale: 2 }).notNull().default("0.05"),
+  gatherSpeedBonusPerStr: decimal("gather_speed_bonus_per_str", { precision: 5, scale: 3 }).notNull().default("0.010"),
+  buildSpeedBonusPerInt: decimal("build_speed_bonus_per_int", { precision: 5, scale: 3 }).notNull().default("0.010"),
+  defenseBonusPerCon: decimal("defense_bonus_per_con", { precision: 5, scale: 3 }).notNull().default("0.010"),
+  siegeXpPerLevel: integer("siege_xp_per_level").notNull().default(100),
+});
+
+export const insertShConfigSchema = createInsertSchema(shConfig).omit({ id: true });
+export const updateShConfigSchema = insertShConfigSchema.partial();
+export type ShConfig = typeof shConfig.$inferSelect;
+export type InsertShConfig = z.infer<typeof insertShConfigSchema>;
+
+// Player: Stronghold State - one per player
+export const playerStrongholds = pgTable("player_strongholds", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }).unique(),
+  castleTier: integer("castle_tier").notNull().default(1),
+  castleName: varchar("castle_name", { length: 100 }).notNull().default("My Stronghold"),
+  siegeLevel: integer("siege_level").notNull().default(0),
+  siegeXp: integer("siege_xp").notNull().default(0),
+  honor: integer("honor").notNull().default(0),
+  villagersTotal: integer("villagers_total").notNull().default(5),
+  villagersAvailable: integer("villagers_available").notNull().default(5),
+  lastCollectedAt: integer("last_collected_at").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
+
+export const insertPlayerStrongholdSchema = createInsertSchema(playerStrongholds).omit({ id: true });
+export type PlayerStronghold = typeof playerStrongholds.$inferSelect;
+export type InsertPlayerStronghold = z.infer<typeof insertPlayerStrongholdSchema>;
+
+// Player: Resource Stockpile
+export const shPlayerResources = pgTable("sh_player_resources", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  resourceTypeId: integer("resource_type_id").notNull().references(() => shResourceTypes.id, { onDelete: 'cascade' }),
+  amount: decimal("amount", { precision: 12, scale: 2 }).notNull().default("0"),
+}, (table) => ({
+  uniqueResource: unique().on(table.userId, table.resourceTypeId),
+}));
+
+export const insertShPlayerResourceSchema = createInsertSchema(shPlayerResources).omit({ id: true });
+export type ShPlayerResource = typeof shPlayerResources.$inferSelect;
+
+// Player: Constructed Buildings
+export const shPlayerBuildings = pgTable("sh_player_buildings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  buildingTypeId: integer("building_type_id").notNull().references(() => shBuildingTypes.id, { onDelete: 'cascade' }),
+  level: integer("level").notNull().default(1),
+  isConstructing: boolean("is_constructing").notNull().default(false),
+  constructionStartedAt: integer("construction_started_at"),
+  constructionEndsAt: integer("construction_ends_at"),
+}, (table) => ({
+  uniqueBuilding: unique().on(table.userId, table.buildingTypeId),
+}));
+
+export const insertShPlayerBuildingSchema = createInsertSchema(shPlayerBuildings).omit({ id: true });
+export type ShPlayerBuilding = typeof shPlayerBuildings.$inferSelect;
+
+// Player: Worker/Character Assignments to tasks
+export const shAssignments = pgTable("sh_assignments", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  characterId: integer("character_id").references(() => characters.id, { onDelete: 'cascade' }),
+  isVillager: boolean("is_villager").notNull().default(false),
+  taskType: varchar("task_type", { length: 50 }).notNull(),
+  targetBuildingId: integer("target_building_id").references(() => shPlayerBuildings.id, { onDelete: 'cascade' }),
+  targetResourceTypeId: integer("target_resource_type_id").references(() => shResourceTypes.id),
+  startedAt: integer("started_at").notNull(),
+  collectableAt: integer("collectable_at").notNull(),
+  collected: boolean("collected").notNull().default(false),
+});
+
+export const insertShAssignmentSchema = createInsertSchema(shAssignments).omit({ id: true });
+export type ShAssignment = typeof shAssignments.$inferSelect;
+export type InsertShAssignment = z.infer<typeof insertShAssignmentSchema>;
+
+// Player: Defense placements
+export const shPlayerDefenses = pgTable("sh_player_defenses", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  defenseTypeId: integer("defense_type_id").notNull().references(() => shDefenseTypes.id, { onDelete: 'cascade' }),
+  level: integer("level").notNull().default(1),
+  currentHp: integer("current_hp").notNull().default(100),
+  position: varchar("position", { length: 50 }).notNull().default("north"),
+  assignedCharacterId: integer("assigned_character_id").references(() => characters.id),
+  assignedVillagers: integer("assigned_villagers").notNull().default(0),
+});
+
+export const insertShPlayerDefenseSchema = createInsertSchema(shPlayerDefenses).omit({ id: true });
+export type ShPlayerDefense = typeof shPlayerDefenses.$inferSelect;
+
+// Player: Siege History
+export const shSieges = pgTable("sh_sieges", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  enemyFactionId: integer("enemy_faction_id").references(() => shEnemyFactions.id),
+  siegeLevel: integer("siege_level").notNull().default(1),
+  status: varchar("status", { length: 20 }).notNull().default("warning"),
+  warningStartedAt: integer("warning_started_at"),
+  siegeStartsAt: integer("siege_starts_at"),
+  resolvedAt: integer("resolved_at"),
+  outcome: varchar("outcome", { length: 30 }),
+  battleReportJson: jsonb("battle_report_json"),
+  rewardsJson: jsonb("rewards_json"),
+  honorEarned: integer("honor_earned").notNull().default(0),
+  siegeXpEarned: integer("siege_xp_earned").notNull().default(0),
+});
+
+export const insertShSiegeSchema = createInsertSchema(shSieges).omit({ id: true });
+export type ShSiege = typeof shSieges.$inferSelect;
+export type InsertShSiege = z.infer<typeof insertShSiegeSchema>;
+
+// Player: Stronghold Event Feed v2
+export const shEventFeed = pgTable("sh_event_feed", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  eventType: varchar("event_type", { length: 50 }).notNull(),
+  message: text("message").notNull(),
+  timestamp: integer("timestamp").notNull(),
+});

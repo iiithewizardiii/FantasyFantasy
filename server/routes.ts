@@ -11724,6 +11724,10 @@ Return ONLY valid JSON, no markdown formatting.`;
   const { registerTowerRoutes } = await import("./tower-routes");
   registerTowerRoutes(app);
 
+  // Register Stronghold V2 routes
+  const { registerStrongholdV2Routes } = await import("./stronghold-routes");
+  registerStrongholdV2Routes(app);
+
   // Initialize default images (Tavern Header)
   try {
     const existingImages = await storage.getImages();

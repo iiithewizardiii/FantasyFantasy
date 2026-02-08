@@ -117,6 +117,7 @@ import AdminProjections from "@/pages/admin/projections";
 import AdminDuels from "@/pages/admin/duels";
 import AdminShoppe from "@/pages/admin/shoppe";
 import AdminNotifications from "@/pages/admin/notifications";
+import AdminStrongholdPage from "@/pages/admin/admin-stronghold";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -560,10 +561,10 @@ function AdminSidebar() {
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild isActive={location === '/admin/stronghold-config'}>
-                  <Link href="/admin/stronghold-config" data-testid="nav-stronghold-config">
+                <SidebarMenuButton asChild isActive={location === '/admin/stronghold'}>
+                  <Link href="/admin/stronghold" data-testid="nav-stronghold">
                     <Castle className="h-4 w-4" />
-                    <span>Configuration</span>
+                    <span>Stronghold Config</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -857,7 +858,7 @@ function AdminDashboard() {
     {
       title: "Stronghold",
       icon: Castle,
-      path: "/admin/stronghold-config",
+      path: "/admin/stronghold",
       stats: [],
     },
     {
@@ -1057,6 +1058,7 @@ export default function AdminPage() {
             <Route path="/admin/chase-config" component={AdminChaseConfig} />
             <Route path="/admin/all-gear" component={AdminAllGear} />
             <Route path="/admin/stronghold-config" component={StrongholdConfigPage} />
+            <Route path="/admin/stronghold" component={AdminStrongholdPage} />
             <Route path="/admin/world-events" component={WorldEventsPage} />
             <Route path="/admin/world-map" component={WorldMapPage} />
             <Route path="/admin/character-events" component={AdminCharacterEvents} />
