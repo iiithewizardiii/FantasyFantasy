@@ -3,6 +3,33 @@ import { strongholdV2Storage } from "./stronghold-storage";
 import { db } from "./db";
 import { characters, teamRoster } from "@shared/schema";
 import { eq, and, inArray } from "drizzle-orm";
+import { z } from "zod";
+
+const assignSchema = z.object({
+  characterId: z.number().optional(),
+  isVillager: z.boolean().optional(),
+  taskType: z.enum(["gather", "build", "defend"]),
+  targetBuildingId: z.number().optional(),
+  targetResourceTypeId: z.number().optional(),
+});
+
+const buildSchema = z.object({
+  buildingTypeId: z.number().int().positive(),
+});
+
+const defenseSchema = z.object({
+  defenseTypeId: z.number().int().positive(),
+  position: z.enum(["north", "south", "east", "west"]).optional(),
+});
+
+const defenseAssignSchema = z.object({
+  characterId: z.number().int().positive().nullable().optional(),
+  villagerCount: z.number().int().min(0).optional(),
+});
+
+const renameSchema = z.object({
+  name: z.string().min(1).max(100),
+});
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
@@ -256,9 +283,9 @@ export function registerStrongholdV2Routes(app: Express) {
   app.post("/api/sh/assign", requireAuth, async (req, res) => {
     try {
       const user = req.user!;
-      const { characterId, isVillager, taskType, targetBuildingId, targetResourceTypeId } = req.body;
-
-      if (!taskType) return res.status(400).json({ message: "taskType required" });
+      const parsed = assignSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      const { characterId, isVillager, taskType, targetBuildingId, targetResourceTypeId } = parsed.data;
 
       const stronghold = await strongholdV2Storage.ensurePlayerStronghold(user.id);
 
@@ -415,8 +442,9 @@ export function registerStrongholdV2Routes(app: Express) {
   app.post("/api/sh/build", requireAuth, async (req, res) => {
     try {
       const user = req.user!;
-      const { buildingTypeId } = req.body;
-      if (!buildingTypeId) return res.status(400).json({ message: "buildingTypeId required" });
+      const parsed = buildSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      const { buildingTypeId } = parsed.data;
 
       const stronghold = await strongholdV2Storage.ensurePlayerStronghold(user.id);
       const bt = await strongholdV2Storage.getShBuildingType(buildingTypeId);
@@ -489,8 +517,9 @@ export function registerStrongholdV2Routes(app: Express) {
   app.post("/api/sh/defense", requireAuth, async (req, res) => {
     try {
       const user = req.user!;
-      const { defenseTypeId, position } = req.body;
-      if (!defenseTypeId) return res.status(400).json({ message: "defenseTypeId required" });
+      const parsed = defenseSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      const { defenseTypeId, position } = parsed.data;
 
       const dt = await strongholdV2Storage.getShDefenseType(defenseTypeId);
       if (!dt) return res.status(404).json({ message: "Defense type not found" });
@@ -535,7 +564,9 @@ export function registerStrongholdV2Routes(app: Express) {
     try {
       const user = req.user!;
       const id = Number(req.params.id);
-      const { characterId, villagerCount } = req.body;
+      const parsed = defenseAssignSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      const { characterId, villagerCount } = parsed.data;
 
       const defenses = await strongholdV2Storage.getPlayerDefenses(user.id);
       const defense = defenses.find(d => d.id === id);
@@ -554,8 +585,9 @@ export function registerStrongholdV2Routes(app: Express) {
   app.patch("/api/sh/rename", requireAuth, async (req, res) => {
     try {
       const user = req.user!;
-      const { name } = req.body;
-      if (!name || name.length > 100) return res.status(400).json({ message: "Invalid name" });
+      const parsed = renameSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      const { name } = parsed.data;
       const updated = await strongholdV2Storage.updatePlayerStronghold(user.id, { castleName: name });
       res.json(updated);
     } catch (e: any) { res.status(500).json({ message: e.message }); }
