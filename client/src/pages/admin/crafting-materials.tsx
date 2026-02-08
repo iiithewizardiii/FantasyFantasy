@@ -104,10 +104,13 @@ export function AdminCraftingMaterials() {
 
   // Update mutation
   const updateMutation = useMutation({
-    mutationFn: async (data: { id: number } & CraftingMaterialFormValues) =>
-      apiRequest("PATCH", `/api/crafting-materials/${data.id}`, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+    mutationFn: async (data: { id: number } & CraftingMaterialFormValues) => {
+      const res = await apiRequest("PATCH", `/api/crafting-materials/${data.id}`, data);
+      return await res.json();
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/crafting-materials"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/crafting-materials"] });
       toast({ title: "Success", description: "Crafting material updated successfully" });
       resetAndCloseDialog();
     },
