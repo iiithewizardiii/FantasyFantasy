@@ -399,16 +399,47 @@ export function registerStrongholdV2Routes(app: Express) {
 
       await strongholdV2Storage.collectAssignment(id);
 
-      if (assignment.isVillager) {
-        const sh = await strongholdV2Storage.getPlayerStronghold(user.id);
-        if (sh) {
-          await strongholdV2Storage.updatePlayerStronghold(user.id, {
-            villagersAvailable: sh.villagersAvailable + 1,
-          });
+      let restarted = false;
+      let newAssignment = null;
+
+      if (assignment.taskType === "gather" && assignment.targetResourceTypeId) {
+        const config = await strongholdV2Storage.ensureShConfig();
+        const rt = await strongholdV2Storage.getShResourceType(assignment.targetResourceTypeId);
+        let durationSeconds = rt ? rt.gatherTimeSeconds : 300;
+
+        if (assignment.characterId) {
+          const [char] = await db.select().from(characters).where(eq(characters.id, assignment.characterId));
+          if (char) {
+            const bonus = parseFloat(String(config.gatherSpeedBonusPerStr)) * char.strength;
+            durationSeconds = Math.max(30, Math.floor(durationSeconds * (1 - bonus)));
+          }
+        }
+
+        const restartNow = Math.floor(Date.now() / 1000);
+        newAssignment = await strongholdV2Storage.createAssignment({
+          userId: user.id,
+          characterId: assignment.characterId,
+          isVillager: assignment.isVillager,
+          taskType: "gather",
+          targetBuildingId: null,
+          targetResourceTypeId: assignment.targetResourceTypeId,
+          startedAt: restartNow,
+          collectableAt: restartNow + durationSeconds,
+          collected: false,
+        });
+        restarted = true;
+      } else {
+        if (assignment.isVillager) {
+          const sh = await strongholdV2Storage.getPlayerStronghold(user.id);
+          if (sh) {
+            await strongholdV2Storage.updatePlayerStronghold(user.id, {
+              villagersAvailable: sh.villagersAvailable + 1,
+            });
+          }
         }
       }
 
-      res.json({ success: true });
+      res.json({ success: true, restarted, newAssignment });
     } catch (e: any) {
       console.error("Error collecting assignment:", e);
       res.status(500).json({ message: e.message });

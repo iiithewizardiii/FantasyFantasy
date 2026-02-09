@@ -125,12 +125,17 @@ export default function StrongholdPage() {
 
   const collectMutation = useMutation({
     mutationFn: async (id: number) => {
-      await apiRequest("POST", `/api/sh/collect/${id}`);
+      const res = await apiRequest("POST", `/api/sh/collect/${id}`);
+      return res.json() as Promise<{ success: boolean; restarted: boolean }>;
     },
-    onSuccess: async () => {
+    onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
       await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
-      toast({ title: "Collected!" });
+      if (data.restarted) {
+        toast({ title: "Collected & Restarted", description: "Worker is gathering again. Use the X button to stop." });
+      } else {
+        toast({ title: "Collected!" });
+      }
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
