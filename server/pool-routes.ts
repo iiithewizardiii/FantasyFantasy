@@ -11,6 +11,7 @@ import {
   type PoolGear,
   type PoolFish,
 } from "@shared/schema";
+import { RewardDistributionService } from "./reward-distribution-service";
 
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (!req.isAuthenticated()) {
@@ -591,6 +592,13 @@ export function registerPoolRoutes(app: Express) {
       const baseXpPerCast = getConfigValue('base_xp_per_cast', 2);
       const xpPerLevelBonus = getConfigValue('xp_per_level_bonus', 0.3);
       
+      const getConfigString = (key: string): string | null => {
+        const config = configValues.find(c => c.key === key);
+        return config ? config.value : null;
+      };
+      const fishLootTableId = getConfigString('fish_loot_table_id') ? parseInt(getConfigString('fish_loot_table_id')!) : null;
+      const gearLootTableId = getConfigString('gear_loot_table_id') ? parseInt(getConfigString('gear_loot_table_id')!) : null;
+      
       // Get equipped items and calculate bonuses
       const playerRods = await storage.getPlayerRods(userId);
       const playerBaits = await storage.getPlayerBaits(userId);
@@ -657,38 +665,97 @@ export function registerPoolRoutes(app: Express) {
         catchType = 'gear';
         newPityCounter = 0;
         
-        const activeGear = await storage.getPoolGear();
-        const gearItems = activeGear.filter(g => g.isActive);
-        if (gearItems.length > 0) {
-          const randomGear = gearItems[Math.floor(Math.random() * gearItems.length)];
-          await storage.addPlayerPoolGear({
-            playerId: userId,
-            gearId: randomGear.id,
-            isEquipped: false,
-            upgradeLevel: 0,
-          });
-          catchResult = { gear: randomGear };
+        let usedLootTable = false;
+        if (gearLootTableId && gearLootTableId > 0) {
+          const lootTableData = await storage.getLootTableWithRewards(gearLootTableId);
+          if (lootTableData && lootTableData.rewards && lootTableData.rewards.length > 0) {
+            const totalWeight = lootTableData.rewards.reduce((sum: number, entry: any) => sum + (parseFloat(entry.dropChance) || 1), 0);
+            let random = Math.random() * totalWeight;
+            for (const entry of lootTableData.rewards) {
+              random -= parseFloat(entry.dropChance as any) || 1;
+              if (random <= 0) {
+                const reward = entry.reward;
+                if (reward) {
+                  const rewardService = new RewardDistributionService(storage);
+                  const result = await rewardService.distributeReward(userId, reward, entry.quantity || 1);
+                  catchResult = { 
+                    lootTableReward: true,
+                    rewardDescription: result.rewardDescription,
+                    rewardType: reward.type,
+                    rewardName: reward.name,
+                    rewardId: reward.id,
+                    quantity: entry.quantity || 1,
+                  };
+                  usedLootTable = true;
+                }
+                break;
+              }
+            }
+          }
+        }
+        if (!usedLootTable) {
+          const activeGear = await storage.getPoolGear();
+          const gearItems = activeGear.filter(g => g.isActive);
+          if (gearItems.length > 0) {
+            const randomGear = gearItems[Math.floor(Math.random() * gearItems.length)];
+            await storage.addPlayerPoolGear({
+              playerId: userId,
+              gearId: randomGear.id,
+              isEquipped: false,
+              upgradeLevel: 0,
+            });
+            catchResult = { gear: randomGear };
+          }
         }
       } else if (roll < gearChance + fishChance) {
         catchType = 'fish';
         newPityCounter++;
         
-        const activeFish = await storage.getPoolFish();
-        const fishItems = activeFish.filter(f => f.isActive);
-        if (fishItems.length > 0) {
-          // Weight by rarity (common more likely)
-          const rarityWeights: Record<string, number> = {
-            common: 100, uncommon: 50, rare: 25, epic: 10, legendary: 3, radiant: 1
-          };
-          const weightedFish = fishItems.flatMap(f => 
-            Array(rarityWeights[f.rarity] || 1).fill(f)
-          );
-          const randomFish = weightedFish[Math.floor(Math.random() * weightedFish.length)];
-          
-          await storage.addOrUpdatePlayerFish(userId, randomFish.id);
-          await storage.updateUserGold(userId, randomFish.goldValue);
-          
-          catchResult = { fish: randomFish, goldEarned: randomFish.goldValue };
+        let usedFishLootTable = false;
+        if (fishLootTableId && fishLootTableId > 0) {
+          const lootTableData = await storage.getLootTableWithRewards(fishLootTableId);
+          if (lootTableData && lootTableData.rewards && lootTableData.rewards.length > 0) {
+            const totalWeight = lootTableData.rewards.reduce((sum: number, entry: any) => sum + (parseFloat(entry.dropChance) || 1), 0);
+            let random = Math.random() * totalWeight;
+            for (const entry of lootTableData.rewards) {
+              random -= parseFloat(entry.dropChance as any) || 1;
+              if (random <= 0) {
+                const reward = entry.reward;
+                if (reward) {
+                  const rewardService = new RewardDistributionService(storage);
+                  const result = await rewardService.distributeReward(userId, reward, entry.quantity || 1);
+                  catchResult = { 
+                    lootTableReward: true,
+                    rewardDescription: result.rewardDescription,
+                    rewardType: reward.type,
+                    rewardName: reward.name,
+                    rewardId: reward.id,
+                    quantity: entry.quantity || 1,
+                  };
+                  usedFishLootTable = true;
+                }
+                break;
+              }
+            }
+          }
+        }
+        if (!usedFishLootTable) {
+          const activeFish = await storage.getPoolFish();
+          const fishItems = activeFish.filter(f => f.isActive);
+          if (fishItems.length > 0) {
+            const rarityWeights: Record<string, number> = {
+              common: 100, uncommon: 50, rare: 25, epic: 10, legendary: 3, radiant: 1
+            };
+            const weightedFish = fishItems.flatMap(f => 
+              Array(rarityWeights[f.rarity] || 1).fill(f)
+            );
+            const randomFish = weightedFish[Math.floor(Math.random() * weightedFish.length)];
+            
+            await storage.addOrUpdatePlayerFish(userId, randomFish.id);
+            await storage.updateUserGold(userId, randomFish.goldValue);
+            
+            catchResult = { fish: randomFish, goldEarned: randomFish.goldValue };
+          }
         }
       } else if (roll < gearChance + fishChance + goldChance) {
         catchType = 'gold';
@@ -727,8 +794,8 @@ export function registerPoolRoutes(app: Express) {
       await storage.createPoolCatch({
         playerId: userId,
         catchType,
-        itemId: catchResult.fish?.id || catchResult.gear?.id || null,
-        amount: catchResult.goldAmount || catchResult.xpAmount || 1,
+        itemId: catchResult.lootTableReward ? (catchResult.rewardId || null) : (catchResult.fish?.id || catchResult.gear?.id || null),
+        amount: catchResult.lootTableReward ? (catchResult.quantity || 1) : (catchResult.goldAmount || catchResult.xpAmount || 1),
       });
       
       const updatedUser = await storage.getAuthUser(userId);

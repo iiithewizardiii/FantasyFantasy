@@ -157,10 +157,14 @@ export default function PoolPage() {
       queryClient.invalidateQueries({ queryKey: ["/api/pool/probabilities"] });
       
       const catchMessages: Record<string, string> = {
-        fish: `Caught a ${data.result.fish?.name || 'fish'}! +${data.result.goldEarned || 0} gold`,
+        fish: data.result.lootTableReward 
+          ? `Caught: ${data.result.rewardDescription}!`
+          : `Caught a ${data.result.fish?.name || 'fish'}! +${data.result.goldEarned || 0} gold`,
         gold: `Found ${data.result.goldAmount} gold!`,
         xp: `Gained ${data.result.xpAmount} XP!`,
-        gear: `Found ${data.result.gear?.name || 'gear'}!`,
+        gear: data.result.lootTableReward
+          ? `Found: ${data.result.rewardDescription}!`
+          : `Found ${data.result.gear?.name || 'gear'}!`,
       };
       
       toast({
@@ -453,10 +457,14 @@ export default function PoolPage() {
                       lastCatch.catchType === 'xp' ? 'bg-green-500' :
                       'bg-purple-500'
                     }`}>
-                      {lastCatch.catchType === 'fish' && lastCatch.result.fish && `🐟 ${lastCatch.result.fish.name} (+${lastCatch.result.goldEarned || 0}g)`}
+                      {lastCatch.catchType === 'fish' && (lastCatch.result.lootTableReward 
+                        ? `🎁 ${lastCatch.result.rewardDescription}`
+                        : lastCatch.result.fish && `🐟 ${lastCatch.result.fish.name} (+${lastCatch.result.goldEarned || 0}g)`)}
                       {lastCatch.catchType === 'gold' && `💰 ${lastCatch.result.goldAmount || 0} Gold`}
                       {lastCatch.catchType === 'xp' && `⚡ ${lastCatch.result.xpAmount || 0} XP`}
-                      {lastCatch.catchType === 'gear' && lastCatch.result.gear && `✨ ${lastCatch.result.gear.name}`}
+                      {lastCatch.catchType === 'gear' && (lastCatch.result.lootTableReward
+                        ? `🎁 ${lastCatch.result.rewardDescription}`
+                        : lastCatch.result.gear && `✨ ${lastCatch.result.gear.name}`)}
                     </Badge>
                   </div>
                 )}

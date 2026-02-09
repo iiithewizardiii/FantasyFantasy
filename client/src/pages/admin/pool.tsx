@@ -38,7 +38,7 @@ import {
   X
 } from "lucide-react";
 import { ImageSelector } from "@/components/ImageSelector";
-import type { PoolConfig, PoolRod, PoolBait, PoolGear, PoolFish, PoolQuestTemplate, InsertPoolRod, InsertPoolBait, InsertPoolGear, InsertPoolFish, InsertPoolQuestTemplate } from "@shared/schema";
+import type { PoolConfig, PoolRod, PoolBait, PoolGear, PoolFish, PoolQuestTemplate, InsertPoolRod, InsertPoolBait, InsertPoolGear, InsertPoolFish, InsertPoolQuestTemplate, LootTable } from "@shared/schema";
 
 const RARITIES = ["common", "uncommon", "rare", "epic", "legendary", "radiant"] as const;
 
@@ -107,6 +107,10 @@ export function AdminPoolConfig() {
 
   const { data: config, isLoading } = useQuery<PoolConfig>({
     queryKey: ["/api/pool/config"],
+  });
+
+  const { data: lootTables = [] } = useQuery<LootTable[]>({
+    queryKey: ["/api/loot-tables"],
   });
 
   const updateMutation = useMutation({
@@ -349,6 +353,60 @@ export function AdminPoolConfig() {
                   onChange={(e) => setFormData({ ...formData, startingBait: parseInt(e.target.value) })}
                   data-testid="input-starting-bait"
                 />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="md:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ScrollText className="h-5 w-5" />
+                Loot Table Assignments
+              </CardTitle>
+              <CardDescription>Assign Loot Tables to Fish and Gear catch outcomes. When a player catches Fish or Gear, a reward will be rolled from the assigned Loot Table and added to their Collection.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label htmlFor="fishLootTableId">Fish Loot Table</Label>
+                  <Select
+                    value={String(formData.fishLootTableId ?? (config as any)?.fishLootTableId ?? "")}
+                    onValueChange={(value) => setFormData({ ...formData, fishLootTableId: value === "none" ? 0 : parseInt(value) } as any)}
+                  >
+                    <SelectTrigger data-testid="select-fish-loot-table">
+                      <SelectValue placeholder="Select a Loot Table..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None (use default fish system)</SelectItem>
+                      {lootTables.filter(lt => lt.isActive).map(lt => (
+                        <SelectItem key={lt.id} value={String(lt.id)}>{lt.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    When Fish is caught, a reward from this Loot Table will be rolled and added to the player's Collection.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="gearLootTableId">Gear Loot Table</Label>
+                  <Select
+                    value={String(formData.gearLootTableId ?? (config as any)?.gearLootTableId ?? "")}
+                    onValueChange={(value) => setFormData({ ...formData, gearLootTableId: value === "none" ? 0 : parseInt(value) } as any)}
+                  >
+                    <SelectTrigger data-testid="select-gear-loot-table">
+                      <SelectValue placeholder="Select a Loot Table..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None (use default gear system)</SelectItem>
+                      {lootTables.filter(lt => lt.isActive).map(lt => (
+                        <SelectItem key={lt.id} value={String(lt.id)}>{lt.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    When Gear is caught, a reward from this Loot Table will be rolled and added to the player's Collection.
+                  </p>
+                </div>
               </div>
             </CardContent>
           </Card>
