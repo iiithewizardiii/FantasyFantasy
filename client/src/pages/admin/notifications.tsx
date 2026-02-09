@@ -10,12 +10,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { Bell, Plus, Pencil, Trash2, Users, Globe, ChevronLeft, ChevronRight } from "lucide-react";
+import { Bell, Plus, Pencil, Trash2, Users, Globe, ChevronLeft, ChevronRight, Search, Loader2 } from "lucide-react";
 import type { Notification } from "@shared/schema";
 
 const ITEMS_PER_PAGE = 20;
+
+interface SimpleUser {
+  id: number;
+  username: string;
+}
 
 export default function AdminNotifications() {
   const { toast } = useToast();
@@ -30,12 +37,20 @@ export default function AdminNotifications() {
   const [formActive, setFormActive] = useState(true);
   const [formCriteria, setFormCriteria] = useState('');
 
+  const [selectedPlayerIds, setSelectedPlayerIds] = useState<number[]>([]);
+  const [playerSearch, setPlayerSearch] = useState('');
+
   const { data: notifications = [], isLoading } = useQuery<Notification[]>({
     queryKey: ["/api/admin/notifications"],
   });
 
+  const { data: allUsers = [] } = useQuery<SimpleUser[]>({
+    queryKey: ["/api/admin/users-list"],
+    enabled: formType === 'player',
+  });
+
   const createMutation = useMutation({
-    mutationFn: async (data: { type: string; headline: string; message: string; active: boolean; criteria: string | null }) => {
+    mutationFn: async (data: { type: string; headline: string; message: string; active: boolean; criteria: string | null; targetUserIds?: number[] }) => {
       return await apiRequest("POST", "/api/admin/notifications", data);
     },
     onSuccess: () => {
@@ -84,6 +99,8 @@ export default function AdminNotifications() {
     setFormMessage('');
     setFormActive(true);
     setFormCriteria('');
+    setSelectedPlayerIds([]);
+    setPlayerSearch('');
   };
 
   const openEditDialog = (notification: Notification) => {
@@ -93,16 +110,26 @@ export default function AdminNotifications() {
     setFormMessage(notification.message || '');
     setFormActive(notification.active);
     setFormCriteria(notification.criteria || '');
+    setSelectedPlayerIds([]);
   };
 
   const handleSubmit = () => {
-    const data = {
+    if (formType === 'player' && formCriteria === 'manual' && selectedPlayerIds.length === 0) {
+      toast({ title: "Error", description: "Please select at least one player for manual targeting.", variant: "destructive" });
+      return;
+    }
+
+    const data: any = {
       type: formType,
       headline: formHeadline,
       message: formMessage,
       active: formActive,
       criteria: formType === 'player' ? formCriteria : null,
     };
+
+    if (formType === 'player' && formCriteria === 'manual') {
+      data.targetUserIds = selectedPlayerIds;
+    }
 
     if (editingNotification) {
       updateMutation.mutate({ id: editingNotification.id, data });
@@ -125,6 +152,27 @@ export default function AdminNotifications() {
       hour: '2-digit',
       minute: '2-digit',
     });
+  };
+
+  const filteredUsers = allUsers.filter(u =>
+    u.username.toLowerCase().includes(playerSearch.toLowerCase())
+  );
+
+  const allSelected = filteredUsers.length > 0 && filteredUsers.every(u => selectedPlayerIds.includes(u.id));
+
+  const toggleAllPlayers = () => {
+    if (allSelected) {
+      setSelectedPlayerIds(prev => prev.filter(id => !filteredUsers.some(u => u.id === id)));
+    } else {
+      const newIds = new Set([...selectedPlayerIds, ...filteredUsers.map(u => u.id)]);
+      setSelectedPlayerIds(Array.from(newIds));
+    }
+  };
+
+  const togglePlayer = (userId: number) => {
+    setSelectedPlayerIds(prev =>
+      prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]
+    );
   };
 
   if (isLoading) {
@@ -255,6 +303,7 @@ export default function AdminNotifications() {
         </CardContent>
       </Card>
 
+      {/* Create/Edit Dialog */}
       <Dialog open={isCreateDialogOpen || !!editingNotification} onOpenChange={(open) => {
         if (!open) {
           setIsCreateDialogOpen(false);
@@ -262,7 +311,7 @@ export default function AdminNotifications() {
           resetForm();
         }
       }}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent className="sm:max-w-[550px] max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {editingNotification ? "Edit Notification" : "Create Notification"}
@@ -308,17 +357,76 @@ export default function AdminNotifications() {
             {formType === 'player' && (
               <div className="space-y-2">
                 <Label htmlFor="criteria">Criteria</Label>
-                <Select value={formCriteria} onValueChange={setFormCriteria}>
+                <Select value={formCriteria} onValueChange={(val) => { setFormCriteria(val); if (val !== 'manual') setSelectedPlayerIds([]); }}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select criteria (coming soon)" />
+                    <SelectValue placeholder="Select criteria" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Players</SelectItem>
+                    <SelectItem value="did_battle">Did Battle</SelectItem>
+                    <SelectItem value="manual">Manual</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  More criteria options will be available in future updates.
+                  {formCriteria === 'manual'
+                    ? "Manually choose which players receive this notification."
+                    : formCriteria === 'did_battle'
+                    ? "Players who participated in a battle (coming soon)."
+                    : "Target players based on criteria."}
                 </p>
+              </div>
+            )}
+
+            {formType === 'player' && formCriteria === 'manual' && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>Target Players</Label>
+                  {selectedPlayerIds.length > 0 && (
+                    <Badge variant="secondary">{selectedPlayerIds.length} selected</Badge>
+                  )}
+                </div>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by username..."
+                    value={playerSearch}
+                    onChange={(e) => setPlayerSearch(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+                <div className="flex items-center gap-2 px-1">
+                  <Checkbox
+                    id="select-all"
+                    checked={allSelected}
+                    onCheckedChange={toggleAllPlayers}
+                  />
+                  <Label htmlFor="select-all" className="text-sm font-medium cursor-pointer">
+                    Select All ({filteredUsers.length})
+                  </Label>
+                </div>
+                <ScrollArea className="h-[180px] border rounded-md">
+                  <div className="p-2 space-y-1">
+                    {filteredUsers.length === 0 ? (
+                      <div className="text-center py-6 text-muted-foreground text-sm">
+                        {playerSearch ? "No players match your search." : "No players found."}
+                      </div>
+                    ) : (
+                      filteredUsers.map(user => (
+                        <div
+                          key={user.id}
+                          className="flex items-center gap-3 px-2 py-1.5 rounded-md hover:bg-muted/50 cursor-pointer"
+                          onClick={() => togglePlayer(user.id)}
+                        >
+                          <Checkbox
+                            checked={selectedPlayerIds.includes(user.id)}
+                            onCheckedChange={() => togglePlayer(user.id)}
+                          />
+                          <span className="text-sm">{user.username}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
               </div>
             )}
 
@@ -374,14 +482,16 @@ export default function AdminNotifications() {
             </Button>
             <Button 
               onClick={handleSubmit}
-              disabled={!formHeadline.trim() || createMutation.isPending || updateMutation.isPending}
+              disabled={!formHeadline.trim() || createMutation.isPending || updateMutation.isPending || (formType === 'player' && !formCriteria)}
             >
+              {(createMutation.isPending || updateMutation.isPending) && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {editingNotification ? "Save Changes" : "Create Notification"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* Delete Confirm Dialog */}
       <Dialog open={deleteConfirmId !== null} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
         <DialogContent>
           <DialogHeader>

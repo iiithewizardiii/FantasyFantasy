@@ -868,6 +868,7 @@ export interface IStorage {
   dismissPlayerNotification(userId: number, notificationId: number): Promise<boolean>;
   markPlayerNotificationRead(userId: number, notificationId: number): Promise<boolean>;
   distributeNotification(notificationId: number): Promise<number>;
+  distributeNotificationToUsers(notificationId: number, userIds: number[]): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -6730,9 +6731,23 @@ export class DatabaseStorage implements IStorage {
       return insertData.length;
     }
     
-    // For player notifications with criteria, we'll handle this later
-    // For now, return 0 as criteria is not implemented yet
+    // For player notifications with criteria other than manual, handle later
     return 0;
+  }
+
+  async distributeNotificationToUsers(notificationId: number, userIds: number[]): Promise<number> {
+    if (userIds.length === 0) return 0;
+
+    const insertData = userIds.map(userId => ({
+      userId,
+      notificationId,
+    }));
+
+    await db.insert(playerNotifications)
+      .values(insertData)
+      .onConflictDoNothing();
+
+    return insertData.length;
   }
 }
 

@@ -12194,6 +12194,17 @@ Return ONLY valid JSON, no markdown formatting.`;
 
   // ============ Notifications System ============
 
+  // Admin: Get lightweight user list (id + username) for player picker
+  app.get("/api/admin/users-list", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const users = await db.select({ id: authUsers.id, username: authUsers.username }).from(authUsers).orderBy(authUsers.username);
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users list:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
   // Admin: Get all notifications (for CMS log)
   app.get("/api/admin/notifications", requireRole('admin'), async (req: Request, res: Response) => {
     try {
@@ -12223,7 +12234,7 @@ Return ONLY valid JSON, no markdown formatting.`;
   // Admin: Create notification
   app.post("/api/admin/notifications", requireRole('admin'), async (req: Request, res: Response) => {
     try {
-      const { type, headline, message, active, criteria } = req.body;
+      const { type, headline, message, active, criteria, targetUserIds } = req.body;
       
       if (!headline) {
         return res.status(400).json({ message: "Headline is required" });
@@ -12237,10 +12248,17 @@ Return ONLY valid JSON, no markdown formatting.`;
         criteria: criteria || null,
       });
       
-      // If active and system type, distribute to all players
-      if (notification.active && notification.type === 'system') {
-        const count = await storage.distributeNotification(notification.id);
-        console.log(`[Notifications] Distributed to ${count} users`);
+      if (notification.active) {
+        if (notification.type === 'system') {
+          const count = await storage.distributeNotification(notification.id);
+          console.log(`[Notifications] Distributed to ${count} users`);
+        } else if (notification.type === 'player' && criteria === 'manual' && Array.isArray(targetUserIds) && targetUserIds.length > 0) {
+          const count = await storage.distributeNotificationToUsers(notification.id, targetUserIds);
+          console.log(`[Notifications] Manually distributed to ${count} users`);
+        } else if (notification.type === 'player' && criteria === 'all') {
+          const count = await storage.distributeNotification(notification.id);
+          console.log(`[Notifications] Distributed to ${count} users (all players criteria)`);
+        }
       }
       
       res.json(notification);
@@ -12254,7 +12272,7 @@ Return ONLY valid JSON, no markdown formatting.`;
   app.put("/api/admin/notifications/:id", requireRole('admin'), async (req: Request, res: Response) => {
     try {
       const id = parseInt(req.params.id);
-      const { type, headline, message, active, criteria } = req.body;
+      const { type, headline, message, active, criteria, targetUserIds } = req.body;
       
       const notification = await storage.updateNotification(id, {
         type,
@@ -12268,10 +12286,17 @@ Return ONLY valid JSON, no markdown formatting.`;
         return res.status(404).json({ message: "Notification not found" });
       }
       
-      // If just activated and system type, distribute to all players
-      if (notification.active && notification.type === 'system') {
-        const count = await storage.distributeNotification(notification.id);
-        console.log(`[Notifications] Distributed update to ${count} users`);
+      if (notification.active) {
+        if (notification.type === 'system') {
+          const count = await storage.distributeNotification(notification.id);
+          console.log(`[Notifications] Distributed update to ${count} users`);
+        } else if (notification.type === 'player' && criteria === 'manual' && Array.isArray(targetUserIds) && targetUserIds.length > 0) {
+          const count = await storage.distributeNotificationToUsers(notification.id, targetUserIds);
+          console.log(`[Notifications] Manually distributed update to ${count} users`);
+        } else if (notification.type === 'player' && criteria === 'all') {
+          const count = await storage.distributeNotification(notification.id);
+          console.log(`[Notifications] Distributed update to ${count} users (all players criteria)`);
+        }
       }
       
       res.json(notification);
