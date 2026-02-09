@@ -16,7 +16,6 @@ import {
   Anchor,
   Coins,
   Sparkles,
-  Trophy,
   ShoppingBag,
   Target,
   Zap,
@@ -93,15 +92,6 @@ interface Probabilities {
   pityThreshold: number;
 }
 
-interface LeaderboardEntry {
-  id: number;
-  username: string;
-  level: number;
-  totalXpEarned: number;
-  totalGoldEarned: number;
-  totalCasts: number;
-}
-
 export default function PoolPage() {
   const { toast } = useToast();
   const [isCasting, setIsCasting] = useState(false);
@@ -140,10 +130,6 @@ export default function PoolPage() {
 
   const { data: probabilities } = useQuery<Probabilities>({
     queryKey: ["/api/pool/probabilities"],
-  });
-
-  const { data: leaderboard } = useQuery<LeaderboardEntry[]>({
-    queryKey: ["/api/pool/leaderboard"],
   });
 
   const castMutation = useMutation({
@@ -492,7 +478,7 @@ export default function PoolPage() {
           </Card>
 
           <Tabs defaultValue="shop" className="w-full">
-            <TabsList className="grid w-full grid-cols-4">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="shop" data-testid="tab-shop">
                 <ShoppingBag className="h-4 w-4 mr-2" />
                 Shop
@@ -504,10 +490,6 @@ export default function PoolPage() {
               <TabsTrigger value="collection" data-testid="tab-collection">
                 <Fish className="h-4 w-4 mr-2" />
                 Fish Collection
-              </TabsTrigger>
-              <TabsTrigger value="leaderboard" data-testid="tab-leaderboard">
-                <Trophy className="h-4 w-4 mr-2" />
-                Leaderboard
               </TabsTrigger>
             </TabsList>
 
@@ -823,58 +805,6 @@ export default function PoolPage() {
               </Card>
             </TabsContent>
 
-            <TabsContent value="leaderboard" className="mt-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Trophy className="h-5 w-5 text-yellow-500" />
-                    Top Anglers
-                  </CardTitle>
-                  <CardDescription>The best fishers in the realm</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {leaderboard?.map((entry, index) => (
-                      <div
-                        key={entry.id}
-                        className={`flex items-center justify-between p-3 rounded-lg ${
-                          index === 0 ? 'bg-yellow-500/20' :
-                          index === 1 ? 'bg-gray-400/20' :
-                          index === 2 ? 'bg-orange-700/20' :
-                          'bg-muted'
-                        }`}
-                        data-testid={`leaderboard-entry-${index}`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold ${
-                            index === 0 ? 'bg-yellow-500 text-yellow-950' :
-                            index === 1 ? 'bg-gray-400 text-gray-950' :
-                            index === 2 ? 'bg-orange-700 text-white' :
-                            'bg-muted-foreground/20'
-                          }`}>
-                            {index + 1}
-                          </div>
-                          <div>
-                            <p className="font-medium">{entry.username}</p>
-                            <p className="text-xs text-muted-foreground">Level {entry.level}</p>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="flex items-center gap-2 text-sm">
-                            <span className="text-muted-foreground">{entry.totalCasts} casts</span>
-                            <span>•</span>
-                            <span className="text-yellow-500">{entry.totalGoldEarned}g</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                    {(!leaderboard || leaderboard.length === 0) && (
-                      <p className="text-muted-foreground text-center py-4">No entries yet. Be the first!</p>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
           </Tabs>
         </div>
       </div>

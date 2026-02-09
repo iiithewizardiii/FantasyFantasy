@@ -4,12 +4,12 @@ import { useSearch } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Crown, Users, Trophy, Calendar, Sword, Shield, Target, Zap, Heart, Sparkles, Map, Building2, Package } from "lucide-react";
+import { Crown, Users, Trophy, Calendar, Sword, Shield, Target, Zap, Heart, Sparkles, Map, Building2, Package, Fish } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import type { Season } from "@shared/schema";
 import CharacterPreviewModal from "@/components/character/CharacterPreviewModal";
 
-type PlayerLeaderboardType = 'season' | 'missions' | 'tower' | 'influence' | 'duels';
+type PlayerLeaderboardType = 'season' | 'missions' | 'tower' | 'influence' | 'duels' | 'fishing';
 
 const POSITION_FILTERS = [
   { slug: null, label: "All", icon: Users },
@@ -130,6 +130,19 @@ export default function LeaderboardsPage() {
   }>>({
     queryKey: ['/api/duels/leaderboard'],
     enabled: playerLeaderboardType === 'duels',
+    staleTime: 1000 * 60,
+  });
+
+  const { data: fishingLeaderboard = [], isLoading: fishingLeaderboardLoading } = useQuery<Array<{
+    id: number;
+    username: string;
+    level: number;
+    totalXpEarned: number;
+    totalGoldEarned: number;
+    totalCasts: number;
+  }>>({
+    queryKey: ['/api/pool/leaderboard'],
+    enabled: playerLeaderboardType === 'fishing',
     staleTime: 1000 * 60,
   });
 
@@ -336,6 +349,14 @@ export default function LeaderboardsPage() {
                     >
                       <Sword className="h-4 w-4 mr-1" />
                       Duels
+                    </Button>
+                    <Button
+                      variant={playerLeaderboardType === 'fishing' ? 'default' : 'outline'}
+                      size="sm"
+                      onClick={() => setPlayerLeaderboardType('fishing')}
+                    >
+                      <Fish className="h-4 w-4 mr-1" />
+                      Fishing
                     </Button>
                   </div>
                 </CardHeader>
@@ -585,6 +606,59 @@ export default function LeaderboardsPage() {
                                   {player.duelsWon}W - {player.duelsLost}L
                                 </span>
                                 <span className="font-bold text-lg">{player.winRate}%</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {playerLeaderboardType === 'fishing' && (
+                    <>
+                      {fishingLeaderboardLoading ? (
+                        <div className="space-y-3">
+                          {[1, 2, 3, 4, 5].map(i => (
+                            <div key={i} className="h-12 bg-muted/50 rounded animate-pulse" />
+                          ))}
+                        </div>
+                      ) : fishingLeaderboard.length === 0 ? (
+                        <div className="py-8 text-center">
+                          <Fish className="h-12 w-12 mx-auto text-muted-foreground/30 mb-3" />
+                          <p className="text-muted-foreground">No anglers have cast yet</p>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          {fishingLeaderboard.map((player, index) => (
+                            <div 
+                              key={player.id} 
+                              className={`flex items-center justify-between px-4 py-3 rounded-lg transition-colors ${
+                                player.id === user?.id 
+                                  ? 'bg-yellow-600/20 border border-yellow-600/40' 
+                                  : 'bg-muted/50 hover:bg-muted'
+                              }`}
+                              data-testid={`row-fishing-rank-${index + 1}`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-sm ${
+                                  index === 0 ? 'bg-yellow-500 text-yellow-950' :
+                                  index === 1 ? 'bg-gray-300 text-gray-800' :
+                                  index === 2 ? 'bg-amber-600 text-amber-950' :
+                                  'bg-muted-foreground/20 text-muted-foreground'
+                                }`}>
+                                  {index + 1}
+                                </span>
+                                <div>
+                                  <span className="font-medium">{player.username}</span>
+                                  <span className="text-xs text-muted-foreground ml-2">Lv.{player.level}</span>
+                                  {player.id === user?.id && (
+                                    <span className="ml-2 text-xs text-yellow-600">(You)</span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <span className="text-sm text-muted-foreground">{player.totalCasts} casts</span>
+                                <span className="font-bold text-lg text-yellow-500">{player.totalGoldEarned}g</span>
                               </div>
                             </div>
                           ))}
