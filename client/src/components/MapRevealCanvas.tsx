@@ -298,7 +298,7 @@ export function MapRevealCanvas({
     };
   }, [isLoading, baseImage, render]);
   
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     
@@ -394,6 +394,8 @@ export function MapRevealCanvas({
       ref={containerRef}
       className={`relative overflow-hidden ${cursorClass} ${className}`}
       style={containerStyle}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
     >
       {isLoading && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-10">
@@ -416,8 +418,6 @@ export function MapRevealCanvas({
           width: canvasSize.width || "100%",
           height: canvasSize.height || "100%",
         }}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
         onWheel={handleWheel}
