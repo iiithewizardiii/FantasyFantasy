@@ -503,7 +503,7 @@ export default function PoolPage() {
               </TabsTrigger>
               <TabsTrigger value="collection" data-testid="tab-collection">
                 <Fish className="h-4 w-4 mr-2" />
-                Collection
+                Fish Collection
               </TabsTrigger>
               <TabsTrigger value="leaderboard" data-testid="tab-leaderboard">
                 <Trophy className="h-4 w-4 mr-2" />
