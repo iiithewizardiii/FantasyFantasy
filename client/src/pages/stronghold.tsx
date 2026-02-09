@@ -71,6 +71,8 @@ export default function StrongholdPage() {
   const [assignTaskType, setAssignTaskType] = useState<string>("gather");
   const [assignResourceId, setAssignResourceId] = useState<string>("");
   const [assignBuildingId, setAssignBuildingId] = useState<string>("");
+  const [collectingId, setCollectingId] = useState<number | null>(null);
+  const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [buildDialogOpen, setBuildDialogOpen] = useState(false);
   const [selectedBuildingTypeId, setSelectedBuildingTypeId] = useState<string>("");
   const [defenseDialogOpen, setDefenseDialogOpen] = useState(false);
@@ -125,6 +127,7 @@ export default function StrongholdPage() {
 
   const collectMutation = useMutation({
     mutationFn: async (id: number) => {
+      setCollectingId(id);
       const res = await apiRequest("POST", `/api/sh/collect/${id}`);
       return res.json() as Promise<{ success: boolean; restarted: boolean }>;
     },
@@ -138,10 +141,12 @@ export default function StrongholdPage() {
       }
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onSettled: () => setCollectingId(null),
   });
 
   const cancelMutation = useMutation({
     mutationFn: async (id: number) => {
+      setCancellingId(id);
       await apiRequest("DELETE", `/api/sh/assign/${id}`);
     },
     onSuccess: async () => {
@@ -150,6 +155,7 @@ export default function StrongholdPage() {
       toast({ title: "Assignment Cancelled" });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+    onSettled: () => setCancellingId(null),
   });
 
   const buildMutation = useMutation({
@@ -470,14 +476,14 @@ export default function StrongholdPage() {
                         <div className="flex gap-2">
                           {isReady && (
                             <Button size="sm" className="bg-green-700 hover:bg-green-600 text-white flex-1"
-                              onClick={() => collectMutation.mutate(a.id)} disabled={collectMutation.isPending}>
-                              {collectMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3 mr-1" />}
+                              onClick={() => collectMutation.mutate(a.id)} disabled={collectingId === a.id}>
+                              {collectingId === a.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3 mr-1" />}
                               Collect
                             </Button>
                           )}
                           <Button size="sm" variant="outline" className="border-stone-700 text-stone-400 hover:text-red-400"
-                            onClick={() => cancelMutation.mutate(a.id)} disabled={cancelMutation.isPending}>
-                            <X className="h-3 w-3" />
+                            onClick={() => cancelMutation.mutate(a.id)} disabled={cancellingId === a.id}>
+                            {cancellingId === a.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
                           </Button>
                         </div>
                       </CardContent>
