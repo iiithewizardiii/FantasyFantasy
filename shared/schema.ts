@@ -1991,6 +1991,7 @@ export const locations = pgTable("locations", {
   y: real("y").notNull(),
   imageUrl: text("image_url"),
   visible: boolean("visible").default(true).notNull(),
+  clickable: boolean("clickable").default(true).notNull(),
   createdBy: integer("created_by").references(() => authUsers.id).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

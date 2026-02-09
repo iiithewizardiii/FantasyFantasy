@@ -223,6 +223,7 @@ export default function WorldMapPage() {
       y: 0,
       imageUrl: null,
       visible: true,
+      clickable: true,
     },
   });
 
@@ -373,6 +374,7 @@ export default function WorldMapPage() {
         y: location.y,
         imageUrl: location.imageUrl || null,
         visible: location.visible ?? true,
+        clickable: location.clickable ?? true,
       });
     } else {
       setEditingLocation(null);
@@ -383,6 +385,7 @@ export default function WorldMapPage() {
         y: 0,
         imageUrl: null,
         visible: true,
+        clickable: true,
       });
     }
     setLocationDialogOpen(true);
@@ -840,6 +843,27 @@ export default function WorldMapPage() {
                         checked={field.value}
                         onCheckedChange={field.onChange}
                         data-testid="switch-location-visible"
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={locationForm.control}
+                name="clickable"
+                render={({ field }) => (
+                  <FormItem className="flex items-center justify-between rounded-lg border p-4">
+                    <div className="space-y-0.5">
+                      <FormLabel className="text-base">Clickable</FormLabel>
+                      <div className="text-sm text-muted-foreground">
+                        Allow players to click this location for details. Clickable but not visible locations act as hidden secrets on the map.
+                      </div>
+                    </div>
+                    <FormControl>
+                      <Switch
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                        data-testid="switch-location-clickable"
                       />
                     </FormControl>
                   </FormItem>

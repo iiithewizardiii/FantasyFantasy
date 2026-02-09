@@ -1538,7 +1538,7 @@ export default function DashboardPage() {
                       enableZoom={true}
                     >
                       <MapLocationLayer 
-                        locations={locations.filter((loc) => loc.visible !== false)}
+                        locations={locations.filter((loc) => loc.visible !== false || loc.clickable !== false)}
                         latestEventLocationId={latestEventLocationId}
                       />
                     </MapRevealCanvas>
