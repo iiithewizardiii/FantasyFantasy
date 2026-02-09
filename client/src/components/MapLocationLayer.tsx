@@ -157,18 +157,20 @@ export function MapLocationLayer({
               <TooltipTrigger asChild>
                 <PopoverTrigger asChild>
                   <div
-                    className={`absolute transform -translate-x-1/2 -translate-y-full cursor-pointer group pointer-events-auto ${!isVisible ? 'opacity-0 hover:opacity-100 transition-opacity' : ''}`}
-                    style={{ left: `${location.x}%`, top: `${location.y}%` }}
+                    className={`absolute transform -translate-x-1/2 -translate-y-full cursor-pointer group pointer-events-auto ${!isVisible ? 'opacity-0' : ''}`}
+                    style={{ left: `${location.x}%`, top: `${location.y}%`, ...((!isVisible) ? { width: '32px', height: '32px' } : {}) }}
                     data-testid={`location-pin-${location.id}`}
                   >
+                    {isVisible ? (
                     <div className="flex flex-col items-center">
                       <MapPinIcon className={`h-8 w-8 ${pinColor} ${pinShadow} group-hover:scale-110 transition-transform`} />
-                      {isVisible && (
-                        <div className={`mt-1 ${bgColor} text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap`}>
-                          {location.name}
-                        </div>
-                      )}
+                      <div className={`mt-1 ${bgColor} text-white text-xs px-2 py-1 rounded font-semibold shadow-lg whitespace-nowrap`}>
+                        {location.name}
+                      </div>
                     </div>
+                    ) : (
+                    <div className="w-8 h-8" />
+                    )}
                   </div>
                 </PopoverTrigger>
               </TooltipTrigger>
