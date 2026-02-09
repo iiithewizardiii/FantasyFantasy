@@ -128,6 +128,7 @@ function LocationEvents({ locationId, onEventClick }: { locationId: number; onEv
                     <LocationEventBattleStatus event={event} />
                   </div>
                 )}
+                <div className="mt-1.5 text-[10px] text-muted-foreground italic text-right">Click for Details</div>
               </div>
             );
           })}
