@@ -1,4 +1,5 @@
 import type { Express, Request, Response, NextFunction } from "express";
+import path from "path";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import passport from "passport";
@@ -167,6 +168,11 @@ async function autoSaveImageToLibrary(
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.get("/api/download/stronghold-gdd", (_req: Request, res: Response) => {
+    const filePath = path.resolve(process.cwd(), "public/Stronghold_Idle_GDD_FantasyFantasy_v2.md");
+    res.download(filePath, "Stronghold_Idle_GDD_FantasyFantasy_v2.md");
+  });
+
   // Seed default Chat NPCs on startup
   (async () => {
     try {
