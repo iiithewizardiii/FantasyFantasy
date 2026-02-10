@@ -162,11 +162,11 @@ export async function forgeItems(
     const sourceId = upgradePayload.sourceModifierId;
     const targetId = upgradePayload.targetModifierId;
 
-    const affixIndex = affixes.findIndex((a: any) => a.gearEffectId === sourceId);
-    if (affixIndex === -1) {
+    const sourceEffect = await storage.getGearEffect(sourceId);
+    if (!sourceEffect) {
       return {
         success: false,
-        message: "The gear does not have the required modifier to upgrade.",
+        message: "Source modifier not found in the system.",
         debugInfo
       };
     }
@@ -180,14 +180,22 @@ export async function forgeItems(
       };
     }
 
+    const affixIndex = affixes.findIndex((a: any) =>
+      a.name === sourceEffect.name && a.subsection === 'modifier'
+    );
+    if (affixIndex === -1) {
+      return {
+        success: false,
+        message: `The gear does not have the "${sourceEffect.name}" modifier to upgrade.`,
+        debugInfo
+      };
+    }
+
     gearPayload.affixes[affixIndex] = {
       ...gearPayload.affixes[affixIndex],
-      gearEffectId: targetEffect.id,
       name: targetEffect.name,
-      description: targetEffect.description,
-      section: targetEffect.section,
+      effects: targetEffect.effects,
       subsection: targetEffect.subsection,
-      statModifiers: targetEffect.statModifiers,
       thumbnailId: targetEffect.thumbnailId,
     };
 
