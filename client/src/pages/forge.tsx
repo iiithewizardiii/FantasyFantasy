@@ -498,7 +498,7 @@ export default function ForgePage() {
                   Base Success Rate: {selectedRecipe.baseChance}%
                 </p>
                 <div className="text-sm">
-                  <p className="font-medium mb-1">Required Ingredients:</p>
+                  <p className="font-medium mb-1 text-purple-900 dark:text-purple-100">Required Ingredients:</p>
                   <ul className="list-disc list-inside text-purple-700 dark:text-purple-300">
                     {(selectedRecipe.ingredients as any[]).map((ing, idx) => (
                       <li key={idx}>
