@@ -199,12 +199,17 @@ export async function forgeItems(
       thumbnailId: targetEffect.thumbnailId,
     };
 
+    gearPayload.name = getGearName(gearPayload);
+
     await storage.updateInventoryGearPayload(inventoryItem.id, gearPayload);
 
-    const rarity = gearPayload.rarity || 'Common';
-    const gearType = gearPayload.type || 'Item';
+    const affixCount = gearPayload.affixes?.length || 1;
+    const rarityMap: Record<number, string> = { 1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Epic', 5: 'Legendary', 6: 'Radiant' };
+    const rarity = rarityMap[affixCount] || 'Common';
+    const section = gearPayload.section || 'item';
+    const gearType = section.charAt(0).toUpperCase() + section.slice(1);
     const category = `${rarity} ${gearType}`;
-    const baseItemThumbnailId = gearPayload?.affixes?.[0]?.thumbnailId || null;
+    const baseItemThumbnailId = gearPayload?.affixes?.find((a: any) => a.subsection === 'item')?.thumbnailId || null;
 
     resultItem = {
       itemType: 'gear' as const,
