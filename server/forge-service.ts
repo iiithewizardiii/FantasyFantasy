@@ -100,13 +100,20 @@ export async function forgeItems(
   }
 
   // Only consume ingredients if successful - use inventory IDs for accurate removal
-  await storage.consumeInventoryItemsByIds(
-    user.id,
-    ingredients.map(ing => ({
-      inventoryId: ing.inventoryId,
-      quantity: ing.quantity
-    }))
-  );
+  // For modifier upgrades, don't consume the gear piece (it gets modified in place)
+  const ingredientsToConsume = recipe?.resultType === 'modifierUpgrade'
+    ? ingredients.filter(ing => ing.itemType !== 'gear')
+    : ingredients;
+
+  if (ingredientsToConsume.length > 0) {
+    await storage.consumeInventoryItemsByIds(
+      user.id,
+      ingredientsToConsume.map(ing => ({
+        inventoryId: ing.inventoryId,
+        quantity: ing.quantity
+      }))
+    );
+  }
 
   // Success! Create the result item
   if (!recipe) {
@@ -119,7 +126,87 @@ export async function forgeItems(
 
   let resultItem;
 
-  if (recipe.resultType === 'gear') {
+  if (recipe.resultType === 'modifierUpgrade') {
+    const upgradePayload = (recipe as any).modifierUpgradePayload;
+    if (!upgradePayload || !upgradePayload.sourceModifierId || !upgradePayload.targetModifierId) {
+      return {
+        success: false,
+        message: "This recipe is misconfigured — missing modifier upgrade data.",
+        debugInfo
+      };
+    }
+
+    const gearIngredient = ingredients.find(ing => ing.itemType === 'gear');
+    if (!gearIngredient) {
+      return {
+        success: false,
+        message: "A gear item is required for modifier upgrades.",
+        debugInfo
+      };
+    }
+
+    const inventoryItem = await storage.getInventoryItemById(gearIngredient.inventoryId);
+    if (!inventoryItem || !inventoryItem.gearPayload) {
+      return {
+        success: false,
+        message: "Could not find the gear item in your inventory.",
+        debugInfo
+      };
+    }
+
+    const gearPayload = typeof inventoryItem.gearPayload === 'string'
+      ? JSON.parse(inventoryItem.gearPayload)
+      : JSON.parse(JSON.stringify(inventoryItem.gearPayload));
+
+    const affixes = gearPayload.affixes || [];
+    const sourceId = upgradePayload.sourceModifierId;
+    const targetId = upgradePayload.targetModifierId;
+
+    const affixIndex = affixes.findIndex((a: any) => a.gearEffectId === sourceId);
+    if (affixIndex === -1) {
+      return {
+        success: false,
+        message: "The gear does not have the required modifier to upgrade.",
+        debugInfo
+      };
+    }
+
+    const targetEffect = await storage.getGearEffect(targetId);
+    if (!targetEffect) {
+      return {
+        success: false,
+        message: "Target modifier not found in the system.",
+        debugInfo
+      };
+    }
+
+    gearPayload.affixes[affixIndex] = {
+      ...gearPayload.affixes[affixIndex],
+      gearEffectId: targetEffect.id,
+      name: targetEffect.name,
+      description: targetEffect.description,
+      section: targetEffect.section,
+      subsection: targetEffect.subsection,
+      statModifiers: targetEffect.statModifiers,
+      thumbnailId: targetEffect.thumbnailId,
+    };
+
+    await storage.updateInventoryGearPayload(inventoryItem.id, gearPayload);
+
+    const rarity = gearPayload.rarity || 'Common';
+    const gearType = gearPayload.type || 'Item';
+    const category = `${rarity} ${gearType}`;
+    const baseItemThumbnailId = gearPayload?.affixes?.[0]?.thumbnailId || null;
+
+    resultItem = {
+      itemType: 'gear' as const,
+      itemId: 0,
+      name: getGearName(gearPayload),
+      category,
+      thumbnailImageId: baseItemThumbnailId,
+      gearPayload
+    };
+  } else if (recipe.resultType === 'gear') {
     // Generate gear with affixes
     const gearPayload = await generateGearPayload(recipe);
 

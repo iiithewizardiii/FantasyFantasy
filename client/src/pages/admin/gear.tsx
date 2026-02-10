@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Plus, Trash2, Edit, ChevronDown, ChevronRight, Calculator, Package, Save, Settings, Loader2 } from "lucide-react";
+import { Plus, Trash2, Edit, ChevronDown, ChevronRight, Calculator, Package, Save, Settings, Loader2, ArrowUpCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { getGearName } from "@shared/gearUtils";
@@ -106,6 +106,7 @@ export function AdminGear() {
   const [effects, setEffects] = useState<Effect[]>([]);
   const [thumbnailId, setThumbnailId] = useState<number | null>(null);
   const [selectedImageCategory, setSelectedImageCategory] = useState<string>('All');
+  const [upgradesToId, setUpgradesToId] = useState<number | null>(null);
 
   // Gear Drop Percentages state (for game drops)
   const [weaponPercentages, setWeaponPercentages] = useState({
@@ -222,7 +223,7 @@ export function AdminGear() {
 
   // Create mutation
   const createMutation = useMutation({
-    mutationFn: async (data: { name: string; section: string; subsection: string; effects: Effect[]; thumbnailId?: number | null }) =>
+    mutationFn: async (data: { name: string; section: string; subsection: string; effects: Effect[]; thumbnailId?: number | null; upgradesToId?: number | null }) =>
       apiRequest('POST', '/api/gear-effects', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
@@ -239,8 +240,8 @@ export function AdminGear() {
 
   // Update mutation
   const updateMutation = useMutation({
-    mutationFn: async (data: { id: number; name: string; effects: Effect[]; thumbnailId?: number | null }) =>
-      apiRequest('PATCH', `/api/gear-effects/${data.id}`, { name: data.name, effects: data.effects, thumbnailId: data.thumbnailId }),
+    mutationFn: async (data: { id: number; name: string; effects: Effect[]; thumbnailId?: number | null; upgradesToId?: number | null }) =>
+      apiRequest('PATCH', `/api/gear-effects/${data.id}`, { name: data.name, effects: data.effects, thumbnailId: data.thumbnailId, upgradesToId: data.upgradesToId }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/gear-effects'] });
       toast({ title: "Success", description: "Gear effect updated successfully" });
@@ -332,6 +333,7 @@ export function AdminGear() {
     setName('');
     setEffects([]);
     setThumbnailId(null);
+    setUpgradesToId(null);
     setSelectedImageCategory('All');
     setDialogOpen(true);
   };
@@ -343,6 +345,7 @@ export function AdminGear() {
     setName(effect.name);
     setEffects(effect.effects || []);
     setThumbnailId(effect.thumbnailId || null);
+    setUpgradesToId((effect as any).upgradesToId || null);
     setSelectedImageCategory('All');
     setDialogOpen(true);
   };
@@ -353,6 +356,7 @@ export function AdminGear() {
     setName('');
     setEffects([]);
     setThumbnailId(null);
+    setUpgradesToId(null);
     setSelectedImageCategory('All');
     setCurrentSection('');
     setCurrentSubsection('');
@@ -454,9 +458,9 @@ export function AdminGear() {
     console.log('[GEAR DEBUG] Payload:', JSON.stringify(payload, null, 2));
 
     if (editingEffect) {
-      updateMutation.mutate({ id: editingEffect.id, name, effects, thumbnailId });
+      updateMutation.mutate({ id: editingEffect.id, name, effects, thumbnailId, upgradesToId });
     } else {
-      createMutation.mutate({ name, section: currentSection, subsection: currentSubsection, effects, thumbnailId });
+      createMutation.mutate({ name, section: currentSection, subsection: currentSubsection, effects, thumbnailId, upgradesToId });
     }
   };
 
@@ -827,7 +831,15 @@ export function AdminGear() {
                   )}
                   <div>
                     <p className="font-medium" data-testid={`text-effect-name-${effect.id}`}>{effect.name}</p>
-                    <p className="text-sm text-muted-foreground">{effect.effects?.length || 0} effect(s)</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm text-muted-foreground">{effect.effects?.length || 0} effect(s)</p>
+                      {(effect as any).upgradesToId && (
+                        <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
+                          <ArrowUpCircle className="h-3 w-3" />
+                          → {allEffects.find(e => e.id === (effect as any).upgradesToId)?.name || 'Unknown'}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -1280,6 +1292,46 @@ export function AdminGear() {
                 </div>
               )}
             </div>
+
+            {currentSubsection === 'modifier' && (
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2">
+                  <ArrowUpCircle className="h-4 w-4" />
+                  Upgrades To (Optional)
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Link this modifier to its next upgrade level (e.g., +1 upgrades to +2)
+                </p>
+                <Select
+                  value={upgradesToId?.toString() || "none"}
+                  onValueChange={(value) => setUpgradesToId(value === "none" ? null : parseInt(value))}
+                >
+                  <SelectTrigger data-testid="select-upgrades-to">
+                    <SelectValue placeholder="No upgrade path" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No upgrade path</SelectItem>
+                    {allEffects
+                      .filter(e => 
+                        e.subsection === 'modifier' && 
+                        e.section === currentSection &&
+                        e.id !== editingEffect?.id
+                      )
+                      .map((effect) => (
+                        <SelectItem key={effect.id} value={effect.id.toString()}>
+                          {effect.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+                {upgradesToId && (
+                  <div className="text-sm text-green-600 dark:text-green-400 flex items-center gap-1">
+                    <ArrowUpCircle className="h-3 w-3" />
+                    Upgrades to: {allEffects.find(e => e.id === upgradesToId)?.name || 'Unknown'}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <div className="flex items-center justify-between mb-2">

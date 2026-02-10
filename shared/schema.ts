@@ -1610,6 +1610,7 @@ export const gearEffects = pgTable("gear_effects", {
   subsection: gearSubsectionEnum("subsection").notNull(),
   effects: jsonb("effects").notNull().default([]),
   thumbnailId: integer("thumbnail_id").references(() => images.id),
+  upgradesToId: integer("upgrades_to_id"),
 });
 
 // Effect schemas for validation with discriminated unions
@@ -1643,6 +1644,7 @@ export const insertGearEffectSchema = createInsertSchema(gearEffects).omit({
 }).extend({
   effects: z.array(effectSchema).default([]),
   thumbnailId: z.number().nullable().optional(),
+  upgradesToId: z.number().nullable().optional(),
 });
 
 export const updateGearEffectSchema = insertGearEffectSchema.partial();
@@ -1657,7 +1659,7 @@ export type UpdateGearEffect = z.infer<typeof updateGearEffectSchema>;
 
 // Item type enum for inventory
 export const itemTypeEnum = pgEnum('item_type', ['gear', 'treasure', 'craftingMaterial']);
-export const resultTypeEnum = pgEnum('result_type', ['gear', 'treasure', 'craftingMaterial']);
+export const resultTypeEnum = pgEnum('result_type', ['gear', 'treasure', 'craftingMaterial', 'modifierUpgrade']);
 
 // Crafting Materials table (includes Tomes which have a recipeId)
 export const craftingMaterials = pgTable("crafting_materials", {
@@ -1744,6 +1746,12 @@ const gearResultPayloadSchema = z.object({
   randomAffixCount: z.number().int().min(0).max(4).default(0), // How many random affixes to add
 });
 
+// Modifier upgrade payload schema (for upgrading a modifier on existing gear)
+const modifierUpgradePayloadSchema = z.object({
+  sourceModifierId: z.number().int().positive(), // The gear effect ID being upgraded FROM
+  targetModifierId: z.number().int().positive(), // The gear effect ID being upgraded TO
+});
+
 // Recipes table
 export const recipes = pgTable("recipes", {
   id: serial("id").primaryKey(),
@@ -1752,6 +1760,7 @@ export const recipes = pgTable("recipes", {
   resultType: resultTypeEnum("result_type").notNull(),
   resultItemId: integer("result_item_id"), // For treasure/craftingMaterial results
   resultGearPayload: jsonb("result_gear_payload"), // For gear results
+  modifierUpgradePayload: jsonb("modifier_upgrade_payload"), // For modifier upgrade results
   baseChance: integer("base_chance").notNull().default(100), // Base percentage chance of success
 });
 
@@ -1760,6 +1769,7 @@ export const insertRecipeSchema = createInsertSchema(recipes).omit({
 }).extend({
   ingredients: z.array(recipeIngredientSchema).min(1).max(5),
   resultGearPayload: gearResultPayloadSchema.nullable().optional(),
+  modifierUpgradePayload: modifierUpgradePayloadSchema.nullable().optional(),
 });
 
 export const updateRecipeSchema = insertRecipeSchema.partial();
@@ -1769,6 +1779,7 @@ export type InsertRecipe = z.infer<typeof insertRecipeSchema>;
 export type UpdateRecipe = z.infer<typeof updateRecipeSchema>;
 export type RecipeIngredient = z.infer<typeof recipeIngredientSchema>;
 export type GearResultPayload = z.infer<typeof gearResultPayloadSchema>;
+export type ModifierUpgradePayload = z.infer<typeof modifierUpgradePayloadSchema>;
 
 // Player Inventory table (polymorphic - stores all item types)
 export const inventory = pgTable("inventory", {

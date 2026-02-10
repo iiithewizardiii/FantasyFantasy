@@ -10,11 +10,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Plus, Trash2, Edit, Loader2, X, PackagePlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Recipe, CraftingMaterial, Treasure, GearEffect, RecipeIngredient, GearResultPayload } from "@shared/schema";
+import type { Recipe, CraftingMaterial, Treasure, GearEffect, RecipeIngredient, GearResultPayload, ModifierUpgradePayload } from "@shared/schema";
 import { Badge } from "@/components/ui/badge";
 
 type ItemType = 'gear' | 'treasure' | 'craftingMaterial';
-type ResultType = 'gear' | 'treasure' | 'craftingMaterial';
+type ResultType = 'gear' | 'treasure' | 'craftingMaterial' | 'modifierUpgrade';
 type GearSection = 'weapon' | 'armor' | 'item';
 type GearSubsection = 'modifier' | 'prefix' | 'suffix' | 'legendary' | 'radiant';
 
@@ -40,6 +40,10 @@ export function AdminRecipes() {
   const [baseItemId, setBaseItemId] = useState<number | null>(null);
   const [fixedAffixes, setFixedAffixes] = useState<FixedAffix[]>([]);
   const [randomAffixCount, setRandomAffixCount] = useState<number>(0);
+
+  // Modifier upgrade state
+  const [sourceModifierId, setSourceModifierId] = useState<number | null>(null);
+  const [targetModifierId, setTargetModifierId] = useState<number | null>(null);
 
   // Inventory dialog state
   const [inventoryDialogOpen, setInventoryDialogOpen] = useState(false);
@@ -132,7 +136,7 @@ export function AdminRecipes() {
     setEditingRecipe(recipe);
     setName(recipe.name);
     setIngredients((recipe.ingredients as RecipeIngredient[]) || []);
-    setResultType(recipe.resultType);
+    setResultType(recipe.resultType as ResultType);
     setResultItemId(recipe.resultItemId || null);
     setBaseChance(recipe.baseChance);
     
@@ -149,6 +153,16 @@ export function AdminRecipes() {
       setFixedAffixes([]);
       setRandomAffixCount(0);
     }
+
+    // Load modifier upgrade payload if present
+    if ((recipe as any).modifierUpgradePayload) {
+      const payload = (recipe as any).modifierUpgradePayload as ModifierUpgradePayload;
+      setSourceModifierId(payload.sourceModifierId);
+      setTargetModifierId(payload.targetModifierId);
+    } else {
+      setSourceModifierId(null);
+      setTargetModifierId(null);
+    }
     
     setDialogOpen(true);
   };
@@ -163,6 +177,8 @@ export function AdminRecipes() {
     setBaseItemId(null);
     setFixedAffixes([]);
     setRandomAffixCount(0);
+    setSourceModifierId(null);
+    setTargetModifierId(null);
   };
 
   const resetAndCloseDialog = () => {
@@ -202,9 +218,22 @@ export function AdminRecipes() {
         randomAffixCount,
       };
       payload.resultItemId = null;
+      payload.modifierUpgradePayload = null;
+    } else if (resultType === "modifierUpgrade") {
+      if (!sourceModifierId || !targetModifierId) {
+        toast({ title: "Error", description: "Both source and target modifiers are required for modifier upgrade recipes", variant: "destructive" });
+        return;
+      }
+      payload.modifierUpgradePayload = {
+        sourceModifierId,
+        targetModifierId,
+      };
+      payload.resultItemId = null;
+      payload.resultGearPayload = null;
     } else {
       payload.resultItemId = resultItemId;
       payload.resultGearPayload = null;
+      payload.modifierUpgradePayload = null;
     }
 
     if (editingRecipe) {
@@ -266,6 +295,14 @@ export function AdminRecipes() {
   const getResultItemName = (recipe: Recipe) => {
     if (recipe.resultType === "gear") {
       return "Custom Gear";
+    } else if (recipe.resultType === "modifierUpgrade") {
+      const payload = (recipe as any).modifierUpgradePayload as ModifierUpgradePayload | null;
+      if (payload) {
+        const source = gearEffects.find(e => e.id === payload.sourceModifierId);
+        const target = gearEffects.find(e => e.id === payload.targetModifierId);
+        return `${source?.name || '?'} → ${target?.name || '?'}`;
+      }
+      return "Modifier Upgrade";
     } else if (recipe.resultType === "treasure") {
       const item = treasureItems.find(t => t.id === recipe.resultItemId);
       return item?.name || "Unknown";
@@ -563,12 +600,13 @@ export function AdminRecipes() {
                   <SelectItem value="gear">Gear</SelectItem>
                   <SelectItem value="treasure">Treasure</SelectItem>
                   <SelectItem value="craftingMaterial">Crafting Material</SelectItem>
+                  <SelectItem value="modifierUpgrade">Modifier Upgrade</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
-            {/* Result Item (for non-gear) */}
-            {resultType !== "gear" && (
+            {/* Result Item (for treasure/craftingMaterial) */}
+            {(resultType === "treasure" || resultType === "craftingMaterial") && (
               <div className="space-y-2">
                 <Label>Result Item</Label>
                 <Select
@@ -718,6 +756,72 @@ export function AdminRecipes() {
                     data-testid="input-random-affix-count"
                   />
                 </div>
+              </div>
+            )}
+
+            {/* Modifier Upgrade Configuration */}
+            {resultType === "modifierUpgrade" && (
+              <div className="border p-4 rounded-lg space-y-4">
+                <h3 className="font-semibold">Modifier Upgrade Configuration</h3>
+                <p className="text-sm text-muted-foreground">
+                  Select the source modifier (what the player's gear currently has) and the target modifier (what it will be upgraded to). 
+                  The player's gear piece with the source modifier will have it swapped to the target modifier.
+                </p>
+
+                <div className="space-y-2">
+                  <Label>Source Modifier (Upgrade From)</Label>
+                  <Select
+                    value={sourceModifierId?.toString() || ""}
+                    onValueChange={(value) => {
+                      const id = parseInt(value);
+                      setSourceModifierId(id);
+                      const sourceEffect = gearEffects.find(e => e.id === id);
+                      if (sourceEffect && (sourceEffect as any).upgradesToId) {
+                        setTargetModifierId((sourceEffect as any).upgradesToId);
+                      }
+                    }}
+                  >
+                    <SelectTrigger data-testid="select-source-modifier">
+                      <SelectValue placeholder="Select source modifier" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {gearEffects
+                        .filter(e => e.subsection === 'modifier')
+                        .map((effect) => (
+                          <SelectItem key={effect.id} value={effect.id.toString()}>
+                            {effect.name} ({effect.section})
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Target Modifier (Upgrade To)</Label>
+                  <Select
+                    value={targetModifierId?.toString() || ""}
+                    onValueChange={(value) => setTargetModifierId(parseInt(value))}
+                  >
+                    <SelectTrigger data-testid="select-target-modifier">
+                      <SelectValue placeholder="Select target modifier" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {gearEffects
+                        .filter(e => e.subsection === 'modifier')
+                        .map((effect) => (
+                          <SelectItem key={effect.id} value={effect.id.toString()}>
+                            {effect.name} ({effect.section})
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {sourceModifierId && targetModifierId && (
+                  <div className="bg-muted p-3 rounded text-sm">
+                    <strong>Preview:</strong> Gear with "{gearEffects.find(e => e.id === sourceModifierId)?.name}" will be upgraded to "{gearEffects.find(e => e.id === targetModifierId)?.name}"
+                  </div>
+                )}
               </div>
             )}
 

@@ -453,6 +453,7 @@ export interface IStorage {
   removeInventoryItem(userId: number, itemType: string, itemId: number, quantity: number): Promise<boolean>;
   deleteInventoryItemById(userId: number, inventoryId: number): Promise<boolean>;
   updateInventoryItemQuantity(inventoryId: number, newQuantity: number): Promise<InventoryItem | undefined>;
+  updateInventoryGearPayload(inventoryId: number, gearPayload: any): Promise<InventoryItem | undefined>;
   deleteGearByGearKey(gearKey: string): Promise<{ analyticsDeleted: boolean; inventoryDeletedCount: number }>;
   hasInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
   consumeInventoryItems(userId: number, items: Array<{ itemType: string; itemId: number; quantity: number }>): Promise<boolean>;
@@ -3886,6 +3887,15 @@ export class DatabaseStorage implements IStorage {
     const [updated] = await db
       .update(inventory)
       .set({ quantity: newQuantity })
+      .where(eq(inventory.id, inventoryId))
+      .returning();
+    return updated;
+  }
+
+  async updateInventoryGearPayload(inventoryId: number, gearPayload: any): Promise<InventoryItem | undefined> {
+    const [updated] = await db
+      .update(inventory)
+      .set({ gearPayload })
       .where(eq(inventory.id, inventoryId))
       .returning();
     return updated;
