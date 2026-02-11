@@ -168,6 +168,9 @@ async function autoSaveImageToLibrary(
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  const express = await import("express");
+  app.use("/design-exercises", express.default.static(path.resolve(process.cwd(), "public/design-exercises")));
+
   app.get("/api/download/stronghold-gdd", (_req: Request, res: Response) => {
     const filePath = path.resolve(process.cwd(), "public/Stronghold_Idle_GDD_FantasyFantasy_v2.md");
     res.download(filePath, "Stronghold_Idle_GDD_FantasyFantasy_v2.md");
