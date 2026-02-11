@@ -41,7 +41,9 @@ import {
   Hammer,
   ShoppingBag,
   Activity,
-  Bell
+  Bell,
+  FileText,
+  Download
 } from "lucide-react";
 import { 
   Sidebar, 
@@ -1001,6 +1003,43 @@ function AdminDashboard() {
                   For best results, use a landscape image 448px wide. The image will scale to fit the login card.
                 </p>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Design Exercises */}
+      <div className="mt-8">
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-medieval text-secondary flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Design Exercises
+            </CardTitle>
+            <CardDescription>
+              Game design documents and strategic analysis for Fantasy Fantasy's systems and progression.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              <a
+                href="/design-exercises/idle-game-cohesion-design.md"
+                download="Fantasy_Fantasy_Idle_Game_Cohesion_Design.md"
+                className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-accent transition-colors group"
+              >
+                <div className="flex-shrink-0 h-10 w-10 rounded-md bg-secondary/10 flex items-center justify-center">
+                  <Download className="h-5 w-5 text-secondary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm">Idle Game Cohesion Design</p>
+                  <p className="text-xs text-muted-foreground">
+                    How all systems weave together into a compelling idle game — power curves, crafting web, economy, social fabric, and implementation priorities.
+                  </p>
+                </div>
+                <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">
+                  .md
+                </span>
+              </a>
             </div>
           </CardContent>
         </Card>
