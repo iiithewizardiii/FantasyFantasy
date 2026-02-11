@@ -1041,8 +1041,8 @@ function AdminDashboard() {
                 </span>
               </a>
               <a
-                href="/design-exercises/Fantasy_Fantasy_Design_Recos_Feb2026.pdf"
-                download="Fantasy_Fantasy_Design_Recos_Feb2026.pdf"
+                href="/design-exercises/Fantasy_Fantasy_Design_Recos_Feb2026.md"
+                download="Fantasy_Fantasy_Design_Recos_Feb2026.md"
                 className="flex items-center gap-3 p-3 rounded-lg border border-border hover:bg-accent transition-colors group"
               >
                 <div className="flex-shrink-0 h-10 w-10 rounded-md bg-secondary/10 flex items-center justify-center">
@@ -1055,7 +1055,7 @@ function AdminDashboard() {
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">
-                  .pdf
+                  .md
                 </span>
               </a>
             </div>
