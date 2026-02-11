@@ -3895,7 +3895,7 @@ export class DatabaseStorage implements IStorage {
   async updateInventoryGearPayload(inventoryId: number, gearPayload: any): Promise<InventoryItem | undefined> {
     const [updated] = await db
       .update(inventory)
-      .set({ gearPayload })
+      .set({ gearPayload, updatedAt: new Date() })
       .where(eq(inventory.id, inventoryId))
       .returning();
     return updated;

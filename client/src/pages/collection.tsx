@@ -188,8 +188,8 @@ export default function CollectionPage() {
         const rarityB = getGearRarity(b.gearPayload);
         return sortOrder === 'rarity-high' ? rarityB - rarityA : rarityA - rarityB;
       } else {
-        const dateA = new Date(a.createdAt).getTime();
-        const dateB = new Date(b.createdAt).getTime();
+        const dateA = new Date(a.updatedAt || a.createdAt).getTime();
+        const dateB = new Date(b.updatedAt || b.createdAt).getTime();
         return sortOrder === 'newest' ? dateB - dateA : dateA - dateB;
       }
     });

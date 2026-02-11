@@ -374,9 +374,11 @@ export default function DashboardPage() {
 
   // Get most recent inventory item
   const mostRecentItem = inventory.length > 0 
-    ? inventory.reduce((latest, item) => 
-        new Date(item.createdAt) > new Date(latest.createdAt) ? item : latest
-      )
+    ? inventory.reduce((latest, item) => {
+        const itemDate = new Date(item.updatedAt || item.createdAt);
+        const latestDate = new Date(latest.updatedAt || latest.createdAt);
+        return itemDate > latestDate ? item : latest;
+      })
     : null;
 
   // Get name of most recent item
@@ -388,7 +390,7 @@ export default function DashboardPage() {
     } else if (mostRecentItem.itemType === 'treasure') {
       const treasure = allTreasure.find(t => t.id === mostRecentItem.itemId);
       return treasure?.name || `Treasure #${mostRecentItem.itemId}`;
-    } else if (mostRecentItem.itemType === 'crafting_material') {
+    } else if (mostRecentItem.itemType === 'craftingMaterial') {
       const material = allMaterials.find(m => m.id === mostRecentItem.itemId);
       return material?.name || `Material #${mostRecentItem.itemId}`;
     }
