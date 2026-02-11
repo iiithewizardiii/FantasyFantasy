@@ -327,8 +327,17 @@ export async function forgeItems(
  */
 function findMatchingRecipe(recipes: Recipe[], ingredients: ForgeIngredient[]): Recipe | null {
   for (const recipe of recipes) {
-    if (ingredientsMatchRecipe(ingredients, recipe.ingredients as RecipeIngredient[])) {
-      return recipe;
+    if (recipe.resultType === 'modifierUpgrade') {
+      const hasGear = ingredients.some(ing => ing.itemType === 'gear');
+      if (!hasGear) continue;
+      const nonGearIngredients = ingredients.filter(ing => ing.itemType !== 'gear');
+      if (ingredientsMatchRecipe(nonGearIngredients, recipe.ingredients as RecipeIngredient[])) {
+        return recipe;
+      }
+    } else {
+      if (ingredientsMatchRecipe(ingredients, recipe.ingredients as RecipeIngredient[])) {
+        return recipe;
+      }
     }
   }
   return null;
