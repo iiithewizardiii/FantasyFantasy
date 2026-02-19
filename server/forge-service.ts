@@ -483,9 +483,14 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
       e => e.subsection !== 'item' && e.subsection !== 'legendary' && e.subsection !== 'radiant'
     );
 
-    // Randomly select affixes
-    const shuffled = availableAffixes.sort(() => 0.5 - Math.random());
-    const selected = shuffled.slice(0, randomAffixCount);
+    // Fisher-Yates shuffle for proper randomization
+    const shuffled = [...availableAffixes];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    const selected = shuffled.slice(0, Math.min(randomAffixCount, shuffled.length));
+    console.log(`[forge] Random affixes: requested=${randomAffixCount}, available=${availableAffixes.length}, selected=${selected.length} (${selected.map(s => s.name).join(', ')})`);
 
     for (const gearEffect of selected) {
       const affixData = {
@@ -550,11 +555,13 @@ async function generateGearPayload(recipe: Recipe): Promise<any> {
   };
   const type = typeMap[resultGearPayload.section] || 'Item';
 
-  return {
+  const result = {
     section: resultGearPayload.section,
     baseItemId: resultGearPayload.baseItemId,
     affixes,
     rarity,
     type
   };
+  console.log(`[forge] Generated gear: ${rarity} ${type}, ${affixes.length} affixes: [${affixes.map(a => `${a.subsection}:${a.name}`).join(', ')}]`);
+  return result;
 }

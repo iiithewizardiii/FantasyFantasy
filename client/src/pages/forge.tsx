@@ -555,7 +555,7 @@ export default function ForgePage() {
                 <h4 className="font-semibold mb-2 text-gray-900 dark:text-gray-100">Created Item:</h4>
                 <p className="text-lg font-bold text-gray-900 dark:text-gray-100">{forgeResult.resultItem.name}</p>
                 <Badge variant="outline" className="mt-2">
-                  {forgeResult.resultItem.itemType}
+                  {forgeResult.resultItem.category || forgeResult.resultItem.itemType}
                 </Badge>
               </div>
             )}
