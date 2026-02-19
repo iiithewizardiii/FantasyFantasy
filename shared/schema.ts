@@ -4085,7 +4085,7 @@ export const playerStrongholds = pgTable("player_strongholds", {
   castleName: varchar("castle_name", { length: 100 }).notNull().default("My Stronghold"),
   siegeLevel: integer("siege_level").notNull().default(0),
   siegeXp: integer("siege_xp").notNull().default(0),
-  honor: integer("honor").notNull().default(0),
+  influence: integer("influence").notNull().default(0),
   villagersTotal: integer("villagers_total").notNull().default(5),
   villagersAvailable: integer("villagers_available").notNull().default(5),
   lastCollectedAt: integer("last_collected_at").notNull(),
@@ -4171,7 +4171,7 @@ export const shSieges = pgTable("sh_sieges", {
   outcome: varchar("outcome", { length: 30 }),
   battleReportJson: jsonb("battle_report_json"),
   rewardsJson: jsonb("rewards_json"),
-  honorEarned: integer("honor_earned").notNull().default(0),
+  influenceEarned: integer("influence_earned").notNull().default(0),
   siegeXpEarned: integer("siege_xp_earned").notNull().default(0),
 });
 

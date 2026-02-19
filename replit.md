@@ -1,7 +1,7 @@
 # Fantasy Fantasy
 
 ## Overview
-Fantasy Fantasy is a web-based platform for a fantasy role-playing game (RPG) focused on character creation, management, and organization. It integrates an AI Assistant for character roleplaying, a dynamic Gear Generator, casino-style Tavern Games with a gold economy, a comprehensive AI RPG game system (turn-based combat, world exploration), and a persistent "Stronghold" idle game. The platform also includes a robust LoreEngine for world-building, enabling users to create and manage historical events and locations. The project aims to deliver an immersive and deeply customizable RPG experience.
+Fantasy Fantasy is a game where fantasy sports mechanics and gameplay meet a persistent multiplayer fantasy world. Fantasy Fantasy is also a web-based platform focused on character creation, management, and organization. Think of it as a cross between fantasy sports, fantasy RPGs and idle RPGs. It integrates an AI Assistant for character roleplaying, a dynamic Gear Generator, casino-style Tavern Games with a gold economy, idle missions, crafting, collecting, and a persistent "Stronghold" idle game. There's even fishing. The platform also includes a robust LoreEngine for world-building, enabling users to create and manage historical events and locations. The project aims to deliver an immersive and deeply customizable RPG experience.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
@@ -68,7 +68,8 @@ Systems exist side by side but don't deeply need each other. The goal is to make
 2. **The next goal should always be visible.** After every achievement, surface what's next.
 3. **Meaningful choices, not just clicking.** Tension between competing uses of characters/resources IS the game.
 4. **Respect the player's time.** Short sessions (2 min) and long sessions (30 min) should both feel rewarding in different ways.
-5. **Compound interest.** Every system should have a multiplier relationship with at least two other systems.
+5. **Compound interest.** Every system should have a multiplier relationship with at least two other systems. THere is always something to discover.
+6. **The Core Fantasy** Players are league managers over their team of Characters, Stronghold, and Inventory. Everything they do in the game matters at a macro level.
 
 ### Implementation Priorities (Sequenced by Impact)
 **Phase 1 — Connect the Core Loop:**

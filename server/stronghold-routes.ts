@@ -1,5 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { strongholdV2Storage } from "./stronghold-storage";
+import { storage } from "./storage";
 import { db } from "./db";
 import { characters, teamRoster } from "@shared/schema";
 import { eq, and, inArray } from "drizzle-orm";
@@ -665,7 +666,7 @@ export function registerStrongholdV2Routes(app: Express) {
         outcome: null,
         battleReportJson: null,
         rewardsJson: null,
-        honorEarned: 0,
+        influenceEarned: 0,
         siegeXpEarned: 0,
       });
 
@@ -716,29 +717,29 @@ export function registerStrongholdV2Routes(app: Express) {
       const attackPower = siegeLevel * 50 + siegeLevel * siegeLevel * 5;
 
       let outcome: string;
-      let honorEarned = 0;
+      let influenceEarned = 0;
       let siegeXpEarned = 0;
       const xpPerLevel = config.siegeXpPerLevel;
 
       if (totalDefensePower >= attackPower * 1.5) {
         outcome = "flawless";
-        honorEarned = siegeLevel * 10;
+        influenceEarned = siegeLevel * 10;
         siegeXpEarned = xpPerLevel * 2;
       } else if (totalDefensePower >= attackPower) {
         outcome = "victory";
-        honorEarned = siegeLevel * 5;
+        influenceEarned = siegeLevel * 5;
         siegeXpEarned = xpPerLevel;
       } else if (totalDefensePower >= attackPower * 0.5) {
         outcome = "pyrrhic";
-        honorEarned = siegeLevel * 2;
+        influenceEarned = siegeLevel * 2;
         siegeXpEarned = Math.floor(xpPerLevel * 0.5);
       } else if (totalDefensePower >= attackPower * 0.25) {
         outcome = "defeat";
-        honorEarned = 0;
+        influenceEarned = 0;
         siegeXpEarned = Math.floor(xpPerLevel * 0.2);
       } else {
         outcome = "catastrophic";
-        honorEarned = 0;
+        influenceEarned = 0;
         siegeXpEarned = 0;
       }
 
@@ -759,18 +760,25 @@ export function registerStrongholdV2Routes(app: Express) {
             survived: totalDefensePower >= attackPower * (phase === "Last Stand" ? 0.25 : phase === "Breach" ? 0.5 : phase === "Assault" ? 0.75 : 1.0),
           })),
         },
-        rewardsJson: { gold: goldReward, honor: honorEarned },
-        honorEarned,
+        rewardsJson: { gold: goldReward, influence: influenceEarned },
+        influenceEarned,
         siegeXpEarned,
       });
 
       const newSiegeXp = stronghold.siegeXp + siegeXpEarned;
       const newSiegeLevel = Math.floor(newSiegeXp / xpPerLevel);
       await strongholdV2Storage.updatePlayerStronghold(user.id, {
-        honor: stronghold.honor + honorEarned,
+        influence: stronghold.influence + influenceEarned,
         siegeXp: newSiegeXp,
         siegeLevel: Math.max(stronghold.siegeLevel, newSiegeLevel),
       });
+
+      if (influenceEarned > 0) {
+        const currentUser = await storage.getAuthUser(user.id);
+        if (currentUser) {
+          await storage.updateAuthUser(user.id, { influence: currentUser.influence + influenceEarned });
+        }
+      }
 
       const outcomeLabels: Record<string, string> = {
         flawless: "Flawless Victory!",
@@ -782,14 +790,14 @@ export function registerStrongholdV2Routes(app: Express) {
 
       await strongholdV2Storage.addShEvent(
         user.id, "siege_result",
-        `Siege resolved: ${outcomeLabels[outcome]} (Defense: ${totalDefensePower} vs Attack: ${attackPower}) +${goldReward} gold, +${honorEarned} honor`
+        `Siege resolved: ${outcomeLabels[outcome]} (Defense: ${totalDefensePower} vs Attack: ${attackPower}) +${goldReward} gold, +${influenceEarned} influence`
       );
 
       res.json({
         outcome,
         totalDefensePower,
         attackPower,
-        honorEarned,
+        influenceEarned,
         siegeXpEarned,
         goldReward,
         battleReport: {

@@ -213,7 +213,7 @@ export default function StrongholdPage() {
       };
       toast({
         title: labels[data.outcome] || data.outcome,
-        description: `Defense: ${data.totalDefensePower} vs Attack: ${data.attackPower}. +${data.honorEarned} honor, +${data.goldReward} gold`,
+        description: `Defense: ${data.totalDefensePower} vs Attack: ${data.attackPower}. +${data.influenceEarned} influence, +${data.goldReward} gold`,
       });
     },
     onError: (e: any) => toast({ title: "Error", description: e.message, variant: "destructive" }),
@@ -358,7 +358,7 @@ export default function StrongholdPage() {
               </Tooltip>
               <Badge className="bg-purple-900/60 text-purple-300 border border-purple-700 px-3 py-1">
                 <Shield className="h-3.5 w-3.5 mr-1" />
-                Honor: {stronghold.honor}
+                Influence: {stronghold.influence}
               </Badge>
               <Badge className="bg-red-900/60 text-red-300 border border-red-700 px-3 py-1">
                 <Swords className="h-3.5 w-3.5 mr-1" />
