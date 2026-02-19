@@ -1733,6 +1733,7 @@ const recipeIngredientSchema = z.object({
   itemType: z.enum(['gear', 'treasure', 'craftingMaterial']),
   itemId: z.number().int().positive().nullable(), // null means "any item of this type"
   quantity: z.number().int().min(1).default(1),
+  requiredRarity: z.enum(['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Radiant']).nullable().optional(), // For gear: require a specific rarity
 });
 
 // Gear result payload schema (for crafting gear)
