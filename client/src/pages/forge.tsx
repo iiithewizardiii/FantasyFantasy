@@ -83,6 +83,18 @@ export default function ForgePage() {
     queryKey: ["/api/images"],
   });
 
+  // Fetch recipe book
+  const { data: recipeBook = [] } = useQuery<any[]>({
+    queryKey: ["/api/recipe-book"],
+  });
+
+  // Fetch all recipes for recipe book display
+  const { data: allRecipes = [] } = useQuery<Recipe[]>({
+    queryKey: ["/api/recipes"],
+  });
+
+  const [recipeBookOpen, setRecipeBookOpen] = useState(false);
+
   // Fetch forge header image
   // Fetch forge page settings (which image ID to display)
   const { data: forgeSettings, refetch: refetchForgeSettings } = useQuery<{ id: number; imageId: number | null } | null>({
@@ -140,6 +152,7 @@ export default function ForgePage() {
       setForgeResult(result);
       await queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       await queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
+      await queryClient.invalidateQueries({ queryKey: ["/api/recipe-book"] });
       
       if (result.success) {
         setSuccessModalOpen(true);
@@ -356,12 +369,28 @@ export default function ForgePage() {
   return (
     <div className="container mx-auto py-8 space-y-8">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <Flame className="h-8 w-8 text-orange-500" />
-        <div>
-          <h1 className="text-3xl font-bold">The Forge</h1>
-          <p className="text-muted-foreground">Combine items to create powerful gear and treasures</p>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Flame className="h-8 w-8 text-orange-500" />
+          <div>
+            <h1 className="text-3xl font-bold">The Forge</h1>
+            <p className="text-muted-foreground">Combine items to create powerful gear and treasures</p>
+          </div>
         </div>
+        <Button
+          variant="outline"
+          onClick={() => setRecipeBookOpen(true)}
+          className="flex items-center gap-2"
+          data-testid="recipe-book-button"
+        >
+          <BookOpen className="h-4 w-4 text-amber-600" />
+          Recipe Book
+          {recipeBook.length > 0 && (
+            <Badge variant="secondary" className="ml-1 text-xs">
+              {recipeBook.length}
+            </Badge>
+          )}
+        </Button>
       </div>
 
       {/* Main Layout: Slots (left) - Image (center) - Slots (right) */}
@@ -625,6 +654,25 @@ export default function ForgePage() {
                   </span>
                 </div>
               )}
+              
+              {forgeResult.recipeBookEntry && (
+                <div className={`flex items-center justify-center gap-2 p-3 rounded-lg ${
+                  forgeResult.recipeBookEntry.isNew 
+                    ? "bg-amber-100 dark:bg-amber-900/30 border border-amber-300 dark:border-amber-700" 
+                    : "bg-gray-100 dark:bg-gray-800"
+                }`}>
+                  <BookOpen className={`h-5 w-5 ${forgeResult.recipeBookEntry.isNew ? "text-amber-600" : "text-gray-500"}`} />
+                  <span className={`font-semibold ${
+                    forgeResult.recipeBookEntry.isNew 
+                      ? "text-amber-700 dark:text-amber-300" 
+                      : "text-gray-600 dark:text-gray-400"
+                  }`}>
+                    {forgeResult.recipeBookEntry.isNew 
+                      ? "New recipe added to your Book!" 
+                      : "Recipe Book updated"}
+                  </span>
+                </div>
+              )}
             </div>
           )}
           
@@ -635,6 +683,59 @@ export default function ForgePage() {
           >
             Continue
           </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Recipe Book Dialog */}
+      <Dialog open={recipeBookOpen} onOpenChange={setRecipeBookOpen}>
+        <DialogContent className="max-w-lg max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-amber-600" />
+              Recipe Book
+            </DialogTitle>
+            <DialogDescription>
+              {recipeBook.length} / {allRecipes.length} recipes discovered
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-[50vh]">
+            <div className="space-y-2 pr-4">
+              {allRecipes.map((recipe: Recipe) => {
+                const entry = recipeBook.find((e: any) => e.recipeId === recipe.id);
+                return (
+                  <div
+                    key={recipe.id}
+                    className={`p-3 rounded-lg border ${
+                      entry
+                        ? "bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800"
+                        : "bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-800 opacity-50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        {entry ? (
+                          <BookOpen className="h-4 w-4 text-amber-600" />
+                        ) : (
+                          <span className="h-4 w-4 text-gray-400 text-center text-sm">?</span>
+                        )}
+                        <span className={`font-medium ${entry ? "text-gray-900 dark:text-gray-100" : "text-gray-500 dark:text-gray-500"}`}>
+                          {entry ? recipe.name : "???"}
+                        </span>
+                      </div>
+                      {entry && (
+                        <Badge variant="outline" className="text-xs">
+                          Forged {entry.timesForged}x
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {allRecipes.length === 0 && (
+                <p className="text-center text-gray-500 py-8">No recipes exist yet.</p>
+              )}
+            </div>
+          </ScrollArea>
         </DialogContent>
       </Dialog>
     </div>

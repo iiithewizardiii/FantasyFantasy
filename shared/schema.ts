@@ -1781,6 +1781,17 @@ export type RecipeIngredient = z.infer<typeof recipeIngredientSchema>;
 export type GearResultPayload = z.infer<typeof gearResultPayloadSchema>;
 export type ModifierUpgradePayload = z.infer<typeof modifierUpgradePayloadSchema>;
 
+// Player Recipe Book - tracks which recipes each player has successfully forged
+export const playerRecipeBook = pgTable("player_recipe_book", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").references(() => authUsers.id, { onDelete: 'cascade' }).notNull(),
+  recipeId: integer("recipe_id").references(() => recipes.id, { onDelete: 'cascade' }).notNull(),
+  discoveredAt: timestamp("discovered_at").defaultNow().notNull(),
+  timesForged: integer("times_forged").notNull().default(1),
+});
+
+export type PlayerRecipeBookEntry = typeof playerRecipeBook.$inferSelect;
+
 // Player Inventory table (polymorphic - stores all item types)
 export const inventory = pgTable("inventory", {
   id: serial("id").primaryKey(),

@@ -40,6 +40,7 @@ import {
   treasureSets, type TreasureSet, type InsertTreasureSet,
   treasure, type Treasure, type InsertTreasure,
   recipes, type Recipe, type InsertRecipe,
+  playerRecipeBook, type PlayerRecipeBookEntry,
   inventory, type InventoryItem, type InsertInventoryItem,
   gearAnalytics, type GearAnalytics, type InsertGearAnalytics,
   characterEquippedGear, type CharacterEquippedGear, type InsertCharacterEquippedGear,
@@ -283,6 +284,10 @@ export interface IStorage {
   getForgePageSettings(): Promise<{ id: number; imageId: number | null; craftingXpReward: number } | null>;
   updateForgePageSettings(data: { imageId?: number | null; craftingXpReward?: number }): Promise<{ id: number; imageId: number | null; craftingXpReward: number }>;
   
+  // Player Recipe Book methods
+  getPlayerRecipeBook(userId: number): Promise<PlayerRecipeBookEntry[]>;
+  recordRecipeDiscovery(userId: number, recipeId: number): Promise<{ isNew: boolean }>;
+
   // Explore Branch methods
   getExploreBranches(): Promise<ExploreBranch[]>;
   getExploreBranch(id: number): Promise<ExploreBranch | undefined>;
@@ -2544,6 +2549,46 @@ export class DatabaseStorage implements IStorage {
         .values({ imageId: data.imageId ?? null, craftingXpReward: data.craftingXpReward ?? 10 })
         .returning();
       return created;
+    }
+  }
+
+  // Player Recipe Book methods
+  async getPlayerRecipeBook(userId: number): Promise<PlayerRecipeBookEntry[]> {
+    return await db
+      .select()
+      .from(playerRecipeBook)
+      .where(eq(playerRecipeBook.userId, userId))
+      .orderBy(desc(playerRecipeBook.discoveredAt));
+  }
+
+  async recordRecipeDiscovery(userId: number, recipeId: number): Promise<{ isNew: boolean }> {
+    const [existing] = await db
+      .select()
+      .from(playerRecipeBook)
+      .where(and(eq(playerRecipeBook.userId, userId), eq(playerRecipeBook.recipeId, recipeId)));
+    
+    if (existing) {
+      await db
+        .update(playerRecipeBook)
+        .set({ timesForged: sql`${playerRecipeBook.timesForged} + 1` })
+        .where(eq(playerRecipeBook.id, existing.id));
+      return { isNew: false };
+    } else {
+      try {
+        await db
+          .insert(playerRecipeBook)
+          .values({ userId, recipeId });
+        return { isNew: true };
+      } catch (err: any) {
+        if (err.code === '23505') {
+          await db
+            .update(playerRecipeBook)
+            .set({ timesForged: sql`${playerRecipeBook.timesForged} + 1` })
+            .where(and(eq(playerRecipeBook.userId, userId), eq(playerRecipeBook.recipeId, recipeId)));
+          return { isNew: false };
+        }
+        throw err;
+      }
     }
   }
 

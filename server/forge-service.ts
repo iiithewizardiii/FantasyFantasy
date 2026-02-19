@@ -23,6 +23,10 @@ export interface ForgeResult {
   };
   xpAwarded?: number;
   message: string;
+  recipeBookEntry?: {
+    isNew: boolean;
+    recipeName: string;
+  };
   debugInfo?: {
     recipeMatched: string | null;
     baseChance: number;
@@ -313,11 +317,21 @@ export async function forgeItems(
     await incrementStatAndCheckAchievements(user.id, 'crafting_materials_gathered');
   }
 
+  // Record recipe discovery in player's recipe book
+  let recipeBookEntry: { isNew: boolean; recipeName: string } | undefined;
+  try {
+    const result = await storage.recordRecipeDiscovery(user.id, recipe.id);
+    recipeBookEntry = { isNew: result.isNew, recipeName: recipe.name };
+  } catch (err) {
+    console.error("Failed to record recipe discovery:", err);
+  }
+
   return {
     success: true,
     resultItem,
     xpAwarded: craftingXpReward,
     message: `You successfully forged ${recipe.name}!`,
+    recipeBookEntry,
     debugInfo
   };
 }

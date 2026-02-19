@@ -10193,6 +10193,17 @@ Roleplay as this character. Stay in character, respond based on your personality
     }
   });
 
+  // GET /api/recipe-book - Get player's recipe book
+  app.get("/api/recipe-book", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const user = req.user as AuthUser;
+      const entries = await storage.getPlayerRecipeBook(user.id);
+      res.json(entries);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // POST /api/forge - Forge items using a recipe or random combination
   app.post("/api/forge", requireAuth, async (req: Request, res: Response) => {
     try {
