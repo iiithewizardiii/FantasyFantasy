@@ -75,11 +75,11 @@ export function getGearName(gearPayload: any): string {
     return parts.join(' ');
   }
   
-  // Regular gear: modifier(s) + prefix(es) + item + suffix(es)
-  for (const mod of modifiers) parts.push(mod.name);
-  for (const pre of prefixes) parts.push(pre.name);
+  // Regular gear: modifier + prefix + item + suffix
+  if (modifiers.length > 0) parts.push(modifiers[0].name);
+  if (prefixes.length > 0) parts.push(prefixes[0].name);
   if (items.length > 0) parts.push(items[0].name);
-  for (const suf of suffixes) parts.push(suf.name);
+  if (suffixes.length > 0) parts.push(suffixes[0].name);
   
   const finalName = parts.length > 0 ? parts.join(' ') : 'Unknown Gear';
   console.log('[getGearName] Returning:', finalName);
