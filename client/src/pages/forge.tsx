@@ -668,7 +668,7 @@ export default function ForgePage() {
                       : "text-gray-600 dark:text-gray-400"
                   }`}>
                     {forgeResult.recipeBookEntry.isNew 
-                      ? "New recipe added to your Book!" 
+                      ? "New Recipe added to your Book!" 
                       : "Recipe Book updated"}
                   </span>
                 </div>
