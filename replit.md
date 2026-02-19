@@ -1,4 +1,4 @@
-# Fantasy Fantasy Character Creator
+# Fantasy Fantasy
 
 ## Overview
 Fantasy Fantasy is a web-based platform for a fantasy role-playing game (RPG) focused on character creation, management, and organization. It integrates an AI Assistant for character roleplaying, a dynamic Gear Generator, casino-style Tavern Games with a gold economy, a comprehensive AI RPG game system (turn-based combat, world exploration), and a persistent "Stronghold" idle game. The platform also includes a robust LoreEngine for world-building, enabling users to create and manage historical events and locations. The project aims to deliver an immersive and deeply customizable RPG experience.
