@@ -723,7 +723,7 @@ export default function ForgePage() {
                         </span>
                       </div>
                       {entry && (
-                        <Badge variant="outline" className="text-xs">
+                        <Badge variant="secondary" className="text-xs bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-100 border border-amber-400 dark:border-amber-600">
                           Forged {entry.timesForged}x
                         </Badge>
                       )}
