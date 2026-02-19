@@ -282,6 +282,9 @@ export function AdminRecipes() {
   };
 
   const getIngredientItemName = (ingredient: RecipeIngredient) => {
+    if (ingredient.itemType === "gear" && ingredient.requiredRarity) {
+      return `${ingredient.requiredRarity} Gear`;
+    }
     if (!ingredient.itemId) return "Any";
     
     if (ingredient.itemType === "treasure") {
@@ -527,7 +530,7 @@ export function AdminRecipes() {
                           <Select
                             value={ingredient.itemType}
                             onValueChange={(value: ItemType) =>
-                              updateIngredient(idx, { itemType: value, itemId: null })
+                              updateIngredient(idx, { itemType: value, itemId: null, requiredRarity: null })
                             }
                           >
                             <SelectTrigger data-testid={`select-ingredient-type-${idx}`}>
@@ -544,16 +547,35 @@ export function AdminRecipes() {
                         <div className="space-y-1">
                           <Label className="text-xs">Item</Label>
                           <Select
-                            value={ingredient.itemId?.toString() || "none"}
-                            onValueChange={(value) =>
-                              updateIngredient(idx, { itemId: value === "none" ? null : parseInt(value) })
+                            value={
+                              ingredient.itemType === "gear" && ingredient.requiredRarity
+                                ? `rarity:${ingredient.requiredRarity}`
+                                : ingredient.itemId?.toString() || "none"
                             }
+                            onValueChange={(value) => {
+                              if (value.startsWith("rarity:")) {
+                                const rarity = value.replace("rarity:", "") as RecipeIngredient['requiredRarity'];
+                                updateIngredient(idx, { itemId: null, requiredRarity: rarity });
+                              } else {
+                                updateIngredient(idx, { itemId: value === "none" ? null : parseInt(value), requiredRarity: null });
+                              }
+                            }}
                           >
                             <SelectTrigger data-testid={`select-ingredient-item-${idx}`}>
                               <SelectValue placeholder="Any" />
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="none">Any</SelectItem>
+                              {ingredient.itemType === "gear" && (
+                                <>
+                                  <SelectItem value="rarity:Common">Common</SelectItem>
+                                  <SelectItem value="rarity:Uncommon">Uncommon</SelectItem>
+                                  <SelectItem value="rarity:Rare">Rare</SelectItem>
+                                  <SelectItem value="rarity:Epic">Epic</SelectItem>
+                                  <SelectItem value="rarity:Legendary">Legendary</SelectItem>
+                                  <SelectItem value="rarity:Radiant">Radiant</SelectItem>
+                                </>
+                              )}
                               {ingredient.itemType === "treasure" &&
                                 treasureItems.map((item) => (
                                   <SelectItem key={item.id} value={item.id.toString()}>

@@ -2,7 +2,7 @@ import { storage } from "./storage";
 import type { AuthUser, Recipe, RecipeIngredient, GearEffect } from "@shared/schema";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
-import { getGearName } from "@shared/gearUtils";
+import { getGearName, getGearRarity } from "@shared/gearUtils";
 
 export interface ForgeIngredient {
   inventoryId: number;
@@ -73,7 +73,7 @@ export async function forgeItems(
   // If no tome, try to match ingredients to a recipe
   if (!recipe) {
     const allRecipes = await storage.getAllRecipes();
-    recipe = findMatchingRecipe(allRecipes, ingredients);
+    recipe = await findMatchingRecipe(allRecipes, ingredients);
   }
 
   // Calculate success chance
@@ -339,17 +339,17 @@ export async function forgeItems(
 /**
  * Find a recipe that matches the given ingredients
  */
-function findMatchingRecipe(recipes: Recipe[], ingredients: ForgeIngredient[]): Recipe | null {
+async function findMatchingRecipe(recipes: Recipe[], ingredients: ForgeIngredient[]): Promise<Recipe | null> {
   for (const recipe of recipes) {
     if (recipe.resultType === 'modifierUpgrade') {
       const hasGear = ingredients.some(ing => ing.itemType === 'gear');
       if (!hasGear) continue;
       const nonGearIngredients = ingredients.filter(ing => ing.itemType !== 'gear');
-      if (ingredientsMatchRecipe(nonGearIngredients, recipe.ingredients as RecipeIngredient[])) {
+      if (await ingredientsMatchRecipe(nonGearIngredients, recipe.ingredients as RecipeIngredient[])) {
         return recipe;
       }
     } else {
-      if (ingredientsMatchRecipe(ingredients, recipe.ingredients as RecipeIngredient[])) {
+      if (await ingredientsMatchRecipe(ingredients, recipe.ingredients as RecipeIngredient[])) {
         return recipe;
       }
     }
@@ -360,40 +360,50 @@ function findMatchingRecipe(recipes: Recipe[], ingredients: ForgeIngredient[]): 
 /**
  * Check if ingredients match a recipe
  */
-function ingredientsMatchRecipe(
+async function ingredientsMatchRecipe(
   provided: ForgeIngredient[],
   required: RecipeIngredient[]
-): boolean {
+): Promise<boolean> {
   // Must have same number of ingredients
   if (provided.length !== required.length) {
     return false;
   }
 
-  // Create a map of required ingredients
-  const requiredMap = new Map<string, RecipeIngredient>();
-  for (const req of required) {
-    const key = `${req.itemType}-${req.itemId}`;
-    requiredMap.set(key, req);
-  }
+  // Track unmatched required ingredients
+  const unmatched = [...required];
 
-  // Check each provided ingredient
+  // For each provided ingredient, find a matching required ingredient
   for (const prov of provided) {
-    const key = `${prov.itemType}-${prov.itemId}`;
-    const req = requiredMap.get(key);
+    let matchIdx = -1;
 
-    if (!req) {
-      // Check if there's a wildcard (itemId: null) for this type
-      const wildcardKey = `${prov.itemType}-null`;
-      const wildcardReq = requiredMap.get(wildcardKey);
-      if (!wildcardReq || prov.quantity < wildcardReq.quantity) {
-        return false;
+    for (let i = 0; i < unmatched.length; i++) {
+      const req = unmatched[i];
+      if (req.itemType !== prov.itemType) continue;
+      if (req.itemId !== null && req.itemId !== prov.itemId) continue;
+      if (prov.quantity < req.quantity) continue;
+
+      // Check required rarity for gear ingredients
+      if (req.requiredRarity && prov.itemType === 'gear') {
+        const inventoryItem = await storage.getInventoryItemById(prov.inventoryId);
+        if (!inventoryItem || !inventoryItem.gearPayload) continue;
+        const parsedPayload = typeof inventoryItem.gearPayload === 'string'
+          ? JSON.parse(inventoryItem.gearPayload)
+          : inventoryItem.gearPayload;
+        const rarityLevel = getGearRarity(parsedPayload);
+        const rarityNames: Record<number, string> = { 1: 'Common', 2: 'Uncommon', 3: 'Rare', 4: 'Epic', 5: 'Legendary', 6: 'Radiant' };
+        const actualRarity = rarityNames[rarityLevel] || 'Common';
+        if (actualRarity !== req.requiredRarity) continue;
       }
-    } else if (prov.quantity < req.quantity) {
-      return false;
+
+      matchIdx = i;
+      break;
     }
+
+    if (matchIdx === -1) return false;
+    unmatched.splice(matchIdx, 1);
   }
 
-  return true;
+  return unmatched.length === 0;
 }
 
 /**
