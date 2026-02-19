@@ -56,6 +56,48 @@ Testing Credentials (CRITICAL):
 - **Performance Optimizations**: Includes database indexes, HTTP caching, React Query staleTime, request deduplication (2-second TTL), lightweight reference endpoints, background service optimization (2-minute intervals), reward distribution service caching, achievement batching, a deferred achievements mode, and an image reference system with dedicated binary endpoints and browser caching. Performance monitoring for API response times and slow queries is integrated.
 - **Auto-Save Image Library**: Uploaded images are automatically categorized and saved to a central library, preventing duplicates and handling errors.
 
+## Design Direction (Idle Game Cohesion Design Doc)
+
+Full reference: `public/design-exercises/idle-game-cohesion-design.md` (viewable from Admin CMS Dashboard → Design Exercises)
+
+### Core Design Problem
+Systems exist side by side but don't deeply need each other. The goal is to make each system's output become another system's input, creating a web where engaging with one thing naturally pulls you toward three others.
+
+### Design Principles (The Idle Game Commandments)
+1. **Progress should never stop.** Even offline, missions tick, stronghold generates, events fire. Every login should feel productive.
+2. **The next goal should always be visible.** After every achievement, surface what's next.
+3. **Meaningful choices, not just clicking.** Tension between competing uses of characters/resources IS the game.
+4. **Respect the player's time.** Short sessions (2 min) and long sessions (30 min) should both feel rewarding in different ways.
+5. **Compound interest.** Every system should have a multiplier relationship with at least two other systems.
+
+### Implementation Priorities (Sequenced by Impact)
+**Phase 1 — Connect the Core Loop:**
+1. Stronghold building → system unlocks (buildings unlock capabilities in other systems, making Stronghold the progression backbone)
+2. Crafting web (Stronghold resources → crafting materials, mission drops → materials, fishing salvage → materials)
+
+**Phase 2 — Guide and Motivate:**
+3. Dashboard daily briefing (computed recommended actions from game state, solves "what do I do today")
+4. Character stats affecting non-combat systems (STR → Stronghold gathering, INT → crafting quality, AWR → rare fish, etc.)
+
+**Phase 3 — Competitive Structure:**
+5. Season objectives and milestones (concrete goals beyond leaderboard position)
+6. Faction Wars / territory control (make factions mechanically meaningful)
+
+**Phase 4 — Economic Health:**
+7. Gold sinks at every tier (Stronghold maintenance, modifier upgrade costs, character training, faction contributions)
+8. Shoppe rotation improvements (daily rotation with high-value items)
+
+**Phase 5 — Delight and Retention:**
+9. Discovery/hidden content (hidden recipes, event chains, codex completion)
+10. Social/faction mechanics (bounties, trading, faction projects)
+
+### Key System Connections (From Design Doc)
+- **Characters as Central Hub:** Stats should matter in every system, not just combat. Creates roster management tension.
+- **Stronghold as Progression Backbone:** Buildings should unlock/enhance other systems (Smithy → forge recipes, Barracks → mission slots, Great Hall → roster slots, Arcane Tower → modifier upgrades).
+- **Forge as Conversion Engine:** Every system should feed materials into crafting (Stronghold refined resources, mission drops, fish salvage, tavern jackpots, treasure catalysts).
+- **Seasons as Competitive Heartbeat:** Season objectives, exclusive content, faction territory control, personal milestones at point thresholds.
+- **Gold Economy:** Needs meaningful sinks (Stronghold maintenance, modifier upgrade costs, character training, faction contributions) to create spending decisions.
+
 ## External Dependencies
 - **Database**: Neon (serverless PostgreSQL)
 - **AI**: OpenAI API
