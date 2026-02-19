@@ -340,21 +340,46 @@ export async function forgeItems(
  * Find a recipe that matches the given ingredients
  */
 async function findMatchingRecipe(recipes: Recipe[], ingredients: ForgeIngredient[]): Promise<Recipe | null> {
+  const matches: { recipe: Recipe; specificity: number }[] = [];
+
   for (const recipe of recipes) {
+    let matched = false;
     if (recipe.resultType === 'modifierUpgrade') {
       const hasGear = ingredients.some(ing => ing.itemType === 'gear');
       if (!hasGear) continue;
       const nonGearIngredients = ingredients.filter(ing => ing.itemType !== 'gear');
-      if (await ingredientsMatchRecipe(nonGearIngredients, recipe.ingredients as RecipeIngredient[])) {
-        return recipe;
-      }
+      matched = await ingredientsMatchRecipe(nonGearIngredients, recipe.ingredients as RecipeIngredient[]);
     } else {
-      if (await ingredientsMatchRecipe(ingredients, recipe.ingredients as RecipeIngredient[])) {
-        return recipe;
-      }
+      matched = await ingredientsMatchRecipe(ingredients, recipe.ingredients as RecipeIngredient[]);
+    }
+
+    if (matched) {
+      matches.push({ recipe, specificity: getRecipeSpecificity(recipe.ingredients as RecipeIngredient[]) });
     }
   }
-  return null;
+
+  if (matches.length === 0) return null;
+
+  // Return the most specific match (highest specificity score)
+  matches.sort((a, b) => b.specificity - a.specificity);
+  return matches[0].recipe;
+}
+
+/**
+ * Calculate how specific a recipe's requirements are.
+ * Higher score = more specific = should be preferred when multiple recipes match.
+ */
+function getRecipeSpecificity(ingredients: RecipeIngredient[]): number {
+  let score = 0;
+  for (const ing of ingredients) {
+    // Specific itemId is more restrictive than wildcard (null)
+    if (ing.itemId !== null) score += 10;
+    // Required rarity adds specificity
+    if (ing.requiredRarity) score += 5;
+    // Higher quantity requirements are more specific
+    score += ing.quantity;
+  }
+  return score;
 }
 
 /**
