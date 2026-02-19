@@ -6,6 +6,9 @@ Fantasy Fantasy is a game where fantasy sports mechanics and gameplay meet a per
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 
+UI/UX Rules:
+- **Always verify text/badge contrast** against their background colors when creating or modifying UI elements. Avoid low-contrast combinations like light outline badges on light backgrounds. Use solid backgrounds with strong text contrast (e.g., amber-200 bg with amber-900 text).
+
 Terminology:
 - **Battle System** = Main scenarios battles (the competitive system with PVP, PVE, trait scenarios)
 - **RPG Battle System** = The separate turn-based combat on the /rpg page
