@@ -342,6 +342,8 @@ export async function forgeItems(
 async function findMatchingRecipe(recipes: Recipe[], ingredients: ForgeIngredient[]): Promise<Recipe | null> {
   const matches: { recipe: Recipe; specificity: number }[] = [];
 
+  console.log(`[forge-match] Checking ${recipes.length} recipes against ${ingredients.length} provided ingredients: [${ingredients.map(i => `${i.itemType}:${i.itemId}(q${i.quantity})`).join(', ')}]`);
+
   for (const recipe of recipes) {
     let matched = false;
     if (recipe.resultType === 'modifierUpgrade') {
@@ -354,14 +356,20 @@ async function findMatchingRecipe(recipes: Recipe[], ingredients: ForgeIngredien
     }
 
     if (matched) {
-      matches.push({ recipe, specificity: getRecipeSpecificity(recipe.ingredients as RecipeIngredient[]) });
+      const specificity = getRecipeSpecificity(recipe.ingredients as RecipeIngredient[]);
+      console.log(`[forge-match] Recipe "${recipe.name}" (id:${recipe.id}) MATCHED, specificity=${specificity}`);
+      matches.push({ recipe, specificity });
     }
   }
 
-  if (matches.length === 0) return null;
+  if (matches.length === 0) {
+    console.log(`[forge-match] No recipes matched`);
+    return null;
+  }
 
   // Return the most specific match (highest specificity score)
   matches.sort((a, b) => b.specificity - a.specificity);
+  console.log(`[forge-match] Selected best match: "${matches[0].recipe.name}" (specificity=${matches[0].specificity}) from ${matches.length} candidates`);
   return matches[0].recipe;
 }
 
