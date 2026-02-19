@@ -1050,34 +1050,6 @@ function AdminDashboard() {
                   </a>
                 </div>
               </div>
-              <div className="flex items-center gap-3 p-3 rounded-lg border border-border group">
-                <div className="flex-shrink-0 h-10 w-10 rounded-md bg-secondary/10 flex items-center justify-center">
-                  <Download className="h-5 w-5 text-secondary" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-medium text-sm">Systems Audit & Strategic Recommendations</p>
-                  <p className="text-xs text-muted-foreground">
-                    Full design analysis — power curves (CPR/TPR), discovery flows, social/faction mechanics, healthy competition, and daily engagement loops.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <a
-                    href="/design-exercises/Fantasy_Fantasy_Design_Recos_Feb2026.md"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs px-2 py-1 rounded border border-border hover:bg-accent transition-colors"
-                  >
-                    View
-                  </a>
-                  <a
-                    href="/design-exercises/Fantasy_Fantasy_Design_Recos_Feb2026.md"
-                    download="Fantasy_Fantasy_Design_Recos_Feb2026.md"
-                    className="text-xs px-2 py-1 rounded border border-border hover:bg-accent transition-colors"
-                  >
-                    Download
-                  </a>
-                </div>
-              </div>
             </div>
           </CardContent>
         </Card>
