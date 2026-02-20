@@ -138,6 +138,9 @@ export const strongholdV2Storage = {
   },
 
   // ====== Player: Stronghold State ======
+  async getAllPlayerStrongholds(): Promise<PlayerStronghold[]> {
+    return db.select().from(playerStrongholds);
+  },
   async getPlayerStronghold(userId: number): Promise<PlayerStronghold | undefined> {
     const [s] = await db.select().from(playerStrongholds).where(eq(playerStrongholds.userId, userId));
     return s;

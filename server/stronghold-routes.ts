@@ -634,6 +634,14 @@ export function registerStrongholdV2Routes(app: Express) {
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
+  // --- List all player strongholds (admin) ---
+  app.get("/api/sh/admin/strongholds", requireRole("admin"), async (req, res) => {
+    try {
+      const strongholds = await strongholdV2Storage.getAllPlayerStrongholds();
+      res.json(strongholds);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
   // --- Trigger siege (admin) ---
   app.post("/api/sh/siege/trigger", requireRole("admin"), async (req, res) => {
     try {

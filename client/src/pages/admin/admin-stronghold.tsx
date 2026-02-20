@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, Edit, Loader2, Castle, Save, Sword, Shield, Pickaxe, Settings } from "lucide-react";
+import { Plus, Trash2, Edit, Loader2, Castle, Save, Sword, Shield, Pickaxe, Settings, Swords, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { ShResourceType, ShBuildingType, ShCastleTier, ShEnemyFaction, ShDefenseType, ShConfig } from "@shared/schema";
@@ -1118,6 +1118,88 @@ function ConfigTab() {
   );
 }
 
+function TriggerSiegePanel() {
+  const { toast } = useToast();
+  const [targetUserId, setTargetUserId] = useState<string>("");
+
+  const { data: users, isLoading: usersLoading } = useQuery<Array<{ id: number; username: string; email: string }>>({
+    queryKey: ["/api/admin/users-list"],
+  });
+
+  const { data: playerStrongholds } = useQuery<Array<{ userId: number; castleTier: number; siegeLevel: number; castleName: string }>>({
+    queryKey: ["/api/sh/admin/strongholds"],
+  });
+
+  const triggerMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      const res = await apiRequest("POST", "/api/sh/siege/trigger", { userId });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      toast({
+        title: "Siege Triggered",
+        description: `Siege created for user ${targetUserId}. Enemy: ${data.enemyFactionId ? 'Faction #' + data.enemyFactionId : 'Unknown'}. Warning phase active.`,
+      });
+      setTargetUserId("");
+    },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const strongholdMap = new Map((playerStrongholds || []).map(s => [s.userId, s]));
+
+  const usersWithStrongholds = (users || []).filter(u => strongholdMap.has(u.id));
+
+  return (
+    <Card className="border-amber-200 bg-amber-50/50">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-amber-900">
+          <Swords className="h-5 w-5" />
+          Trigger Siege
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-4">
+          <p className="text-sm text-amber-800">
+            Manually trigger a siege against a player's stronghold. The siege will enter a warning phase before resolving.
+          </p>
+          <div className="flex items-end gap-3">
+            <div className="space-y-2 flex-1">
+              <Label>Target Player</Label>
+              <Select value={targetUserId} onValueChange={setTargetUserId}>
+                <SelectTrigger>
+                  <SelectValue placeholder={usersLoading ? "Loading players..." : "Select a player"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {usersWithStrongholds.map((user) => {
+                    const sh = strongholdMap.get(user.id);
+                    return (
+                      <SelectItem key={user.id} value={String(user.id)}>
+                        {user.username} — Tier {sh?.castleTier || 1}, Siege Lv {sh?.siegeLevel || 0} ({sh?.castleName || "Unnamed"})
+                      </SelectItem>
+                    );
+                  })}
+                  {usersWithStrongholds.length === 0 && !usersLoading && (
+                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No players with strongholds found</div>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              onClick={() => targetUserId && triggerMutation.mutate(Number(targetUserId))}
+              disabled={!targetUserId || triggerMutation.isPending}
+              variant="destructive"
+              className="bg-amber-700 hover:bg-amber-800"
+            >
+              {triggerMutation.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <AlertTriangle className="h-4 w-4 mr-2" />}
+              Trigger Siege
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AdminStrongholdPage() {
   return (
     <div className="space-y-6">
@@ -1144,7 +1226,7 @@ export default function AdminStrongholdPage() {
         <TabsContent value="tiers"><CastleTiersTab /></TabsContent>
         <TabsContent value="enemies"><EnemiesTab /></TabsContent>
         <TabsContent value="defenses"><DefensesTab /></TabsContent>
-        <TabsContent value="config"><ConfigTab /></TabsContent>
+        <TabsContent value="config"><div className="space-y-6"><ConfigTab /><TriggerSiegePanel /></div></TabsContent>
       </Tabs>
     </div>
   );
