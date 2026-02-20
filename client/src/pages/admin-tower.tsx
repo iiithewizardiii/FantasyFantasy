@@ -97,6 +97,9 @@ function TowerSettingsTab() {
     armorDfEpic: formData.armorDfEpic ?? settings?.armorDfEpic ?? 25,
     armorDfLegendary: formData.armorDfLegendary ?? settings?.armorDfLegendary ?? 50,
     armorDfRadiant: formData.armorDfRadiant ?? settings?.armorDfRadiant ?? 100,
+    exploreWeightBoost: formData.exploreWeightBoost ?? settings?.exploreWeightBoost ?? 1,
+    exploreWeightTreasure: formData.exploreWeightTreasure ?? settings?.exploreWeightTreasure ?? 1,
+    exploreWeightTrap: formData.exploreWeightTrap ?? settings?.exploreWeightTrap ?? 1,
   };
 
   const updateMutation = useMutation({
@@ -557,6 +560,70 @@ function TowerSettingsTab() {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Explore Outcome Weights</CardTitle>
+          <CardDescription>Configure the relative chance for each Explore outcome. Equal weights = equal chance. Higher weight = more likely.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="exploreWeightBoost" className="text-green-500">Stat Boost Weight</Label>
+              <Input
+                id="exploreWeightBoost"
+                type="number"
+                min={1}
+                value={effectiveData.exploreWeightBoost}
+                onChange={(e) => setFormData({ ...formData, exploreWeightBoost: Math.max(1, parseInt(e.target.value) || 1) })}
+                data-testid="input-explore-weight-boost"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="exploreWeightTreasure" className="text-purple-500">Treasure Weight</Label>
+              <Input
+                id="exploreWeightTreasure"
+                type="number"
+                min={1}
+                value={effectiveData.exploreWeightTreasure}
+                onChange={(e) => setFormData({ ...formData, exploreWeightTreasure: Math.max(1, parseInt(e.target.value) || 1) })}
+                data-testid="input-explore-weight-treasure"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="exploreWeightTrap" className="text-red-500">Trap Weight</Label>
+              <Input
+                id="exploreWeightTrap"
+                type="number"
+                min={1}
+                value={effectiveData.exploreWeightTrap}
+                onChange={(e) => setFormData({ ...formData, exploreWeightTrap: Math.max(1, parseInt(e.target.value) || 1) })}
+                data-testid="input-explore-weight-trap"
+              />
+            </div>
+          </div>
+
+          <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+            <h4 className="font-semibold text-sm">Current Probabilities</h4>
+            {(() => {
+              const total = effectiveData.exploreWeightBoost + effectiveData.exploreWeightTreasure + effectiveData.exploreWeightTrap;
+              const boostPct = ((effectiveData.exploreWeightBoost / total) * 100).toFixed(1);
+              const treasurePct = ((effectiveData.exploreWeightTreasure / total) * 100).toFixed(1);
+              const trapPct = ((effectiveData.exploreWeightTrap / total) * 100).toFixed(1);
+              return (
+                <div className="flex gap-6 text-sm">
+                  <span className="text-green-500">Stat Boost: <strong>{boostPct}%</strong></span>
+                  <span className="text-purple-500">Treasure: <strong>{treasurePct}%</strong></span>
+                  <span className="text-red-500">Trap: <strong>{trapPct}%</strong></span>
+                </div>
+              );
+            })()}
+            <p className="text-xs text-muted-foreground">
+              Weights are relative — a weight of 2 vs two weights of 1 gives a 50% / 25% / 25% split.
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -1095,6 +1162,18 @@ function LevelEditor({ level, npcs, treasures, rewards, isExpanded, onToggle, on
 }
 
 function TowerRulesTab() {
+  const { data: settings } = useQuery<TowerSettings>({
+    queryKey: ["/api/tower/settings"],
+  });
+
+  const weightBoost = settings?.exploreWeightBoost ?? 1;
+  const weightTreasure = settings?.exploreWeightTreasure ?? 1;
+  const weightTrap = settings?.exploreWeightTrap ?? 1;
+  const totalWeight = weightBoost + weightTreasure + weightTrap;
+  const boostPct = ((weightBoost / totalWeight) * 100).toFixed(1);
+  const treasurePct = ((weightTreasure / totalWeight) * 100).toFixed(1);
+  const trapPct = ((weightTrap / totalWeight) * 100).toFixed(1);
+
   return (
     <div className="space-y-6">
       <Card>
@@ -1159,11 +1238,11 @@ function TowerRulesTab() {
               <span className="bg-secondary text-secondary-foreground px-2 py-1 rounded text-xs">1</span>
               Explore Button
             </h4>
-            <p>Exploring the current level produces one of three equally-weighted random outcomes (33% chance each):</p>
+            <p>Exploring the current level produces one of three weighted random outcomes (configurable in Settings):</p>
 
             <div className="ml-4 space-y-3">
               <div className="border-l-4 border-green-500 pl-3">
-                <p className="font-semibold text-green-600">Stat Boost (1/3 chance)</p>
+                <p className="font-semibold text-green-600">Stat Boost ({boostPct}% chance — weight: {weightBoost})</p>
                 <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
                   <li>Randomly picks one stat: <strong>AF</strong>, <strong>DF</strong>, or <strong>HP</strong>.</li>
                   <li>Boost amount is random between the level's <strong>Boost Min</strong> and <strong>Boost Max</strong> (default: 1–5).</li>
@@ -1174,7 +1253,7 @@ function TowerRulesTab() {
               </div>
 
               <div className="border-l-4 border-purple-500 pl-3">
-                <p className="font-semibold text-purple-600">Treasure (1/3 chance)</p>
+                <p className="font-semibold text-purple-600">Treasure ({treasurePct}% chance — weight: {weightTreasure})</p>
                 <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
                   <li>Randomly picks one of the level's 3 configured treasures (Treasure 1, 2, or 3).</li>
                   <li>If no treasures are configured for this level, falls back to a <strong>Stat Boost</strong> instead.</li>
@@ -1185,7 +1264,7 @@ function TowerRulesTab() {
               </div>
 
               <div className="border-l-4 border-red-500 pl-3">
-                <p className="font-semibold text-red-600">Trap (1/3 chance)</p>
+                <p className="font-semibold text-red-600">Trap ({trapPct}% chance — weight: {weightTrap})</p>
                 <ul className="list-disc pl-6 space-y-1 text-muted-foreground">
                   <li>The player takes damage equal to the level's <strong>Trap Damage</strong> (default: 10).</li>
                   <li>If HP drops to 0 or below, the character <strong>dies</strong> and the run ends immediately.</li>

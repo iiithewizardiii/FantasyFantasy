@@ -453,9 +453,20 @@ export function registerTowerRoutes(app: Express) {
       // Get tower settings for trap image
       const settings = await storage.getTowerSettings();
       
-      // Random outcome: stat_boost, treasure, or trap
-      const outcomes = ['stat_boost', 'treasure', 'trap'] as const;
-      const outcome = outcomes[Math.floor(Math.random() * outcomes.length)];
+      // Weighted random outcome: stat_boost, treasure, or trap
+      const weightBoost = settings?.exploreWeightBoost ?? 1;
+      const weightTreasure = settings?.exploreWeightTreasure ?? 1;
+      const weightTrap = settings?.exploreWeightTrap ?? 1;
+      const totalWeight = weightBoost + weightTreasure + weightTrap;
+      const roll = Math.random() * totalWeight;
+      let outcome: 'stat_boost' | 'treasure' | 'trap';
+      if (roll < weightBoost) {
+        outcome = 'stat_boost';
+      } else if (roll < weightBoost + weightTreasure) {
+        outcome = 'treasure';
+      } else {
+        outcome = 'trap';
+      }
       
       let updates: any = { moves: (run.moves || 0) + 1 };
       let resultData: any = { type: outcome };

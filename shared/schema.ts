@@ -3225,6 +3225,9 @@ export const towerSettings = pgTable("tower_settings", {
   armorDfEpic: integer("armor_df_epic").notNull().default(25),
   armorDfLegendary: integer("armor_df_legendary").notNull().default(50),
   armorDfRadiant: integer("armor_df_radiant").notNull().default(100),
+  exploreWeightBoost: integer("explore_weight_boost").notNull().default(1),
+  exploreWeightTreasure: integer("explore_weight_treasure").notNull().default(1),
+  exploreWeightTrap: integer("explore_weight_trap").notNull().default(1),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
