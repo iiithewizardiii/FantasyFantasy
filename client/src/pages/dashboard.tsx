@@ -1131,7 +1131,7 @@ export default function DashboardPage() {
                 </CardHeader>
                 <CardContent>
                   {siegeCountdown ? (
-                    <p className="text-sm font-semibold text-purple-500 animate-pulse">
+                    <p className="text-sm font-semibold text-purple-500">
                       Siege Incoming: {siegeCountdown}
                     </p>
                   ) : (
