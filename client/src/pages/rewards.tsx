@@ -388,6 +388,9 @@ export default function RewardsPage() {
       };
       if ((config as any)?.mode === 'random') {
         finalConfig.gearSection = (config as any)?.gearSection || 'weapon';
+        if ((config as any)?.allowedRarities) {
+          finalConfig.allowedRarities = (config as any).allowedRarities;
+        }
       } else if ((config as any)?.inventoryId) {
         finalConfig.inventoryId = (config as any).inventoryId;
       }
