@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
@@ -166,7 +167,9 @@ export function Feed({ variant = 'full' }: FeedProps) {
       <Card className="flex flex-col h-full" data-testid="feed-panel">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">Chronicles Feed</CardTitle>
+            <Link href="/chronicles" className="hover:text-primary transition-colors">
+              <CardTitle className="text-lg cursor-pointer hover:underline">Chronicles Feed</CardTitle>
+            </Link>
             <div className="flex items-center gap-1.5">
               <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
               <span className="text-xs text-muted-foreground">Live</span>
