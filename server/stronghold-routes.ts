@@ -643,6 +643,29 @@ export function registerStrongholdV2Routes(app: Express) {
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
+  // --- List pending/active sieges (admin) ---
+  app.get("/api/sh/admin/sieges/pending", requireRole("admin"), async (req, res) => {
+    try {
+      const sieges = await strongholdV2Storage.getPendingSieges();
+      res.json(sieges);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
+  // --- Cancel a siege (admin) ---
+  app.post("/api/sh/admin/siege/:id/cancel", requireRole("admin"), async (req, res) => {
+    try {
+      const siegeId = parseInt(req.params.id);
+      const updated = await strongholdV2Storage.updateSiege(siegeId, {
+        status: "cancelled",
+        resolvedAt: Math.floor(Date.now() / 1000),
+        outcome: "cancelled",
+      });
+      if (!updated) return res.status(404).json({ message: "Siege not found" });
+      await strongholdV2Storage.addShEvent(updated.userId, "siege_cancelled", "The approaching siege has been called off.");
+      res.json(updated);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
   // --- List all player strongholds (admin) ---
   app.get("/api/sh/admin/strongholds", requireRole("admin"), async (req, res) => {
     try {

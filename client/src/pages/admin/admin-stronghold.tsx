@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, Edit, Loader2, Castle, Save, Sword, Shield, Pickaxe, Settings, Swords, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, Edit, Loader2, Castle, Save, Sword, Shield, Pickaxe, Settings, Swords, AlertTriangle, XCircle, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { ShResourceType, ShBuildingType, ShCastleTier, ShEnemyFaction, ShDefenseType, ShConfig } from "@shared/schema";
@@ -1135,7 +1135,8 @@ function TriggerSiegePanel() {
       const res = await apiRequest("POST", "/api/sh/siege/trigger", { userId });
       return res.json();
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/admin/sieges/pending"] });
       toast({
         title: "Siege Triggered",
         description: `Siege created for user ${targetUserId}. Enemy: ${data.enemyFactionId ? 'Faction #' + data.enemyFactionId : 'Unknown'}. Warning phase active.`,
@@ -1200,6 +1201,109 @@ function TriggerSiegePanel() {
   );
 }
 
+function PendingSiegesPanel() {
+  const { toast } = useToast();
+
+  const { data: pendingSieges = [], isLoading } = useQuery<Array<{
+    id: number; userId: number; enemyFactionId: number | null; siegeLevel: number;
+    status: string; warningStartedAt: number | null; siegeStartsAt: number | null;
+  }>>({
+    queryKey: ["/api/sh/admin/sieges/pending"],
+    refetchInterval: 15000,
+  });
+
+  const { data: users = [] } = useQuery<Array<{ id: number; username: string }>>({
+    queryKey: ["/api/admin/users-list"],
+  });
+
+  const { data: factions = [] } = useQuery<Array<{ id: number; name: string }>>({
+    queryKey: ["/api/sh/enemy-factions"],
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: async (siegeId: number) => {
+      const res = await apiRequest("POST", `/api/sh/admin/siege/${siegeId}/cancel`);
+      return res.json();
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["/api/sh/admin/sieges/pending"] });
+      toast({ title: "Siege Cancelled", description: "The siege has been called off." });
+    },
+    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
+  });
+
+  const userMap = new Map(users.map(u => [u.id, u.username]));
+  const factionMap = new Map(factions.map(f => [f.id, f.name]));
+
+  const formatCountdown = (targetEpoch: number) => {
+    const diff = targetEpoch - Math.floor(Date.now() / 1000);
+    if (diff <= 0) return "Imminent!";
+    const h = Math.floor(diff / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+    const s = diff % 60;
+    return h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`;
+  };
+
+  if (isLoading) return <div className="flex justify-center p-4"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+
+  return (
+    <Card className="border-purple-200 bg-purple-50/50">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-purple-900">
+          <Clock className="h-5 w-5" />
+          Pending Sieges ({pendingSieges.length})
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {pendingSieges.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No pending sieges.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Player</TableHead>
+                <TableHead>Enemy</TableHead>
+                <TableHead>Level</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Starts In</TableHead>
+                <TableHead className="w-[80px]">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pendingSieges.map((siege) => (
+                <TableRow key={siege.id}>
+                  <TableCell className="font-medium">{userMap.get(siege.userId) || `User #${siege.userId}`}</TableCell>
+                  <TableCell>{siege.enemyFactionId ? (factionMap.get(siege.enemyFactionId) || `Faction #${siege.enemyFactionId}`) : "—"}</TableCell>
+                  <TableCell>{siege.siegeLevel}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className={siege.status === "warning" ? "border-amber-500 text-amber-700 bg-amber-50" : "border-red-500 text-red-700 bg-red-50"}>
+                      {siege.status === "warning" ? "Warning" : "Active"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-purple-700 font-mono text-sm">
+                    {siege.siegeStartsAt ? formatCountdown(siege.siegeStartsAt) : "—"}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-red-600 hover:text-red-800 hover:bg-red-50"
+                      onClick={() => cancelMutation.mutate(siege.id)}
+                      disabled={cancelMutation.isPending}
+                    >
+                      {cancelMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AdminStrongholdPage() {
   return (
     <div className="space-y-6">
@@ -1226,7 +1330,7 @@ export default function AdminStrongholdPage() {
         <TabsContent value="tiers"><CastleTiersTab /></TabsContent>
         <TabsContent value="enemies"><EnemiesTab /></TabsContent>
         <TabsContent value="defenses"><DefensesTab /></TabsContent>
-        <TabsContent value="config"><div className="space-y-6"><ConfigTab /><TriggerSiegePanel /></div></TabsContent>
+        <TabsContent value="config"><div className="space-y-6"><ConfigTab /><TriggerSiegePanel /><PendingSiegesPanel /></div></TabsContent>
       </Tabs>
     </div>
   );

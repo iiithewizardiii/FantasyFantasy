@@ -274,6 +274,11 @@ export const strongholdV2Storage = {
   },
 
   // ====== Sieges ======
+  async getPendingSieges(): Promise<ShSiege[]> {
+    return db.select().from(shSieges)
+      .where(sql`${shSieges.status} IN ('warning', 'active')`)
+      .orderBy(desc(shSieges.id));
+  },
   async getActiveSiege(userId: number): Promise<ShSiege | undefined> {
     const [s] = await db.select().from(shSieges)
       .where(and(eq(shSieges.userId, userId), sql`${shSieges.status} IN ('warning', 'active')`))
