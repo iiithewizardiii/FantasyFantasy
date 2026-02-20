@@ -184,26 +184,24 @@ function ShoppeTab({ user }: ShoppeTabProps) {
       <CardContent className="relative z-10">
         <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
           {products.map((product, index) => (
-            <Card key={index} className={`relative ${!hasProduct(product) ? 'opacity-50' : ''}`}>
-              <CardHeader className="p-4">
+            <Card key={index} className={`relative flex flex-col ${!hasProduct(product) ? 'opacity-50' : ''}`}>
+              <CardHeader className="p-4 flex-1">
                 <div className="flex items-center gap-2 mb-2">
-                  <Package className="h-5 w-5 text-amber-500" />
-                  <span className="font-semibold">{product.label}</span>
+                  <Package className="h-5 w-5 text-amber-500 shrink-0" />
+                  <span className="font-semibold leading-tight">{product.label}</span>
                 </div>
-                <p className="text-sm text-muted-foreground">{getProductDescription(product)}</p>
+                <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem]">{getProductDescription(product)}</p>
               </CardHeader>
-              <CardContent className="p-4 pt-0">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-1">
-                    {product.currency === 'gold' ? (
-                      <Coins className="h-4 w-4 text-yellow-500" />
-                    ) : (
-                      <Sparkles className="h-4 w-4 text-purple-500" />
-                    )}
-                    <span className={product.currency === 'gold' ? 'text-yellow-400' : 'text-purple-400'}>
-                      {product.price}
-                    </span>
-                  </div>
+              <CardContent className="p-4 pt-0 mt-auto">
+                <div className="flex items-center gap-1 mb-3">
+                  {product.currency === 'gold' ? (
+                    <Coins className="h-4 w-4 text-yellow-500" />
+                  ) : (
+                    <Sparkles className="h-4 w-4 text-purple-500" />
+                  )}
+                  <span className={product.currency === 'gold' ? 'text-yellow-400 font-semibold' : 'text-purple-400 font-semibold'}>
+                    {product.price}
+                  </span>
                 </div>
                 <Button
                   className="w-full"
