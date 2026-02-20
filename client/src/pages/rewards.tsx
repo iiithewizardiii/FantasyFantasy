@@ -319,6 +319,7 @@ export default function RewardsPage() {
       normalizedConfig = {
         mode: normalizedConfig.mode || 'random',
         gearSection: normalizedConfig.gearSection || 'weapon',
+        allowedRarities: normalizedConfig.allowedRarities || ['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant'],
         inventoryId: normalizedConfig.inventoryId,
       };
     } else if (reward.type === 'fishing') {
