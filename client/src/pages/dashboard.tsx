@@ -494,6 +494,11 @@ export default function DashboardPage() {
     refetchInterval: 10000,
   });
 
+  const { data: activeTowerRun } = useQuery<{ currentLevel: number } | null>({
+    queryKey: ["/api/tower/runs/active"],
+    staleTime: 30000,
+  });
+
   useEffect(() => {
     if (!activeSiege || activeSiege.status !== "warning" || !activeSiege.siegeStartsAt) {
       setSiegeCountdown("");
@@ -1226,6 +1231,11 @@ export default function DashboardPage() {
                   <p className="text-sm text-muted-foreground">
                     Battle through 100 levels of challenge
                   </p>
+                  {activeTowerRun && (
+                    <p className="text-sm font-semibold text-purple-500 mt-2">
+                      On Level: {activeTowerRun.currentLevel}
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </Link>
