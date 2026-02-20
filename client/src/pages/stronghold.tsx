@@ -47,6 +47,7 @@ interface StrongholdState {
   defenseTypes: ShDefenseType[];
   rosterCharacters: Character[];
   availableCharacters: Character[];
+  bannerImageUrl: string | null;
 }
 
 function formatTime(seconds: number): string {
@@ -370,6 +371,16 @@ export default function StrongholdPage() {
               </Badge>
             </div>
           </div>
+
+          {state?.bannerImageUrl && (
+            <div className="w-full rounded-lg overflow-hidden border border-stone-800">
+              <img
+                src={state.bannerImageUrl}
+                alt="Stronghold Banner"
+                className="w-full h-auto object-cover max-h-[300px]"
+              />
+            </div>
+          )}
 
           <Card className="bg-stone-900/50 border-stone-800">
             <CardHeader className="py-3 px-4">

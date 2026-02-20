@@ -259,6 +259,13 @@ export function registerStrongholdV2Routes(app: Express) {
       const assignedCharIds = assignments.filter(a => a.characterId).map(a => a.characterId!);
       const availableCharacters = rosterCharacters.filter(c => !assignedCharIds.includes(c.id));
 
+      const config = await strongholdV2Storage.ensureShConfig();
+      let bannerImageUrl: string | null = null;
+      if (config.bannerImageId) {
+        const img = await storage.getImage(config.bannerImageId);
+        if (img) bannerImageUrl = img.imageData;
+      }
+
       res.json({
         stronghold,
         resources,
@@ -273,6 +280,7 @@ export function registerStrongholdV2Routes(app: Express) {
         defenseTypes: defenseTypes.filter(d => d.active),
         rosterCharacters,
         availableCharacters,
+        bannerImageUrl,
       });
     } catch (e: any) {
       console.error("Error fetching stronghold state:", e);

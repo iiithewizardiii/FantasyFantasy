@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Edit, Loader2, Castle, Save, Sword, Shield, Pickaxe, Settings, Swords, AlertTriangle, XCircle, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { ShResourceType, ShBuildingType, ShCastleTier, ShEnemyFaction, ShDefenseType, ShConfig } from "@shared/schema";
+import type { ShResourceType, ShBuildingType, ShCastleTier, ShEnemyFaction, ShDefenseType, ShConfig, Image } from "@shared/schema";
 import { Switch } from "@/components/ui/switch";
 
 const RESOURCE_CATEGORIES = ["raw", "refined", "special"];
@@ -1013,6 +1013,9 @@ function ConfigTab() {
   const { data: config, isLoading } = useQuery<ShConfig>({
     queryKey: ["/api/sh/config"],
   });
+  const { data: images = [] } = useQuery<Image[]>({
+    queryKey: ["/api/images"],
+  });
 
   const [siegeWarningMinutes, setSiegeWarningMinutes] = useState(480);
   const [siegeIntervalHours, setSiegeIntervalHours] = useState(48);
@@ -1023,6 +1026,8 @@ function ConfigTab() {
   const [buildSpeedBonusPerInt, setBuildSpeedBonusPerInt] = useState("0.010");
   const [defenseBonusPerCon, setDefenseBonusPerCon] = useState("0.010");
   const [siegeXpPerLevel, setSiegeXpPerLevel] = useState(100);
+  const [bannerImageId, setBannerImageId] = useState<number | null>(null);
+  const [imagePickerOpen, setImagePickerOpen] = useState(false);
   const [initialized, setInitialized] = useState(false);
 
   if (config && !initialized) {
@@ -1035,8 +1040,11 @@ function ConfigTab() {
     setBuildSpeedBonusPerInt(config.buildSpeedBonusPerInt);
     setDefenseBonusPerCon(config.defenseBonusPerCon);
     setSiegeXpPerLevel(config.siegeXpPerLevel);
+    setBannerImageId(config.bannerImageId ?? null);
     setInitialized(true);
   }
+
+  const selectedImage = images.find(i => i.id === bannerImageId);
 
   const updateMutation = useMutation({
     mutationFn: async () => {
@@ -1044,6 +1052,7 @@ function ConfigTab() {
         siegeWarningMinutes, siegeIntervalHours, baseVillagerArrivalMinutes,
         maxIdleCollectHours, characterStatMultiplier, gatherSpeedBonusPerStr,
         buildSpeedBonusPerInt, defenseBonusPerCon, siegeXpPerLevel,
+        bannerImageId,
       });
       return res.json();
     },
@@ -1058,12 +1067,44 @@ function ConfigTab() {
   if (isLoading) return <div className="flex justify-center p-8"><Loader2 className="h-8 w-8 animate-spin" /></div>;
 
   return (
+    <>
     <Card>
       <CardHeader>
         <CardTitle>Global Stronghold Configuration</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid gap-6">
+          <div className="space-y-3">
+            <Label className="text-base font-semibold">Stronghold Banner Image</Label>
+            <p className="text-xs text-muted-foreground">
+              Recommended: 1200 x 300px (4:1 ratio). This image displays as a wide banner between the header and resources on the player's Stronghold page.
+            </p>
+            <div className="flex items-center gap-4">
+              {selectedImage ? (
+                <div className="relative border rounded-lg overflow-hidden w-full max-w-md">
+                  <img src={selectedImage.imageData} alt={selectedImage.name} className="w-full h-40 object-cover" />
+                  <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-3 py-1.5">
+                    <span className="text-sm text-white">{selectedImage.name}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="border border-dashed rounded-lg flex items-center justify-center w-full max-w-md h-40 text-muted-foreground text-sm">
+                  No banner image selected
+                </div>
+              )}
+              <div className="flex flex-col gap-2">
+                <Button variant="outline" size="sm" onClick={() => setImagePickerOpen(true)}>
+                  {selectedImage ? "Change Image" : "Choose Image"}
+                </Button>
+                {selectedImage && (
+                  <Button variant="ghost" size="sm" className="text-red-500" onClick={() => setBannerImageId(null)}>
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Siege Warning Minutes</Label>
@@ -1115,6 +1156,45 @@ function ConfigTab() {
         </div>
       </CardContent>
     </Card>
+
+    <Dialog open={imagePickerOpen} onOpenChange={setImagePickerOpen}>
+      <DialogContent className="max-w-4xl max-h-[80vh]">
+        <DialogHeader>
+          <DialogTitle>Choose Banner Image</DialogTitle>
+          <DialogDescription>
+            Select an image from the gallery. Recommended dimensions: 1200 x 300px (4:1 wide banner ratio).
+          </DialogDescription>
+        </DialogHeader>
+        <div className="overflow-y-auto max-h-[60vh]">
+          {images.length === 0 ? (
+            <div className="text-center py-10">
+              <p className="text-muted-foreground">No images available. Please upload images in the Images Manager first.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4">
+              {images.map((image) => (
+                <Card
+                  key={image.id}
+                  className={`overflow-hidden cursor-pointer transition-all hover:ring-2 hover:ring-primary ${
+                    bannerImageId === image.id ? 'ring-2 ring-primary' : ''
+                  }`}
+                  onClick={() => { setBannerImageId(image.id); setImagePickerOpen(false); }}
+                >
+                  <div className="aspect-video relative bg-muted">
+                    <img src={image.imageData} alt={image.name} className="w-full h-full object-cover" />
+                  </div>
+                  <CardContent className="p-3">
+                    <h3 className="font-medium truncate text-sm">{image.name}</h3>
+                    <Badge variant="secondary" className="mt-1 text-xs">{image.category}</Badge>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
 

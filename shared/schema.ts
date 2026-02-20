@@ -4082,6 +4082,7 @@ export const shConfig = pgTable("sh_config", {
   buildSpeedBonusPerInt: decimal("build_speed_bonus_per_int", { precision: 5, scale: 3 }).notNull().default("0.010"),
   defenseBonusPerCon: decimal("defense_bonus_per_con", { precision: 5, scale: 3 }).notNull().default("0.010"),
   siegeXpPerLevel: integer("siege_xp_per_level").notNull().default(100),
+  bannerImageId: integer("banner_image_id").references(() => images.id),
 });
 
 export const insertShConfigSchema = createInsertSchema(shConfig).omit({ id: true });
