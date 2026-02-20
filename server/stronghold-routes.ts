@@ -625,6 +625,15 @@ export function registerStrongholdV2Routes(app: Express) {
     } catch (e: any) { res.status(500).json({ message: e.message }); }
   });
 
+  // --- Active siege (lightweight, for dashboard) ---
+  app.get("/api/sh/siege/active", requireAuth, async (req, res) => {
+    try {
+      const user = req.user!;
+      const siege = await strongholdV2Storage.getActiveSiege(user.id);
+      res.json(siege || null);
+    } catch (e: any) { res.status(500).json({ message: e.message }); }
+  });
+
   // --- Siege history ---
   app.get("/api/sh/sieges", requireAuth, async (req, res) => {
     try {
@@ -661,7 +670,7 @@ export function registerStrongholdV2Routes(app: Express) {
       const faction = eligible[Math.floor(Math.random() * eligible.length)];
       const config = await strongholdV2Storage.ensureShConfig();
       const now = Math.floor(Date.now() / 1000);
-      const warningSeconds = config.siegeWarningHours * 3600;
+      const warningSeconds = config.siegeWarningMinutes * 60;
 
       const siege = await strongholdV2Storage.createSiege({
         userId,

@@ -1014,7 +1014,7 @@ function ConfigTab() {
     queryKey: ["/api/sh/config"],
   });
 
-  const [siegeWarningHours, setSiegeWarningHours] = useState(8);
+  const [siegeWarningMinutes, setSiegeWarningMinutes] = useState(480);
   const [siegeIntervalHours, setSiegeIntervalHours] = useState(48);
   const [baseVillagerArrivalMinutes, setBaseVillagerArrivalMinutes] = useState(480);
   const [maxIdleCollectHours, setMaxIdleCollectHours] = useState(8);
@@ -1026,7 +1026,7 @@ function ConfigTab() {
   const [initialized, setInitialized] = useState(false);
 
   if (config && !initialized) {
-    setSiegeWarningHours(config.siegeWarningHours);
+    setSiegeWarningMinutes(config.siegeWarningMinutes);
     setSiegeIntervalHours(config.siegeIntervalHours);
     setBaseVillagerArrivalMinutes(config.baseVillagerArrivalMinutes);
     setMaxIdleCollectHours(config.maxIdleCollectHours);
@@ -1041,7 +1041,7 @@ function ConfigTab() {
   const updateMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("PATCH", "/api/sh/config", {
-        siegeWarningHours, siegeIntervalHours, baseVillagerArrivalMinutes,
+        siegeWarningMinutes, siegeIntervalHours, baseVillagerArrivalMinutes,
         maxIdleCollectHours, characterStatMultiplier, gatherSpeedBonusPerStr,
         buildSpeedBonusPerInt, defenseBonusPerCon, siegeXpPerLevel,
       });
@@ -1066,8 +1066,8 @@ function ConfigTab() {
         <div className="grid gap-6">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Siege Warning Hours</Label>
-              <Input type="number" value={siegeWarningHours} onChange={(e) => setSiegeWarningHours(parseInt(e.target.value) || 0)} />
+              <Label>Siege Warning Minutes</Label>
+              <Input type="number" value={siegeWarningMinutes} onChange={(e) => setSiegeWarningMinutes(parseInt(e.target.value) || 0)} />
             </div>
             <div className="space-y-2">
               <Label>Siege Interval Hours</Label>

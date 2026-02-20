@@ -4073,7 +4073,7 @@ export type InsertShDefenseType = z.infer<typeof insertShDefenseTypeSchema>;
 // CMS: Stronghold Global Config
 export const shConfig = pgTable("sh_config", {
   id: serial("id").primaryKey(),
-  siegeWarningHours: integer("siege_warning_hours").notNull().default(8),
+  siegeWarningMinutes: integer("siege_warning_minutes").notNull().default(480),
   siegeIntervalHours: integer("siege_interval_hours").notNull().default(48),
   baseVillagerArrivalMinutes: integer("base_villager_arrival_minutes").notNull().default(480),
   maxIdleCollectHours: integer("max_idle_collect_hours").notNull().default(8),

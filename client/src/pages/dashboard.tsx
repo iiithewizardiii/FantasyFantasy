@@ -244,6 +244,7 @@ export default function DashboardPage() {
     influenceAwarded: number;
   } | null>(null);
   const [timeRemaining, setTimeRemaining] = useState<number>(0);
+  const [siegeCountdown, setSiegeCountdown] = useState<string>("");
   const [isChatMinimized, setIsChatMinimized] = useState(true);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
 
@@ -488,6 +489,30 @@ export default function DashboardPage() {
     enabled: !!factionLeaderboardUrl,
     staleTime: 1000 * 60, // Consider fresh for 1 minute
   });
+
+  const { data: activeSiege } = useQuery<{ status: string; siegeStartsAt: number | null; siegeLevel: number } | null>({
+    queryKey: ["/api/sh/siege/active"],
+    staleTime: 30000,
+  });
+
+  useEffect(() => {
+    if (!activeSiege || activeSiege.status !== "warning" || !activeSiege.siegeStartsAt) {
+      setSiegeCountdown("");
+      return;
+    }
+    const tick = () => {
+      const now = Math.floor(Date.now() / 1000);
+      const diff = activeSiege.siegeStartsAt! - now;
+      if (diff <= 0) { setSiegeCountdown("Imminent!"); return; }
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      const s = diff % 60;
+      setSiegeCountdown(h > 0 ? `${h}h ${m}m ${s}s` : m > 0 ? `${m}m ${s}s` : `${s}s`);
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [activeSiege]);
 
   // Notifications state
   const [selectedNotification, setSelectedNotification] = useState<(PlayerNotification & { notification: Notification }) | null>(null);
@@ -1104,9 +1129,15 @@ export default function DashboardPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm text-muted-foreground">
-                    Build & upgrade your castle
-                  </p>
+                  {siegeCountdown ? (
+                    <p className="text-sm font-semibold text-purple-500 animate-pulse">
+                      Siege Incoming: {siegeCountdown}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      Build & upgrade your castle
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </Link>
