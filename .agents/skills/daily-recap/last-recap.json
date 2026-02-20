@@ -1,5 +1,5 @@
 {
-  "lastRecapDate": "2026-02-19T18:00:00Z",
-  "lastCommitHash": "128ffb4e276a771075c070f1fe2f0d617c38a841",
-  "sessionNotes": "Session covered: Stronghold V2 GDD, gear modifier upgrade system + fixes, collection/dashboard item display fixes, Design Exercises admin section, static file serving fix, Chase rules rewrite, DailyRecap skill creation."
+  "lastRecapDate": "2026-02-20T17:30:00Z",
+  "lastCommitHash": "b3267460342f2c62ef5e3ea0a00223599eef950c",
+  "sessionNotes": "Session covered: Honor→Influence rename, forge rarity/affix fixes, recipe specificity scoring, recipe rarity support, Recipe Book feature, UI contrast fixes, Stronghold Rules rewrite, admin Trigger Siege button, DailyRecap skill, Chase rules rewrite."
 }
