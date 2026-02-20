@@ -492,7 +492,8 @@ export default function DashboardPage() {
 
   const { data: activeSiege } = useQuery<{ status: string; siegeStartsAt: number | null; siegeLevel: number } | null>({
     queryKey: ["/api/sh/siege/active"],
-    staleTime: 30000,
+    staleTime: 10000,
+    refetchInterval: 10000,
   });
 
   useEffect(() => {
