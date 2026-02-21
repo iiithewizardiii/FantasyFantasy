@@ -119,6 +119,7 @@ import {
   duelQueue, type DuelQueue, type InsertDuelQueue,
   duels, type Duel, type InsertDuel,
   shoppeSettings, type ShoppeSettings, type InsertShoppeSettings,
+  shoppeProducts, type ShoppeProduct, type InsertShoppeProduct, type UpdateShoppeProduct,
   notifications, type Notification, type InsertNotification, type UpdateNotification,
   playerNotifications, type PlayerNotification, type InsertPlayerNotification
 } from "@shared/schema";
@@ -861,6 +862,14 @@ export interface IStorage {
   // Shoppe methods
   getShoppeSettings(): Promise<ShoppeSettings | undefined>;
   updateShoppeSettings(settings: Partial<InsertShoppeSettings>): Promise<ShoppeSettings>;
+  
+  // Shoppe Products (dynamic) methods
+  getShoppeProducts(): Promise<ShoppeProduct[]>;
+  getActiveShoppeProducts(): Promise<ShoppeProduct[]>;
+  getShoppeProduct(id: number): Promise<ShoppeProduct | undefined>;
+  createShoppeProduct(data: InsertShoppeProduct): Promise<ShoppeProduct>;
+  updateShoppeProduct(id: number, data: UpdateShoppeProduct): Promise<ShoppeProduct | undefined>;
+  deleteShoppeProduct(id: number): Promise<boolean>;
   
   // Notifications methods
   getAllNotifications(): Promise<Notification[]>;
@@ -6660,6 +6669,40 @@ export class DatabaseStorage implements IStorage {
         .returning();
       return result;
     }
+  }
+
+  // Shoppe Products (dynamic) methods
+  async getShoppeProducts(): Promise<ShoppeProduct[]> {
+    return await db.select().from(shoppeProducts).orderBy(shoppeProducts.sortOrder, shoppeProducts.id);
+  }
+
+  async getActiveShoppeProducts(): Promise<ShoppeProduct[]> {
+    return await db.select().from(shoppeProducts)
+      .where(eq(shoppeProducts.isActive, true))
+      .orderBy(shoppeProducts.sortOrder, shoppeProducts.id);
+  }
+
+  async getShoppeProduct(id: number): Promise<ShoppeProduct | undefined> {
+    const [product] = await db.select().from(shoppeProducts).where(eq(shoppeProducts.id, id));
+    return product;
+  }
+
+  async createShoppeProduct(data: InsertShoppeProduct): Promise<ShoppeProduct> {
+    const [product] = await db.insert(shoppeProducts).values(data).returning();
+    return product;
+  }
+
+  async updateShoppeProduct(id: number, data: UpdateShoppeProduct): Promise<ShoppeProduct | undefined> {
+    const [updated] = await db.update(shoppeProducts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(shoppeProducts.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteShoppeProduct(id: number): Promise<boolean> {
+    const result = await db.delete(shoppeProducts).where(eq(shoppeProducts.id, id));
+    return (result.rowCount ?? 0) > 0;
   }
 
   // Notifications methods

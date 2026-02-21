@@ -76,7 +76,9 @@ import {
   characterEventSchema,
   insertCharacterEventSchema,
   insertSiteSettingSchema,
-  updateShoppeSettingsSchema
+  updateShoppeSettingsSchema,
+  insertShoppeProductSchema,
+  updateShoppeProductSchema
 } from "@shared/schema";
 import { ZodError } from "zod";
 import { fromZodError } from "zod-validation-error";
@@ -12110,47 +12112,105 @@ Return ONLY valid JSON, no markdown formatting.`;
     }
   });
 
-  // Get shoppe data for players (includes settings + resolved loot tables/rewards)
+  // ============ SHOPPE PRODUCTS (Dynamic) ============
+
+  // Admin: Get all products (including inactive)
+  app.get("/api/shoppe/products", requireRole('admin'), async (_req: Request, res: Response) => {
+    try {
+      const products = await storage.getShoppeProducts();
+      res.json(products);
+    } catch (error) {
+      console.error("Error fetching shoppe products:", error);
+      res.status(500).json({ message: "Failed to fetch shoppe products" });
+    }
+  });
+
+  // Admin: Create a product
+  app.post("/api/shoppe/products", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const parsed = insertShoppeProductSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid product data", errors: parsed.error.errors });
+      }
+      const product = await storage.createShoppeProduct(parsed.data);
+      res.json(product);
+    } catch (error) {
+      console.error("Error creating shoppe product:", error);
+      res.status(500).json({ message: "Failed to create shoppe product" });
+    }
+  });
+
+  // Admin: Update a product
+  app.put("/api/shoppe/products/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const parsed = updateShoppeProductSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid product data", errors: parsed.error.errors });
+      }
+      const product = await storage.updateShoppeProduct(id, parsed.data);
+      if (!product) {
+        return res.status(404).json({ message: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      console.error("Error updating shoppe product:", error);
+      res.status(500).json({ message: "Failed to update shoppe product" });
+    }
+  });
+
+  // Admin: Delete a product
+  app.delete("/api/shoppe/products/:id", requireRole('admin'), async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteShoppeProduct(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Product not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting shoppe product:", error);
+      res.status(500).json({ message: "Failed to delete shoppe product" });
+    }
+  });
+
+  // Player: Get active shoppe products + settings (background image etc.)
   app.get("/api/shoppe", requireAuth, async (_req: Request, res: Response) => {
     try {
       let settings = await storage.getShoppeSettings();
       if (!settings) {
         settings = await storage.updateShoppeSettings({});
       }
-      res.json(settings);
+      const products = await storage.getActiveShoppeProducts();
+      res.json({ settings, products });
     } catch (error) {
       console.error("Error fetching shoppe:", error);
       res.status(500).json({ message: "Failed to fetch shoppe" });
     }
   });
 
-  // Purchase from the shoppe
+  // Purchase from the shoppe (now uses dynamic product IDs)
   app.post("/api/shoppe/purchase", requireAuth, async (req: Request, res: Response) => {
     try {
       const user = req.user as any;
-      const { productIndex } = req.body;
+      const { productId } = req.body;
       
-      if (!productIndex || productIndex < 1 || productIndex > 5) {
-        return res.status(400).json({ message: "Invalid product index" });
+      if (!productId) {
+        return res.status(400).json({ message: "Product ID is required" });
       }
       
-      const settings = await storage.getShoppeSettings();
-      if (!settings) {
-        return res.status(404).json({ message: "Shoppe not configured" });
+      const product = await storage.getShoppeProduct(productId);
+      if (!product || !product.isActive) {
+        return res.status(404).json({ message: "Product not available" });
       }
       
-      const productKey = `product${productIndex}` as const;
-      const type = settings[`${productKey}Type` as keyof typeof settings] as string;
-      const rewardId = settings[`${productKey}RewardId` as keyof typeof settings] as number | null;
-      const lootTableId = settings[`${productKey}LootTableId` as keyof typeof settings] as number | null;
-      const price = settings[`${productKey}Price` as keyof typeof settings] as number;
-      const currency = settings[`${productKey}Currency` as keyof typeof settings] as string;
+      const { type, rewardId, lootTableId, price, currency } = product;
       
       if (type === 'loot_table' && !lootTableId) {
-        return res.status(400).json({ message: "Product not available" });
+        return res.status(400).json({ message: "Product not configured" });
       }
       if (type === 'reward' && !rewardId) {
-        return res.status(400).json({ message: "Product not available" });
+        return res.status(400).json({ message: "Product not configured" });
       }
       
       const authUser = await storage.getAuthUser(user.id);
