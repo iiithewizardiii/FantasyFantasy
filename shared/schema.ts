@@ -3913,6 +3913,34 @@ export type ShoppeSettings = typeof shoppeSettings.$inferSelect;
 export type InsertShoppeSettings = z.infer<typeof insertShoppeSettingsSchema>;
 export type UpdateShoppeSettings = z.infer<typeof updateShoppeSettingsSchema>;
 
+// ============ Shoppe Products (Dynamic) ============
+
+export const shoppeProducts = pgTable("shoppe_products", {
+  id: serial("id").primaryKey(),
+  label: text("label").notNull().default('New Product'),
+  type: text("type").$type<'reward' | 'loot_table'>().notNull().default('loot_table'),
+  rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'set null' }),
+  lootTableId: integer("loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
+  price: integer("price").notNull().default(10),
+  currency: shoppeCurrencyEnum("currency").notNull().default('gold'),
+  isActive: boolean("is_active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertShoppeProductSchema = createInsertSchema(shoppeProducts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const updateShoppeProductSchema = insertShoppeProductSchema.partial();
+
+export type ShoppeProduct = typeof shoppeProducts.$inferSelect;
+export type InsertShoppeProduct = z.infer<typeof insertShoppeProductSchema>;
+export type UpdateShoppeProduct = z.infer<typeof updateShoppeProductSchema>;
+
 // ============ Notifications System ============
 
 export const notificationTypeEnum = pgEnum('notification_type', ['system', 'player']);
