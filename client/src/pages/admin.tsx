@@ -120,6 +120,7 @@ import AdminDuels from "@/pages/admin/duels";
 import AdminShoppe from "@/pages/admin/shoppe";
 import AdminNotifications from "@/pages/admin/notifications";
 import AdminStrongholdPage from "@/pages/admin/admin-stronghold";
+import AdminInfluence from "@/pages/admin/influence";
 
 const adminSections = [
   { title: "Campaigns", path: "/admin/campaigns", icon: LayoutDashboard },
@@ -446,6 +447,14 @@ function AdminSidebar() {
                   <Link href="/admin/notifications" data-testid="nav-notifications">
                     <Bell className="h-4 w-4" />
                     <span>Notifications</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={location === '/admin/influence'}>
+                  <Link href="/admin/influence" data-testid="nav-influence">
+                    <Sparkles className="h-4 w-4" />
+                    <span>Influence</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -1123,6 +1132,7 @@ export default function AdminPage() {
             <Route path="/admin/duels" component={AdminDuels} />
             <Route path="/admin/shoppe" component={AdminShoppe} />
             <Route path="/admin/notifications" component={AdminNotifications} />
+            <Route path="/admin/influence" component={AdminInfluence} />
             <Route path="/admin" component={AdminDashboard} />
           </Switch>
         </main>

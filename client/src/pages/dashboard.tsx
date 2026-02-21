@@ -2,6 +2,7 @@ import { useAuth } from "@/lib/auth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import {
   Card,
@@ -54,8 +55,9 @@ import {
   ChevronLeft,
   ChevronRight
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type Image, type Location, type Character, type Faction, type ActiveMission, type InventoryItem, type Treasure, type CraftingMaterial, type Season, type AchievementCategory, type Achievement, type UserAchievement, type MissionConfig, type ShoppeSettings, type LootTable, type Reward, type AuthUser, type Notification, type PlayerNotification } from "@shared/schema";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { getGearName, getGearColorClass } from "@shared/gearUtils";
@@ -219,6 +221,328 @@ function ShoppeTab({ user }: ShoppeTabProps) {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+interface InfluenceState {
+  maxInfluence: number;
+  usedToday: number;
+  remaining: number;
+  nextResetTimestamp: number;
+  darkVeil: { target: number; current: number; isOpen: boolean };
+  lore: { choice1: string; choice2: string; choice3: string; influence1: number; influence2: number; influence3: number };
+  boons: { 
+    today: { characterId: number; totalInfluence: number }[];
+    yesterdayWinner: { characterId: number; characterName: string; totalInfluence: number } | null;
+  };
+}
+
+function InfluenceTab({ user }: { user: AuthUser | null }) {
+  const { toast } = useToast();
+  const [countdown, setCountdown] = useState("");
+  const [darkVeilAmount, setDarkVeilAmount] = useState("");
+  const [loreAmount, setLoreAmount] = useState("");
+  const [selectedLoreChoice, setSelectedLoreChoice] = useState("1");
+  const [boonAmount, setBoonAmount] = useState("");
+  const [selectedCharacterId, setSelectedCharacterId] = useState("");
+
+  const { data: state, isLoading } = useQuery<InfluenceState>({
+    queryKey: ["/api/influence/state"],
+    refetchInterval: 30000,
+  });
+
+  const { data: allCharacters = [] } = useQuery<Character[]>({
+    queryKey: ["/api/characters"],
+  });
+
+  useEffect(() => {
+    if (!state?.nextResetTimestamp) return;
+    const timer = setInterval(() => {
+      const diff = state.nextResetTimestamp - Date.now();
+      if (diff <= 0) {
+        setCountdown("Resetting...");
+        queryClient.invalidateQueries({ queryKey: ["/api/influence/state"] });
+        return;
+      }
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      setCountdown(`${h}h ${m}m ${s}s`);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [state?.nextResetTimestamp]);
+
+  const allocateMutation = useMutation({
+    mutationFn: async (data: { type: string; targetId?: number; amount: number }) => {
+      const res = await apiRequest("POST", "/api/influence/allocate", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/influence/state"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/session"] });
+      toast({ title: "Influence allocated", description: "Your Influence has been applied." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed", description: error.message || "Could not allocate Influence.", variant: "destructive" });
+    },
+  });
+
+  if (isLoading || !state) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <div className="animate-spin h-8 w-8 border-4 border-pink-500 border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  const veilProgress = state.darkVeil.target > 0 
+    ? ((state.darkVeil.target - state.darkVeil.current) / state.darkVeil.target) * 100 
+    : 100;
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div className="flex items-center gap-3">
+              <Sparkles className="h-5 w-5 text-pink-500" />
+              <div>
+                <p className="text-sm text-muted-foreground">Influence Remaining Today</p>
+                <p className="text-2xl font-bold text-pink-500">{state.remaining.toLocaleString()} <span className="text-sm font-normal text-muted-foreground">/ {state.maxInfluence.toLocaleString()}</span></p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-muted-foreground">Resets in</p>
+              <p className="text-lg font-mono font-bold text-amber-400">{countdown || "..."}</p>
+            </div>
+          </div>
+          {state.usedToday > 0 && (
+            <div className="mt-3 w-full bg-muted rounded-full h-2">
+              <div 
+                className="bg-pink-500 h-2 rounded-full transition-all"
+                style={{ width: `${Math.min(100, (state.usedToday / state.maxInfluence) * 100)}%` }}
+              />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">The Dark Veil</CardTitle>
+          <CardDescription>
+            Channel your Influence to pierce the Dark Veil. When it reaches zero, the Veil opens.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-6 items-stretch">
+            <div className="flex flex-col items-center">
+              <div 
+                className="relative w-20 rounded-t-[40px] rounded-b-md border-2 overflow-hidden"
+                style={{ 
+                  height: '200px',
+                  borderColor: state.darkVeil.isOpen ? '#d4a017' : '#7c3aed',
+                  backgroundColor: '#1a0a2e',
+                }}
+              >
+                <div 
+                  className="absolute bottom-0 left-0 right-0 transition-all duration-700"
+                  style={{ 
+                    height: `${veilProgress}%`,
+                    background: 'linear-gradient(to top, #d4a017, #f5c542)',
+                  }}
+                />
+                {state.darkVeil.isOpen && (
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-xl font-black text-white drop-shadow-lg tracking-widest">OPEN</span>
+                  </div>
+                )}
+                <div 
+                  className="absolute top-0 left-0 right-0 transition-all duration-700"
+                  style={{ 
+                    height: `${100 - veilProgress}%`,
+                    background: 'linear-gradient(to bottom, #2d1b69, #4c1d95)',
+                  }}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">{veilProgress.toFixed(1)}%</p>
+            </div>
+
+            <div className="flex-1 space-y-3">
+              <div className="text-center p-3 bg-muted/50 rounded-lg">
+                <p className="text-xs text-muted-foreground">Remaining to open</p>
+                <p className="text-xl font-bold text-purple-400">{state.darkVeil.current.toLocaleString()}</p>
+                <p className="text-xs text-muted-foreground">of {state.darkVeil.target.toLocaleString()}</p>
+              </div>
+
+              {!state.darkVeil.isOpen && (
+                <div className="flex gap-2">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={state.remaining}
+                    placeholder="Amount"
+                    value={darkVeilAmount}
+                    onChange={(e) => setDarkVeilAmount(e.target.value)}
+                    className="flex-1"
+                    data-testid="input-dark-veil-amount"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={!darkVeilAmount || parseInt(darkVeilAmount) < 1 || allocateMutation.isPending}
+                    onClick={() => {
+                      allocateMutation.mutate({ type: "dark_veil", amount: parseInt(darkVeilAmount) });
+                      setDarkVeilAmount("");
+                    }}
+                    data-testid="button-dark-veil-allocate"
+                    className="bg-purple-600 hover:bg-purple-700"
+                  >
+                    Allocate
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Lore</CardTitle>
+          <CardDescription>
+            Allot your Influence to shape the lore. Choose one of the options below.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {[
+            { id: 1, text: state.lore.choice1, influence: state.lore.influence1 },
+            { id: 2, text: state.lore.choice2, influence: state.lore.influence2 },
+            { id: 3, text: state.lore.choice3, influence: state.lore.influence3 },
+          ].map((choice) => (
+            <div key={choice.id} className={`p-3 rounded-lg border ${selectedLoreChoice === String(choice.id) ? 'border-pink-500 bg-pink-500/10' : 'border-border'}`}>
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 cursor-pointer flex-1">
+                  <input
+                    type="radio"
+                    name="loreChoice"
+                    value={choice.id}
+                    checked={selectedLoreChoice === String(choice.id)}
+                    onChange={(e) => setSelectedLoreChoice(e.target.value)}
+                    className="h-4 w-4 accent-pink-500"
+                  />
+                  <span className="text-sm">{choice.text}</span>
+                </label>
+                <span className="text-sm font-bold text-pink-400">{choice.influence.toLocaleString()}</span>
+              </div>
+            </div>
+          ))}
+          <div className="flex gap-2 pt-2">
+            <Input
+              type="number"
+              min={1}
+              max={state.remaining}
+              placeholder="Amount"
+              value={loreAmount}
+              onChange={(e) => setLoreAmount(e.target.value)}
+              className="flex-1"
+              data-testid="input-lore-amount"
+            />
+            <Button
+              size="sm"
+              disabled={!loreAmount || parseInt(loreAmount) < 1 || allocateMutation.isPending}
+              onClick={() => {
+                allocateMutation.mutate({ 
+                  type: "lore", 
+                  targetId: parseInt(selectedLoreChoice), 
+                  amount: parseInt(loreAmount) 
+                });
+                setLoreAmount("");
+              }}
+              data-testid="button-lore-allocate"
+              className="bg-pink-600 hover:bg-pink-700"
+            >
+              Allot to Choice {selectedLoreChoice}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Boons</CardTitle>
+          <CardDescription>
+            Allot Influence to a Character. The Character with the most Influence at the end of the day receives the Boon. Resets daily.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex gap-2">
+            <Select value={selectedCharacterId} onValueChange={setSelectedCharacterId}>
+              <SelectTrigger className="flex-1" data-testid="select-boon-character">
+                <SelectValue placeholder="Choose a Character" />
+              </SelectTrigger>
+              <SelectContent>
+                {allCharacters.map((char) => (
+                  <SelectItem key={char.id} value={String(char.id)}>
+                    {char.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Input
+              type="number"
+              min={1}
+              max={state.remaining}
+              placeholder="Amount"
+              value={boonAmount}
+              onChange={(e) => setBoonAmount(e.target.value)}
+              className="w-28"
+              data-testid="input-boon-amount"
+            />
+            <Button
+              size="sm"
+              disabled={!selectedCharacterId || !boonAmount || parseInt(boonAmount) < 1 || allocateMutation.isPending}
+              onClick={() => {
+                allocateMutation.mutate({ 
+                  type: "boon", 
+                  targetId: parseInt(selectedCharacterId), 
+                  amount: parseInt(boonAmount) 
+                });
+                setBoonAmount("");
+              }}
+              data-testid="button-boon-allocate"
+              className="bg-amber-600 hover:bg-amber-700"
+            >
+              Allot
+            </Button>
+          </div>
+
+          {state.boons.today.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground font-semibold uppercase">Today's Boon Standings</p>
+              {state.boons.today.map((boon) => {
+                const char = allCharacters.find(c => c.id === boon.characterId);
+                return (
+                  <div key={boon.characterId} className="flex items-center justify-between p-2 bg-muted/50 rounded">
+                    <span className="text-sm">{char?.name || `Character #${boon.characterId}`}</span>
+                    <span className="text-sm font-bold text-amber-400">{boon.totalInfluence.toLocaleString()}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {state.boons.yesterdayWinner && (
+            <div className="mt-4 p-3 border border-amber-500/50 rounded-lg bg-amber-500/10">
+              <p className="text-xs text-amber-400 font-semibold uppercase mb-1">Yesterday's Boon Winner</p>
+              <div className="flex items-center justify-between">
+                <span className="font-bold">{state.boons.yesterdayWinner.characterName}</span>
+                <span className="text-amber-400 font-bold">{state.boons.yesterdayWinner.totalInfluence.toLocaleString()} Influence</span>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
@@ -1786,22 +2110,7 @@ export default function DashboardPage() {
             </TabsContent>
 
             <TabsContent value="influence" className="mt-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-pink-500" />
-                    Influence
-                  </CardTitle>
-                  <CardDescription>
-                    Your total Influence: <span className="text-pink-500 font-bold">{(user?.influence || 0).toLocaleString()}</span>
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground text-sm">
-                    Influence content coming soon.
-                  </p>
-                </CardContent>
-              </Card>
+              <InfluenceTab user={user} />
             </TabsContent>
           </Tabs>
         </main>

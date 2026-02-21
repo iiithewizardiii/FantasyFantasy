@@ -4203,3 +4203,54 @@ export const shEventFeed = pgTable("sh_event_feed", {
   message: text("message").notNull(),
   timestamp: integer("timestamp").notNull(),
 });
+
+// =============================================================================
+// INFLUENCE SYSTEM
+// =============================================================================
+
+export const influenceSystemConfig = pgTable("influence_system_config", {
+  id: serial("id").primaryKey(),
+  resetHour: integer("reset_hour").notNull().default(12),
+  resetMinute: integer("reset_minute").notNull().default(0),
+  darkVeilTarget: integer("dark_veil_target").notNull().default(1000000),
+  darkVeilCurrent: integer("dark_veil_current").notNull().default(1000000),
+  darkVeilOpen: boolean("dark_veil_open").notNull().default(false),
+  loreChoice1: text("lore_choice_1").notNull().default("1. This is choice 1."),
+  loreChoice2: text("lore_choice_2").notNull().default("2. This is choice 2."),
+  loreChoice3: text("lore_choice_3").notNull().default("3. This is choice 3."),
+  loreInfluence1: integer("lore_influence_1").notNull().default(0),
+  loreInfluence2: integer("lore_influence_2").notNull().default(0),
+  loreInfluence3: integer("lore_influence_3").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertInfluenceSystemConfigSchema = createInsertSchema(influenceSystemConfig).omit({ id: true, updatedAt: true });
+export type InfluenceSystemConfig = typeof influenceSystemConfig.$inferSelect;
+export type InsertInfluenceSystemConfig = z.infer<typeof insertInfluenceSystemConfigSchema>;
+
+export const influenceAllocations = pgTable("influence_allocations", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  dayKey: varchar("day_key", { length: 10 }).notNull(),
+  allocationType: varchar("allocation_type", { length: 20 }).notNull(),
+  targetId: integer("target_id"),
+  amount: integer("amount").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertInfluenceAllocationSchema = createInsertSchema(influenceAllocations).omit({ id: true, createdAt: true });
+export type InfluenceAllocation = typeof influenceAllocations.$inferSelect;
+export type InsertInfluenceAllocation = z.infer<typeof insertInfluenceAllocationSchema>;
+
+export const influenceDarkVeilContributions = pgTable("influence_dark_veil_contributions", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => authUsers.id, { onDelete: 'cascade' }),
+  totalContributed: integer("total_contributed").notNull().default(0),
+});
+
+export const influenceBoonDaily = pgTable("influence_boon_daily", {
+  id: serial("id").primaryKey(),
+  dayKey: varchar("day_key", { length: 10 }).notNull(),
+  characterId: integer("character_id").notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  totalInfluence: integer("total_influence").notNull().default(0),
+});

@@ -1,0 +1,23 @@
+Each day, players can use any or up to all of their Influence to affect outcomes in the Influence tab. Put a timer at the top of the Influence tab that counts down to 12:00p Central time. At that time, all player’s Influence is useable during that next 24 hours. If a player doesn’t use their Influence during a day, it’s still their max when they next use it (it does not compound). 
+
+On the Influence tab of the Dashboard, add 3 sections as follows:
+
+
+The Dark Veil. Players can allocate part or all of their Influence amount to opening the Dark Veil. The Dark Veil is a total number of 1,000,000 (configurable in the CMS Admin) that goes down toward 0 for every Influence allocated to it. When it reaches 0, it is open. Place a vertical meter that looks like a doorway portal that starts off purple and fills up toward the top with a gold color as the number decreases from players allotting Influence to it. Show the current number. When it reaches zero, display the now completely gold portal with the word OPEN on it. The status of the Dark Veil number is saved until the Veil opens or is reset by an admin. 
+
+Lore. Allow players to allot Influence to 1 of 3 choices. Each choice is numbered and has a configurable string as the choice. For now, use “1. This is choice 1.” “2. This is choice 2.” and “3. This is choice 3.” Show the total Influence allocated to each choice. The status of the Lore choices are saved until it is reset by an admin. 
+
+Boons. Allow players to allot Influence to any of the existing Characters in the database. They choose a Character and the amount they want to allot and click a button to allot that amount. The status of the Boons numbers reset each day, and the Character with the most Influence allocated to it the day before is displayed below the choosing area so players know who got yesterday’s boon.
+
+Keep track of how much Influence that player has left to allot that day at the top of the tab.
+
+Create a new nav item in the CMS Admin under General called “Influence.” On that page allow the configuration of
+
+What time of day everyone’s Influence resets for allocation
+A manual reset of everyone’s Influence for allocation
+The number needed to open the Dark Veil.
+A manual reset of the Dark Veil number, erasing the progress players have made toward opening it. 
+A manual reset of the Boon Influence allocated to anyone that day.
+Configure the string for each of the Lore Choices.
+
+On this page, display the total amount of Influence allocated in tota that day and EVERl and the total number of players that have allocated any Influence that day and EVER. Display the current Dark Veil number and its max and how many players have contributed any Influence to the Dark Veil. Display a leaderboard of the top 10 contributing players to the Dark Veil in terms of total Influence allotted. Display the 3 choices for Lore and how much Influence has been allotted to each. Display the amount of Influence any Characters that have received Influence that day by Character. 

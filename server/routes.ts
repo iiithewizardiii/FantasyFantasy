@@ -11748,6 +11748,10 @@ Return ONLY valid JSON, no markdown formatting.`;
   const { registerStrongholdV2Routes } = await import("./stronghold-routes");
   registerStrongholdV2Routes(app);
 
+  // Register Influence System routes
+  const { registerInfluenceRoutes } = await import("./influence-routes");
+  registerInfluenceRoutes(app);
+
   // Initialize default images (Tavern Header)
   try {
     const existingImages = await storage.getImages();
