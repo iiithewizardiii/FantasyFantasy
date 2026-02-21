@@ -345,7 +345,11 @@ export function registerInfluenceRoutes(app: Express) {
       
       if (req.body.resetHour !== undefined) updateData.resetHour = req.body.resetHour;
       if (req.body.resetMinute !== undefined) updateData.resetMinute = req.body.resetMinute;
-      if (req.body.darkVeilTarget !== undefined) updateData.darkVeilTarget = req.body.darkVeilTarget;
+      if (req.body.darkVeilTarget !== undefined) {
+        updateData.darkVeilTarget = req.body.darkVeilTarget;
+        const spent = config.darkVeilTarget - config.darkVeilCurrent;
+        updateData.darkVeilCurrent = Math.max(0, req.body.darkVeilTarget - spent);
+      }
       if (req.body.loreChoice1 !== undefined) updateData.loreChoice1 = req.body.loreChoice1;
       if (req.body.loreChoice2 !== undefined) updateData.loreChoice2 = req.body.loreChoice2;
       if (req.body.loreChoice3 !== undefined) updateData.loreChoice3 = req.body.loreChoice3;
