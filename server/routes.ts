@@ -8778,13 +8778,13 @@ Roleplay as this character. Stay in character, respond based on your personality
         description += `, +${influenceAwarded} Influence`;
       }
 
-      // For gear rewards, extract thumbnailId from the generated gear's item affix
       let thumbnailId = currentReward.thumbnailId || null;
-      if (currentReward.type === 'gear' && distributionResult.itemsGranted?.length > 0) {
-        const gearItem = distributionResult.itemsGranted[0];
-        const gearPayload = gearItem?.details?.gearPayload;
-        if (gearPayload?.affixes) {
-          const itemAffix = gearPayload.affixes.find((a: any) => a.subsection === 'item' || a.type === 'item');
+      if (!thumbnailId && distributionResult.itemsGranted?.length > 0) {
+        const firstItem = distributionResult.itemsGranted[0];
+        if (firstItem?.details?.thumbnailId) {
+          thumbnailId = firstItem.details.thumbnailId;
+        } else if (firstItem?.details?.gearPayload?.affixes) {
+          const itemAffix = firstItem.details.gearPayload.affixes.find((a: any) => a.subsection === 'item' || a.type === 'item');
           if (itemAffix?.thumbnailId) {
             thumbnailId = itemAffix.thumbnailId;
           }

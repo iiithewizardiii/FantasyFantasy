@@ -397,7 +397,8 @@ export class RewardDistributionService {
         details: {
           name: treasure.name,
           treasureId: treasure.id,
-          inventoryId: inventoryItem.id
+          inventoryId: inventoryItem.id,
+          thumbnailId: treasure.thumbnailId || null
         }
       });
     }
@@ -495,7 +496,8 @@ export class RewardDistributionService {
           name: material.name,
           materialId: material.id,
           amount: amountToGrant,
-          inventoryId: inventoryItem.id
+          inventoryId: inventoryItem.id,
+          thumbnailId: material.thumbnailId || null
         }
       });
     }
