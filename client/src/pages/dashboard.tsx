@@ -245,6 +245,7 @@ export default function DashboardPage() {
   const [siegeCountdown, setSiegeCountdown] = useState<string>("");
   const [isChatMinimized, setIsChatMinimized] = useState(true);
   const [selectedCharacterId, setSelectedCharacterId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState("world-map");
 
   // Fetch characters with 30-second stale time to reduce refetches
   const { data: characters = [] } = useQuery<Character[]>({
@@ -936,7 +937,11 @@ export default function DashboardPage() {
           </div>
 
           {/* Influence */}
-          <div className="text-center" data-testid="stat-influence">
+          <div 
+            className="text-center cursor-pointer hover:opacity-80 transition-opacity" 
+            data-testid="stat-influence"
+            onClick={() => setActiveTab("influence")}
+          >
             <p className="text-sm text-muted-foreground">Influence</p>
             <p className="text-2xl font-bold text-pink-500">{(user?.influence || 0).toLocaleString()}</p>
           </div>
@@ -1352,7 +1357,7 @@ export default function DashboardPage() {
 
         {/* Main Content - Tabbed Area */}
         <main>
-          <Tabs defaultValue="world-map" className="w-full">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="w-full" data-testid="tabs-main">
               <TabsTrigger value="world-map" className="flex-1" data-testid="tab-world-map">
                 World Map
@@ -1362,6 +1367,9 @@ export default function DashboardPage() {
               </TabsTrigger>
               <TabsTrigger value="shoppe" className="flex-1" data-testid="tab-shoppe">
                 The Shoppe
+              </TabsTrigger>
+              <TabsTrigger value="influence" className="flex-1" data-testid="tab-influence">
+                Influence
               </TabsTrigger>
             </TabsList>
 
@@ -1775,6 +1783,25 @@ export default function DashboardPage() {
 
             <TabsContent value="shoppe" className="mt-6">
               <ShoppeTab user={user} />
+            </TabsContent>
+
+            <TabsContent value="influence" className="mt-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-pink-500" />
+                    Influence
+                  </CardTitle>
+                  <CardDescription>
+                    Your total Influence: <span className="text-pink-500 font-bold">{(user?.influence || 0).toLocaleString()}</span>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-muted-foreground text-sm">
+                    Influence content coming soon.
+                  </p>
+                </CardContent>
+              </Card>
             </TabsContent>
           </Tabs>
         </main>
