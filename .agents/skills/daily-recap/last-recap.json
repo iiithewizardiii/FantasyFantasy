@@ -1,5 +1,5 @@
 {
-  "lastRecapDate": "2026-02-20T17:30:00Z",
-  "lastCommitHash": "b3267460342f2c62ef5e3ea0a00223599eef950c",
-  "sessionNotes": "Session covered: Honor→Influence rename, forge rarity/affix fixes, recipe specificity scoring, recipe rarity support, Recipe Book feature, UI contrast fixes, Stronghold Rules rewrite, admin Trigger Siege button, DailyRecap skill, Chase rules rewrite."
+  "lastRecapDate": "2026-02-23T04:00:00Z",
+  "lastCommitHash": "e15e7d8154b138c4ec252a98c666ac7431f01c88",
+  "sessionNotes": "Session covered: Siege warning/countdown/cancel system, Stronghold banner, dashboard polish (tower indicator, chronicles link, siege cancel display), Shoppe card standardization, reward rarity fixes, Tower explore weights, full Influence system (Dark Veil/Lore/Boons), daily reward thumbnails, dynamic Shoppe refactor with unlimited products, Dark Veil target fix, Influence system performance optimization."
 }
