@@ -80,11 +80,25 @@ function getNextResetTimestamp(resetHour: number, resetMinute: number): number {
   return Date.now() + diffMs;
 }
 
+const CONFIG_CACHE_TTL = 5000;
+let configCache: { data: any; timestamp: number } | null = null;
+
 async function getOrCreateConfig() {
+  if (configCache && (Date.now() - configCache.timestamp < CONFIG_CACHE_TTL)) {
+    return configCache.data;
+  }
   const [config] = await db.select().from(influenceSystemConfig).limit(1);
-  if (config) return config;
+  if (config) {
+    configCache = { data: config, timestamp: Date.now() };
+    return config;
+  }
   const [created] = await db.insert(influenceSystemConfig).values({}).returning();
+  configCache = { data: created, timestamp: Date.now() };
   return created;
+}
+
+function invalidateConfigCache() {
+  configCache = null;
 }
 
 export function registerInfluenceRoutes(app: Express) {
@@ -97,31 +111,33 @@ export function registerInfluenceRoutes(app: Express) {
       const dayKey = getInfluenceDayKey(config.resetHour, config.resetMinute);
       const previousDayKey = getPreviousDayKey(dayKey);
 
-      const todayAllocations = await db.select({
-        total: sql<number>`COALESCE(SUM(${influenceAllocations.amount}), 0)`
-      }).from(influenceAllocations)
-        .where(and(
-          eq(influenceAllocations.userId, userId),
-          eq(influenceAllocations.dayKey, dayKey)
-        ));
+      const [todayAllocations, boonToday, yesterdayBoons] = await Promise.all([
+        db.select({
+          total: sql<number>`COALESCE(SUM(${influenceAllocations.amount}), 0)`
+        }).from(influenceAllocations)
+          .where(and(
+            eq(influenceAllocations.userId, userId),
+            eq(influenceAllocations.dayKey, dayKey)
+          )),
+
+        db.select({
+          characterId: influenceBoonDaily.characterId,
+          totalInfluence: influenceBoonDaily.totalInfluence,
+        }).from(influenceBoonDaily)
+          .where(eq(influenceBoonDaily.dayKey, dayKey))
+          .orderBy(desc(influenceBoonDaily.totalInfluence)),
+
+        db.select({
+          characterId: influenceBoonDaily.characterId,
+          totalInfluence: influenceBoonDaily.totalInfluence,
+        }).from(influenceBoonDaily)
+          .where(eq(influenceBoonDaily.dayKey, previousDayKey))
+          .orderBy(desc(influenceBoonDaily.totalInfluence))
+          .limit(1),
+      ]);
 
       const usedToday = Number(todayAllocations[0]?.total || 0);
       const remaining = Math.max(0, userInfluence - usedToday);
-
-      const boonToday = await db.select({
-        characterId: influenceBoonDaily.characterId,
-        totalInfluence: influenceBoonDaily.totalInfluence,
-      }).from(influenceBoonDaily)
-        .where(eq(influenceBoonDaily.dayKey, dayKey))
-        .orderBy(desc(influenceBoonDaily.totalInfluence));
-
-      const yesterdayBoons = await db.select({
-        characterId: influenceBoonDaily.characterId,
-        totalInfluence: influenceBoonDaily.totalInfluence,
-      }).from(influenceBoonDaily)
-        .where(eq(influenceBoonDaily.dayKey, previousDayKey))
-        .orderBy(desc(influenceBoonDaily.totalInfluence))
-        .limit(1);
 
       let yesterdayWinner = null;
       if (yesterdayBoons.length > 0) {
@@ -211,51 +227,38 @@ export function registerInfluenceRoutes(app: Express) {
           return res.status(400).json({ message: "The Dark Veil is already at zero." });
         }
 
-        await db.insert(influenceAllocations).values({
-          userId,
-          dayKey,
-          allocationType: "dark_veil",
-          amount: actualAmount,
-        });
-
         const newCurrent = config.darkVeilCurrent - actualAmount;
         const isNowOpen = newCurrent <= 0;
 
-        await db.update(influenceSystemConfig)
-          .set({ 
-            darkVeilCurrent: Math.max(0, newCurrent), 
-            darkVeilOpen: isNowOpen,
-            updatedAt: new Date(),
-          })
-          .where(eq(influenceSystemConfig.id, config.id));
-
-        const existing = await db.select().from(influenceDarkVeilContributions)
-          .where(eq(influenceDarkVeilContributions.userId, userId))
-          .limit(1);
-
-        if (existing.length > 0) {
-          await db.update(influenceDarkVeilContributions)
-            .set({ totalContributed: sql`${influenceDarkVeilContributions.totalContributed} + ${actualAmount}` })
-            .where(eq(influenceDarkVeilContributions.userId, userId));
-        } else {
-          await db.insert(influenceDarkVeilContributions).values({
+        await Promise.all([
+          db.insert(influenceAllocations).values({
             userId,
-            totalContributed: actualAmount,
-          });
-        }
+            dayKey,
+            allocationType: "dark_veil",
+            amount: actualAmount,
+          }),
+
+          db.update(influenceSystemConfig)
+            .set({ 
+              darkVeilCurrent: Math.max(0, newCurrent), 
+              darkVeilOpen: isNowOpen,
+              updatedAt: new Date(),
+            })
+            .where(eq(influenceSystemConfig.id, config.id)),
+
+          db.execute(sql`
+            INSERT INTO influence_dark_veil_contributions (user_id, total_contributed)
+            VALUES (${userId}, ${actualAmount})
+            ON CONFLICT (user_id) DO UPDATE SET total_contributed = influence_dark_veil_contributions.total_contributed + ${actualAmount}
+          `),
+        ]);
+
+        invalidateConfigCache();
 
       } else if (parsed.type === "lore") {
         if (!parsed.targetId || parsed.targetId < 1 || parsed.targetId > 3) {
           return res.status(400).json({ message: "Invalid lore choice. Must be 1, 2, or 3." });
         }
-
-        await db.insert(influenceAllocations).values({
-          userId,
-          dayKey,
-          allocationType: "lore",
-          targetId: parsed.targetId,
-          amount: parsed.amount,
-        });
 
         const loreField = parsed.targetId === 1 ? 'loreInfluence1' 
           : parsed.targetId === 2 ? 'loreInfluence2' 
@@ -265,9 +268,21 @@ export function registerInfluenceRoutes(app: Express) {
           : parsed.targetId === 2 ? influenceSystemConfig.loreInfluence2
           : influenceSystemConfig.loreInfluence3;
 
-        await db.update(influenceSystemConfig)
-          .set({ [loreField]: sql`${col} + ${parsed.amount}`, updatedAt: new Date() })
-          .where(eq(influenceSystemConfig.id, config.id));
+        await Promise.all([
+          db.insert(influenceAllocations).values({
+            userId,
+            dayKey,
+            allocationType: "lore",
+            targetId: parsed.targetId,
+            amount: parsed.amount,
+          }),
+
+          db.update(influenceSystemConfig)
+            .set({ [loreField]: sql`${col} + ${parsed.amount}`, updatedAt: new Date() })
+            .where(eq(influenceSystemConfig.id, config.id)),
+        ]);
+
+        invalidateConfigCache();
 
       } else if (parsed.type === "boon") {
         if (!parsed.targetId) {
@@ -280,31 +295,21 @@ export function registerInfluenceRoutes(app: Express) {
           return res.status(404).json({ message: "Character not found." });
         }
 
-        await db.insert(influenceAllocations).values({
-          userId,
-          dayKey,
-          allocationType: "boon",
-          targetId: parsed.targetId,
-          amount: parsed.amount,
-        });
-
-        const existingBoon = await db.select().from(influenceBoonDaily)
-          .where(and(
-            eq(influenceBoonDaily.dayKey, dayKey),
-            eq(influenceBoonDaily.characterId, parsed.targetId)
-          )).limit(1);
-
-        if (existingBoon.length > 0) {
-          await db.update(influenceBoonDaily)
-            .set({ totalInfluence: sql`${influenceBoonDaily.totalInfluence} + ${parsed.amount}` })
-            .where(eq(influenceBoonDaily.id, existingBoon[0].id));
-        } else {
-          await db.insert(influenceBoonDaily).values({
+        await Promise.all([
+          db.insert(influenceAllocations).values({
+            userId,
             dayKey,
-            characterId: parsed.targetId,
-            totalInfluence: parsed.amount,
-          });
-        }
+            allocationType: "boon",
+            targetId: parsed.targetId,
+            amount: parsed.amount,
+          }),
+
+          db.execute(sql`
+            INSERT INTO influence_boon_daily (day_key, character_id, total_influence)
+            VALUES (${dayKey}, ${parsed.targetId}, ${parsed.amount})
+            ON CONFLICT (day_key, character_id) DO UPDATE SET total_influence = influence_boon_daily.total_influence + ${parsed.amount}
+          `),
+        ]);
       }
 
       const newUsed = usedToday + parsed.amount;
@@ -359,6 +364,7 @@ export function registerInfluenceRoutes(app: Express) {
         .where(eq(influenceSystemConfig.id, config.id))
         .returning();
 
+      invalidateConfigCache();
       res.json(updated);
     } catch (error) {
       console.error("Error updating influence config:", error);
@@ -381,16 +387,18 @@ export function registerInfluenceRoutes(app: Express) {
   app.post("/api/influence/admin/reset-dark-veil", requireRole("admin"), async (req, res) => {
     try {
       const config = await getOrCreateConfig();
-      await db.update(influenceSystemConfig)
-        .set({ 
-          darkVeilCurrent: config.darkVeilTarget, 
-          darkVeilOpen: false,
-          updatedAt: new Date(),
-        })
-        .where(eq(influenceSystemConfig.id, config.id));
-      
-      await db.delete(influenceDarkVeilContributions);
+      await Promise.all([
+        db.update(influenceSystemConfig)
+          .set({ 
+            darkVeilCurrent: config.darkVeilTarget, 
+            darkVeilOpen: false,
+            updatedAt: new Date(),
+          })
+          .where(eq(influenceSystemConfig.id, config.id)),
+        db.delete(influenceDarkVeilContributions),
+      ]);
 
+      invalidateConfigCache();
       res.json({ success: true, message: "Dark Veil has been reset." });
     } catch (error) {
       console.error("Error resetting dark veil:", error);
@@ -402,10 +410,12 @@ export function registerInfluenceRoutes(app: Express) {
     try {
       const config = await getOrCreateConfig();
       const dayKey = getInfluenceDayKey(config.resetHour, config.resetMinute);
-      await db.delete(influenceBoonDaily).where(eq(influenceBoonDaily.dayKey, dayKey));
-      await db.delete(influenceAllocations).where(
-        and(eq(influenceAllocations.dayKey, dayKey), eq(influenceAllocations.allocationType, "boon"))
-      );
+      await Promise.all([
+        db.delete(influenceBoonDaily).where(eq(influenceBoonDaily.dayKey, dayKey)),
+        db.delete(influenceAllocations).where(
+          and(eq(influenceAllocations.dayKey, dayKey), eq(influenceAllocations.allocationType, "boon"))
+        ),
+      ]);
       res.json({ success: true, message: "Boon allocations for today have been reset." });
     } catch (error) {
       console.error("Error resetting boons:", error);
@@ -425,6 +435,7 @@ export function registerInfluenceRoutes(app: Express) {
         })
         .where(eq(influenceSystemConfig.id, config.id));
       
+      invalidateConfigCache();
       res.json({ success: true, message: "Lore influence has been reset." });
     } catch (error) {
       console.error("Error resetting lore:", error);
@@ -437,36 +448,41 @@ export function registerInfluenceRoutes(app: Express) {
       const config = await getOrCreateConfig();
       const dayKey = getInfluenceDayKey(config.resetHour, config.resetMinute);
 
-      const [todayStats] = await db.select({
-        totalInfluence: sql<number>`COALESCE(SUM(${influenceAllocations.amount}), 0)`,
-        uniquePlayers: sql<number>`COUNT(DISTINCT ${influenceAllocations.userId})`,
-      }).from(influenceAllocations)
-        .where(eq(influenceAllocations.dayKey, dayKey));
+      const [todayStats, allTimeStats, darkVeilStats, darkVeilLeaderboard, boonsTodayRaw] = await Promise.all([
+        db.select({
+          totalInfluence: sql<number>`COALESCE(SUM(${influenceAllocations.amount}), 0)`,
+          uniquePlayers: sql<number>`COUNT(DISTINCT ${influenceAllocations.userId})`,
+        }).from(influenceAllocations)
+          .where(eq(influenceAllocations.dayKey, dayKey))
+          .then(r => r[0]),
 
-      const [allTimeStats] = await db.select({
-        totalInfluence: sql<number>`COALESCE(SUM(${influenceAllocations.amount}), 0)`,
-        uniquePlayers: sql<number>`COUNT(DISTINCT ${influenceAllocations.userId})`,
-      }).from(influenceAllocations);
+        db.select({
+          totalInfluence: sql<number>`COALESCE(SUM(${influenceAllocations.amount}), 0)`,
+          uniquePlayers: sql<number>`COUNT(DISTINCT ${influenceAllocations.userId})`,
+        }).from(influenceAllocations)
+          .then(r => r[0]),
 
-      const [darkVeilStats] = await db.select({
-        contributors: sql<number>`COUNT(*)`,
-      }).from(influenceDarkVeilContributions);
+        db.select({
+          contributors: sql<number>`COUNT(*)`,
+        }).from(influenceDarkVeilContributions)
+          .then(r => r[0]),
 
-      const darkVeilLeaderboard = await db.select({
-        userId: influenceDarkVeilContributions.userId,
-        totalContributed: influenceDarkVeilContributions.totalContributed,
-        username: authUsers.username,
-      }).from(influenceDarkVeilContributions)
-        .innerJoin(authUsers, eq(influenceDarkVeilContributions.userId, authUsers.id))
-        .orderBy(desc(influenceDarkVeilContributions.totalContributed))
-        .limit(10);
+        db.select({
+          userId: influenceDarkVeilContributions.userId,
+          totalContributed: influenceDarkVeilContributions.totalContributed,
+          username: authUsers.username,
+        }).from(influenceDarkVeilContributions)
+          .innerJoin(authUsers, eq(influenceDarkVeilContributions.userId, authUsers.id))
+          .orderBy(desc(influenceDarkVeilContributions.totalContributed))
+          .limit(10),
 
-      const boonsTodayRaw = await db.select({
-        characterId: influenceBoonDaily.characterId,
-        totalInfluence: influenceBoonDaily.totalInfluence,
-      }).from(influenceBoonDaily)
-        .where(eq(influenceBoonDaily.dayKey, dayKey))
-        .orderBy(desc(influenceBoonDaily.totalInfluence));
+        db.select({
+          characterId: influenceBoonDaily.characterId,
+          totalInfluence: influenceBoonDaily.totalInfluence,
+        }).from(influenceBoonDaily)
+          .where(eq(influenceBoonDaily.dayKey, dayKey))
+          .orderBy(desc(influenceBoonDaily.totalInfluence)),
+      ]);
 
       const boonCharIds = boonsTodayRaw.map(b => b.characterId);
       let boonCharMap: Record<number, string> = {};
