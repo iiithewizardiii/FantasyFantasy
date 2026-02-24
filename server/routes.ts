@@ -8578,22 +8578,34 @@ Roleplay as this character. Stay in character, respond based on your personality
     try {
       const user = req.user as AuthUser;
       const settings = await storage.getDailyRewardsSettings();
-      const currentReward = await storage.getCurrentReward();
       
-      // Get the current pool item to retrieve thumbnailImageId
+      // Get the current pool item to retrieve thumbnailImageId and loot table info
       const pool = await storage.getDailyRewardsPool();
       const currentIndex = settings.currentRewardIndex % Math.max(pool.length, 1);
       const currentPoolItem = pool.length > 0 ? pool[currentIndex] : null;
+      const currentReward = currentPoolItem?.reward ?? null;
+      const currentLootTable = currentPoolItem?.lootTable ?? null;
+
+      // Determine display info (reward or loot table)
+      const hasItem = !!(currentReward || currentLootTable);
+      const itemInfo = currentReward ? {
+        id: currentReward.id,
+        name: currentReward.name,
+        description: currentReward.description,
+        type: currentReward.type,
+        sourceType: 'reward' as const,
+      } : currentLootTable ? {
+        id: currentLootTable.id,
+        name: currentLootTable.name,
+        description: currentLootTable.description ?? 'Roll on a loot table',
+        type: 'loot_table' as const,
+        sourceType: 'loot_table' as const,
+      } : null;
 
       // Build config object with current reward information
-      const config = currentReward ? {
+      const config = hasItem ? {
         isActive: settings.isActive,
-        reward: {
-          id: currentReward.id,
-          name: currentReward.name,
-          description: currentReward.description,
-          type: currentReward.type,
-        },
+        reward: itemInfo,
         thumbnailImageId: currentPoolItem?.thumbnailImageId ?? null,
         cooldownHours: Math.floor(settings.cooldownMinutes / 60), // Convert to hours for display
         influenceAmount: settings.influenceAmount ?? 0,
@@ -8605,7 +8617,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         influenceAmount: settings.influenceAmount ?? 0,
       };
 
-      if (!settings.isActive || !currentReward) {
+      if (!settings.isActive || !hasItem) {
         return res.json({
           available: false,
           timeUntilNext: null,
@@ -8688,11 +8700,13 @@ Roleplay as this character. Stay in character, respond based on your personality
         return res.status(400).json({ message: "No rewards configured in the pool" });
       }
 
-      // Compute current reward inline (avoid redundant getCurrentReward call)
+      // Compute current pool item inline
       const currentIndex = settings.currentRewardIndex % pool.length;
-      const currentReward = pool[currentIndex]?.reward;
+      const currentPoolItem = pool[currentIndex];
+      const currentReward = currentPoolItem?.reward ?? null;
+      const currentLootTable = currentPoolItem?.lootTable ?? null;
 
-      if (!currentReward) {
+      if (!currentReward && !currentLootTable) {
         return res.status(400).json({ message: "No rewards configured in the pool" });
       }
 
@@ -8713,11 +8727,39 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Use RewardDistributionService with deferred achievements for batching
       const distributeStart = Date.now();
       const rewardService = new RewardDistributionService(storage, true);
-      const distributionResult = await rewardService.distributeReward(
-        user.id,
-        currentReward,
-        1 // quantity
-      );
+      let distributionResult: any;
+
+      if (currentReward) {
+        // Direct reward distribution
+        distributionResult = await rewardService.distributeReward(user.id, currentReward, 1);
+      } else if (currentLootTable) {
+        // Roll on the loot table then distribute the rolled reward
+        const lootTableData = await storage.getLootTableWithRewards(currentLootTable.id);
+        if (!lootTableData || !lootTableData.rewards || lootTableData.rewards.length === 0) {
+          return res.status(400).json({ message: "Loot table has no rewards configured" });
+        }
+        const totalWeight = lootTableData.rewards.reduce((sum: number, entry: any) => sum + (parseFloat(entry.dropChance) || 1), 0);
+        let random = Math.random() * totalWeight;
+        let rolledReward: any = null;
+        let rolledQuantity = 1;
+        for (const entry of lootTableData.rewards) {
+          random -= parseFloat(entry.dropChance as any) || 1;
+          if (random <= 0) {
+            rolledReward = entry.reward;
+            rolledQuantity = entry.quantity || 1;
+            break;
+          }
+        }
+        if (!rolledReward) {
+          // Fallback: pick last entry
+          const last = lootTableData.rewards[lootTableData.rewards.length - 1];
+          rolledReward = last.reward;
+          rolledQuantity = last.quantity || 1;
+        }
+        distributionResult = await rewardService.distributeReward(user.id, rolledReward, rolledQuantity);
+        // Tag the result so we can label it nicely
+        distributionResult._fromLootTable = currentLootTable.name;
+      }
       console.log(`[DailyClaim] Distribute reward: ${Date.now() - distributeStart}ms`);
 
       if (!distributionResult.success) {
@@ -8728,9 +8770,10 @@ Roleplay as this character. Stay in character, respond based on your personality
       // Award influence if configured (parallel with claim recording and rotation)
       let influenceAwarded = 0;
       const rewardDetails = {
-        type: currentReward.type,
-        rewardId: currentReward.id,
-        rewardName: currentReward.name,
+        type: currentReward?.type ?? 'loot_table',
+        rewardId: currentReward?.id ?? null,
+        rewardName: currentReward?.name ?? currentLootTable?.name ?? 'Loot Table Roll',
+        lootTableId: currentLootTable?.id ?? null,
         itemsGranted: distributionResult.itemsGranted,
         influenceAwarded: settings.influenceAmount || 0
       };
@@ -8780,7 +8823,7 @@ Roleplay as this character. Stay in character, respond based on your personality
         description += `, +${influenceAwarded} Influence`;
       }
 
-      let thumbnailId = currentReward.thumbnailId || null;
+      let thumbnailId = currentPoolItem?.thumbnailImageId ?? currentReward?.thumbnailId ?? null;
       if (!thumbnailId && distributionResult.itemsGranted?.length > 0) {
         const firstItem = distributionResult.itemsGranted[0];
         if (firstItem?.details?.thumbnailId) {
@@ -8793,11 +8836,14 @@ Roleplay as this character. Stay in character, respond based on your personality
         }
       }
 
+      const responseName = currentReward?.name ?? currentLootTable?.name ?? 'Daily Reward';
+      const responseType = currentReward?.type ?? 'loot_table';
+
       res.json({
         message: "Reward claimed successfully",
         reward: {
-          type: currentReward.type,
-          name: currentReward.name,
+          type: responseType,
+          name: responseName,
           description,
           thumbnailId,
         },

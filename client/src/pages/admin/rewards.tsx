@@ -23,7 +23,9 @@ const settingsSchema = z.object({
 });
 
 const rewardSchema = z.object({
-  rewardId: z.number().min(1, "Please select a reward"),
+  sourceType: z.enum(['reward', 'loot_table']),
+  rewardId: z.number().nullable().optional(),
+  lootTableId: z.number().nullable().optional(),
   position: z.number().optional(),
   thumbnailImageId: z.number().nullable().optional(),
 });
@@ -47,12 +49,20 @@ type Reward = {
   config: any;
 };
 
+type LootTable = {
+  id: number;
+  name: string;
+  description?: string | null;
+};
+
 type DailyRewardsPoolReward = {
   id: number;
-  rewardId: number;
+  rewardId?: number | null;
+  lootTableId?: number | null;
   position: number;
   thumbnailImageId?: number | null;
-  reward?: Reward; // Joined from rewards table
+  reward?: Reward | null;
+  lootTable?: LootTable | null;
 };
 
 type SortField = 'position' | 'name' | 'description' | 'type' | 'hasThumbnail';
@@ -81,6 +91,11 @@ export function AdminRewards() {
     queryKey: ["/api/rewards"],
   });
 
+  // Fetch all loot tables for selection
+  const { data: allLootTables, isLoading: lootTablesLoading } = useQuery<LootTable[]>({
+    queryKey: ["/api/loot-tables"],
+  });
+
   const settingsForm = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
     defaultValues: {
@@ -103,10 +118,14 @@ export function AdminRewards() {
   const rewardForm = useForm<RewardFormValues>({
     resolver: zodResolver(rewardSchema),
     defaultValues: {
-      rewardId: 0,
+      sourceType: 'reward',
+      rewardId: null,
+      lootTableId: null,
       thumbnailImageId: null,
     },
   });
+
+  const watchedSourceType = rewardForm.watch('sourceType');
 
   // Update settings mutation
   const updateSettingsMutation = useMutation({
@@ -223,7 +242,11 @@ export function AdminRewards() {
       }
     }
     
-    const submitData = { ...data, thumbnailImageId };
+    const submitData = {
+      thumbnailImageId,
+      rewardId: data.sourceType === 'reward' ? (data.rewardId ?? null) : null,
+      lootTableId: data.sourceType === 'loot_table' ? (data.lootTableId ?? null) : null,
+    };
     
     if (editingReward) {
       updateRewardMutation.mutate({ id: editingReward.id, data: submitData });
@@ -234,8 +257,11 @@ export function AdminRewards() {
 
   const handleEditReward = (reward: DailyRewardsPoolReward) => {
     setEditingReward(reward);
+    const sourceType = reward.lootTableId ? 'loot_table' : 'reward';
     rewardForm.reset({
-      rewardId: reward.rewardId,
+      sourceType,
+      rewardId: reward.rewardId ?? null,
+      lootTableId: reward.lootTableId ?? null,
       thumbnailImageId: reward.thumbnailImageId ?? null,
     });
     setThumbnailImage(reward.thumbnailImageId ? `imageref:${reward.thumbnailImageId}` : "");
@@ -245,7 +271,9 @@ export function AdminRewards() {
   const handleAddReward = () => {
     setEditingReward(null);
     rewardForm.reset({
-      rewardId: 0,
+      sourceType: 'reward',
+      rewardId: null,
+      lootTableId: null,
       thumbnailImageId: null,
     });
     setThumbnailImage("");
@@ -343,7 +371,7 @@ export function AdminRewards() {
     return <ChevronDown className="h-4 w-4 ml-1" />;
   };
 
-  const isLoading = settingsLoading || poolLoading || rewardsLoading;
+  const isLoading = settingsLoading || poolLoading || rewardsLoading || lootTablesLoading;
 
   if (isLoading) {
     return (
@@ -581,13 +609,19 @@ export function AdminRewards() {
                           </TableCell>
                           <TableCell className="font-medium">{reward.position + 1}</TableCell>
                           <TableCell className="font-medium">
-                            {reward.reward?.name || `Reward #${reward.rewardId}`}
+                            {reward.lootTableId
+                              ? (reward.lootTable?.name || `Loot Table #${reward.lootTableId}`)
+                              : (reward.reward?.name || `Reward #${reward.rewardId}`)}
                           </TableCell>
                           <TableCell className="text-muted-foreground max-w-[200px] truncate">
-                            {reward.reward?.description || 'No description'}
+                            {reward.lootTableId
+                              ? (reward.lootTable?.description || 'Rolls on a loot table')
+                              : (reward.reward?.description || 'No description')}
                           </TableCell>
                           <TableCell>
-                            <span className="capitalize">{reward.reward?.type || 'Unknown'}</span>
+                            {reward.lootTableId
+                              ? <span className="inline-flex items-center gap-1 text-purple-500 font-medium"><span>🎲</span> Loot Table</span>
+                              : <span className="capitalize">{reward.reward?.type || 'Unknown'}</span>}
                           </TableCell>
                           <TableCell>
                             {reward.thumbnailImageId ? (
@@ -669,34 +703,94 @@ export function AdminRewards() {
             <form onSubmit={rewardForm.handleSubmit(onRewardSubmit)} className="space-y-4">
               <FormField
                 control={rewardForm.control}
-                name="rewardId"
+                name="sourceType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Select Reward</FormLabel>
-                    <Select 
-                      onValueChange={(val) => field.onChange(parseInt(val))} 
-                      value={field.value?.toString() || ""}
-                    >
+                    <FormLabel>Source Type</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger data-testid="select-reward">
-                          <SelectValue placeholder="Choose a reward from Rewards Management" />
+                        <SelectTrigger data-testid="select-source-type">
+                          <SelectValue placeholder="Choose source type" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {allRewards?.map((reward) => (
-                          <SelectItem key={reward.id} value={reward.id.toString()}>
-                            {reward.name} ({reward.type})
-                          </SelectItem>
-                        ))}
+                        <SelectItem value="reward">Reward</SelectItem>
+                        <SelectItem value="loot_table">Loot Table</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormDescription>
-                      Select a reward from the Rewards Management system. Create new rewards in Rewards Management if needed.
+                      Choose whether this pool slot uses a direct Reward or rolls on a Loot Table.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+
+              {watchedSourceType === 'reward' && (
+                <FormField
+                  control={rewardForm.control}
+                  name="rewardId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Select Reward</FormLabel>
+                      <Select 
+                        onValueChange={(val) => field.onChange(parseInt(val))} 
+                        value={field.value?.toString() || ""}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-reward">
+                            <SelectValue placeholder="Choose a reward from Rewards Management" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {allRewards?.map((reward) => (
+                            <SelectItem key={reward.id} value={reward.id.toString()}>
+                              {reward.name} ({reward.type})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        Select a reward from the Rewards Management system.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {watchedSourceType === 'loot_table' && (
+                <FormField
+                  control={rewardForm.control}
+                  name="lootTableId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Select Loot Table</FormLabel>
+                      <Select 
+                        onValueChange={(val) => field.onChange(parseInt(val))} 
+                        value={field.value?.toString() || ""}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-loot-table">
+                            <SelectValue placeholder="Choose a loot table" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {allLootTables?.map((lt) => (
+                            <SelectItem key={lt.id} value={lt.id.toString()}>
+                              {lt.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        When claimed, the player will receive a random reward rolled from this loot table.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
               <FormItem>
                 <FormLabel>Thumbnail Image (Optional)</FormLabel>

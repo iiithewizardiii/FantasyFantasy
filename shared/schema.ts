@@ -2161,7 +2161,8 @@ export const dailyRewardsSettings = pgTable("daily_rewards_settings", {
 
 export const dailyRewardsPool = pgTable("daily_rewards_pool", {
   id: serial("id").primaryKey(),
-  rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'cascade' }).notNull(),
+  rewardId: integer("reward_id").references(() => rewards.id, { onDelete: 'cascade' }),
+  lootTableId: integer("loot_table_id").references(() => lootTables.id, { onDelete: 'set null' }),
   position: integer("position").notNull().default(0), // For ordering in rotation
   thumbnailImageId: integer("thumbnail_image_id").references(() => images.id, { onDelete: 'set null' }),
 });
