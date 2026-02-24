@@ -345,9 +345,9 @@ export class RewardDistributionService {
       let treasureId: number;
 
       if (config.mode === 'random') {
-        // Get cached treasure list for random selection
         const allTreasures = await this.getCachedTreasureList();
-        if (allTreasures.length === 0) {
+        const eligible = allTreasures.filter((t: any) => t.any !== false);
+        if (eligible.length === 0) {
           return {
             success: false,
             message: 'No treasures available in database',
@@ -355,7 +355,7 @@ export class RewardDistributionService {
           };
         }
 
-        const randomTreasure = allTreasures[Math.floor(Math.random() * allTreasures.length)];
+        const randomTreasure = eligible[Math.floor(Math.random() * eligible.length)];
         treasureId = randomTreasure.id;
       } else if (config.mode === 'specific') {
         if (!config.treasureId) {

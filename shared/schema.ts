@@ -1716,6 +1716,7 @@ export const treasure = pgTable("treasure", {
   description: text("description"),
   setId: integer("set_id").references(() => treasureSets.id),
   rarity: treasureRarityEnum("rarity").default("common").notNull(),
+  any: boolean("any").default(true).notNull(),
 });
 
 export const insertTreasureSchema = createInsertSchema(treasure).omit({

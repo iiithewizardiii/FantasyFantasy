@@ -491,8 +491,9 @@ async function processSingleCheck(
 
                 if (treasureConfig.mode === 'random' || !treasureId) {
                   const allTreasures = await storage.getAllTreasure();
-                  if (allTreasures.length > 0) {
-                    const randomTreasure = allTreasures[Math.floor(Math.random() * allTreasures.length)];
+                  const eligible = allTreasures.filter((t: any) => t.any !== false);
+                  if (eligible.length > 0) {
+                    const randomTreasure = eligible[Math.floor(Math.random() * eligible.length)];
                     treasureId = randomTreasure.id;
                     treasureName = randomTreasure.name;
                     treasureRarity = randomTreasure.rarity;

@@ -33,6 +33,7 @@ const treasureFormSchema = z.object({
   description: z.string().optional(),
   setId: z.number().nullable().optional(),
   rarity: z.enum(["common", "uncommon", "rare", "epic", "legendary", "radiant"]).default("common"),
+  any: z.boolean().default(true),
 });
 
 type TreasureFormValues = z.infer<typeof treasureFormSchema>;
@@ -246,6 +247,7 @@ export function AdminTreasure() {
       description: "",
       setId: null,
       rarity: "common",
+      any: true,
     });
     setDialogOpen(true);
   };
@@ -258,6 +260,7 @@ export function AdminTreasure() {
       description: treasure.description || "",
       setId: treasure.setId,
       rarity: treasure.rarity || "common",
+      any: treasure.any !== false,
     });
     setDialogOpen(true);
   };
@@ -629,13 +632,14 @@ export function AdminTreasure() {
                     <ArrowUpDown className="h-4 w-4" />
                   </div>
                 </TableHead>
+                <TableHead>Any</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {sortedTreasureItems.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
                     No treasure items found. Create one to get started.
                   </TableCell>
                 </TableRow>
@@ -669,6 +673,15 @@ export function AdminTreasure() {
                       </TableCell>
                       <TableCell data-testid={`text-treasure-set-${treasure.id}`}>
                         {getSetName(treasure.setId)}
+                      </TableCell>
+                      <TableCell data-testid={`text-treasure-any-${treasure.id}`}>
+                        <span className={`text-xs font-medium px-2 py-1 rounded ${
+                          treasure.any !== false
+                            ? "bg-green-900/30 text-green-400 border border-green-700"
+                            : "bg-red-900/30 text-red-400 border border-red-700"
+                        }`}>
+                          {treasure.any !== false ? "Yes" : "No"}
+                        </span>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -944,6 +957,34 @@ export function AdminTreasure() {
                         ))}
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="any"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Any</FormLabel>
+                    <Select
+                      value={field.value ? "yes" : "no"}
+                      onValueChange={(value) => field.onChange(value === "yes")}
+                    >
+                      <FormControl>
+                        <SelectTrigger data-testid="select-treasure-any">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="yes">Yes</SelectItem>
+                        <SelectItem value="no">No</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      If Yes, this treasure is included in random rolls and distributions. If No, it can only be given as a specific reward or loot table drop.
+                    </p>
                     <FormMessage />
                   </FormItem>
                 )}
