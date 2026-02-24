@@ -69,7 +69,7 @@ export function AdminTreasure() {
   const [treasureSetImageName, setTreasureSetImageName] = useState<string>("");
 
   // Sorting state for treasure items
-  const [sortBy, setSortBy] = useState<"name" | "description" | "set" | "rarity">("name");
+  const [sortBy, setSortBy] = useState<"name" | "description" | "set" | "rarity" | "any">("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
   // Rarity order for sorting (low to high)
@@ -436,7 +436,7 @@ export function AdminTreasure() {
   };
 
   // Handle sorting
-  const handleSort = (column: "name" | "description" | "set" | "rarity") => {
+  const handleSort = (column: "name" | "description" | "set" | "rarity" | "any") => {
     if (sortBy === column) {
       setSortOrder(sortOrder === "asc" ? "desc" : "asc");
     } else {
@@ -451,6 +451,12 @@ export function AdminTreasure() {
       const indexA = RARITY_ORDER.indexOf(a.rarity || "common");
       const indexB = RARITY_ORDER.indexOf(b.rarity || "common");
       return sortOrder === "asc" ? indexA - indexB : indexB - indexA;
+    }
+
+    if (sortBy === "any") {
+      const valA = a.any !== false ? 1 : 0;
+      const valB = b.any !== false ? 1 : 0;
+      return sortOrder === "asc" ? valB - valA : valA - valB;
     }
 
     let compareA: string;
@@ -632,7 +638,16 @@ export function AdminTreasure() {
                     <ArrowUpDown className="h-4 w-4" />
                   </div>
                 </TableHead>
-                <TableHead>Any</TableHead>
+                <TableHead
+                  className="cursor-pointer hover:bg-muted/50"
+                  onClick={() => handleSort("any")}
+                  data-testid="header-sort-any"
+                >
+                  <div className="flex items-center gap-2">
+                    Any
+                    <ArrowUpDown className="h-4 w-4" />
+                  </div>
+                </TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
