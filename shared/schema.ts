@@ -2749,6 +2749,7 @@ export const poolPlayerBaits = pgTable("pool_player_baits", {
   baitId: integer("bait_id").references(() => poolBaits.id).notNull(),
   isEquipped: boolean("is_equipped").notNull().default(false),
   upgradeLevel: integer("upgrade_level").notNull().default(0),
+  quantity: integer("quantity").notNull().default(0),
   acquiredAt: timestamp("acquired_at").defaultNow(),
 });
 

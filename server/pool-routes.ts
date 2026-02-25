@@ -563,6 +563,10 @@ export function registerPoolRoutes(app: Express) {
         }
       }
 
+      // Bait is now per-type — show the equipped bait's quantity
+      const equippedBaitEntry = playerBaits.find(b => b.isEquipped);
+      const baitCount = equippedBaitEntry?.quantity ?? 0;
+
       res.json({
         player: {
           id: user.id,
@@ -570,7 +574,7 @@ export function registerPoolRoutes(app: Express) {
           level: user.level,
           xp: user.xp,
           gold: user.gold,
-          bait: user.bait,
+          bait: baitCount,
           upgradePoints: user.upgradePoints,
           pityCounter: user.pityCounter,
           totalGoldEarned: user.totalGoldEarned,
@@ -672,10 +676,13 @@ export function registerPoolRoutes(app: Express) {
         return res.status(404).json({ message: "User not found" });
       }
       
-      if (user.bait < 1) {
+      // Check equipped bait quantity (per-type inventory)
+      const playerBaitsForCast = await storage.getPlayerBaits(userId);
+      const equippedBaitForCast = playerBaitsForCast.find(b => b.isEquipped);
+      if (!equippedBaitForCast || equippedBaitForCast.quantity < 1) {
         return res.status(400).json({ message: "No bait remaining" });
       }
-      
+
       // Get config values
       const configValues = await storage.getPoolConfig();
       const getConfigValue = (key: string, defaultVal: number) => {
@@ -699,13 +706,12 @@ export function registerPoolRoutes(app: Express) {
       const fishLootTableId = getConfigString('fish_loot_table_id') ? parseInt(getConfigString('fish_loot_table_id')!) : null;
       const gearLootTableId = getConfigString('gear_loot_table_id') ? parseInt(getConfigString('gear_loot_table_id')!) : null;
       
-      // Get equipped items and calculate bonuses
+      // Get equipped items and calculate bonuses (reuse playerBaitsForCast already fetched above)
       const playerRods = await storage.getPlayerRods(userId);
-      const playerBaits = await storage.getPlayerBaits(userId);
       const playerGear = await storage.getPlayerPoolGear(userId);
       
       const equippedRod = playerRods.find(r => r.isEquipped);
-      const equippedBait = playerBaits.find(b => b.isEquipped);
+      const equippedBait = equippedBaitForCast; // already fetched, has quantity check
       const equippedGearItems = playerGear.filter(g => g.isEquipped);
       
       let fishBonus = 0, goldBonus = 0, xpBonus = 0, gearBonus = 0;
@@ -877,9 +883,11 @@ export function registerPoolRoutes(app: Express) {
       const castXp = Math.floor(baseXpPerCast + (user.level * xpPerLevelBonus));
       const xpResult = await storage.awardUserXp(userId, castXp);
       
+      // Deduct 1 from the equipped bait's per-type quantity
+      await storage.updatePlayerBaitQuantity(userId, equippedBaitForCast.baitId, -1);
+
       // Update player stats
       await storage.updateAuthUser(userId, {
-        bait: user.bait - 1,
         pityCounter: newPityCounter,
         totalCasts: user.totalCasts + 1,
         totalGoldEarned: catchType === 'gold' 
@@ -1048,26 +1056,33 @@ export function registerPoolRoutes(app: Express) {
       }
       
       await storage.updateUserGold(userId, -totalCost);
-      await storage.updateAuthUser(userId, { bait: user!.bait + quantity });
-      
-      // Check if player already has this bait type, if not add it
+
+      // Check if player already has this bait type; if not, add it first
       const playerBaits = await storage.getPlayerBaits(userId);
-      if (!playerBaits.some(pb => pb.baitId === baitId)) {
+      const existingEntry = playerBaits.find(pb => pb.baitId === baitId);
+      if (!existingEntry) {
         await storage.addPlayerBait({
           playerId: userId,
           baitId,
           isEquipped: false,
           upgradeLevel: 0,
+          quantity,
         });
+      } else {
+        // Increment the per-type quantity
+        await storage.updatePlayerBaitQuantity(userId, baitId, quantity);
       }
-      
+
+      // Fetch updated bait entry to return quantity
+      const updatedBaits = await storage.getPlayerBaits(userId);
+      const updatedEntry = updatedBaits.find(pb => pb.baitId === baitId);
       const updatedUser = await storage.getAuthUser(userId);
       res.json({ 
         message: "Bait purchased", 
         bait,
         quantity,
         gold: updatedUser!.gold,
-        totalBait: updatedUser!.bait,
+        baitQuantity: updatedEntry?.quantity ?? quantity,
       });
     } catch (error) {
       console.error("Error buying bait:", error);

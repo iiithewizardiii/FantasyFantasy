@@ -633,6 +633,7 @@ export interface IStorage {
   
   // Pool Player Baits methods
   getPlayerBaits(playerId: number): Promise<PoolPlayerBait[]>;
+  updatePlayerBaitQuantity(playerId: number, baitId: number, delta: number): Promise<void>;
   getPlayerBait(id: number): Promise<PoolPlayerBait | undefined>;
   addPlayerBait(data: InsertPoolPlayerBait): Promise<PoolPlayerBait>;
   equipPlayerBait(playerId: number, baitId: number): Promise<void>;
@@ -5121,6 +5122,12 @@ export class DatabaseStorage implements IStorage {
   // Pool Player Baits methods
   async getPlayerBaits(playerId: number): Promise<PoolPlayerBait[]> {
     return await db.select().from(poolPlayerBaits).where(eq(poolPlayerBaits.playerId, playerId));
+  }
+
+  async updatePlayerBaitQuantity(playerId: number, baitId: number, delta: number): Promise<void> {
+    await db.update(poolPlayerBaits)
+      .set({ quantity: sql`quantity + ${delta}` })
+      .where(and(eq(poolPlayerBaits.playerId, playerId), eq(poolPlayerBaits.baitId, baitId)));
   }
 
   async getPlayerBait(id: number): Promise<PoolPlayerBait | undefined> {

@@ -279,6 +279,10 @@ export default function PoolPage() {
     return playerState?.equipment.baits.some(b => b.baitId === baitId);
   };
 
+  const getBaitQuantity = (baitId: number) => {
+    return playerState?.equipment.baits.find(b => b.baitId === baitId)?.quantity ?? 0;
+  };
+
   if (playerLoading) {
     return (
       <div className="container mx-auto p-6 space-y-6">
@@ -621,15 +625,19 @@ export default function PoolPage() {
                 <div className="flex-1" />
                 
                 <div className="flex flex-col items-center gap-3">
-                  <div className="bg-black/60 px-4 py-2 rounded-lg text-white" data-testid="text-bait-overlay">
-                    {player?.bait ? `${player.bait} bait remaining` : "Buy bait from the shop!"}
+                  <div className="bg-black/60 px-4 py-2 rounded-lg text-white text-center" data-testid="text-bait-overlay">
+                    {equippedBait && player?.bait
+                      ? <><span className="text-muted-foreground text-sm">{equippedBait.name}: </span>{player.bait} remaining</>
+                      : equippedBait
+                        ? <span className="text-yellow-400">No {equippedBait.name} — buy more!</span>
+                        : "Buy bait from the shop!"}
                   </div>
                   
                   <Button
                     size="lg"
                     className="text-xl px-8 py-6 bg-primary/90 hover:bg-primary shadow-lg"
                     onClick={handleCast}
-                    disabled={isCasting || castMutation.isPending || !player?.bait}
+                    disabled={isCasting || castMutation.isPending || !player?.bait || !equippedBait}
                     data-testid="button-cast"
                   >
                     <Anchor className="h-6 w-6 mr-2" />
@@ -753,6 +761,11 @@ export default function PoolPage() {
                                 </div>
                                 <div className="flex items-center gap-2">
                                   {ownsBait(bait.id) && (
+                                    <Badge variant="outline" className="text-xs" data-testid={`badge-bait-qty-${bait.id}`}>
+                                      {getBaitQuantity(bait.id)} owned
+                                    </Badge>
+                                  )}
+                                  {ownsBait(bait.id) && (
                                     <Button
                                       variant="outline"
                                       size="sm"
@@ -869,6 +882,9 @@ export default function PoolPage() {
                                   <Badge className={`ml-2 ${RARITY_COLORS[bait.rarity]}`} variant="secondary">
                                     +{playerBait.upgradeLevel}
                                   </Badge>
+                                  <span className="ml-2 text-xs text-muted-foreground" data-testid={`text-inventory-bait-qty-${playerBait.id}`}>
+                                    ×{playerBait.quantity}
+                                  </span>
                                 </div>
                                 {!playerBait.isEquipped && (
                                   <Button
