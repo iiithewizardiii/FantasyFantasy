@@ -594,6 +594,32 @@ export function registerPoolRoutes(app: Express) {
     }
   });
 
+  // GET /api/pool/fisher - Get the active fisher for the current user (lightweight)
+  app.get("/api/pool/fisher", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const user = await storage.getAuthUser(userId);
+      if (!user || !user.activeFisherCharacterId) {
+        return res.json({ activeFisher: null });
+      }
+      const char = await storage.getCharacter(user.activeFisherCharacterId);
+      if (!char) {
+        return res.json({ activeFisher: null });
+      }
+      res.json({
+        activeFisher: {
+          characterId: char.id,
+          name: char.name,
+          className: char.class || 'Unknown',
+          portrait: char.portrait || null,
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching active fisher:", error);
+      res.status(500).json({ message: "Failed to fetch active fisher" });
+    }
+  });
+
   // POST /api/pool/fisher - Set or clear the active fisher character
   app.post("/api/pool/fisher", requireAuth, async (req: Request, res: Response) => {
     try {

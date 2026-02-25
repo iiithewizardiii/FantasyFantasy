@@ -957,6 +957,10 @@ export default function DashboardPage() {
     refetchInterval: 60000, // Refetch every minute
   });
 
+  const { data: activeFisherData } = useQuery<{ activeFisher: { characterId: number; name: string; className: string } | null }>({
+    queryKey: ["/api/pool/fisher"],
+  });
+
   // Mutation to claim daily reward
   const claimRewardMutation = useMutation({
     mutationFn: async () => {
@@ -1600,9 +1604,15 @@ export default function DashboardPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-sm text-muted-foreground">
-                    It's not a fantasy without fishing
-                  </p>
+                  {activeFisherData?.activeFisher ? (
+                    <p className="text-sm text-purple-400" data-testid="text-active-fisher-dashboard">
+                      {activeFisherData.activeFisher.name} is fishing
+                    </p>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      It's not a fantasy without fishing
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </Link>
