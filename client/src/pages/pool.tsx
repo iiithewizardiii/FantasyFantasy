@@ -52,7 +52,7 @@ interface FisherCharacter {
   characterId: number;
   name: string;
   className: string;
-  imageId: number | null;
+  portrait: string | null;
 }
 
 interface PlayerState {
@@ -349,9 +349,9 @@ export default function PoolPage() {
                       disabled={setFisherMutation.isPending}
                       data-testid={`button-select-fisher-${char.characterId}`}
                     >
-                      {char.imageId ? (
+                      {char.portrait ? (
                         <img
-                          src={`/api/images/${char.imageId}/file`}
+                          src={char.portrait}
                           alt={char.name}
                           className="w-10 h-10 rounded-full object-cover border border-border flex-shrink-0"
                         />
@@ -442,9 +442,9 @@ export default function PoolPage() {
             <CardContent>
               {activeFisher ? (
                 <div className="flex items-center gap-3">
-                  {activeFisher.imageId ? (
+                  {activeFisher.portrait ? (
                     <img
-                      src={`/api/images/${activeFisher.imageId}/file`}
+                      src={activeFisher.portrait}
                       alt={activeFisher.name}
                       className="w-12 h-12 rounded-full object-cover border-2 border-primary/50"
                     />

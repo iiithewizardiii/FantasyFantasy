@@ -538,7 +538,7 @@ export function registerPoolRoutes(app: Express) {
       const rosterCharacterIds = roster.map(r => r.characterId).filter((id): id is number => id !== null);
 
       // Fetch character details for roster members
-      const rosterCharacters: Array<{ characterId: number; name: string; className: string; imageId: number | null }> = [];
+      const rosterCharacters: Array<{ characterId: number; name: string; className: string; portrait: string | null }> = [];
       for (const charId of rosterCharacterIds) {
         const char = await storage.getCharacter(charId);
         if (char) {
@@ -546,13 +546,13 @@ export function registerPoolRoutes(app: Express) {
             characterId: char.id,
             name: char.name,
             className: char.class || 'Unknown',
-            imageId: char.imageId ?? null,
+            portrait: char.portrait || null,
           });
         }
       }
 
       // Resolve active fisher character details
-      let activeFisher: { characterId: number; name: string; className: string; imageId: number | null } | null = null;
+      let activeFisher: { characterId: number; name: string; className: string; portrait: string | null } | null = null;
       if (user.activeFisherCharacterId) {
         const onRoster = rosterCharacters.find(c => c.characterId === user.activeFisherCharacterId);
         if (onRoster) {
@@ -623,7 +623,7 @@ export function registerPoolRoutes(app: Express) {
         characterId: char.id,
         name: char.name,
         className: char.class || 'Unknown',
-        imageId: char.imageId ?? null,
+        portrait: char.portrait || null,
       } : null;
 
       res.json({ activeFisher });
