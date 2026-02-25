@@ -159,7 +159,7 @@ export function AdminPoolConfig() {
           <Card>
             <CardHeader>
               <CardTitle>Base Probabilities</CardTitle>
-              <CardDescription>Set the base chance for each catch type</CardDescription>
+              <CardDescription>Set the base weight for each catch type. Weights are whole numbers on the same scale as equipment bonuses — the effective % is each weight divided by the total of all weights.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
@@ -168,12 +168,14 @@ export function AdminPoolConfig() {
                   <Input
                     id="baseFishChance"
                     type="number"
-                    step="0.01"
-                    value={formData.baseFishChance ?? config?.baseFishChance ?? 0.5}
+                    step="1"
+                    min="0"
+                    max="1000"
+                    value={formData.baseFishChance ?? config?.baseFishChance ?? 50}
                     onChange={(e) => setFormData({ ...formData, baseFishChance: parseFloat(e.target.value) })}
                     data-testid="input-base-fish-chance"
                   />
-                  <span className="text-muted-foreground">({((formData.baseFishChance ?? config?.baseFishChance ?? 0.5) * 100).toFixed(0)}%)</span>
+                  <span className="text-muted-foreground">weight</span>
                 </div>
               </div>
               <div className="space-y-2">
@@ -182,12 +184,14 @@ export function AdminPoolConfig() {
                   <Input
                     id="baseGoldChance"
                     type="number"
-                    step="0.01"
-                    value={formData.baseGoldChance ?? config?.baseGoldChance ?? 0.25}
+                    step="1"
+                    min="0"
+                    max="1000"
+                    value={formData.baseGoldChance ?? config?.baseGoldChance ?? 25}
                     onChange={(e) => setFormData({ ...formData, baseGoldChance: parseFloat(e.target.value) })}
                     data-testid="input-base-gold-chance"
                   />
-                  <span className="text-muted-foreground">({((formData.baseGoldChance ?? config?.baseGoldChance ?? 0.25) * 100).toFixed(0)}%)</span>
+                  <span className="text-muted-foreground">weight</span>
                 </div>
               </div>
               <div className="space-y-2">
@@ -196,12 +200,14 @@ export function AdminPoolConfig() {
                   <Input
                     id="baseXpChance"
                     type="number"
-                    step="0.01"
-                    value={formData.baseXpChance ?? config?.baseXpChance ?? 0.15}
+                    step="1"
+                    min="0"
+                    max="1000"
+                    value={formData.baseXpChance ?? config?.baseXpChance ?? 15}
                     onChange={(e) => setFormData({ ...formData, baseXpChance: parseFloat(e.target.value) })}
                     data-testid="input-base-xp-chance"
                   />
-                  <span className="text-muted-foreground">({((formData.baseXpChance ?? config?.baseXpChance ?? 0.15) * 100).toFixed(0)}%)</span>
+                  <span className="text-muted-foreground">weight</span>
                 </div>
               </div>
               <div className="space-y-2">
@@ -210,12 +216,14 @@ export function AdminPoolConfig() {
                   <Input
                     id="baseGearChance"
                     type="number"
-                    step="0.01"
-                    value={formData.baseGearChance ?? config?.baseGearChance ?? 0.1}
+                    step="1"
+                    min="0"
+                    max="1000"
+                    value={formData.baseGearChance ?? config?.baseGearChance ?? 10}
                     onChange={(e) => setFormData({ ...formData, baseGearChance: parseFloat(e.target.value) })}
                     data-testid="input-base-gear-chance"
                   />
-                  <span className="text-muted-foreground">({((formData.baseGearChance ?? config?.baseGearChance ?? 0.1) * 100).toFixed(0)}%)</span>
+                  <span className="text-muted-foreground">weight</span>
                 </div>
               </div>
             </CardContent>
