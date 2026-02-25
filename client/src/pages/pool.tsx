@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Fish,
   Anchor,
@@ -22,7 +23,10 @@ import {
   Star,
   Package,
   Waves,
-  Crown
+  Crown,
+  User,
+  Users,
+  X
 } from "lucide-react";
 import type { PoolRod, PoolBait, PoolGear, PoolFish } from "@shared/schema";
 
@@ -44,6 +48,13 @@ const RARITY_TEXT_COLORS: Record<string, string> = {
   radiant: "text-pink-400",
 };
 
+interface FisherCharacter {
+  characterId: number;
+  name: string;
+  className: string;
+  imageId: number | null;
+}
+
 interface PlayerState {
   player: {
     id: number;
@@ -57,6 +68,7 @@ interface PlayerState {
     totalGoldEarned: number;
     totalXpEarned: number;
     totalCasts: number;
+    activeFisherCharacterId: number | null;
   };
   equipment: {
     rods: Array<{ id: number; rodId: number; isEquipped: boolean; upgradeLevel: number }>;
@@ -71,6 +83,8 @@ interface PlayerState {
     createdAt: string;
   }>;
   fishCollection: Array<{ fishId: number; timesCaught: number }>;
+  activeFisher: FisherCharacter | null;
+  rosterCharacters: FisherCharacter[];
 }
 
 interface CastResult {
@@ -99,6 +113,7 @@ export default function PoolPage() {
   const [baitQuantity, setBaitQuantity] = useState(10);
   const [shopTab, setShopTab] = useState("rods");
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [fisherDialogOpen, setFisherDialogOpen] = useState(false);
 
   const handleImageLoad = useCallback(() => {
     setImageLoaded(true);
@@ -217,6 +232,20 @@ export default function PoolPage() {
     },
   });
 
+  const setFisherMutation = useMutation({
+    mutationFn: async (characterId: number | null) => {
+      const res = await apiRequest("POST", "/api/pool/fisher", { characterId });
+      return await res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pool/player"] });
+      setFisherDialogOpen(false);
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error.message || "Failed to set fisher", variant: "destructive" });
+    },
+  });
+
   const handleCast = async () => {
     if (!playerState?.player.bait || playerState.player.bait < 1) {
       toast({ title: "No bait!", description: "Buy some bait from the shop", variant: "destructive" });
@@ -265,6 +294,8 @@ export default function PoolPage() {
   const player = playerState?.player;
   const equippedRod = getEquippedRod();
   const equippedBait = getEquippedBait();
+  const activeFisher = playerState?.activeFisher ?? null;
+  const rosterCharacters = playerState?.rosterCharacters ?? [];
 
   return (
     <div className="container mx-auto p-6 space-y-6" data-testid="page-pool">
@@ -287,6 +318,76 @@ export default function PoolPage() {
           </div>
         </div>
       </div>
+
+      {/* Active Fisher Dialog */}
+      <Dialog open={fisherDialogOpen} onOpenChange={setFisherDialogOpen}>
+        <DialogContent data-testid="dialog-fisher-select">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              Choose Active Fisher
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 mt-2">
+            {rosterCharacters.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No characters on your roster. Assign characters to your roster from the Dashboard first.
+              </p>
+            ) : (
+              <>
+                {rosterCharacters.map((char) => {
+                  const isActive = activeFisher?.characterId === char.characterId;
+                  return (
+                    <button
+                      key={char.characterId}
+                      className={`w-full flex items-center gap-3 p-3 rounded-lg border transition-colors text-left ${
+                        isActive
+                          ? 'border-primary bg-primary/10'
+                          : 'border-border hover:bg-muted/50'
+                      }`}
+                      onClick={() => setFisherMutation.mutate(char.characterId)}
+                      disabled={setFisherMutation.isPending}
+                      data-testid={`button-select-fisher-${char.characterId}`}
+                    >
+                      {char.imageId ? (
+                        <img
+                          src={`/api/images/${char.imageId}/file`}
+                          alt={char.name}
+                          className="w-10 h-10 rounded-full object-cover border border-border flex-shrink-0"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                          <User className="h-5 w-5 text-muted-foreground" />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium truncate">{char.name}</p>
+                        <p className="text-sm text-muted-foreground">{char.className}</p>
+                      </div>
+                      {isActive && (
+                        <Badge className="bg-primary text-primary-foreground flex-shrink-0">Active</Badge>
+                      )}
+                    </button>
+                  );
+                })}
+                {activeFisher && (
+                  <button
+                    className="w-full flex items-center gap-3 p-3 rounded-lg border border-dashed border-border hover:bg-muted/50 transition-colors text-muted-foreground"
+                    onClick={() => setFisherMutation.mutate(null)}
+                    disabled={setFisherMutation.isPending}
+                    data-testid="button-clear-fisher"
+                  >
+                    <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                      <X className="h-5 w-5" />
+                    </div>
+                    <span className="text-sm">Fish alone (no active fisher)</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="space-y-6">
@@ -317,6 +418,57 @@ export default function PoolPage() {
                   <p className="text-xl font-bold" data-testid="text-total-gold">{player?.totalGoldEarned || 0}</p>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Active Fisher Card */}
+          <Card data-testid="card-active-fisher">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  Active Fisher
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setFisherDialogOpen(true)}
+                  data-testid="button-change-fisher"
+                >
+                  {activeFisher ? "Change" : "Choose"}
+                </Button>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {activeFisher ? (
+                <div className="flex items-center gap-3">
+                  {activeFisher.imageId ? (
+                    <img
+                      src={`/api/images/${activeFisher.imageId}/file`}
+                      alt={activeFisher.name}
+                      className="w-12 h-12 rounded-full object-cover border-2 border-primary/50"
+                    />
+                  ) : (
+                    <div className="w-12 h-12 rounded-full bg-muted border-2 border-primary/50 flex items-center justify-center">
+                      <User className="h-6 w-6 text-muted-foreground" />
+                    </div>
+                  )}
+                  <div>
+                    <p className="font-semibold" data-testid="text-active-fisher-name">{activeFisher.name}</p>
+                    <p className="text-sm text-muted-foreground">{activeFisher.className}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 text-muted-foreground">
+                  <div className="w-12 h-12 rounded-full bg-muted/50 border-2 border-dashed border-border flex items-center justify-center">
+                    <User className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-sm">No active fisher</p>
+                    <p className="text-xs">Choose a roster character to fish</p>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
 

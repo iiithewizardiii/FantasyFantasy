@@ -38,6 +38,7 @@ export const authUsers = pgTable("auth_users", {
   totalGoldEarned: integer("total_gold_earned").notNull().default(0),
   totalXpEarned: integer("total_xp_earned").notNull().default(0),
   totalCasts: integer("total_casts").notNull().default(0),
+  activeFisherCharacterId: integer("active_fisher_character_id"),
 });
 
 export const insertAuthUserSchema = createInsertSchema(authUsers).omit({

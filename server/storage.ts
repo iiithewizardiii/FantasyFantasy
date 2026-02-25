@@ -142,6 +142,7 @@ export interface IStorage {
   updateUserGold(userId: number, amount: number): Promise<AuthUser | undefined>;
   updateUserElement(userId: number, amount: number): Promise<AuthUser | undefined>;
   updateUserInfluence(userId: number, amount: number): Promise<AuthUser | undefined>;
+  setActiveFisher(userId: number, characterId: number | null): Promise<void>;
   awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }>;
   
   // Character methods
@@ -970,6 +971,13 @@ export class DatabaseStorage implements IStorage {
       .where(eq(authUsers.id, userId))
       .returning();
     return updated;
+  }
+
+  async setActiveFisher(userId: number, characterId: number | null): Promise<void> {
+    await db
+      .update(authUsers)
+      .set({ activeFisherCharacterId: characterId })
+      .where(eq(authUsers.id, userId));
   }
 
   async awardUserXp(userId: number, xpAmount: number): Promise<{ user: AuthUser; leveledUp: boolean; oldLevel: number; newLevel: number }> {

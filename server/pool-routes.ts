@@ -520,17 +520,49 @@ export function registerPoolRoutes(app: Express) {
   app.get("/api/pool/player", requireAuth, async (req: Request, res: Response) => {
     try {
       const userId = req.user!.id;
-      const user = await storage.getAuthUser(userId);
+      const [user, playerRods, playerBaits, playerGear, recentCatches, fishCollection, roster] = await Promise.all([
+        storage.getAuthUser(userId),
+        storage.getPlayerRods(userId),
+        storage.getPlayerBaits(userId),
+        storage.getPlayerPoolGear(userId),
+        storage.getPoolCatches(userId, 10),
+        storage.getPlayerFishCollection(userId),
+        storage.getTeamRoster(userId),
+      ]);
+
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-      
-      const playerRods = await storage.getPlayerRods(userId);
-      const playerBaits = await storage.getPlayerBaits(userId);
-      const playerGear = await storage.getPlayerPoolGear(userId);
-      const recentCatches = await storage.getPoolCatches(userId, 10);
-      const fishCollection = await storage.getPlayerFishCollection(userId);
-      
+
+      // Gather character IDs from roster (non-null slots)
+      const rosterCharacterIds = roster.map(r => r.characterId).filter((id): id is number => id !== null);
+
+      // Fetch character details for roster members
+      const rosterCharacters: Array<{ characterId: number; name: string; className: string; imageId: number | null }> = [];
+      for (const charId of rosterCharacterIds) {
+        const char = await storage.getCharacter(charId);
+        if (char) {
+          rosterCharacters.push({
+            characterId: char.id,
+            name: char.name,
+            className: char.class || 'Unknown',
+            imageId: char.imageId ?? null,
+          });
+        }
+      }
+
+      // Resolve active fisher character details
+      let activeFisher: { characterId: number; name: string; className: string; imageId: number | null } | null = null;
+      if (user.activeFisherCharacterId) {
+        const onRoster = rosterCharacters.find(c => c.characterId === user.activeFisherCharacterId);
+        if (onRoster) {
+          activeFisher = onRoster;
+        } else {
+          // Character was removed from roster — clear it silently
+          await storage.setActiveFisher(userId, null);
+        }
+      }
+
       res.json({
         player: {
           id: user.id,
@@ -544,6 +576,7 @@ export function registerPoolRoutes(app: Express) {
           totalGoldEarned: user.totalGoldEarned,
           totalXpEarned: user.totalXpEarned,
           totalCasts: user.totalCasts,
+          activeFisherCharacterId: user.activeFisherCharacterId ?? null,
         },
         equipment: {
           rods: playerRods,
@@ -552,10 +585,51 @@ export function registerPoolRoutes(app: Express) {
         },
         recentCatches,
         fishCollection,
+        activeFisher,
+        rosterCharacters,
       });
     } catch (error) {
       console.error("Error fetching player state:", error);
       res.status(500).json({ message: "Failed to fetch player state" });
+    }
+  });
+
+  // POST /api/pool/fisher - Set or clear the active fisher character
+  app.post("/api/pool/fisher", requireAuth, async (req: Request, res: Response) => {
+    try {
+      const userId = req.user!.id;
+      const { characterId } = req.body as { characterId: number | null };
+
+      if (characterId === null || characterId === undefined) {
+        await storage.setActiveFisher(userId, null);
+        return res.json({ activeFisher: null });
+      }
+
+      if (typeof characterId !== 'number' || !Number.isInteger(characterId)) {
+        return res.status(400).json({ message: "Invalid characterId" });
+      }
+
+      // Validate character is on the user's roster
+      const roster = await storage.getTeamRoster(userId);
+      const onRoster = roster.some(r => r.characterId === characterId);
+      if (!onRoster) {
+        return res.status(400).json({ message: "Character is not on your roster" });
+      }
+
+      await storage.setActiveFisher(userId, characterId);
+
+      const char = await storage.getCharacter(characterId);
+      const activeFisher = char ? {
+        characterId: char.id,
+        name: char.name,
+        className: char.class || 'Unknown',
+        imageId: char.imageId ?? null,
+      } : null;
+
+      res.json({ activeFisher });
+    } catch (error) {
+      console.error("Error setting active fisher:", error);
+      res.status(500).json({ message: "Failed to set active fisher" });
     }
   });
 
