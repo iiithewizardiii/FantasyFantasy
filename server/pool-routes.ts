@@ -657,10 +657,10 @@ export function registerPoolRoutes(app: Express) {
         return config ? parseFloat(config.value) : defaultVal;
       };
       
-      const baseFishChance = getConfigValue('fish_chance', 30);
-      const baseGoldChance = getConfigValue('gold_chance', 25);
-      const baseXpChance = getConfigValue('xp_chance', 25);
-      const baseGearChance = getConfigValue('gear_chance', 20);
+      const baseFishChance = getConfigValue('base_fish_chance', 0.30);
+      const baseGoldChance = getConfigValue('base_gold_chance', 0.25);
+      const baseXpChance = getConfigValue('base_xp_chance', 0.25);
+      const baseGearChance = getConfigValue('base_gear_chance', 0.20);
       const pityThreshold = getConfigValue('pity_threshold', 10);
       const pityBonusPerCast = getConfigValue('pity_bonus_per_cast', 5);
       const baseXpPerCast = getConfigValue('base_xp_per_cast', 2);
@@ -1173,10 +1173,10 @@ export function registerPoolRoutes(app: Express) {
         return config ? parseFloat(config.value) : defaultVal;
       };
       
-      const baseFishChance = getConfigValue('fish_chance', 30);
-      const baseGoldChance = getConfigValue('gold_chance', 25);
-      const baseXpChance = getConfigValue('xp_chance', 25);
-      const baseGearChance = getConfigValue('gear_chance', 20);
+      const baseFishChance = getConfigValue('base_fish_chance', 0.30);
+      const baseGoldChance = getConfigValue('base_gold_chance', 0.25);
+      const baseXpChance = getConfigValue('base_xp_chance', 0.25);
+      const baseGearChance = getConfigValue('base_gear_chance', 0.20);
       const pityThreshold = getConfigValue('pity_threshold', 10);
       const pityBonusPerCast = getConfigValue('pity_bonus_per_cast', 5);
       

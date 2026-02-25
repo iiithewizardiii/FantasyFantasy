@@ -537,13 +537,12 @@ export default function PoolPage() {
                         <span className={`font-semibold ${color}`}>{probabilities.percentages[key]}%</span>
                       </div>
                       <div className="hidden group-hover:flex justify-between text-xs text-muted-foreground pb-1 pl-6">
-                        <span>base {base}</span>
+                        <span>base {Math.round(base * 100)}%</span>
                         {totalBonus > 0 ? (
                           <span className="text-emerald-400">
                             +{equipBonus > 0 ? `${equipBonus} equip` : ''}
                             {equipBonus > 0 && pityBonus > 0 ? ', ' : ''}
                             {pityBonus > 0 ? `${pityBonus} pity` : ''}
-                            {' '}= {base + totalBonus}
                           </span>
                         ) : (
                           <span>no bonus</span>
