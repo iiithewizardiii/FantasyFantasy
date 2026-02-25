@@ -528,15 +528,15 @@ export default function PoolPage() {
                   const pityBonus = key === 'gear' ? probabilities.bonuses.pity : 0;
                   const totalBonus = equipBonus + pityBonus;
                   return (
-                    <div key={key}>
-                      <div className="flex justify-between items-center">
+                    <div key={key} className="group cursor-default rounded px-1 -mx-1 hover:bg-muted/40 transition-colors">
+                      <div className="flex justify-between items-center py-0.5">
                         <div className="flex items-center gap-2">
                           {icon}
                           <span>{label}</span>
                         </div>
                         <span className={`font-semibold ${color}`}>{probabilities.percentages[key]}%</span>
                       </div>
-                      <div className="flex justify-between text-xs text-muted-foreground mt-0.5 pl-6">
+                      <div className="hidden group-hover:flex justify-between text-xs text-muted-foreground pb-1 pl-6">
                         <span>base {base}</span>
                         {totalBonus > 0 ? (
                           <span className="text-emerald-400">
