@@ -512,44 +512,56 @@ export default function PoolPage() {
                   <Sparkles className="h-5 w-5" />
                   Catch Odds
                 </CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  Effective odds after equipment &amp; pity bonuses. Base values set in Admin CMS.
+                </p>
               </CardHeader>
               <CardContent className="space-y-3">
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <Fish className="h-4 w-4 text-blue-400" />
-                    <span>Fish</span>
-                  </div>
-                  <span className="font-medium">{probabilities.percentages.fish}%</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <Coins className="h-4 w-4 text-yellow-400" />
-                    <span>Gold</span>
-                  </div>
-                  <span className="font-medium">{probabilities.percentages.gold}%</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <Zap className="h-4 w-4 text-green-400" />
-                    <span>XP</span>
-                  </div>
-                  <span className="font-medium">{probabilities.percentages.xp}%</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <Star className="h-4 w-4 text-purple-400" />
-                    <span>Gear</span>
-                  </div>
-                  <span className="font-medium">{probabilities.percentages.gear}%</span>
-                </div>
+                {([
+                  { key: 'fish', label: 'Fish', icon: <Fish className="h-4 w-4 text-blue-400" />, color: 'text-blue-400' },
+                  { key: 'gold', label: 'Gold', icon: <Coins className="h-4 w-4 text-yellow-400" />, color: 'text-yellow-400' },
+                  { key: 'xp', label: 'XP', icon: <Zap className="h-4 w-4 text-green-400" />, color: 'text-green-400' },
+                  { key: 'gear', label: 'Gear', icon: <Star className="h-4 w-4 text-purple-400" />, color: 'text-purple-400' },
+                ] as const).map(({ key, label, icon, color }) => {
+                  const base = probabilities.base[key];
+                  const equipBonus = probabilities.bonuses[key];
+                  const pityBonus = key === 'gear' ? probabilities.bonuses.pity : 0;
+                  const totalBonus = equipBonus + pityBonus;
+                  return (
+                    <div key={key}>
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-2">
+                          {icon}
+                          <span>{label}</span>
+                        </div>
+                        <span className={`font-semibold ${color}`}>{probabilities.percentages[key]}%</span>
+                      </div>
+                      <div className="flex justify-between text-xs text-muted-foreground mt-0.5 pl-6">
+                        <span>base {base}</span>
+                        {totalBonus > 0 ? (
+                          <span className="text-emerald-400">
+                            +{equipBonus > 0 ? `${equipBonus} equip` : ''}
+                            {equipBonus > 0 && pityBonus > 0 ? ', ' : ''}
+                            {pityBonus > 0 ? `${pityBonus} pity` : ''}
+                            {' '}= {base + totalBonus}
+                          </span>
+                        ) : (
+                          <span>no bonus</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
                 <Separator />
                 <div className="text-sm text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Pity Counter</span>
-                    <span>{probabilities.pityCounter} / {probabilities.pityThreshold}</span>
+                    <span className={probabilities.bonuses.pity > 0 ? 'text-purple-400 font-medium' : ''}>
+                      {probabilities.pityCounter} / {probabilities.pityThreshold}
+                    </span>
                   </div>
                   {probabilities.bonuses.pity > 0 && (
-                    <p className="text-purple-400 mt-1">+{probabilities.bonuses.pity}% gear bonus active!</p>
+                    <p className="text-purple-400 mt-1 text-xs">Pity active — gear chance boosted until next gear catch</p>
                   )}
                 </div>
               </CardContent>
