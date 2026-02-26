@@ -135,6 +135,7 @@ export default function StrongholdPage() {
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: ["/api/sh/state"] });
       await queryClient.refetchQueries({ queryKey: ["/api/sh/state"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/inventory"] });
       if (data.restarted) {
         toast({ title: "Collected & Restarted", description: "Worker is gathering again. Use the X button to stop." });
       } else {
