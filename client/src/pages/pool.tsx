@@ -611,8 +611,8 @@ export default function PoolPage() {
                       'bg-purple-500'
                     }`}>
                       {lastCatch.catchType === 'fish' && (lastCatch.result.lootTableReward 
-                        ? `🐟 ${lastCatch.result.rewardDescription}`
-                        : lastCatch.result.fish && `🐟 ${lastCatch.result.fish.name} (+${lastCatch.result.goldEarned || 0}g)`)}
+                        ? <><Fish className="inline h-4 w-4 text-green-400 mr-1" />{lastCatch.result.rewardDescription}</>
+                        : lastCatch.result.fish && <><Fish className="inline h-4 w-4 text-green-400 mr-1" />{lastCatch.result.fish.name} (+{lastCatch.result.goldEarned || 0}g)</>)}
                       {lastCatch.catchType === 'gold' && `💰 ${lastCatch.result.goldAmount || 0} Gold`}
                       {lastCatch.catchType === 'xp' && `⚡ ${lastCatch.result.xpAmount || 0} XP`}
                       {lastCatch.catchType === 'gear' && (lastCatch.result.lootTableReward
