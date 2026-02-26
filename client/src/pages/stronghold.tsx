@@ -11,14 +11,16 @@ import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/lib/auth";
 import {
   Loader2, Castle, Shield, Swords, Crown, Hammer, Users, ChevronLeft,
   Pickaxe, Check, X, Clock, AlertTriangle, ScrollText, Plus, Pencil,
-  Heart, Crosshair, MapPin, Package
+  Heart, Crosshair, MapPin, Package, Map
 } from "lucide-react";
+import { CastleMap } from "@/components/stronghold/CastleMap";
 import type {
   PlayerStronghold, ShPlayerResource, ShPlayerBuilding, ShAssignment,
   ShPlayerDefense, ShSiege, ShResourceType, ShBuildingType, ShCastleTier,
@@ -383,6 +385,30 @@ export default function StrongholdPage() {
             </div>
           )}
 
+          <Tabs defaultValue="map" className="w-full">
+            <TabsList className="bg-stone-900 border border-stone-700 mb-4 h-10">
+              <TabsTrigger value="map" className="data-[state=active]:bg-stone-700 data-[state=active]:text-amber-300 text-stone-400 gap-1.5">
+                <Map className="h-4 w-4" /> Castle Map
+              </TabsTrigger>
+              <TabsTrigger value="manage" className="data-[state=active]:bg-stone-700 data-[state=active]:text-amber-300 text-stone-400 gap-1.5">
+                <Hammer className="h-4 w-4" /> Manage
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="map" className="mt-0">
+              <CastleMap
+                buildings={buildings}
+                buildingTypes={buildingTypes}
+                defenses={defenses}
+                defenseTypes={defenseTypes}
+                castleTier={stronghold.castleTier}
+                castleTierName={currentTier?.name ?? `Tier ${stronghold.castleTier}`}
+                activeSiege={activeSiege}
+              />
+            </TabsContent>
+
+            <TabsContent value="manage" className="mt-0 space-y-6">
+
           <Card className="bg-stone-900/50 border-stone-800">
             <CardHeader className="py-3 px-4">
               <CardTitle className="text-sm text-stone-400 flex items-center gap-2">
@@ -679,6 +705,9 @@ export default function StrongholdPage() {
               </ScrollArea>
             </Card>
           </div>
+
+            </TabsContent>
+          </Tabs>
         </div>
 
         <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
