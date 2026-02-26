@@ -8170,7 +8170,7 @@ Roleplay as this character. Stay in character, respond based on your personality
   // ========================================
 
   // GET /api/crafting-materials - Get all crafting materials (Public read for players)
-  app.get("/api/crafting-materials", requireAuth, cacheMedium, async (_req: Request, res: Response) => {
+  app.get("/api/crafting-materials", requireAuth, async (_req: Request, res: Response) => {
     try {
       const materials = await storage.getAllCraftingMaterials();
       res.json(materials);
