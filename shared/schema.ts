@@ -4011,6 +4011,7 @@ export const shResourceTypes = pgTable("sh_resource_types", {
   refinedFromJson: jsonb("refined_from_json").default([]),
   sortOrder: integer("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
+  craftingMaterialId: integer("crafting_material_id"),
 });
 
 export const insertShResourceTypeSchema = createInsertSchema(shResourceTypes).omit({ id: true });

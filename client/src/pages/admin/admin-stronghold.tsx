@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Edit, Loader2, Castle, Save, Sword, Shield, Pickaxe, Settings, Swords, AlertTriangle, XCircle, Clock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { ShResourceType, ShBuildingType, ShCastleTier, ShEnemyFaction, ShDefenseType, ShConfig, Image } from "@shared/schema";
+import type { ShResourceType, ShBuildingType, ShCastleTier, ShEnemyFaction, ShDefenseType, ShConfig, Image, CraftingMaterial } from "@shared/schema";
 import { Switch } from "@/components/ui/switch";
 
 const RESOURCE_CATEGORIES = ["raw", "refined", "special"];
@@ -38,9 +38,14 @@ function ResourcesTab() {
   const [refinedFromJson, setRefinedFromJson] = useState("[]");
   const [sortOrder, setSortOrder] = useState(0);
   const [active, setActive] = useState(true);
+  const [craftingMaterialId, setCraftingMaterialId] = useState<number | null>(null);
 
   const { data: resources = [], isLoading } = useQuery<ShResourceType[]>({
     queryKey: ["/api/sh/resource-types"],
+  });
+
+  const { data: craftingMaterials = [] } = useQuery<CraftingMaterial[]>({
+    queryKey: ["/api/crafting-materials"],
   });
 
   const resetForm = () => {
@@ -56,6 +61,7 @@ function ResourcesTab() {
     setRefinedFromJson("[]");
     setSortOrder(0);
     setActive(true);
+    setCraftingMaterialId(null);
     setEditing(null);
   };
 
@@ -78,6 +84,7 @@ function ResourcesTab() {
     setRefinedFromJson(JSON.stringify(r.refinedFromJson || [], null, 2));
     setSortOrder(r.sortOrder);
     setActive(r.active);
+    setCraftingMaterialId(r.craftingMaterialId ?? null);
     setDialogOpen(true);
   };
 
@@ -89,6 +96,7 @@ function ResourcesTab() {
       description: description || null,
       requiredBuildingSlug: requiredBuildingSlug || null,
       requiredCastleTier, refinedFromJson: parsed, sortOrder, active,
+      craftingMaterialId: craftingMaterialId ?? null,
     };
   };
 
@@ -152,12 +160,15 @@ function ResourcesTab() {
               <TableHead>Gather Time</TableHead>
               <TableHead>Yield</TableHead>
               <TableHead>Castle Tier</TableHead>
+              <TableHead>Crafting Material</TableHead>
               <TableHead>Active</TableHead>
               <TableHead>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {resources.map((r) => (
+            {resources.map((r) => {
+              const cm = craftingMaterials.find(m => m.id === r.craftingMaterialId);
+              return (
               <TableRow key={r.id}>
                 <TableCell className="font-medium">{r.name}</TableCell>
                 <TableCell><code className="text-xs">{r.slug}</code></TableCell>
@@ -166,6 +177,13 @@ function ResourcesTab() {
                 <TableCell>{r.gatherTimeSeconds}s</TableCell>
                 <TableCell>{r.baseYield}</TableCell>
                 <TableCell>{r.requiredCastleTier}</TableCell>
+                <TableCell>
+                  {cm ? (
+                    <Badge variant="secondary" className="text-xs">{cm.name}</Badge>
+                  ) : (
+                    <span className="text-muted-foreground text-xs">—</span>
+                  )}
+                </TableCell>
                 <TableCell>{r.active ? <Badge>Active</Badge> : <Badge variant="secondary">Inactive</Badge>}</TableCell>
                 <TableCell>
                   <div className="flex gap-1">
@@ -174,9 +192,9 @@ function ResourcesTab() {
                   </div>
                 </TableCell>
               </TableRow>
-            ))}
+            )})}
             {resources.length === 0 && (
-              <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">No resource types yet</TableCell></TableRow>
+              <TableRow><TableCell colSpan={10} className="text-center text-muted-foreground">No resource types yet</TableCell></TableRow>
             )}
           </TableBody>
         </Table>
@@ -237,6 +255,22 @@ function ResourcesTab() {
                 <Label>Required Castle Tier</Label>
                 <Input type="number" value={requiredCastleTier} onChange={(e) => setRequiredCastleTier(parseInt(e.target.value) || 1)} />
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Crafting Material</Label>
+              <Select
+                value={craftingMaterialId ? String(craftingMaterialId) : "none"}
+                onValueChange={(v) => setCraftingMaterialId(v === "none" ? null : parseInt(v))}
+              >
+                <SelectTrigger><SelectValue placeholder="None (no crafting material)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
+                  {craftingMaterials.filter(m => !m.recipeId).map(m => (
+                    <SelectItem key={m.id} value={String(m.id)}>{m.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">When set, collecting this resource also adds it to the player's Crafting Materials inventory.</p>
             </div>
             <div className="space-y-2">
               <Label>Description</Label>

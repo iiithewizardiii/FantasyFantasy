@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Plus, Trash2, Edit, Loader2, BookOpen, PackagePlus, Upload, Check, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { CraftingMaterial, Recipe } from "@shared/schema";
+import type { CraftingMaterial, Recipe, ShResourceType } from "@shared/schema";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -88,6 +88,11 @@ export function AdminCraftingMaterials() {
   // Fetch all recipes for tome assignment
   const { data: recipes = [] } = useQuery<Recipe[]>({
     queryKey: ["/api/recipes"],
+  });
+
+  // Fetch Stronghold resource types to show "Stronghold" badge on linked materials
+  const { data: shResources = [] } = useQuery<ShResourceType[]>({
+    queryKey: ["/api/sh/resource-types"],
   });
 
   const toggleSort = (column: "name" | "description" | "type") => {
@@ -378,6 +383,7 @@ export function AdminCraftingMaterials() {
                 sortedMaterials.map((material) => {
                   const recipeName = getRecipeName(material.recipeId);
                   const isTome = !!material.recipeId;
+                  const shResource = shResources.find(r => r.craftingMaterialId === material.id);
                   
                   return (
                     <TableRow key={material.id} data-testid={`row-material-${material.id}`}>
@@ -404,15 +410,22 @@ export function AdminCraftingMaterials() {
                         {material.description || "—"}
                       </TableCell>
                       <TableCell>
-                        {isTome ? (
-                          <Badge variant="secondary" data-testid={`badge-material-type-${material.id}`}>
-                            Tome: {recipeName}
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" data-testid={`badge-material-type-${material.id}`}>
-                            Material
-                          </Badge>
-                        )}
+                        <div className="flex flex-wrap gap-1">
+                          {isTome ? (
+                            <Badge variant="secondary" data-testid={`badge-material-type-${material.id}`}>
+                              Tome: {recipeName}
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" data-testid={`badge-material-type-${material.id}`}>
+                              Material
+                            </Badge>
+                          )}
+                          {shResource && (
+                            <Badge className="bg-amber-200 text-amber-900 text-xs" data-testid={`badge-material-stronghold-${material.id}`}>
+                              Stronghold: {shResource.name}
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">

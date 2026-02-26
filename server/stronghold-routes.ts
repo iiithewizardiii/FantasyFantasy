@@ -403,6 +403,9 @@ export function registerStrongholdV2Routes(app: Express) {
           }
           await strongholdV2Storage.addPlayerResource(user.id, rt.id, yield_);
           await strongholdV2Storage.addShEvent(user.id, "gather", `Collected ${yield_} ${rt.name}`);
+          if (rt.craftingMaterialId) {
+            await storage.addInventoryItem(user.id, 'craftingMaterial', rt.craftingMaterialId, yield_);
+          }
         }
       }
 
