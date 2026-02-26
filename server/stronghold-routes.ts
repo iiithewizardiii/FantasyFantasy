@@ -227,6 +227,22 @@ export function registerStrongholdV2Routes(app: Express) {
       const castleTiers = await strongholdV2Storage.getShCastleTiers();
       const defenseTypes = await strongholdV2Storage.getShDefenseTypes();
 
+      // For resources with a linked crafting material, use inventory as source of truth
+      const linkedRTs = resourceTypes.filter(rt => rt.craftingMaterialId);
+      if (linkedRTs.length > 0) {
+        const invItems = await storage.getInventoryByUserId(user.id);
+        for (const rt of linkedRTs) {
+          const invItem = invItems.find(i => i.itemType === 'craftingMaterial' && i.itemId === rt.craftingMaterialId);
+          const invQty = invItem ? invItem.quantity : 0;
+          const existingIdx = resources.findIndex(r => r.resourceTypeId === rt.id);
+          if (existingIdx >= 0) {
+            (resources[existingIdx] as any).amount = String(invQty);
+          } else {
+            resources.push({ id: -(rt.id), userId: user.id, resourceTypeId: rt.id, amount: String(invQty) } as any);
+          }
+        }
+      }
+
       const now = Math.floor(Date.now() / 1000);
       const completedBuildings: number[] = [];
       for (const b of buildings) {
@@ -401,11 +417,13 @@ export function registerStrongholdV2Routes(app: Express) {
               yield_ = Math.floor(yield_ * bonus);
             }
           }
-          await strongholdV2Storage.addPlayerResource(user.id, rt.id, yield_);
-          await strongholdV2Storage.addShEvent(user.id, "gather", `Collected ${yield_} ${rt.name}`);
           if (rt.craftingMaterialId) {
+            // Inventory is the single source of truth for linked crafting material resources
             await storage.addInventoryItem(user.id, 'craftingMaterial', rt.craftingMaterialId, yield_);
+          } else {
+            await strongholdV2Storage.addPlayerResource(user.id, rt.id, yield_);
           }
+          await strongholdV2Storage.addShEvent(user.id, "gather", `Collected ${yield_} ${rt.name}`);
         }
       }
 
@@ -511,12 +529,19 @@ export function registerStrongholdV2Routes(app: Express) {
       if (Array.isArray(costs)) {
         const resourceTypes = await strongholdV2Storage.getShResourceTypes();
         const playerResources = await strongholdV2Storage.getPlayerResources(user.id);
+        const invItems = await storage.getInventoryByUserId(user.id);
 
         for (const cost of costs) {
           const rt = resourceTypes.find(r => r.slug === cost.resourceSlug);
           if (!rt) continue;
-          const pr = playerResources.find(r => r.resourceTypeId === rt.id);
-          const current = pr ? parseFloat(String(pr.amount)) : 0;
+          let current: number;
+          if (rt.craftingMaterialId) {
+            const invItem = invItems.find(i => i.itemType === 'craftingMaterial' && i.itemId === rt.craftingMaterialId);
+            current = invItem ? invItem.quantity : 0;
+          } else {
+            const pr = playerResources.find(r => r.resourceTypeId === rt.id);
+            current = pr ? parseFloat(String(pr.amount)) : 0;
+          }
           if (current < cost.amount) {
             return res.status(400).json({ message: `Not enough ${rt.name} (need ${cost.amount}, have ${Math.floor(current)})` });
           }
@@ -524,7 +549,10 @@ export function registerStrongholdV2Routes(app: Express) {
 
         for (const cost of costs) {
           const rt = resourceTypes.find(r => r.slug === cost.resourceSlug);
-          if (rt) {
+          if (!rt) continue;
+          if (rt.craftingMaterialId) {
+            await storage.removeInventoryItem(user.id, 'craftingMaterial', rt.craftingMaterialId, cost.amount);
+          } else {
             await strongholdV2Storage.deductPlayerResource(user.id, rt.id, cost.amount);
           }
         }
@@ -576,18 +604,30 @@ export function registerStrongholdV2Routes(app: Express) {
       if (Array.isArray(costs)) {
         const resourceTypes = await strongholdV2Storage.getShResourceTypes();
         const playerResources = await strongholdV2Storage.getPlayerResources(user.id);
+        const invItems = await storage.getInventoryByUserId(user.id);
         for (const cost of costs) {
           const rt = resourceTypes.find(r => r.slug === cost.resourceSlug);
           if (!rt) continue;
-          const pr = playerResources.find(r => r.resourceTypeId === rt.id);
-          const current = pr ? parseFloat(String(pr.amount)) : 0;
+          let current: number;
+          if (rt.craftingMaterialId) {
+            const invItem = invItems.find(i => i.itemType === 'craftingMaterial' && i.itemId === rt.craftingMaterialId);
+            current = invItem ? invItem.quantity : 0;
+          } else {
+            const pr = playerResources.find(r => r.resourceTypeId === rt.id);
+            current = pr ? parseFloat(String(pr.amount)) : 0;
+          }
           if (current < cost.amount) {
             return res.status(400).json({ message: `Not enough ${rt.name}` });
           }
         }
         for (const cost of costs) {
           const rt = resourceTypes.find(r => r.slug === cost.resourceSlug);
-          if (rt) await strongholdV2Storage.deductPlayerResource(user.id, rt.id, cost.amount);
+          if (!rt) continue;
+          if (rt.craftingMaterialId) {
+            await storage.removeInventoryItem(user.id, 'craftingMaterial', rt.craftingMaterialId, cost.amount);
+          } else {
+            await strongholdV2Storage.deductPlayerResource(user.id, rt.id, cost.amount);
+          }
         }
       }
 
